@@ -1556,9 +1556,11 @@
           plotOptions: { treemap: { distributed: true, enableShades: false, colorScale: { ranges: [] } } },
         });
         heatmapChart.render();
+        applyHeatA11y(tiles, metric, colorMode);
         scheduleHeatLabels(80);
       } else {
         heatmapChart.updateOptions({ colors: colors, series: series }, false, false);
+        applyHeatA11y(tiles, metric, colorMode);
         scheduleHeatLabels(80);
       }
     }

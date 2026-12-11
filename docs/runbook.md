@@ -183,15 +183,18 @@ Never commit `data/*.db*`.
   «الكل»/«مسح» plus a count badge), «الوتيرة» filters صاعدة/مستقرة/هادئة,
   «أدنى تعديلات/ساعة» thresholds `edits_1h` (0 = off), and all of them compose
   with search, the presets and each other; footer totals/count and CSV export
-  follow the filtered rows. «العروض المحفوظة» restores a named
-  search/preset/column/filter combination from `kwwiki.monitor.views.v2` (the
-  default view applies on load; v1 views still load with the new filters off),
-  «تنزيل CSV» writes the filtered and sorted rows with exactly the visible
-  groups, «تحديث» refetches, and the three presets set common filters while
-  resetting the wiki group, pace and minimum-edit filters. Keyboard: arrows
-  move between rows, Enter opens the user, `c` copies the focused row as TSV
-  (textarea fallback when the clipboard is blocked). «وتيرة» is derived from
-  last-hour edits / (24-hour edits ÷ 24): ≥1.5 صاعدة, ≤0.5 هادئة, else مستقرة.
+  follow the filtered rows. The scope list omits «قائمة المراقبة» until a
+  watchlist exists. «العروض المحفوظة» restores a named
+  search/preset/column/filter combination (scope, contest groups, size, change,
+  wiki groups, pace, minimum edits) from `kwwiki.monitor.views.v3` (the
+  default view applies on load; v1/v2 views still load with missing filters
+  defaulted), «تنزيل CSV» writes the filtered and sorted rows with exactly the
+  visible groups, «تحديث» refetches, and the three presets set common filters
+  while resetting the wiki group, pace and minimum-edit filters. Keyboard:
+  arrows move between rows, Enter opens the user, `c` copies the focused row as
+  TSV (textarea fallback when the clipboard is blocked). «وتيرة» is derived
+  from last-hour edits / (24-hour edits ÷ 24): ≥1.5 صاعدة, ≤0.5 هادئة, else
+  مستقرة.
 - `/users`, `/indices` — sidebar is server-rendered; `/api/series` is fetched
   for the selected user/index at the 5-minute default interval. `?i=` selects
   1m/5m/10m/15m/1h/2h/1d/1w/1M; `?r=1h|1d|3d|1w|1M|all` applies a range preset
@@ -199,7 +202,13 @@ Never commit `data/*.db*`.
   loaded bar), «ملاءمة» clears it, «نسخ رابط العرض» copies the canonical
   `u/i/r/m` URL (`m` = articles default, edits/bytes/net/perArticle; index
   pages omit it), and `R` refetches. Bollinger(20, 2σ) is on by default; RSI 14
-  and ATR 14 are optional and join the crosshair legend when enabled.
+  and ATR 14 are optional and join the crosshair legend when enabled. «تنزيل
+  CSV» exports the same seven columns as the «عرض البيانات كجدول» disclosure
+  (time, open, high, low, close, the active metric's close value, volume) from
+  the loaded candles only, with raw numbers to two decimals, blank volume when
+  absent, UTF-8 BOM + CRLF and a
+  `kwwiki-<symbol>-<interval>-<metric>-<YYYYMMDD-HHMM>.csv` filename; the
+  button is disabled until rows exist.
 - `/compare` — server-rendered shell plus two `/api/series` fetches. `mode=user|index`,
   `a`/`b` are canonicalized (exact, then case-insensitive; unknown/blank uses
   the first two accepted participants or the first two indices), `i` accepts
@@ -212,7 +221,12 @@ Never commit `data/*.db*`.
   interval/metric; changing a side to the other side's symbol swaps the pair.
   Each picker search matches the English key and the Arabic label, and the
   canonical URL plus both picker hrefs are synced before the two series
-  requests, so the address bar survives a failed fetch.
+  requests, so the address bar survives a failed fetch. «تنزيل CSV» exports the
+  comparison disclosure rows (time, side أ, side ب, difference) over the union
+  of both series, with blanks where a side is missing, one-decimal percent
+  values in relative mode and three-decimal absolute values, BOM + CRLF and a
+  `kwwiki-compare-<a>-<b>-<metric>-<scale>-<interval>-<YYYYMMDD-HHMM>.csv`
+  filename; it is disabled until rows exist.
 - `/articles` — server-rendered snapshot rows; `per_page=25|50|100|200`
   (default 100, `articles::PAGE_SIZE`). Filters: `q` (title/creator substring),
   `creator`, `min_bytes`, `min_refs`, `min_images`, `min_categories`, the
@@ -311,6 +325,7 @@ until it returns 200.
 | table/chart empty on mobile | scroll the section into view; sections load lazily |
 | article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
 | «تنزيل CSV» says «البيانات لم تُحمَّل بعد» | rows have not arrived from `/api/monitor`; wait for the table or press «تحديث» |
+| «تنزيل CSV» is disabled on `/users`, `/indices` or `/compare` | the disclosure table has no rows: the series is still loading, the selected period is empty, or the fetch failed; check the chart status and press `R` to retry |
 | 404 on `/api/...` | old deployment; merge and wait for the build |
 | `address already in use` | another server; change `PORT`/`BIND` |
 | page does not reload on edit | run `./scripts/dev.sh`; plain `cargo run` does not rebuild |
@@ -325,6 +340,13 @@ until it returns 200.
 - `/articles.csv` is capped at 10,000 rows per download. Only the matching
   article table's filters/sorts decide which rows are included; narrow the
   filters to export a larger set.
+- The stock and compare CSV files are client-side exports of the bars already
+  loaded in the page (each side at most the 96-bucket `/api/series` response;
+  compare exports the union of both sides, so up to 192 rows), not a
+  server-side full-history export. They use the disclosure tables' values and
+  raw number formatting; indicator overlays are not included. Filename
+  transliteration is lossy for Arabic symbols (unmapped letters are dropped),
+  but the download itself is unaffected.
 - «نشاط الساعة» always covers the trailing 48 hours ending at request time, so
   it shifts continuously and the newest bucket is the current partial UTC hour.
   The query is capped at 168 hours server-side even if a caller asks for more;

@@ -59,6 +59,7 @@
 | `.range-tabs` / `.range-tab` | display-range presets 1h/اليوم/3 أيام/الأسبوع/الشهر/الكل (styles inline in `stock.html`); written to `?r=`, each maps to a fixed interval and bar cap — 1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with all loaded bars |
 | `.copy-view` / `.copy-fallback` / `.copy-status` | «نسخ رابط العرض» button copying the canonical `u/i/r/m` view URL, readonly fallback input, and aria-live status text |
 | `.fit-button` | “ملاءمة” resets the time scale and clears the range preset |
+| `.csv-button` | «تنزيل CSV» on the stock and compare pages; disabled styling (muted color/border, `cursor: not-allowed`) until the disclosure table has loaded rows (styles inline in `stock.html` and `compare.html`) |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
 | `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item; on `/users` it can be sorted by name or by edit counts from `/api/home`, on `/indices` it carries المحتوى/المجتمع/الجودة group labels |
 | `.stock-search` | inline filter above the symbol list |
@@ -81,7 +82,7 @@
 | `.panel-link` | small panel-head/link-row link: «كل المقالات», `/users` user page and contributions links, and «إزالة التصفية» |
 | `.pagination` | الأولى/السابقة/التالية/الأخيرة controls plus a windowed page-number list (first, last, and pages within ±2), with active/disabled states; every link keeps the active `/articles` filters |
 | `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` with the active filters carried as hidden fields |
-| `.monitor-controls` / `.search-box` | filter row above the monitor table and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
+| `.monitor-controls` / `.search-box` | filter row above the monitor table (user scope with the contest-group subfilter under «حسب القواعد», wiki group, pace, minimum last-hour edits, size, 24-hour change, search) and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
 | `.monitor-table` | 19-column sortable table: sticky grouped header rows, sticky first column, totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups |
 | `.monitor-columns` | «الأعمدة» tray in the action row (styles inline in `monitor.html`) |
@@ -162,9 +163,15 @@
 - **Monitor:** while `/api/monitor` is in flight the «تحديث» button is disabled
   and the updated line appends «جارٍ التحديث…»; failure shows «تعذّر التحديث»
   and keeps existing rows. Column toggles persist in `localStorage`; saved
-  views and their default live under `kwwiki.monitor.views.v2` (v1 views load
-  with the new group/pace/minimum-edit filters off; local storage unavailable or
-  malformed JSON falls back to no views). The group menu lists only distinct
+  views store search, preset, every column checkbox, the user scope and contest
+  groups, size/change buckets, the selected wiki groups, the pace bucket and the
+  minimum last-hour edits, plus a default id, under
+  `kwwiki.monitor.views.v3` (v1/v2 views load with the missing population
+  filters taken from the preset and group/pace/minimum-edit filters off, then are
+  rewritten as v3 on read; local storage unavailable or malformed JSON falls
+  back to no views). The «قائمة المراقبة» scope is not offered because no
+  watchlist exists; a `watch` scope stored by an older view loads as «الكل».
+  The group menu lists only distinct
   `wiki_groups` keys that have Arabic labels, never raw English keys; its
   «الكل»/«مسح» actions and active-count badge sit in the filter tray. «تنزيل
   CSV» warns «البيانات لم تُحمَّل بعد» before the first load, and TSV copy falls
@@ -174,7 +181,8 @@
   missing side shows that side's message and still draws the other; both
   missing shows «لا توجد بيانات كافية للمقارنة في هذه الفترة.». When either
   first close is ≤0, the percent tab is disabled, the view becomes absolute,
-  and `.compare-note` explains why.
+  and `.compare-note` explains why. «تنزيل CSV» stays disabled until the
+  comparison table has rows and disables again on an empty or failed reload.
 - **`/articles.csv`:** generated on request from the snapshot, so it reflects
   the same data as the table; it never paginates, and the row cap is visible
   only through `X-Truncated`/`X-Total-Rows`. Formula-like text (`=`, `+`, `-`,
@@ -185,8 +193,9 @@
   mounted so controls keep working. Range presets switch to the preset interval
   and reuse the in-page cache when available (otherwise refetch); the copied
   view link includes `u`/`i`/`r`/`m`; `R` clears the cache and refetches unless
-  focus is in an input. The `/users` sidebar sort counts and
-  latest-articles panel stay empty until `/api/home` resolves, and an unknown
-  user shows the panel's empty row.
+  focus is in an input. «تنزيل CSV» is disabled until the disclosure table has
+  rows and disables again whenever that table is cleared. The `/users` sidebar
+  sort counts and latest-articles panel stay empty until `/api/home` resolves,
+  and an unknown user shows the panel's empty row.
 - Real rows can contain `—` for a metadata value that has not been collected
   yet; do not style it as a zero.

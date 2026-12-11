@@ -108,9 +108,12 @@ Every lazy panel ships a loading placeholder (`progress.is-loading` or
 `.skeleton` blocks) and `aria-busy="true"`, and a failed `/api/home` replaces
 each panel with one shared error message.
 
-**`/monitor`.** The 19-column table filters by user scope, contest group
-(`accepted|new|admin|reviewer`), wiki group (distinct `wiki_groups` keys across
-loaded rows, labelled in Arabic), pace bucket (صاعدة/مستقرة/هادئة), a minimum
+**`/monitor`.** The 19-column table filters by user scope
+(all/rules/observer/top/low; the unimplemented watchlist option is not shown),
+the contest group
+subfilter (`accepted|new|admin|reviewer`, shown only under «حسب القواعد»), wiki
+group (distinct `wiki_groups` keys across loaded rows, labelled in Arabic), pace
+bucket (صاعدة/مستقرة/هادئة), a minimum
 last-hour edit count (`edits_1h`, 0 = off), size bucket, 24-hour change and
 name, and sorts by any column. Filters compose; the footer totals and count
 reflect the filtered set. Only المستخدم/المجموعة stay fixed; «الأعمدة» toggles
@@ -121,15 +124,21 @@ with ≥1.5 «صاعدة», ≤0.5 «هادئة», and the rest «مستقرة»
 shows «صاعدة» when the last hour has activity and «هادئة» otherwise.
 
 «العروض المحفوظة» stores named views (search text, active preset, the per-group
-column checkboxes, the selected wiki groups, the pace bucket and the minimum
-last-hour edits) plus a default id in `localStorage` key
-`kwwiki.monitor.views.v2`; views saved under the old `kwwiki.monitor.views.v1`
-key still load (new fields default to off) and are migrated on read. The
-default view is applied on page load, saving with an
-existing name overwrites it, and «×» deletes. «تنزيل CSV» exports the currently
+column checkboxes, the user scope and its contest groups, size/change buckets,
+the selected wiki groups, the pace bucket and the minimum last-hour edits) plus
+a default id in `localStorage` key `kwwiki.monitor.views.v3`; views saved under
+`kwwiki.monitor.views.v2` or `.v1` still load (missing population filters fall
+back to the preset; missing group/pace/minimum-edit filters default to off) and
+are migrated on read. The default view is applied on page load, saving with an
+existing name overwrites it, and «×» deletes. A stored scope of `watch` (no
+longer offered) loads as «الكل». «تنزيل CSV» exports the currently
 filtered and sorted rows with exactly the visible column groups (so «الوتيرة»
-appears only while its group is on), UTF-8 BOM, CRLF and a timestamped
-filename; «نسخ أسماء المعروضين» copies the filtered names. Rows are
+appears only while its group is on), UTF-8 BOM, CRLF, Arabic headers and raw
+cells (counts without thousands separators, `moving_7d` to one decimal, last
+edit as `YYYY-MM-DD HH:MM UTC`, pace as its Arabic label) under a
+`monitor-YYYYMMDD-HHMM.csv` local-time filename; before rows load it appends
+«البيانات لم تُحمَّل بعد» to the status line instead of downloading.
+«نسخ أسماء المعروضين» copies the filtered names. Rows are
 keyboard-navigable: arrow keys move focus,
 Enter follows the user link, and `c` copies the focused row as tab-separated
 text through the clipboard API with a selectable textarea fallback. «تحديث»
@@ -154,7 +163,19 @@ URL (with a readonly fallback input); `m` is the user metric — `articles`
 because the symbol is the metric. `R` refetches the current series unless a
 field is focused. A failed fetch hides the legend and leaves
 `#chart-status` with the error, while a thin top `#load-bar` and the in-chart
-pill mark loading and the legend is hidden during the request.
+pill mark loading and the legend is hidden during the request. A «تنزيل CSV»
+button beside «نسخ رابط العرض» exports exactly the rows built for the
+«عرض البيانات كجدول» disclosure, so the file and table never diverge: seven
+columns (الوقت UTC، افتتاح، أعلى، أدنى، إغلاق، the active metric's close value،
+الحجم) with raw numbers rounded to two decimals, a blank volume when the bucket
+has none, and no indicator values. The file is UTF-8 with a BOM and CRLF, quotes
+fields containing comma/quote/line break, and is named
+`kwwiki-<symbol>-<interval>-<metric>-<YYYYMMDD-HHMM>.csv` in UTC. Filename parts
+transliterate Arabic letters to Latin, drop unmapped Arabic characters, collapse
+other non-alphanumerics to hyphens, trim, cap at 40 characters, and fall back to
+`symbol`/`interval`/`metric` when empty. The button starts disabled and is
+disabled again whenever the table is cleared (loading, empty period, failure);
+it enables only after loaded candles produce at least one row.
 
 **`/users`.** A stock-style page over the participant list: searchable sidebar
 plus three sort toggles — name (Arabic collation), total edits, today's edits —
@@ -196,7 +217,16 @@ picker search is a case-insensitive substring over both the English key
 finds an index even though its key is Latin. Whenever the interval or metric
 changes — and on the initial load — the page syncs the canonical URL and every
 picker `href` *before* issuing the two `/api/series` fetches, so the address bar
-and the side links keep the current view even if a request fails. The stock
+and the side links keep the current view even if a request fails. A
+«تنزيل CSV» button exports the same rows as the comparison disclosure: four
+columns (الوقت UTC، الطرف أ، الطرف ب، الفرق) over the union of both sides'
+timestamps, blank where a side has no value, relative-mode values with one
+decimal (percent points, no `%` sign) and absolute values rounded to three
+decimals. It uses the same UTF-8 BOM + CRLF and quoting, and the filename
+`kwwiki-compare-<a>-<b>-<metric>-<scale>-<interval>-<YYYYMMDD-HHMM>.csv`,
+reusing the stock page's transliteration, hyphen collapsing, 40-character cap
+and `a`/`b`/`metric`/`scale`/`interval` fallbacks. The button is disabled until
+the table has rows and disables again on an empty/failed reload. The stock
 pages link here as `/compare?mode=…&a=<current symbol>`, and the shell
 carries a persistent «مقارنة» nav tab (`active_tab = "compare"`).
 

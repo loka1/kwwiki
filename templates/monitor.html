@@ -201,7 +201,6 @@
     <div class="filter-menu" data-single>
       <label><input type="checkbox" name="m-scope" value="all" checked> الكل</label>
       <label><input type="checkbox" name="m-scope" value="rules"> حسب القواعد</label>
-      <label><input type="checkbox" name="m-scope" value="watch"> قائمة المراقبة</label>
       <label><input type="checkbox" name="m-scope" value="observer"> راصد المسابقة</label>
       <label><input type="checkbox" name="m-scope" value="top"> الأكثر نشاطًا</label>
       <label><input type="checkbox" name="m-scope" value="low"> الأقل نشاطًا</label>
@@ -578,8 +577,6 @@
       var sizes = values("m-size");
       var changeMode = one("m-change", "all");
       var query = document.getElementById("m-search").value.trim().toLowerCase();
-
-      if (scope === "watch") return [];
 
       var list = rows.slice();
       if (scope === "rules" && groups.length) {
@@ -971,8 +968,8 @@
       });
     });
 
-    var viewsKey = "kwwiki.monitor.views.v2";
-    var legacyViewsKey = "kwwiki.monitor.views.v1";
+    var viewsKey = "kwwiki.monitor.views.v3";
+    var legacyViewKeys = ["kwwiki.monitor.views.v2", "kwwiki.monitor.views.v1"];
     var views = [];
     var defaultViewId = null;
     function readStoredViews(key) {
@@ -985,8 +982,8 @@
     function loadViews() {
       var saved = readStoredViews(viewsKey);
       var migrate = false;
-      if (!saved || !Array.isArray(saved.views)) {
-        saved = readStoredViews(legacyViewsKey);
+      for (var i = 0; !Array.isArray(saved && saved.views) && i < legacyViewKeys.length; i += 1) {
+        saved = readStoredViews(legacyViewKeys[i]);
         migrate = !!(saved && Array.isArray(saved.views));
       }
       views = [];
@@ -995,7 +992,8 @@
       views = saved.views.filter(function (view) {
         return view && typeof view.name === "string" && view.name !== "";
       }).map(function (view) {
-        // v1 views only carried search/preset/columns; the new filters default off.
+        // v1 views carried search/preset/columns; v2 added wiki group/pace/min.
+        // v3 adds the population filters, whose absence falls back to the preset.
         var pace = view.pace === "up" || view.pace === "flat" || view.pace === "quiet" ? view.pace : "all";
         var min1h = Number(view.min1h);
         return {
@@ -1007,6 +1005,10 @@
           groups: Array.isArray(view.groups) ? view.groups.filter(function (key) { return typeof key === "string"; }) : [],
           pace: pace,
           min1h: isFinite(min1h) && min1h > 0 ? Math.floor(min1h) : 0,
+          scope: typeof view.scope === "string" ? view.scope : null,
+          scopeGroups: Array.isArray(view.scopeGroups) ? view.scopeGroups.filter(function (key) { return typeof key === "string"; }) : null,
+          size: Array.isArray(view.size) ? view.size.filter(function (key) { return typeof key === "string"; }) : null,
+          change: typeof view.change === "string" ? view.change : null,
         };
       });
       defaultViewId = typeof saved.defaultId === "string" ? saved.defaultId : null;
@@ -1014,7 +1016,7 @@
     }
     function storeViews() {
       try {
-        localStorage.setItem(viewsKey, JSON.stringify({ version: 2, views: views, defaultId: defaultViewId }));
+        localStorage.setItem(viewsKey, JSON.stringify({ version: 3, views: views, defaultId: defaultViewId }));
       } catch (error) {
         /* التخزين المحلي غير متاح */
       }
@@ -1041,6 +1043,9 @@
       viewEmpty.hidden = views.length > 0;
       viewsBadge.textContent = String(views.length);
     }
+    function availableScope(value) {
+      return document.querySelector('input[name="m-scope"][value="' + value + '"]') ? value : "all";
+    }
     function applySavedView(view) {
       columnInputs.forEach(function (input) {
         if (Object.prototype.hasOwnProperty.call(view.columns, input.value)) {
@@ -1054,7 +1059,16 @@
       } else {
         clearPresets();
       }
-      // Restore the v2 filters after any preset reset so they survive the round-trip.
+      // Restore the population filters only when the view carried them; older
+      // views keep whatever their preset set. «قائمة المراقبة» no longer exists,
+      // so an unknown scope falls back to «الكل».
+      if (view.scope !== null) setChecked("m-scope", [availableScope(view.scope)]);
+      if (view.scopeGroups) setChecked("m-group", view.scopeGroups);
+      if (view.size) setChecked("m-size", view.size);
+      if (view.change !== null) {
+        setChecked("m-change", [view.change === "up" || view.change === "down" ? view.change : "all"]);
+      }
+      // Restore the v2+ filters after any preset reset so they survive the round-trip.
       setWikiGroups(view.groups || []);
       setChecked("m-pace", [view.pace === "up" || view.pace === "flat" || view.pace === "quiet" ? view.pace : "all"]);
       var minInput = document.getElementById("m-min-1h");
@@ -1068,6 +1082,10 @@
         groups: selectedWikiGroups.slice(),
         pace: currentPace(),
         min1h: currentMin1h(),
+        scope: one("m-scope", "all"),
+        scopeGroups: values("m-group"),
+        size: values("m-size"),
+        change: one("m-change", "all"),
       };
     }
     function saveCurrentView() {
@@ -1084,6 +1102,10 @@
         existing.groups = filters.groups;
         existing.pace = filters.pace;
         existing.min1h = filters.min1h;
+        existing.scope = filters.scope;
+        existing.scopeGroups = filters.scopeGroups;
+        existing.size = filters.size;
+        existing.change = filters.change;
       } else {
         views.push({
           id: id,
@@ -1094,6 +1116,10 @@
           groups: filters.groups,
           pace: filters.pace,
           min1h: filters.min1h,
+          scope: filters.scope,
+          scopeGroups: filters.scopeGroups,
+          size: filters.size,
+          change: filters.change,
         });
       }
       defaultViewId = id;
@@ -1225,7 +1251,7 @@
       var sizes = values("m-size");
       var changeMode = one("m-change", "all");
       var scopeNames = {
-        all: "الكل", rules: "حسب القواعد", watch: "قائمة المراقبة",
+        all: "الكل", rules: "حسب القواعد",
         observer: "راصد المسابقة", top: "الأكثر نشاطًا", low: "الأقل نشاطًا",
       };
       document.getElementById("mv-users").textContent = scopeNames[scope] || "الكل";
