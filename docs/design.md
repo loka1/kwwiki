@@ -55,7 +55,7 @@
 | `.swatch` / `.swatch-c2` | side أ/ب color chip from `--c1`/`--c2` used in legends and table headers |
 | `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ, on by default), RSI 14, ATR 14, volume and log-scale checkboxes (log disabled when the series has non-positive values) |
 | `.range-tabs` / `.range-tab` | display-range presets 1h/اليوم/3 أيام/الأسبوع/الشهر/الكل (styles inline in `stock.html`); written to `?r=`, each maps to a fixed interval and bar cap — 1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with all loaded bars |
-| `.copy-view` / `.copy-fallback` / `.copy-status` | «نسخ رابط العرض» button, readonly fallback input, and aria-live status text |
+| `.copy-view` / `.copy-fallback` / `.copy-status` | «نسخ رابط العرض» button copying the canonical `u/i/r/m` view URL, readonly fallback input, and aria-live status text |
 | `.fit-button` | “ملاءمة” resets the time scale and clears the range preset |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
 | `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item; on `/users` it can be sorted by name or by edit counts from `/api/home`, on `/indices` it carries المحتوى/المجتمع/الجودة group labels |
@@ -175,7 +175,7 @@
   البيانات…», an empty period, or a fetch failure, while the canvas stays
   mounted so controls keep working. Range presets switch to the preset interval
   and reuse the in-page cache when available (otherwise refetch); the copied
-  view link includes `u`/`i`/`r`; `R` clears the cache and refetches unless
+  view link includes `u`/`i`/`r`/`m`; `R` clears the cache and refetches unless
   focus is in an input. The `/users` sidebar sort counts and
   latest-articles panel stay empty until `/api/home` resolves, and an unknown
   user shows the panel's empty row.

@@ -184,7 +184,8 @@ Never commit `data/*.db*`.
   1m/5m/10m/15m/1h/2h/1d/1w/1M; `?r=1h|1d|3d|1w|1M|all` applies a range preset
   (1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with every
   loaded bar), «ملاءمة» clears it, «نسخ رابط العرض» copies the canonical
-  `u/i/r` URL, and `R` refetches. Bollinger(20, 2σ) is on by default; RSI 14
+  `u/i/r/m` URL (`m` = articles default, edits/bytes/net/perArticle; index
+  pages omit it), and `R` refetches. Bollinger(20, 2σ) is on by default; RSI 14
   and ATR 14 are optional and join the crosshair legend when enabled.
 - `/compare` — server-rendered shell plus two `/api/series` fetches. `mode=user|index`,
   `a`/`b` are canonicalized (exact, then case-insensitive; unknown/blank uses

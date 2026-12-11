@@ -116,9 +116,11 @@ and area are shared, with SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ) on by
 default, optional RSI(14)/ATR(14), volume and log-scale toggles. The chart box
 carries a crosshair legend (time, selected metric, open/high/low/close, volume,
 plus Bollinger/RSI/ATR cells that appear only when enabled) and a
-visible-range high/low row. «نسخ رابط العرض» copies the canonical
-`?u/&i/&r` URL (with a readonly fallback input) and `R` refetches the current
-series unless a field is focused. A failed fetch hides the legend and leaves
+visible-range high/low row. «نسخ رابط العرض» copies the canonical `u/i/r/m`
+URL (with a readonly fallback input); `m` is the user metric — `articles`
+(default), `edits`, `bytes`, `net` or `perArticle` — and index pages omit it
+because the symbol is the metric. `R` refetches the current series unless a
+field is focused. A failed fetch hides the legend and leaves
 `#chart-status` with the error, while a thin top `#load-bar` and the in-chart
 pill mark loading and the legend is hidden during the request.
 

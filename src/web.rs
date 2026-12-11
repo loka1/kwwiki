@@ -1106,10 +1106,16 @@ fn csv_document(rows: &[&crate::model::ArticleRow]) -> String {
     out
 }
 
-/// Quote a CSV field only when it contains a delimiter, quote or line break.
+/// Quote a CSV field only when it contains a delimiter, quote or line break,
+/// and prepend an apostrophe to anything a spreadsheet would evaluate as a
+/// formula (`=`, `+`, `-`, `@`, tab, CR) so it lands as text.
 fn push_csv_field(out: &mut String, value: &str) {
-    if value.contains([',', '"', '\n', '\r']) {
+    let guarded = value.starts_with(['=', '+', '-', '@', '\t', '\r']);
+    if guarded || value.contains([',', '"', '\n', '\r']) {
         out.push('"');
+        if guarded {
+            out.push('\'');
+        }
         for ch in value.chars() {
             if ch == '"' {
                 out.push('"');
@@ -1447,8 +1453,19 @@ async fn indices_page(
     }
 }
 
+/// Hours of stored activity the home chart asks for. `Db::hourly_activity`
+/// caps the window at a week independently.
+const HOME_ACTIVITY_HOURS: i64 = 48;
+
 async fn api_home(State(state): State<AppState>) -> Json<serde_json::Value> {
     let snapshot = state.cache.get();
+    let hours = state
+        .db
+        .hourly_activity(time::now(), HOME_ACTIVITY_HOURS)
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "hourly activity query failed");
+            Vec::new()
+        });
     Json(serde_json::json!({
         "generated_at": snapshot.generated_at,
         "source": snapshot.source,
@@ -1459,6 +1476,7 @@ async fn api_home(State(state): State<AppState>) -> Json<serde_json::Value> {
         "groups": snapshot.groups,
         "daily": snapshot.daily,
         "articles": snapshot.articles,
+        "hours": hours,
     }))
 }
 
@@ -1820,6 +1838,9 @@ mod tests {
         assert!(html.contains("3 تعديلًا"));
         assert!(html.contains("تُحدَّث الأرقام كل خمس دقائق"));
         assert!(html.contains("نشاط المسابقة اليومي"));
+        assert!(html.contains("نشاط الساعة"));
+        assert!(html.contains("id=\"activity-chart\""));
+        assert!(html.contains("id=\"activity-data-body\""));
         assert!(html.contains("جودة المقالات"));
         assert!(html.contains("أحدث المقالات المنشأة"));
         assert!(html.contains("الأكثر إضافة للبايتات"));
@@ -2333,6 +2354,58 @@ mod tests {
         assert!(header_line.contains("المنشئ"));
         assert!(header_line.contains("الفاصل عن السابق (ثانية)"));
         assert!(header_line.contains("الرابط"));
+    }
+
+    /// A title, username or date that starts like a formula must be exported as
+    /// text; otherwise Excel and Sheets evaluate it when the file opens.
+    #[tokio::test]
+    async fn articles_csv_neutralizes_formula_like_fields() {
+        let state = test_state();
+        let snapshot = Snapshot {
+            articles: vec![
+                crate::model::ArticleRow {
+                    page_id: 7,
+                    title: "=1+1".into(),
+                    creator: "+cmd".into(),
+                    created: "-2".into(),
+                    bytes: 10,
+                    edits: 1,
+                    ..Default::default()
+                },
+                crate::model::ArticleRow {
+                    page_id: 8,
+                    title: "@x".into(),
+                    creator: "Alpha".into(),
+                    created: "2026-12-11".into(),
+                    bytes: 20,
+                    edits: 1,
+                    ..Default::default()
+                },
+                crate::model::ArticleRow {
+                    page_id: 9,
+                    title: "مقالة عادية".into(),
+                    creator: "Alpha".into(),
+                    created: "2026-12-11".into(),
+                    bytes: 30,
+                    edits: 1,
+                    ..Default::default()
+                },
+            ],
+            ..Snapshot::default()
+        };
+        state.db.save_snapshot(&snapshot).unwrap();
+
+        let (status, _, csv) = get_full(state, "/articles.csv").await;
+        assert_eq!(status, StatusCode::OK);
+        // Guarded cells keep the apostrophe as their first content byte.
+        assert!(csv.contains("\"'=1+1\","));
+        assert!(csv.contains("\"'+cmd\","));
+        assert!(csv.contains("\"'-2\","));
+        assert!(csv.contains("\"'@x\","));
+        // Ordinary text is untouched, and the URL column stays as it was.
+        assert!(csv.contains("مقالة عادية,Alpha,"));
+        assert!(!csv.contains("'مقالة عادية"));
+        assert!(csv.contains("https://ar.wikipedia.org/wiki/%40x"));
     }
 
     /// Every filter and sort the HTML table accepts must select and order the

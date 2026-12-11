@@ -129,6 +129,18 @@ pub struct DailyRow {
     pub bytes: i64,
 }
 
+/// One UTC hour of stored activity, used by the home hourly chart.
+///
+/// `t` is the hour start in Unix seconds. `articles` counts new-page
+/// creations, which are also counted in `edits` (a creation is an edit).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct HourRow {
+    pub t: i64,
+    pub edits: i64,
+    pub articles: i64,
+    pub editors: i64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GroupRow {
     pub key: String,

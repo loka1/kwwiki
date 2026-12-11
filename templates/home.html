@@ -75,7 +75,6 @@
     text-align: center;
     white-space: normal;
   }
-  .heatmap-chart:focus-visible,
   #pulse-summary:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 4px;
@@ -91,6 +90,50 @@
   .heatmap-chart svg .apexcharts-treemap-series rect:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  .activity-scroll {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-block-end: 0.25rem;
+  }
+  .activity-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.9rem;
+    padding-block: 0.15rem 0.45rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+  }
+  .activity-legend span::before {
+    content: "";
+    display: inline-block;
+    inline-size: 0.6rem;
+    block-size: 0.6rem;
+    border-radius: 2px;
+    margin-inline-end: 0.35rem;
+    vertical-align: -0.05rem;
+    background: var(--accent);
+  }
+  .activity-legend .legend-articles::before {
+    background: var(--success);
+  }
+  #activity-chart {
+    min-block-size: 300px;
+  }
+  #activity-chart:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: var(--radius-sm);
+  }
+  @media (max-width: 560px) {
+    /* Two days of hourly bars need room to stay wider than a sliver. */
+    #activity-chart {
+      inline-size: 640px;
+      max-inline-size: none;
+    }
   }
 </style>
 {% endblock %}
@@ -250,7 +293,7 @@
       </div>
     </div>
   </div>
-  <div id="heatmap" class="heatmap-chart" role="group" tabindex="0" aria-label="خريطة الحرارة: جارٍ تحميل البيانات" aria-busy="true">
+  <div id="heatmap" class="heatmap-chart" role="group" aria-label="خريطة الحرارة: جارٍ تحميل البيانات" aria-busy="true">
     <div class="load-placeholder">
       <span class="skeleton"></span>
       <span class="skeleton skeleton-short"></span>
@@ -543,6 +586,47 @@
   </section>
 </div>
 
+<section class="panel" aria-label="نشاط الساعة" aria-busy="true">
+  <div class="panel-head">
+    <h2>نشاط الساعة</h2>
+    <span class="panel-note">التعديلات والمقالات لكل ساعة — آخر 48 ساعة (UTC)</span>
+  </div>
+  <p class="activity-legend" aria-hidden="true">
+    <span class="legend-edits">تعديلات</span>
+    <span class="legend-articles">مقالات</span>
+  </p>
+  <div class="activity-scroll">
+    <div id="activity-chart" class="panel-chart" role="group" tabindex="0" aria-label="نشاط الساعة: جارٍ تحميل البيانات" aria-busy="true">
+      <div class="load-placeholder">
+        <span class="skeleton"></span>
+        <span class="skeleton skeleton-short"></span>
+        <span class="load-note">جارٍ تحميل البيانات…</span>
+      </div>
+    </div>
+  </div>
+  <details class="chart-data" id="activity-data">
+    <summary>عرض البيانات كجدول <span class="chart-data-count" id="activity-data-count"></span></summary>
+    <div class="chart-data-scroll">
+      <table class="chart-data-table">
+        <caption class="chart-data-caption" id="activity-data-caption">نشاط الساعة — جارٍ تحميل البيانات.</caption>
+        <thead>
+          <tr>
+            <th scope="col">الساعة UTC</th>
+            <th scope="col" class="num">تعديلات</th>
+            <th scope="col" class="num">مقالات</th>
+            <th scope="col" class="num">محررون</th>
+          </tr>
+        </thead>
+        <tbody id="activity-data-body">
+          <tr>
+            <td colspan="4" class="chart-data-empty">جارٍ تحميل البيانات…</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
 <section class="panel recent-panel" aria-label="أحدث المقالات المنشأة" aria-busy="true">
   <div class="panel-head">
     <h2>أحدث المقالات المنشأة</h2>
@@ -601,6 +685,7 @@
     var users = [];
     var groups = [];
     var daily = [];
+    var hours = [];
     var articles = [];
     var windowStart = 0;
     var windowEnd = 0;
@@ -609,6 +694,7 @@
     var heatmapChart = null;
     var partChart = null;
     var dailyChart = null;
+    var activityChart = null;
     var groupsChart = null;
     var chartsReady = typeof ApexCharts !== "undefined";
     // src/model.rs: COMPETITION_END = 2027-01-30T23:59:59Z. /api/home reports
@@ -744,13 +830,17 @@
         var el = document.querySelector(selector);
         if (el) el.innerHTML = "<li class=\"empty-cell\">" + message + "</li>";
       });
-      ["#heatmap", "#participation-chart", "#daily-chart", "#groups-chart", "#records-grid"].forEach(function (selector) {
+      ["#heatmap", "#participation-chart", "#daily-chart", "#activity-chart", "#groups-chart", "#records-grid"].forEach(function (selector) {
         showMessage(selector, message);
       });
       var heatEl = document.getElementById("heatmap");
       if (heatEl) heatEl.setAttribute("aria-label", message);
       var partEl = document.getElementById("participation-chart");
       if (partEl) partEl.setAttribute("aria-label", message);
+      var activityEl = document.getElementById("activity-chart");
+      if (activityEl) activityEl.setAttribute("aria-label", message);
+      var activityBody = document.getElementById("activity-data-body");
+      if (activityBody) activityBody.innerHTML = "<tr><td colspan=\"4\" class=\"chart-data-empty\">" + message + "</td></tr>";
       var pulseSummary = document.getElementById("pulse-summary");
       if (pulseSummary) pulseSummary.setAttribute("aria-label", message);
       var pulseBody = document.getElementById("pulse-data-body");
@@ -798,6 +888,7 @@
     var heatTiles = null;
     var heatMetric = "articles";
     var heatColor = "change";
+    var heatRoving = 0;
 
     function applyHeatA11yNow() {
       if (!heatTiles) return;
@@ -897,10 +988,79 @@
       rects.forEach(function (rect, index) {
         var tile = tileForRect[index] || (aligned ? tiles[index] : null);
         if (!tile) return;
-        rect.setAttribute("tabindex", "0");
         rect.setAttribute("role", "img");
         rect.setAttribute("aria-label", heatTileLabel(tile, metric));
       });
+      setHeatRoving(rects, heatRoving, false);
+    }
+
+    function heatRects() {
+      var target = document.getElementById("heatmap");
+      var svg = target && target.querySelector("svg");
+      return svg ? Array.prototype.slice.call(svg.querySelectorAll(".apexcharts-treemap-series rect")) : [];
+    }
+    function rectGeometry(rect) {
+      var x = parseFloat(rect.getAttribute("x")) || 0;
+      var y = parseFloat(rect.getAttribute("y")) || 0;
+      var width = parseFloat(rect.getAttribute("width")) || 0;
+      var height = parseFloat(rect.getAttribute("height")) || 0;
+      return {
+        left: x, right: x + width, top: y, bottom: y + height,
+        cx: x + width / 2, cy: y + height / 2,
+      };
+    }
+    // One roving tab stop: the focused tile stays tabbable, all others are -1.
+    function setHeatRoving(rects, index, moveFocus) {
+      if (!rects.length) return;
+      var next = Math.max(0, Math.min(rects.length - 1, index || 0));
+      rects.forEach(function (rect, position) {
+        rect.setAttribute("tabindex", position === next ? "0" : "-1");
+      });
+      heatRoving = next;
+      if (moveFocus) rects[next].focus();
+    }
+    // Arrow navigation follows the drawn grid: move to the nearest tile in that
+    // physical direction that shares the current row/column band, else to the
+    // nearest center in that direction.
+    function heatNeighbor(rects, current, key) {
+      var origin = rectGeometry(rects[current]);
+      var horizontal = key === "ArrowLeft" || key === "ArrowRight";
+      var forward = key === "ArrowRight" || key === "ArrowDown";
+      var band = -1;
+      var bandGap = Infinity;
+      var bandOverlap = -1;
+      var fallback = -1;
+      var fallbackScore = Infinity;
+      rects.forEach(function (rect, index) {
+        if (index === current) return;
+        var box = rectGeometry(rect);
+        var primary;
+        var overlap;
+        if (horizontal) {
+          primary = forward ? box.left - origin.right : origin.left - box.right;
+          overlap = Math.min(box.bottom, origin.bottom) - Math.max(box.top, origin.top);
+        } else {
+          primary = forward ? box.top - origin.bottom : origin.top - box.bottom;
+          overlap = Math.min(box.right, origin.right) - Math.max(box.left, origin.left);
+        }
+        if (primary < -1) return;
+        var gap = Math.max(0, primary);
+        if (overlap > 0 && (gap < bandGap || (gap === bandGap && overlap > bandOverlap))) {
+          band = index;
+          bandGap = gap;
+          bandOverlap = overlap;
+        }
+        var dx = box.cx - origin.cx;
+        var dy = box.cy - origin.cy;
+        var directional = horizontal ? (forward ? dx : -dx) : (forward ? dy : -dy);
+        if (directional <= 0) return;
+        var score = directional + 2 * Math.abs(horizontal ? dy : dx);
+        if (score < fallbackScore) {
+          fallbackScore = score;
+          fallback = index;
+        }
+      });
+      return band >= 0 ? band : fallback;
     }
 
     function loadData() {
@@ -915,6 +1075,7 @@
           users = data.users || [];
           groups = data.groups || [];
           daily = data.daily || [];
+          hours = data.hours || [];
           articles = data.articles || [];
           windowStart = Number(data.window_start || 0);
           windowEnd = Number(data.window_end || 0);
@@ -1366,6 +1527,7 @@
       var colorMode = oneValue("color", "change");
       var tiles = buildTiles();
       heatTiles = tiles;
+      heatRoving = 0;
       heatMetric = metric;
       heatColor = colorMode;
       target.setAttribute("aria-label", heatSummary(tiles, metric, colorMode));
@@ -1527,6 +1689,150 @@
         dailyChart.render();
       } else {
         dailyChart.updateOptions(options, false, false);
+      }
+    }
+
+    // "MM-DD HH:00", all UTC, e.g. "12-11 14:00".
+    function hourLabel(ts) {
+      var date = new Date(ts * 1000);
+      var monthDay = String(date.getUTCMonth() + 1).padStart(2, "0") + "-" +
+        String(date.getUTCDate()).padStart(2, "0");
+      return monthDay + " " + String(date.getUTCHours()).padStart(2, "0") + ":00";
+    }
+    // 48 categories fit no labels: show every third hour, and the date at midnight.
+    function hourTick(value) {
+      var parts = String(value).split(" ");
+      var hour = parseInt(parts[1], 10);
+      if (!isFinite(hour) || hour % 3 !== 0) return "";
+      return hour === 0 ? parts[0] : parts[1];
+    }
+
+    function renderActivity() {
+      var target = document.getElementById("activity-chart");
+      if (!target) return;
+      var body = document.getElementById("activity-data-body");
+      var countEl = document.getElementById("activity-data-count");
+      var caption = document.getElementById("activity-data-caption");
+      var rows = hours;
+      var totalEdits = 0;
+      var totalArticles = 0;
+      var peak = null;
+      rows.forEach(function (row) {
+        var edits = Number(row.edits || 0);
+        totalEdits += edits;
+        totalArticles += Number(row.articles || 0);
+        if (!peak || edits > Number(peak.edits || 0)) peak = row;
+      });
+
+      if (!rows.length || totalEdits === 0) {
+        var empty = "لا نشاط مسجل في آخر 48 ساعة.";
+        target.textContent = empty;
+        target.setAttribute("aria-label", "نشاط الساعة — " + empty);
+        if (caption) caption.textContent = "نشاط الساعة — لا بيانات بعد.";
+        if (countEl) countEl.textContent = "";
+        if (body) {
+          body.innerHTML = '<tr><td colspan="4" class="chart-data-empty">' + empty + "</td></tr>";
+        }
+        return;
+      }
+
+      // The table mirrors the chart, newest hour first.
+      if (body) {
+        body.innerHTML = "";
+        rows.slice().reverse().forEach(function (row) {
+          var tr = document.createElement("tr");
+          var time = document.createElement("td");
+          time.dir = "ltr";
+          time.textContent = hourLabel(row.t);
+          tr.appendChild(time);
+          [row.edits, row.articles, row.editors].forEach(function (value) {
+            var cell = document.createElement("td");
+            cell.className = "num";
+            cell.dir = "ltr";
+            cell.textContent = fmt(value);
+            tr.appendChild(cell);
+          });
+          body.appendChild(tr);
+        });
+      }
+      var last = rows[rows.length - 1];
+      if (caption) {
+        caption.textContent = "نشاط الساعة — " + rows.length + " ساعة حتى " +
+          hourLabel(last.t) + " (UTC)، الأحدث أولًا.";
+      }
+      if (countEl) countEl.textContent = "(" + rows.length + ")";
+      target.setAttribute("aria-label",
+        "نشاط الساعة — آخر " + rows.length + " ساعة: " +
+        fmt(totalEdits) + " تعديلًا و" + fmt(totalArticles) + " مقالة جديدة" +
+        " · أعلى ساعة: " + hourLabel(peak.t) + " (" + fmt(peak.edits) + " تعديلًا)" +
+        " · الساعة الحالية: " + fmt(last.edits) + " تعديلًا، " + fmt(last.articles) +
+        " مقالة، " + fmt(last.editors) + " محررًا" +
+        " · التفاصيل في جدول البيانات أدناه.");
+
+      if (!chartsReady) {
+        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+        return;
+      }
+      var categories = rows.map(function (row) { return hourLabel(row.t); });
+      var options = {
+        chart: {
+          type: "bar", height: 300, background: "transparent",
+          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          toolbar: { show: false }, animations: { enabled: false },
+        },
+        series: [
+          { name: "تعديلات", data: rows.map(function (row) { return Number(row.edits || 0); }) },
+          { name: "مقالات", data: rows.map(function (row) { return Number(row.articles || 0); }) },
+        ],
+        plotOptions: { bar: { columnWidth: "90%", borderRadius: 1 } },
+        colors: ["#58a6ff", "#2ecc71"],
+        dataLabels: { enabled: false },
+        xaxis: {
+          categories: categories,
+          labels: {
+            rotate: 0,
+            hideOverlappingLabels: false,
+            formatter: hourTick,
+            style: { fontSize: "10px" },
+          },
+          axisTicks: { show: false },
+        },
+        yaxis: {
+          min: 0,
+          opposite: true,
+          forceNiceScale: true,
+          labels: { style: { fontSize: "10px" } },
+        },
+        grid: { borderColor: "#30363d" },
+        legend: { show: false },
+        tooltip: {
+          theme: "dark",
+          shared: true,
+          intersect: false,
+          y: { formatter: function (value) { return fmt(value); } },
+        },
+        annotations: {
+          xaxis: [{
+            x: categories[categories.length - 1],
+            borderColor: "#f0b429",
+            strokeDashArray: 3,
+            label: {
+              text: "الآن",
+              orientation: "horizontal",
+              textAnchor: "end",
+              offsetX: -6,
+              style: { background: "#f0b429", color: "#0d1117", fontSize: "10px" },
+            },
+          }],
+        },
+        theme: { mode: "dark" },
+      };
+      if (!activityChart) {
+        target.textContent = "";
+        activityChart = new ApexCharts(target, options);
+        activityChart.render();
+      } else {
+        activityChart.updateOptions(options, false, false);
       }
     }
 
@@ -2189,6 +2495,7 @@
       renderRankList("rank-active", "active");
       renderRankList("rank-bytes", "bytes");
       renderDaily();
+      renderActivity();
       renderRecent();
       renderQuality();
       paintHeatmap();
@@ -2253,6 +2560,27 @@
     if (clearButton) clearButton.addEventListener("click", resetFilters);
     var closeButton = document.getElementById("filter-close");
     if (closeButton) closeButton.addEventListener("click", closeTrays);
+
+    var heatmapEl = document.getElementById("heatmap");
+    if (heatmapEl) {
+      heatmapEl.addEventListener("keydown", function (event) {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].indexOf(event.key) === -1) return;
+        var rects = heatRects();
+        var current = rects.indexOf(document.activeElement);
+        if (current === -1) return;
+        event.preventDefault();
+        var next;
+        if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = rects.length - 1;
+        else next = heatNeighbor(rects, current, event.key);
+        if (next >= 0 && next !== current) setHeatRoving(rects, next, true);
+      });
+      heatmapEl.addEventListener("focusin", function (event) {
+        var rects = heatRects();
+        var index = rects.indexOf(event.target);
+        if (index >= 0) setHeatRoving(rects, index, false);
+      });
+    }
 
     syncSummaries();
     whenVisible(document.querySelector(".progress-panel"), loadData);

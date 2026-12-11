@@ -1023,6 +1023,9 @@
       button.addEventListener("click", function () {
         currentMetric = button.getAttribute("data-metric");
         paintTabs();
+        // Persist the choice even when the series request fails below.
+        syncUrl();
+        updatePickerLinks();
         load();
       });
     });
@@ -1030,6 +1033,8 @@
       button.addEventListener("click", function () {
         currentInterval = button.getAttribute("data-interval");
         paintTabs();
+        syncUrl();
+        updatePickerLinks();
         load();
       });
     });
@@ -1047,7 +1052,11 @@
         var side = input.getAttribute("data-side");
         pickerLinks.forEach(function (link) {
           if (link.getAttribute("data-side") !== side) return;
-          var match = (link.getAttribute("data-key") || "").toLowerCase().indexOf(query) !== -1;
+          // Index rows carry English keys (`articles`), while the visible
+          // label is Arabic; both must match so typing «مقالات» finds a row.
+          var key = (link.getAttribute("data-key") || "").toLowerCase();
+          var name = (link.textContent || "").toLowerCase();
+          var match = key.indexOf(query) !== -1 || name.indexOf(query) !== -1;
           link.parentElement.hidden = query !== "" && !match;
         });
       });

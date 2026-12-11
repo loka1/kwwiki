@@ -4,12 +4,12 @@
 //! requests only read the snapshot (and, for lazy charts, the revision rows).
 
 use rusqlite::{params, Connection};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use crate::model::{ArticleMeta, Event, Snapshot};
+use crate::model::{ArticleMeta, Event, HourRow, Snapshot};
 
 pub type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -211,6 +211,51 @@ impl Db {
             }
         }
         Ok(events)
+    }
+
+    /// Stored activity per UTC hour for the window ending at `now`.
+    ///
+    /// One range scan on `revisions_ts` plus a GROUP BY over the window; hours
+    /// without revisions are zero-filled in memory so the chart always gets a
+    /// fixed grid. Callers pass the window length (48 for the home chart) and
+    /// it is capped at one week so a request can never ask for a year of rows.
+    pub fn hourly_activity(&self, now: i64, hours: i64) -> DbResult<Vec<HourRow>> {
+        let hours = hours.clamp(1, 24 * 7);
+        let current = now.div_euclid(3_600) * 3_600;
+        let start = current - (hours - 1) * 3_600;
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT ts - ts % 3600 AS hour_start,
+                    COUNT(*),
+                    COALESCE(SUM(CASE WHEN creation = 1 THEN 1 ELSE 0 END), 0),
+                    COUNT(DISTINCT user)
+             FROM revisions
+             WHERE ts >= ?1 AND ts <= ?2
+             GROUP BY hour_start
+             ORDER BY hour_start",
+        )?;
+        let mut buckets: BTreeMap<i64, HourRow> = BTreeMap::new();
+        let rows = stmt.query_map(params![start, now], |row| {
+            Ok(HourRow {
+                t: row.get(0)?,
+                edits: row.get(1)?,
+                articles: row.get(2)?,
+                editors: row.get(3)?,
+            })
+        })?;
+        for row in rows {
+            let row = row?;
+            buckets.insert(row.t, row);
+        }
+        Ok((0..hours)
+            .map(|offset| {
+                let t = start + offset * 3_600;
+                buckets.remove(&t).unwrap_or(HourRow {
+                    t,
+                    ..HourRow::default()
+                })
+            })
+            .collect())
     }
 
     pub fn save_snapshot(&self, snapshot: &Snapshot) -> DbResult<i64> {
@@ -474,6 +519,13 @@ mod tests {
             delta: 5_000,
             creation: true,
             minor: false,
+        }
+    }
+
+    fn plain_event(rev_id: i64, user: &str, ts: i64) -> Event {
+        Event {
+            creation: false,
+            ..event(rev_id, user, ts)
         }
     }
 
