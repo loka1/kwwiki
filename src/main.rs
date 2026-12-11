@@ -1,3 +1,8 @@
+use axum::extract::Request;
+use axum::http::header;
+use axum::middleware::{self, Next};
+use axum::response::Response;
+use tower_http::compression::CompressionLayer;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -57,7 +62,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!("listening on {bind}");
 
-    axum::serve(listener, kwwiki::web::router(state))
+    let app = kwwiki::web::router(state)
+        .layer(middleware::from_fn(cache_control))
+        .layer(CompressionLayer::new().compress_when(Compressible));
+
+    axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
 

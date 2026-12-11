@@ -240,6 +240,71 @@
   </section>
 </div>
 
+<div class="feature-row" id="feature-streaks-row">
+  <section class="panel" aria-label="سلاسل النشاط" aria-busy="true">
+    <div class="panel-head">
+      <h2>
+        <svg class="panel-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.7 2.3-.4 3.6-1.6 4.9C9.2 8.2 8 9.9 8 12a4 4 0 0 0 8 0c0-1.2-.4-2.3-1-3.1.2 1.3-.4 2.1-1.2 2.4.5-2.9-1.4-6.9-1.8-9.3z"/></svg>
+        سلاسل النشاط
+      </h2>
+      <span class="panel-note">أيام متتالية فيها إنشاء مقال واحد على الأقل</span>
+    </div>
+    <ol class="rank-list" id="streak-list">
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+    </ol>
+    <p class="panel-note">السلسلة الحالية تنتهي بآخر يوم في البيانات، وتظهر السلاسل الممتدة ليومين فأكثر.</p>
+  </section>
+
+  <section class="panel" aria-label="أرقام قياسية اليوم" aria-busy="true">
+    <div class="panel-head">
+      <h2>
+        <svg class="panel-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4h10v3a5 5 0 0 1-10 0V4zm-3 1h2v2a3 3 0 0 1-2-2zm16 0h-2v2a3 3 0 0 0 2-2zM11 15h2v3h3v2H8v-2h3v-3z"/></svg>
+        أرقام قياسية اليوم
+      </h2>
+      <span class="panel-note">أعلى قيمة مسجلة خلال النافذة</span>
+    </div>
+    <div class="quality-grid record-grid" id="records-grid">
+      <div class="load-placeholder quality-load">
+        <span class="skeleton"></span>
+        <span class="skeleton skeleton-short"></span>
+        <span class="load-note">جارٍ تحميل البيانات…</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="feature-row" id="feature-arrivals-row">
+  <section class="panel" aria-label="وافدون جدد" aria-busy="true">
+    <div class="panel-head">
+      <h2>
+        <svg class="panel-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-6 1.5-6 4v2h12v-2c0-2.5-3-4-6-4zm9-9h2v3h3v2h-3v3h-2v-3h-3V8h3V5z"/></svg>
+        وافدون جدد
+      </h2>
+      <span class="panel-note" id="arrivals-note">أول مساهمة لهم في آخر يوم بيانات</span>
+    </div>
+    <ul class="rank-list" id="arrivals-list">
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-label="مقالات تحتاج مراجعة" aria-busy="true">
+    <div class="panel-head">
+      <h2>
+        <svg class="panel-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h2v18H6V3zm4 1h9l-2 4 2 4h-9V4z"/></svg>
+        مقالات تحتاج مراجعة
+      </h2>
+      <div class="panel-links">
+        <a class="panel-link" href="/articles?sort=refs&amp;dir=asc">بلا مراجع</a>
+        <a class="panel-link" href="/articles?sort=categories&amp;dir=asc">بلا تصنيفات</a>
+      </div>
+    </div>
+    <ol class="rank-list" id="review-flag-list">
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+    </ol>
+    <p class="panel-note">مقالات بعدد مراجع أو تصنيفات معروف يساوي صفرًا. الرابط يفتح القائمة مرتبة تصاعديًا.</p>
+  </section>
+</div>
+
 <div class="triple-row">
   <section class="panel best-panel" aria-label="أفضل المقالات" aria-busy="true">
     <div class="panel-head">
@@ -544,11 +609,12 @@
       [
         "#pulse-list", "#rank-creators", "#rank-editors", "#rank-active",
         "#rank-bytes", "#review-list", "#best-list", "#new-users",
+        "#streak-list", "#arrivals-list", "#review-flag-list",
       ].forEach(function (selector) {
         var el = document.querySelector(selector);
         if (el) el.innerHTML = "<li class=\"empty-cell\">" + message + "</li>";
       });
-      ["#heatmap", "#participation-chart", "#daily-chart", "#groups-chart"].forEach(function (selector) {
+      ["#heatmap", "#participation-chart", "#daily-chart", "#groups-chart", "#records-grid"].forEach(function (selector) {
         showMessage(selector, message);
       });
       var groupMenu = document.getElementById("group-menu");
@@ -1470,6 +1536,291 @@
       }
     }
 
+    var DAY_S = 86400;
+
+    function dayKey(seconds) {
+      return new Date(Number(seconds) * 1000).toISOString().slice(0, 10);
+    }
+    function snapshotDay() {
+      if (!daily.length) {
+        return windowEnd ? dayKey(windowEnd) : dayKey(Math.floor(Date.now() / 1000));
+      }
+      return daily.reduce(function (latest, row) {
+        return row.day > latest ? row.day : latest;
+      }, daily[0].day);
+    }
+    function daySeconds(key) {
+      var value = Date.parse(key + "T00:00:00Z");
+      return isFinite(value) ? value / 1000 : null;
+    }
+    function dayText(key) {
+      var seconds = daySeconds(key);
+      return seconds == null ? key : dateText(seconds);
+    }
+    function clockText(seconds) {
+      var date = new Date(Number(seconds) * 1000);
+      return ("0" + date.getUTCHours()).slice(-2) + ":" + ("0" + date.getUTCMinutes()).slice(-2) + " UTC";
+    }
+    function flameIcon() {
+      var ns = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("class", "streak-flame");
+      svg.setAttribute("aria-hidden", "true");
+      var path = document.createElementNS(ns, "path");
+      path.setAttribute("fill", "currentColor");
+      path.setAttribute("d", "M12 2c.7 2.3-.4 3.6-1.6 4.9C9.2 8.2 8 9.9 8 12a4 4 0 0 0 8 0c0-1.2-.4-2.3-1-3.1.2 1.3-.4 2.1-1.2 2.4.5-2.9-1.4-6.9-1.8-9.3z");
+      svg.appendChild(path);
+      return svg;
+    }
+    function userNamedLink(name) {
+      var link = document.createElement("a");
+      link.className = "rank-name";
+      link.href = "/users?u=" + encodeURIComponent(name);
+      link.textContent = name;
+      return link;
+    }
+    function wikiNamedLink(title, className) {
+      var link = document.createElement("a");
+      link.className = className;
+      link.href = "https://ar.wikipedia.org/wiki/" + encodeURIComponent(String(title).replace(/ /g, "_"));
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = title;
+      return link;
+    }
+    function metaRow(parts) {
+      var meta = document.createElement("div");
+      meta.className = "rank-meta";
+      parts.forEach(function (text) {
+        var span = document.createElement("span");
+        span.textContent = text;
+        meta.appendChild(span);
+      });
+      return meta;
+    }
+
+    // Current streak of consecutive days with at least one created article.
+    // /api/home has no per-user daily edit map, so creations are the only
+    // per-day series available to the page.
+    function renderStreaks() {
+      var list = document.getElementById("streak-list");
+      if (!list) return;
+      list.innerHTML = "";
+      if (!articles.length) {
+        list.innerHTML = "<li class=\"rank-item muted\">لا مقالات منشأة بعد.</li>";
+        return;
+      }
+      var todaySeconds = daySeconds(snapshotDay());
+      var perUser = {};
+      articles.forEach(function (article) {
+        var key = article.created || (article.created_ts ? dayKey(article.created_ts) : "");
+        if (!key) return;
+        if (!perUser[article.creator]) perUser[article.creator] = {};
+        perUser[article.creator][key] = true;
+      });
+      var rows = [];
+      Object.keys(perUser).forEach(function (name) {
+        var days = perUser[name];
+        var keys = Object.keys(days).sort();
+        var lastSeconds = daySeconds(keys[keys.length - 1]);
+        if (todaySeconds == null || lastSeconds == null) return;
+        if (lastSeconds < todaySeconds - DAY_S) return;
+        var count = 0;
+        for (var cursor = lastSeconds; days[dayKey(cursor)]; cursor -= DAY_S) count++;
+        if (count >= 2) rows.push({ name: name, days: count, last: lastSeconds });
+      });
+      rows.sort(function (a, b) {
+        return b.days - a.days || a.name.localeCompare(b.name);
+      });
+      if (!rows.length) {
+        list.innerHTML = "<li class=\"rank-item muted\">لا سلاسل تمتد ليومين حتى الآن.</li>";
+        return;
+      }
+      rows.slice(0, 8).forEach(function (row, index) {
+        var item = document.createElement("li");
+        item.className = "rank-item streak-item";
+        var top = document.createElement("div");
+        top.className = "rank-top";
+        var position = document.createElement("span");
+        position.className = "rank-pos";
+        position.textContent = index + 1;
+        var streak = document.createElement("span");
+        streak.className = "streak-days";
+        streak.appendChild(flameIcon());
+        streak.appendChild(document.createTextNode(daysText(row.days)));
+        top.appendChild(position);
+        top.appendChild(userNamedLink(row.name));
+        top.appendChild(streak);
+        item.appendChild(top);
+        item.appendChild(metaRow(["آخر إنشاء: " + dateText(row.last)]));
+        list.appendChild(item);
+      });
+    }
+
+    function renderRecords() {
+      var grid = document.getElementById("records-grid");
+      if (!grid) return;
+      grid.innerHTML = "";
+      var days = daily.slice().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
+      var today = days.length ? days[days.length - 1] : null;
+      function peak(metric) {
+        var best = null;
+        days.forEach(function (row) {
+          if (!best || Number(row[metric] || 0) > Number(best[metric] || 0)) best = row;
+        });
+        return best;
+      }
+      var peakArticles = peak("articles");
+      var peakEdits = peak("edits");
+      var peakEditors = peak("editors");
+      var peakBytes = peak("bytes");
+      var longest = null;
+      var topRefs = null;
+      articles.forEach(function (article) {
+        if (!longest || article.bytes > longest.bytes) longest = article;
+        if (article.refs != null && (!topRefs || article.refs > topRefs.refs)) topRefs = article;
+      });
+      var cards = [];
+      if (peakArticles) {
+        cards.push({
+          label: "أكثر المقالات في يوم",
+          value: fmt(peakArticles.articles) + " مقالة",
+          sub: dayText(peakArticles.day) + (today ? " · اليوم " + fmt(today.articles) : ""),
+        });
+      }
+      if (peakEdits) {
+        cards.push({
+          label: "أكثر التعديلات في يوم",
+          value: fmt(peakEdits.edits) + " تعديل",
+          sub: dayText(peakEdits.day) + (today ? " · اليوم " + fmt(today.edits) : ""),
+        });
+      }
+      if (peakEditors) {
+        cards.push({
+          label: "أكثر المساهمين في يوم",
+          value: fmt(peakEditors.editors) + " مساهم",
+          sub: dayText(peakEditors.day) + (today ? " · اليوم " + fmt(today.editors) : ""),
+        });
+      }
+      if (peakBytes) {
+        cards.push({
+          label: "أكثر البايتات في يوم",
+          value: fmt(peakBytes.bytes) + " بايت",
+          sub: dayText(peakBytes.day) + (today ? " · اليوم " + fmt(today.bytes) : ""),
+        });
+      }
+      if (longest) {
+        cards.push({ label: "أطول مقال", value: fmt(longest.bytes) + " بايت", link: longest.title });
+      }
+      if (topRefs) {
+        cards.push({ label: "أعلى عدد مراجع", value: fmt(topRefs.refs) + " مرجع", link: topRefs.title });
+      }
+      if (!cards.length) {
+        grid.innerHTML = "<p class=\"load-note quality-load\">لا بيانات بعد.</p>";
+        return;
+      }
+      cards.forEach(function (card) {
+        var box = document.createElement("div");
+        box.className = "quality-card record-card";
+        var label = document.createElement("span");
+        label.textContent = card.label;
+        var value = document.createElement("strong");
+        value.textContent = card.value;
+        box.appendChild(label);
+        box.appendChild(value);
+        if (card.link) {
+          box.appendChild(wikiNamedLink(card.link, "record-sub"));
+        } else if (card.sub) {
+          var note = document.createElement("span");
+          note.className = "record-sub";
+          note.textContent = card.sub;
+          box.appendChild(note);
+        }
+        grid.appendChild(box);
+      });
+    }
+
+    function renderArrivals() {
+      var list = document.getElementById("arrivals-list");
+      if (!list) return;
+      list.innerHTML = "";
+      var today = snapshotDay();
+      var rows = users
+        .filter(function (user) { return user.first_ts && dayKey(user.first_ts) === today; })
+        .sort(function (a, b) { return b.first_ts - a.first_ts; });
+      var note = document.getElementById("arrivals-note");
+      if (note) {
+        var count = rows.length;
+        var arrivals = count === 1 ? "وافد واحد" : count === 2 ? "وافدان" : count <= 10 ? fmt(count) + " وافدين" : fmt(count) + " وافدًا";
+        note.textContent = count ? arrivals + " في " + dayText(today) : "أول مساهمة لهم في آخر يوم بيانات";
+      }
+      if (!rows.length) {
+        list.innerHTML = "<li class=\"rank-item muted\">لا وافدين جدد في آخر يوم بيانات.</li>";
+        return;
+      }
+      rows.slice(0, 8).forEach(function (user) {
+        var item = document.createElement("li");
+        item.className = "rank-item";
+        var top = document.createElement("div");
+        top.className = "rank-top";
+        var time = document.createElement("span");
+        time.className = "rank-count arrival-time";
+        time.dir = "ltr";
+        time.textContent = clockText(user.first_ts);
+        top.appendChild(userNamedLink(user.name));
+        top.appendChild(time);
+        var facts = ["أول مساهمة " + dateText(user.first_ts), "التعديلات: " + fmt(user.edits_total)];
+        if (user.group) facts.push("المجموعة: " + groupName(user.group));
+        item.appendChild(top);
+        item.appendChild(metaRow(facts));
+        list.appendChild(item);
+      });
+    }
+
+    function reviewFlagText(article) {
+      var noRefs = article.refs === 0;
+      var noCategories = article.categories === 0;
+      if (noRefs && noCategories) return "بلا مراجع وتصنيفات";
+      return noRefs ? "بلا مراجع" : "بلا تصنيفات";
+    }
+
+    function renderReviewFlags() {
+      var list = document.getElementById("review-flag-list");
+      if (!list) return;
+      list.innerHTML = "";
+      var rows = articles
+        .filter(function (article) { return article.refs === 0 || article.categories === 0; })
+        .sort(function (a, b) { return (b.created_ts || 0) - (a.created_ts || 0); });
+      if (!rows.length) {
+        list.innerHTML = "<li class=\"rank-item muted\">لا مقالات بلا مراجع أو تصنيفات معروفة.</li>";
+        return;
+      }
+      rows.slice(0, 8).forEach(function (article, index) {
+        var item = document.createElement("li");
+        item.className = "rank-item";
+        var top = document.createElement("div");
+        top.className = "rank-top";
+        var position = document.createElement("span");
+        position.className = "rank-pos";
+        position.textContent = index + 1;
+        var count = document.createElement("span");
+        count.className = "rank-count";
+        count.textContent = reviewFlagText(article);
+        top.appendChild(position);
+        top.appendChild(wikiNamedLink(article.title, "rank-name"));
+        top.appendChild(count);
+        var created = article.created_ts ? dateText(article.created_ts) : article.created;
+        item.appendChild(top);
+        item.appendChild(metaRow([
+          "المنشئ: " + article.creator,
+          "بتاريخ " + created,
+          "الحجم: " + fmt(article.bytes) + " بايت",
+        ]));
+        list.appendChild(item);
+      });
+    }
+
     function renderAll() {
       renderGroupMenu();
       syncSummaries();
@@ -1478,6 +1829,10 @@
       renderReview();
       renderBest();
       renderNewUsers();
+      renderStreaks();
+      renderRecords();
+      renderArrivals();
+      renderReviewFlags();
       renderGroups();
       renderPulse();
       renderRankList("rank-creators", "articles");
@@ -1555,6 +1910,8 @@
     whenVisible(document.querySelector(".heatmap"), loadData);
     whenVisible(document.querySelector(".dual-row"), loadData);
     whenVisible(document.querySelector(".help-row"), loadData);
+    whenVisible(document.getElementById("feature-streaks-row"), loadData);
+    whenVisible(document.getElementById("feature-arrivals-row"), loadData);
     whenVisible(document.querySelector(".triple-row"), loadData);
     window.addEventListener("resize", function () {
       window.clearTimeout(heatLabelTimer);

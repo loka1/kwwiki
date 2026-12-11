@@ -1144,7 +1144,7 @@ mod tests {
             .await
             .unwrap();
         let status = res.status();
-        let body = axum::body::to_bytes(res.into_body(), 128 * 1024)
+        let body = axum::body::to_bytes(res.into_body(), 512 * 1024)
             .await
             .unwrap();
         (status, String::from_utf8(body.to_vec()).unwrap())

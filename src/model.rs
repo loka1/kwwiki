@@ -702,10 +702,16 @@ pub fn build_snapshot(
         });
     }
 
+    // The UI is Arabic-only: a MediaWiki group with no label in
+    // WIKI_GROUP_LABELS is dropped rather than shown under its English API key.
     let mut wiki_group_accum: HashMap<&str, WikiGroupAccum> = HashMap::new();
     for user in &users {
         for group in &user.wiki_groups {
-            if IMPLICIT_GROUPS.contains(&group.as_str()) {
+            if IMPLICIT_GROUPS.contains(&group.as_str())
+                || !WIKI_GROUP_LABELS
+                    .iter()
+                    .any(|(key, _)| *key == group.as_str())
+            {
                 continue;
             }
             let entry = wiki_group_accum.entry(group.as_str()).or_default();
@@ -716,7 +722,7 @@ pub fn build_snapshot(
         }
     }
 
-    // Known groups in precedence order, then any remaining group alphabetically.
+    // Known groups, in precedence order.
     let mut groups = Vec::new();
     for (key, name) in WIKI_GROUP_LABELS {
         if let Some(accum) = wiki_group_accum.remove(*key) {
@@ -730,19 +736,6 @@ pub fn build_snapshot(
                 members: accum.members,
             });
         }
-    }
-    let mut extra: Vec<(&str, WikiGroupAccum)> = wiki_group_accum.into_iter().collect();
-    extra.sort_by(|a, b| a.0.cmp(b.0));
-    for (key, accum) in extra {
-        groups.push(GroupRow {
-            key: key.into(),
-            name: key.into(),
-            today: accum.today,
-            yesterday: accum.yesterday,
-            pct: pct(accum.today, accum.yesterday),
-            articles_today: accum.articles_today,
-            members: accum.members,
-        });
     }
 
     let accepted_total = participants.iter().filter(|p| p.status == "مقبول").count();
@@ -978,7 +971,6 @@ mod tests {
                 "extendedmover",
                 "autoconfirmed",
                 "event-organizer",
-                "somefutureright",
             ]
         );
 

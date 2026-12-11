@@ -13,7 +13,7 @@ use crate::model::{ArticleMeta, Event, Snapshot};
 
 pub type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-pub const SCHEMA_VERSION: &str = "3";
+pub const SCHEMA_VERSION: &str = "4";
 pub const REFS_MAX_AGE_S: i64 = 6 * 3_600;
 
 /// Shared handle to the SQLite connection. Clone is cheap; all clones use the
@@ -87,6 +87,7 @@ impl Db {
                  images INTEGER,
                  categories INTEGER,
                  infobox INTEGER,
+                 missing_at INTEGER,
                  updated_at INTEGER NOT NULL
              );
              CREATE TABLE IF NOT EXISTS snapshot (
@@ -249,15 +250,25 @@ impl Db {
 
     /// Pages whose metadata row is missing, still has NULL metadata columns
     /// (rows written before schema v3), or is older than `max_age_s`.
+    ///
+    /// Rows with `missing_at` set are tombstones for pages the API reported as
+    /// deleted; they are never refetched until `save_metadata` clears them.
     pub fn metadata_needed(
         &self,
         pages: &[(i64, String)],
         now: i64,
     ) -> DbResult<Vec<(i64, String)>> {
-        type Row = (i64, Option<i64>, Option<i64>, Option<i64>, Option<i64>);
+        type Row = (
+            i64,
+            Option<i64>,
+            Option<i64>,
+            Option<i64>,
+            Option<i64>,
+            Option<i64>,
+        );
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT updated_at, langlinks, images, categories, infobox
+            "SELECT updated_at, langlinks, images, categories, infobox, missing_at
              FROM article_refs WHERE page_id = ?1",
         )?;
         let mut needed = Vec::new();
@@ -270,17 +281,19 @@ impl Db {
                         row.get(2)?,
                         row.get(3)?,
                         row.get(4)?,
+                        row.get(5)?,
                     ))
                 })
                 .ok();
             let absent_or_incomplete = match row {
                 None => true,
-                Some((updated_at, langlinks, images, categories, infobox)) => {
-                    langlinks.is_none()
-                        || images.is_none()
-                        || categories.is_none()
-                        || infobox.is_none()
-                        || now - updated_at > REFS_MAX_AGE_S
+                Some((updated_at, langlinks, images, categories, infobox, missing_at)) => {
+                    missing_at.is_none()
+                        && (langlinks.is_none()
+                            || images.is_none()
+                            || categories.is_none()
+                            || infobox.is_none()
+                            || now - updated_at > REFS_MAX_AGE_S)
                 }
             };
             if absent_or_incomplete {
@@ -290,12 +303,40 @@ impl Db {
         Ok(needed)
     }
 
+    /// Tombstone pages the API reported with `pageid: null` (deleted between
+    /// the replica pass and the metadata query) so the five-minute refresh
+    /// stops asking for them. Any cached metadata is cleared with them.
+    pub fn mark_missing(&self, page_ids: &[i64], now: i64) -> DbResult<()> {
+        if page_ids.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO article_refs(page_id, missing_at, updated_at)
+                 VALUES(?1, ?2, ?2)
+                 ON CONFLICT(page_id) DO UPDATE SET
+                   missing_at=excluded.missing_at, updated_at=excluded.updated_at,
+                   refs=NULL, langlinks=NULL, images=NULL, categories=NULL, infobox=NULL",
+            )?;
+            for page_id in page_ids {
+                stmt.execute(params![page_id, now])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Save a page's metadata. A page that reappears after its tombstone is
+    /// restored here: the conflict branch clears `missing_at`.
     pub fn save_metadata(&self, page_id: i64, meta: &ArticleMeta, now: i64) -> DbResult<()> {
         self.conn().execute(
             "INSERT INTO article_refs
              (page_id, refs, langlinks, images, categories, infobox, updated_at)
              VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT(page_id) DO UPDATE SET
+               missing_at=NULL,
                refs=excluded.refs, langlinks=excluded.langlinks, images=excluded.images,
                categories=excluded.categories, infobox=excluded.infobox,
                updated_at=excluded.updated_at",
@@ -315,7 +356,8 @@ impl Db {
     pub fn metadata_map(&self) -> DbResult<HashMap<i64, ArticleMeta>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT page_id, refs, langlinks, images, categories, infobox FROM article_refs",
+            "SELECT page_id, refs, langlinks, images, categories, infobox
+             FROM article_refs WHERE missing_at IS NULL",
         )?;
         let rows = stmt.query_map([], |row| {
             Ok((
@@ -366,17 +408,19 @@ impl Db {
     }
 }
 
-/// Columns added to `article_refs` in schema version 3.
+/// Columns added to `article_refs` after schema version 2: the version-3
+/// metadata counts and the version-4 tombstone.
 const ARTICLE_META_COLUMNS: &[(&str, &str)] = &[
     ("langlinks", "INTEGER"),
     ("images", "INTEGER"),
     ("categories", "INTEGER"),
     ("infobox", "INTEGER"),
+    ("missing_at", "INTEGER"),
 ];
 
-/// Widen a pre-version-3 `article_refs` table in place. `CREATE TABLE IF NOT
-/// EXISTS` cannot add columns to an existing table, so each column is checked
-/// first; running this again is a no-op.
+/// Widen an older `article_refs` table in place. `CREATE TABLE IF NOT EXISTS`
+/// cannot add columns to an existing table, so each column is checked first;
+/// running this again is a no-op.
 fn migrate_article_refs(conn: &Connection) -> rusqlite::Result<()> {
     let mut stmt = conn.prepare("PRAGMA table_info(article_refs)")?;
     let existing: Vec<String> = stmt
@@ -423,6 +467,107 @@ mod tests {
             creation: true,
             minor: false,
         }
+    }
+
+    fn needed_ids(db: &Db, pages: &[(i64, String)], now: i64) -> Vec<i64> {
+        db.metadata_needed(pages, now)
+            .unwrap()
+            .into_iter()
+            .map(|(page_id, _)| page_id)
+            .collect()
+    }
+
+    fn full_meta() -> ArticleMeta {
+        ArticleMeta {
+            refs: Some(3),
+            langlinks: Some(0),
+            images: Some(1),
+            categories: Some(2),
+            infobox: Some(false),
+        }
+    }
+
+    #[test]
+    fn missing_pages_are_tombstoned_until_they_return() {
+        let db = Db::in_memory().unwrap();
+        let now = 10_000;
+        let pages = vec![
+            (1, "A".to_string()),
+            (2, "B".to_string()),
+            (3, "C".to_string()),
+        ];
+        let meta = full_meta();
+        db.save_metadata(1, &meta, now).unwrap();
+        db.save_metadata(2, &meta, now).unwrap();
+        // Page 3 was deleted before it ever got metadata.
+        db.mark_missing(&[2, 3], now).unwrap();
+
+        let missing_at: Option<i64> = db
+            .conn()
+            .query_row(
+                "SELECT missing_at FROM article_refs WHERE page_id = 2",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(missing_at, Some(now));
+        // Tombstones hide cached metadata and are never refetched, not even
+        // after the six-hour TTL; the live page still is.
+        assert!(!db.metadata_map().unwrap().contains_key(&2));
+        assert!(!db.metadata_map().unwrap().contains_key(&3));
+        assert_eq!(needed_ids(&db, &pages, now + REFS_MAX_AGE_S + 1), [1]);
+
+        // A page that reappears is saved again and its tombstone is cleared.
+        db.save_metadata(2, &meta, now).unwrap();
+        assert_eq!(needed_ids(&db, &pages, now + REFS_MAX_AGE_S + 1), [1, 2]);
+        assert_eq!(db.metadata_map().unwrap().get(&2), Some(&meta));
+    }
+
+    #[test]
+    fn migration_adds_missing_at_without_tombstoning_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v3.db");
+        // A version-3 database: article_refs without the tombstone column.
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE meta (
+                     key TEXT PRIMARY KEY,
+                     value TEXT NOT NULL
+                 );
+                 INSERT INTO meta(key, value) VALUES('schema_version', '3');
+                 CREATE TABLE article_refs (
+                     page_id INTEGER PRIMARY KEY,
+                     refs INTEGER,
+                     langlinks INTEGER,
+                     images INTEGER,
+                     categories INTEGER,
+                     infobox INTEGER,
+                     updated_at INTEGER NOT NULL
+                 );
+                 INSERT INTO article_refs
+                 VALUES(5, 1, 2, 3, 4, 0, 900);",
+            )
+            .unwrap();
+        }
+
+        let db = Db::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
+        let columns: Vec<String> = {
+            let conn = db.conn();
+            let mut stmt = conn.prepare("PRAGMA table_info(article_refs)").unwrap();
+            stmt.query_map([], |row| row.get::<_, String>(1))
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap()
+        };
+        assert!(columns.iter().any(|column| column == "missing_at"));
+        // The old row is fresh and complete, so it is not a tombstone.
+        assert_eq!(
+            needed_ids(&db, &[(5, "Old".to_string())], 1_000),
+            Vec::<i64>::new()
+        );
+        assert_eq!(db.metadata_map().unwrap().get(&5).unwrap().refs, Some(1));
     }
 
     #[test]

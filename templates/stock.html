@@ -1,6 +1,74 @@
 {% extends "base.html" %}
 
 {% block head %}
+<style>
+  .stock-head-actions,
+  .range-tabs,
+  .copy-view {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .stock-head-actions {
+    gap: 0.4rem 0.6rem;
+  }
+  .range-tab {
+    padding: 0.18rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.66rem;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .range-tab:hover {
+    color: var(--fg);
+    border-color: rgb(79 156 249 / 45%);
+  }
+  .range-tab.active {
+    color: var(--fg);
+    border-color: rgb(79 156 249 / 45%);
+    background: var(--accent-soft);
+  }
+  .copy-view {
+    gap: 0.3rem;
+  }
+  .copy-fallback {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 0.2rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--fg);
+    font-family: ui-monospace, monospace;
+    font-size: 0.66rem;
+  }
+  .copy-status {
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
+  .legend-line[hidden],
+  .legend-cell[hidden],
+  .copy-fallback[hidden] {
+    display: none;
+  }
+  .indicator-toggles {
+    max-inline-size: 100%;
+  }
+  @media (max-width: 420px) {
+    .indicator-toggles label {
+      padding-inline: 0.4rem;
+      font-size: 0.62rem;
+    }
+  }
+</style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 {% endblock %}
 
@@ -34,15 +102,30 @@
   <section class="stock-main">
     <div class="stock-head">
       <h2 id="stock-symbol">{{ selected }}</h2>
-      <div class="interval-tabs" id="interval-tabs">
-        <button type="button" class="interval-tab" data-interval="1m">1د</button>
-        <button type="button" class="interval-tab active" data-interval="5m">5د</button>
-        <button type="button" class="interval-tab" data-interval="10m">10د</button>
-        <button type="button" class="interval-tab" data-interval="15m">15د</button>
-        <button type="button" class="interval-tab" data-interval="1h">1س</button>
-        <button type="button" class="interval-tab" data-interval="1d">يوم</button>
-        <button type="button" class="interval-tab" data-interval="1w">أسبوع</button>
-        <button type="button" class="interval-tab" data-interval="1M">شهر</button>
+      <div class="stock-head-actions">
+        <div class="range-tabs" id="range-tabs" role="group" aria-label="نطاق العرض">
+          <button type="button" class="range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
+          <button type="button" class="range-tab" data-range="1d" aria-pressed="false">اليوم</button>
+          <button type="button" class="range-tab" data-range="3d" aria-pressed="false">3 أيام</button>
+          <button type="button" class="range-tab" data-range="1w" aria-pressed="false">الأسبوع</button>
+          <button type="button" class="range-tab" data-range="1M" aria-pressed="false">الشهر</button>
+          <button type="button" class="range-tab" data-range="all" aria-pressed="false">الكل</button>
+        </div>
+        <div class="interval-tabs" id="interval-tabs">
+          <button type="button" class="interval-tab" data-interval="1m">1د</button>
+          <button type="button" class="interval-tab active" data-interval="5m">5د</button>
+          <button type="button" class="interval-tab" data-interval="10m">10د</button>
+          <button type="button" class="interval-tab" data-interval="15m">15د</button>
+          <button type="button" class="interval-tab" data-interval="1h">1س</button>
+          <button type="button" class="interval-tab" data-interval="1d">يوم</button>
+          <button type="button" class="interval-tab" data-interval="1w">أسبوع</button>
+          <button type="button" class="interval-tab" data-interval="1M">شهر</button>
+        </div>
+        <span class="copy-view">
+          <button type="button" id="copy-view" class="fit-button">نسخ رابط العرض</button>
+          <input type="text" id="copy-fallback" class="copy-fallback" readonly hidden aria-label="رابط العرض">
+        </span>
+        <span class="copy-status" id="copy-status" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -85,6 +168,13 @@
             <span class="legend-cell"><span class="legend-key">إغلاق</span><span class="legend-val" id="legend-close" dir="ltr">—</span></span>
             <span class="legend-cell"><span class="legend-key">الحجم</span><span class="legend-val" id="legend-volume" dir="ltr">—</span></span>
           </div>
+          <div class="legend-line" id="legend-indicators" hidden>
+            <span class="legend-cell" id="legend-bb-up-cell"><span class="legend-key">بولينجر أعلى</span><span class="legend-val" id="legend-bb-up" dir="ltr">—</span></span>
+            <span class="legend-cell" id="legend-bb-mid-cell"><span class="legend-key">بولينجر وسط</span><span class="legend-val" id="legend-bb-mid" dir="ltr">—</span></span>
+            <span class="legend-cell" id="legend-bb-low-cell"><span class="legend-key">بولينجر أدنى</span><span class="legend-val" id="legend-bb-low" dir="ltr">—</span></span>
+            <span class="legend-cell" id="legend-rsi-cell"><span class="legend-key">RSI 14</span><span class="legend-val" id="legend-rsi" dir="ltr">—</span></span>
+            <span class="legend-cell" id="legend-atr-cell"><span class="legend-key">ATR 14</span><span class="legend-val" id="legend-atr" dir="ltr">—</span></span>
+          </div>
         </div>
         <div class="legend-range" id="legend-range" hidden>
           <span class="legend-cell"><span class="legend-key">أعلى قيمة</span><span class="legend-val" id="legend-range-high" dir="ltr"></span></span>
@@ -115,6 +205,9 @@
         <label><input type="checkbox" id="ind-ema9" checked> EMA 9</label>
         <label><input type="checkbox" id="ind-ema21"> EMA 21</label>
         <label><input type="checkbox" id="ind-vwap"> VWAP</label>
+        <label><input type="checkbox" id="ind-bb" checked> بولينجر 20</label>
+        <label><input type="checkbox" id="ind-rsi"> RSI 14</label>
+        <label><input type="checkbox" id="ind-atr"> ATR 14</label>
         <label><input type="checkbox" id="ind-volume" checked> الحجم</label>
         <label><input type="checkbox" id="ind-log"> لوغاريتمي</label>
       </div>
@@ -144,7 +237,7 @@
     </section>
     {% endif %}
 
-    <p class="stock-note">شموع يابانية مبنية على التعديلات المخزنة كل خمس دقائق، مع متوسطات متحركة ومؤشرات إضافية فوق السلسلة.</p>
+    <p class="stock-note">شموع يابانية مبنية على التعديلات المخزنة كل خمس دقائق، مع متوسطات متحركة ومؤشرات إضافية (بولينجر، RSI، ATR) فوق السلسلة.</p>
   </section>
 </div>
 {% endblock %}
@@ -175,6 +268,17 @@
     var legendVolume = document.getElementById("legend-volume");
     var legendRangeHigh = document.getElementById("legend-range-high");
     var legendRangeLow = document.getElementById("legend-range-low");
+    var legendIndicators = document.getElementById("legend-indicators");
+    var legendBbUpCell = document.getElementById("legend-bb-up-cell");
+    var legendBbMidCell = document.getElementById("legend-bb-mid-cell");
+    var legendBbLowCell = document.getElementById("legend-bb-low-cell");
+    var legendRsiCell = document.getElementById("legend-rsi-cell");
+    var legendAtrCell = document.getElementById("legend-atr-cell");
+    var legendBbUp = document.getElementById("legend-bb-up");
+    var legendBbMid = document.getElementById("legend-bb-mid");
+    var legendBbLow = document.getElementById("legend-bb-low");
+    var legendRsi = document.getElementById("legend-rsi");
+    var legendAtr = document.getElementById("legend-atr");
 
     function setLoading(active) {
       if (loadBar) loadBar.hidden = !active;
@@ -183,9 +287,23 @@
     }
 
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
+    // The series endpoint returns at most 96 buckets per interval, so each
+    // range preset picks the closest existing interval and caps the bars that
+    // stay visible inside that 96-bucket window (0 = show them all).
+    var RANGE_PRESETS = {
+      "1h": { interval: "1m", bars: 60 },
+      "1d": { interval: "5m", bars: 96 },
+      "3d": { interval: "15m", bars: 96 },
+      "1w": { interval: "1h", bars: 96 },
+      "1M": { interval: "1d", bars: 30 },
+      "all": { interval: "1d", bars: 0 },
+    };
     function keyOf(link) { return link.getAttribute("data-key") || link.getAttribute("data-symbol"); }
     function nameOf(link) { return link.getAttribute("data-name") || link.textContent.trim(); }
-    var requested = new URLSearchParams(location.search).get("u") || "";
+    var urlParams = new URLSearchParams(location.search);
+    var requested = urlParams.get("u") || "";
+    var requestedInterval = urlParams.get("i") || "";
+    var requestedRange = urlParams.get("r") || "";
     var serverSelected = root.getAttribute("data-selected") || "";
     var initialLink = links.find(function (item) {
       return keyOf(item) === requested || nameOf(item) === requested;
@@ -204,7 +322,14 @@
       else canonical.searchParams.delete("u");
       history.replaceState(null, "", canonical);
     }
-    var currentInterval = "5m";
+    var currentInterval = INTERVALS[requestedInterval] ? requestedInterval : "5m";
+    var currentRange = "";
+    var rangeBars = 0;
+    if (requestedRange && RANGE_PRESETS[requestedRange]) {
+      currentRange = requestedRange;
+      currentInterval = RANGE_PRESETS[requestedRange].interval;
+      rangeBars = RANGE_PRESETS[requestedRange].bars;
+    }
     var metricButtons = Array.prototype.slice.call(document.querySelectorAll(".metric-tab"));
     var chartTypeButtons = Array.prototype.slice.call(document.querySelectorAll(".chart-type-tab"));
     var sma9Toggle = document.getElementById("ind-sma9");
@@ -214,11 +339,21 @@
     var vwapToggle = document.getElementById("ind-vwap");
     var volumeToggle = document.getElementById("ind-volume");
     var logToggle = document.getElementById("ind-log");
+    var bbToggle = document.getElementById("ind-bb");
+    var rsiToggle = document.getElementById("ind-rsi");
+    var atrToggle = document.getElementById("ind-atr");
+    var rangeButtons = Array.prototype.slice.call(document.querySelectorAll(".range-tab"));
+    var copyButton = document.getElementById("copy-view");
+    var copyFallback = document.getElementById("copy-fallback");
+    var copyStatus = document.getElementById("copy-status");
+    paintIntervalButtons();
+    paintRangeButtons();
     var currentChartType = "candles";
     var currentMetric = mode === "index" ? currentSymbol : "edits";
     var cache = new Map();
     var requestSeq = 0;
     var latest = null;
+    var hoverTime = null;
 
     function round2(value) {
       return Math.round(value * 100) / 100;
@@ -533,9 +668,36 @@
 
     if (mode === "user") loadHome();
 
+    // ---------- copy the current view link (independent of the chart) ----------
+    function setCopyStatus(text) {
+      if (copyStatus) copyStatus.textContent = text;
+    }
+    function showCopyFallback(url) {
+      if (!copyFallback) return;
+      copyFallback.hidden = false;
+      copyFallback.value = url;
+      copyFallback.focus();
+      copyFallback.select();
+      setCopyStatus("انسخ الرابط من الحقل.");
+    }
+    function copyViewLink() {
+      var url = location.href;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          setCopyStatus("تم نسخ رابط العرض.");
+          setTimeout(function () { setCopyStatus(""); }, 2500);
+        }).catch(function () {
+          showCopyFallback(url);
+        });
+        return;
+      }
+      showCopyFallback(url);
+    }
+    if (copyButton) copyButton.addEventListener("click", copyViewLink);
+
     if (typeof LightweightCharts === "undefined") {
       container.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
-      document.querySelectorAll(".stock-link, [data-interval], [data-metric], [data-chart], #fit-chart, .indicator-toggles input").forEach(function (el) {
+      document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, .indicator-toggles input").forEach(function (el) {
         el.disabled = true;
       });
       return;
@@ -616,10 +778,52 @@
       color: "#eab308", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed,
       priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
     });
+    var bbMidSeries = chart.addLineSeries({
+      color: "#60a5fa", lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    var bbUpSeries = chart.addLineSeries({
+      color: "rgba(96, 165, 250, 0.45)", lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dashed, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    var bbLowSeries = chart.addLineSeries({
+      color: "rgba(96, 165, 250, 0.45)", lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dashed, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    // RSI and ATR get their own overlay price scales so they paint in reserved
+    // bands under the price instead of sharing its scale.
+    var rsiSeries = chart.addLineSeries({
+      color: "#c084fc", lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+      priceScaleId: "rsi",
+    });
+    var rsiUpperGuide = chart.addLineSeries({
+      color: "rgba(154, 167, 180, 0.5)", lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dotted, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+      priceScaleId: "rsi",
+    });
+    var rsiLowerGuide = chart.addLineSeries({
+      color: "rgba(154, 167, 180, 0.5)", lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dotted, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+      priceScaleId: "rsi",
+    });
+    var atrSeries = chart.addLineSeries({
+      color: "#fb923c", lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+      priceScaleId: "atr",
+    });
+    ["rsi", "atr"].forEach(function (scaleId) {
+      chart.priceScale(scaleId).applyOptions({ visible: false, borderVisible: false });
+    });
 
     chart.subscribeCrosshairMove(function (param) {
       if (!latest || legend.hidden) return;
       var candle = param && param.time !== undefined ? candleByTime.get(param.time) : null;
+      hoverTime = candle ? candle.time : null;
       if (!candle) {
         resetLegend();
         return;
@@ -676,6 +880,79 @@
       return values;
     }
 
+    function bollingerValues(candles, period, mult) {
+      var values = [];
+      if (candles.length < period) return values;
+      for (var i = period - 1; i < candles.length; i++) {
+        var sum = 0;
+        var sumSq = 0;
+        for (var j = 0; j < period; j++) {
+          var close = candles[i - j].close;
+          sum += close;
+          sumSq += close * close;
+        }
+        var mean = sum / period;
+        var variance = Math.max(0, sumSq / period - mean * mean);
+        var deviation = Math.sqrt(variance) * mult;
+        values.push({
+          time: candles[i].time,
+          mid: round2(mean),
+          up: round2(mean + deviation),
+          low: round2(mean - deviation),
+        });
+      }
+      return values;
+    }
+
+    function rsiValues(candles, period) {
+      if (candles.length <= period) return [];
+      var avgGain = 0;
+      var avgLoss = 0;
+      for (var i = 1; i <= period; i++) {
+        var change = candles[i].close - candles[i - 1].close;
+        if (change >= 0) avgGain += change;
+        else avgLoss -= change;
+      }
+      avgGain /= period;
+      avgLoss /= period;
+      var values = [];
+      function push(index) {
+        var strength = avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : 100 - 100 / (1 + avgGain / avgLoss);
+        values.push({ time: candles[index].time, value: round2(strength) });
+      }
+      push(period);
+      for (var k = period + 1; k < candles.length; k++) {
+        var delta = candles[k].close - candles[k - 1].close;
+        avgGain = (avgGain * (period - 1) + (delta > 0 ? delta : 0)) / period;
+        avgLoss = (avgLoss * (period - 1) + (delta < 0 ? -delta : 0)) / period;
+        push(k);
+      }
+      return values;
+    }
+
+    function atrValues(candles, period) {
+      if (candles.length <= period) return [];
+      var ranges = [];
+      for (var i = 1; i < candles.length; i++) {
+        var current = candles[i];
+        var previous = candles[i - 1];
+        ranges.push(Math.max(
+          current.high - current.low,
+          Math.abs(current.high - previous.close),
+          Math.abs(current.low - previous.close)
+        ));
+      }
+      var sum = 0;
+      for (var j = 0; j < period; j++) sum += ranges[j];
+      var atr = sum / period;
+      var values = [{ time: candles[period].time, value: round2(atr) }];
+      for (var k = period; k < ranges.length; k++) {
+        atr = (atr * (period - 1) + ranges[k]) / period;
+        values.push({ time: candles[k + 1].time, value: round2(atr) });
+      }
+      return values;
+    }
+
     function applyScaleMode() {
       var logarithmic = logToggle.checked && !logToggle.disabled;
       chart.priceScale("right").applyOptions({
@@ -720,11 +997,62 @@
       chart.timeScale().applyOptions({ barSpacing: spacing });
     }
 
+    // Stack the auxiliary panes from the bottom of the plot (volume, then RSI,
+    // then ATR) and leave the remaining height to the price series.
+    function paneBand(offset, height) {
+      var bottom = offset.value + 0.01;
+      offset.value = bottom + height;
+      return { top: 1 - offset.value, bottom: bottom };
+    }
+
     function applyPriceMargins() {
-      // Keep the price series across most of the pane; only reserve a footer
-      // band while the volume histogram is actually drawn.
+      var offset = { value: 0 };
+      if (volumeToggle.checked) {
+        volumeSeries.priceScale().applyOptions({ scaleMargins: paneBand(offset, 0.16) });
+      }
+      if (rsiToggle.checked) {
+        chart.priceScale("rsi").applyOptions({ scaleMargins: paneBand(offset, 0.16) });
+      }
+      if (atrToggle.checked) {
+        chart.priceScale("atr").applyOptions({ scaleMargins: paneBand(offset, 0.14) });
+      }
       chart.priceScale("right").applyOptions({
-        scaleMargins: { top: 0.08, bottom: volumeToggle.checked ? 0.18 : 0.04 },
+        scaleMargins: { top: 0.08, bottom: offset.value > 0 ? offset.value + 0.02 : 0.04 },
+      });
+    }
+
+    function applyRangeView(count) {
+      if (!(rangeBars > 0 && rangeBars < count)) return;
+      try {
+        chart.timeScale().setVisibleLogicalRange({ from: count - rangeBars - 0.5, to: count - 0.5 });
+      } catch (error) {}
+    }
+
+    function fitView(count) {
+      fitTimeScale(count);
+      applyRangeView(count);
+    }
+
+    function syncUrl() {
+      var url = new URL(location.href);
+      if (currentSymbol) url.searchParams.set("u", currentSymbol);
+      url.searchParams.set("i", currentInterval);
+      if (currentRange) url.searchParams.set("r", currentRange);
+      else url.searchParams.delete("r");
+      history.replaceState(null, "", url);
+    }
+
+    function paintIntervalButtons() {
+      intervalButtons.forEach(function (button) {
+        button.classList.toggle("active", button.getAttribute("data-interval") === currentInterval);
+      });
+    }
+
+    function paintRangeButtons() {
+      rangeButtons.forEach(function (button) {
+        var active = button.getAttribute("data-range") === currentRange;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
       });
     }
 
@@ -744,6 +1072,28 @@
       ema9Series.setData(ema9Toggle.checked ? emaValues(candles, 9) : []);
       ema21Series.setData(ema21Toggle.checked ? emaValues(candles, 21) : []);
       vwapSeries.setData(vwapToggle.checked ? vwapValues(candles, latest.volume) : []);
+      var bb = bbToggle.checked ? bollingerValues(candles, 20, 2) : [];
+      bbMidSeries.setData(bb.map(function (point) { return { time: point.time, value: point.mid }; }));
+      bbUpSeries.setData(bb.map(function (point) { return { time: point.time, value: point.up }; }));
+      bbLowSeries.setData(bb.map(function (point) { return { time: point.time, value: point.low }; }));
+      bbByTime = new Map();
+      bb.forEach(function (point) { bbByTime.set(point.time, point); });
+      var rsi = rsiToggle.checked ? rsiValues(candles, 14) : [];
+      rsiSeries.setData(rsi);
+      rsiUpperGuide.setData(rsi.map(function (point) { return { time: point.time, value: 70 }; }));
+      rsiLowerGuide.setData(rsi.map(function (point) { return { time: point.time, value: 30 }; }));
+      rsiByTime = new Map();
+      rsi.forEach(function (point) { rsiByTime.set(point.time, point); });
+      var atr = atrToggle.checked ? atrValues(candles, 14) : [];
+      atrSeries.setData(atr);
+      atrByTime = new Map();
+      atr.forEach(function (point) { atrByTime.set(point.time, point); });
+      // Repaint the crosshair row so enabling/disabling an indicator is
+      // reflected without waiting for the next pointer move.
+      if (hoverTime !== null) {
+        var hovered = candleByTime.get(hoverTime);
+        if (hovered) renderLegend(hovered);
+      }
     }
 
     function fmtLegend(value) {
@@ -757,6 +1107,9 @@
 
     var candleByTime = new Map();
     var volumeByTime = new Map();
+    var bbByTime = new Map();
+    var rsiByTime = new Map();
+    var atrByTime = new Map();
 
     function indexTimeSeries() {
       candleByTime = new Map();
@@ -775,6 +1128,7 @@
     }
 
     function resetLegend() {
+      hoverTime = null;
       legendBody.hidden = true;
       legendHint.hidden = false;
     }
@@ -788,6 +1142,23 @@
       legendLow.textContent = fmtLegend(candle.low);
       legendClose.textContent = fmtLegend(candle.close);
       legendVolume.textContent = volumeByTime.has(candle.time) ? fmtLegend(volumeByTime.get(candle.time)) : "—";
+      var bbPoint = bbByTime.get(candle.time);
+      var showBb = bbToggle.checked && !!bbPoint;
+      legendBbUpCell.hidden = !showBb;
+      legendBbMidCell.hidden = !showBb;
+      legendBbLowCell.hidden = !showBb;
+      if (showBb) {
+        legendBbUp.textContent = fmtLegend(bbPoint.up);
+        legendBbMid.textContent = fmtLegend(bbPoint.mid);
+        legendBbLow.textContent = fmtLegend(bbPoint.low);
+      }
+      var rsiPoint = rsiByTime.get(candle.time);
+      legendRsiCell.hidden = !rsiToggle.checked;
+      if (rsiToggle.checked) legendRsi.textContent = rsiPoint ? fmtLegend(rsiPoint.value) : "—";
+      var atrPoint = atrByTime.get(candle.time);
+      legendAtrCell.hidden = !atrToggle.checked;
+      if (atrToggle.checked) legendAtr.textContent = atrPoint ? fmtLegend(atrPoint.value) : "—";
+      legendIndicators.hidden = !(bbToggle.checked || rsiToggle.checked || atrToggle.checked);
       legendHint.hidden = true;
       legendBody.hidden = false;
     }
@@ -843,13 +1214,13 @@
       updateLogToggle(data.candles || []);
       if (data.candles && data.candles.length) {
         var count = data.candles.length;
-        fitTimeScale(count);
+        fitView(count);
         // The first pass can run before the auto-sized canvas settles; repeat
         // after layout so the spacing matches the rendered pane width.
         if (window.requestAnimationFrame) {
           requestAnimationFrame(function () {
             if (latest !== data) return;
-            fitTimeScale(count);
+            fitView(count);
             updateRangeLegend();
           });
         }
@@ -866,9 +1237,7 @@
       links.forEach(function (item) {
         item.classList.toggle("active", keyOf(item) === currentSymbol);
       });
-      var url = new URL(location.href);
-      url.searchParams.set("u", currentSymbol);
-      history.replaceState(null, "", url);
+      syncUrl();
     }
 
     function load() {
@@ -936,9 +1305,23 @@
     intervalButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         currentInterval = button.getAttribute("data-interval");
-        intervalButtons.forEach(function (other) {
-          other.classList.toggle("active", other === button);
-        });
+        currentRange = "";
+        rangeBars = 0;
+        paintIntervalButtons();
+        paintRangeButtons();
+        load();
+      });
+    });
+    rangeButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        var key = button.getAttribute("data-range");
+        var preset = RANGE_PRESETS[key];
+        if (!preset) return;
+        currentRange = key;
+        currentInterval = preset.interval;
+        rangeBars = preset.bars;
+        paintRangeButtons();
+        paintIntervalButtons();
         load();
       });
     });
@@ -960,19 +1343,38 @@
           other.setAttribute("aria-pressed", active ? "true" : "false");
         });
         redraw();
-        if (latest && latest.candles && latest.candles.length) fitTimeScale(latest.candles.length);
+        if (latest && latest.candles && latest.candles.length) fitView(latest.candles.length);
       });
     });
-    [sma9Toggle, sma21Toggle, ema9Toggle, ema21Toggle, vwapToggle, volumeToggle].forEach(function (toggle) {
+    [sma9Toggle, sma21Toggle, ema9Toggle, ema21Toggle, vwapToggle, volumeToggle, bbToggle, rsiToggle, atrToggle].forEach(function (toggle) {
       toggle.addEventListener("change", redraw);
     });
     logToggle.addEventListener("change", applyScaleMode);
+    // «ملاءمة» always means the whole loaded series, so it clears the range
+    // preset rather than keeping a bar cap that would leave part of it hidden.
     document.getElementById("fit-chart").addEventListener("click", function () {
+      currentRange = "";
+      rangeBars = 0;
+      paintRangeButtons();
+      syncUrl();
       if (latest && latest.candles && latest.candles.length) {
-        fitTimeScale(latest.candles.length);
+        fitView(latest.candles.length);
       } else {
         chart.timeScale().fitContent();
       }
+    });
+
+    // Keyboard refresh: «R» refetches the current series. Ignored while a
+    // field is focused so typing an «r» never reloads the chart.
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "r" && event.key !== "R") return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      var target = event.target;
+      var tag = target && target.tagName ? target.tagName : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) return;
+      event.preventDefault();
+      cache.clear();
+      load();
     });
 
     var resizeTimer = null;
@@ -980,7 +1382,7 @@
       new ResizeObserver(function () {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function () {
-          if (latest && latest.candles && latest.candles.length) fitTimeScale(latest.candles.length);
+          if (latest && latest.candles && latest.candles.length) fitView(latest.candles.length);
         }, 150);
       }).observe(container);
     }

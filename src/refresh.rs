@@ -65,14 +65,15 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
     let mut refs_count = 0;
     if !needed.is_empty() {
         match api.article_metadata(&needed).await {
-            Ok(fetched) => {
-                for (page_id, meta) in fetched {
+            Ok(batch) => {
+                for (page_id, meta) in batch.pages {
                     if meta.refs.is_some() {
                         refs_count += 1;
                     }
                     db.save_metadata(page_id, &meta, started)?;
                     articles_meta.insert(page_id, meta);
                 }
+                db.mark_missing(&batch.missing, started)?;
             }
             Err(error) => {
                 tracing::warn!(%error, "article metadata fetch failed; keeping cached values");

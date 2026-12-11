@@ -11,6 +11,7 @@
   --accent-soft: rgb(79 156 249 / 12%);
   --success: #2ecc71;
   --danger: #ff5c5c;
+  --flame: #f0883e;
   --radius: 14px;
   --radius-sm: 10px;
   --shadow: 0 12px 32px rgb(0 0 0 / 30%);
@@ -2077,4 +2078,83 @@ td .skeleton,
   block-size: 100%;
   background: var(--accent);
   border-radius: inherit;
+}
+
+/* ---------- feature row: streaks, records, arrivals, review flags ---------- */
+
+.feature-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-block-end: 1.25rem;
+}
+
+.panel-icon {
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+  margin-inline-end: 0.3rem;
+  color: var(--accent);
+  vertical-align: -0.08em;
+}
+
+.panel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+}
+
+.streak-item .rank-top {
+  align-items: center;
+}
+
+.streak-days {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--flame);
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.streak-flame {
+  inline-size: 0.68rem;
+  block-size: 0.68rem;
+  flex-shrink: 0;
+}
+
+.arrival-time {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-card {
+  align-content: start;
+}
+
+.record-sub {
+  color: var(--muted);
+  font-size: 0.58rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+a.record-sub {
+  color: var(--accent);
+}
+
+a.record-sub:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+  .feature-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .record-grid {
+    grid-template-columns: 1fr;
+  }
 }
