@@ -5,6 +5,7 @@
 {% endblock %}
 
 {% block content %}
+<div class="load-bar" id="load-bar" aria-hidden="true" hidden></div>
 <h1>{{ heading }}</h1>
 <p class="lead">{{ lead }}</p>
 
@@ -49,7 +50,9 @@
     </div>
     {% endif %}
 
-    <div id="candle-chart" class="candle-chart"></div>
+    <div id="candle-chart" class="candle-chart">
+      <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
+    </div>
     <p class="chart-status" id="chart-status">جارٍ تحميل البيانات…</p>
 
     <div class="chart-controls">
@@ -94,6 +97,13 @@
     var heading = document.getElementById("stock-symbol");
     var container = document.getElementById("candle-chart");
     var status = document.getElementById("chart-status");
+    var loadBar = document.getElementById("load-bar");
+    var loadPill = document.getElementById("chart-load-pill");
+
+    function setLoading(active) {
+      if (loadBar) loadBar.hidden = !active;
+      if (loadPill) loadPill.hidden = !active;
+    }
 
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
     function keyOf(link) { return link.getAttribute("data-key") || link.getAttribute("data-symbol"); }
@@ -420,6 +430,7 @@
         return;
       }
       var seq = ++requestSeq;
+      setLoading(true);
       status.hidden = false;
       status.textContent = "جارٍ تحميل البيانات…";
       var params = new URLSearchParams({
@@ -435,11 +446,13 @@
         })
         .then(function (data) {
           if (seq !== requestSeq) return;
+          setLoading(false);
           if (data.candles && data.candles.length) cache.set(key, data);
           apply(data);
         })
         .catch(function () {
           if (seq !== requestSeq) return;
+          setLoading(false);
           status.hidden = false;
           status.textContent = "تعذّر تحميل السلسلة. أعد المحاولة بعد التحديث التالي.";
         });

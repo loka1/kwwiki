@@ -1103,11 +1103,90 @@ h1 {
 }
 
 .candle-chart {
+  position: relative;
   block-size: 440px;
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
+}
+
+.load-bar {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 3px;
+  z-index: 200;
+  overflow: hidden;
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.load-bar::before {
+  content: "";
+  display: block;
+  inline-size: 35%;
+  block-size: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: load-bar-sweep 1.05s ease-in-out infinite;
+}
+
+@keyframes load-bar-sweep {
+  from {
+    transform: translateX(-110%);
+  }
+
+  to {
+    transform: translateX(390%);
+  }
+}
+
+.chart-load-pill {
+  position: absolute;
+  inset-block-start: 0.55rem;
+  inset-inline-start: 0.6rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.16rem 0.55rem;
+  border: 1px solid rgb(79 156 249 / 45%);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 0.62rem;
+  pointer-events: none;
+}
+
+.chart-load-pill[hidden] {
+  display: none;
+}
+
+.chart-load-pill::before {
+  content: "";
+  inline-size: 0.42rem;
+  block-size: 0.42rem;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: chart-load-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes chart-load-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .load-bar::before {
+    inline-size: 100%;
+    animation: none;
+  }
+
+  .chart-load-pill::before {
+    animation: none;
+  }
 }
 
 .chart-controls {

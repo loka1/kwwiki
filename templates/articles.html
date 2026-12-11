@@ -28,7 +28,7 @@
       {% for row in rows %}
       <tr>
         <td class="num">{{ row.n }}</td>
-        <td>{{ row.title }}</td>
+        <td><a href="https://ar.wikipedia.org/wiki/{{ row.title|urlencode }}" target="_blank" rel="noopener">{{ row.title }}</a></td>
         <td>{{ row.creator }}</td>
         <td>{{ row.created }}</td>
         <td class="num">{{ row.bytes }}</td>
