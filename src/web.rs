@@ -524,6 +524,651 @@ fn humanize_gap(seconds: Option<i64>) -> String {
     arabic_count(days, "يوم واحد", "يومان", "أيام", "يومًا")
 }
 
+/// Compact gap used in the stock stats: `45 د` under an hour, then `3 س`.
+fn compact_gap(seconds: Option<i64>) -> String {
+    seconds
+        .map(|seconds| {
+            if seconds < 3600 {
+                format!("{} د", (seconds / 60).max(1))
+            } else {
+                format!("{} س", seconds / 3600)
+            }
+        })
+        .unwrap_or_else(|| "—".into())
+}
+
+/// Timestamp in «YYYY-MM-DD HH:MM UTC», the form the stock pages show.
+fn format_last_edit(ts: Option<i64>) -> String {
+    ts.map(|ts| {
+        let iso = time::format_iso(ts);
+        format!("{} UTC", iso[..16].replace('T', " "))
+    })
+    .unwrap_or_else(|| "—".into())
+}
+
+/// A signed count delta: `+12`, `-3` or `0`.
+fn signed_number(delta: i64) -> String {
+    match delta {
+        0 => "0".into(),
+        positive if positive > 0 => format!("\u{200e}+{}", time::format_num(positive)),
+        negative => format!("\u{200e}-{}", time::format_num(negative.abs())),
+    }
+}
+
+fn delta_class(delta: i64) -> &'static str {
+    match delta {
+        0 => "",
+        positive if positive > 0 => "up",
+        _ => "down",
+    }
+}
+
+fn count_compare_row(label: &'static str, a: i64, b: i64) -> CompareRow {
+    let delta = b - a;
+    CompareRow {
+        label,
+        a: time::format_num(a),
+        b: time::format_num(b),
+        delta: signed_number(delta),
+        delta_class: delta_class(delta),
+        wide: false,
+    }
+}
+
+fn optional_count_compare_row(label: &'static str, a: Option<i64>, b: Option<i64>) -> CompareRow {
+    match (a, b) {
+        (Some(a), Some(b)) => count_compare_row(label, a, b),
+        _ => CompareRow {
+            label,
+            a: count_or_dash(a),
+            b: count_or_dash(b),
+            delta: "—".into(),
+            delta_class: "",
+            wide: false,
+        },
+    }
+}
+
+/// Refs across every stored article the participant created. Matches names
+/// case-insensitively like the article filter does; `None` when no article of
+/// theirs carries collected metadata, so the row can show «—» rather than 0.
+fn refs_sum(snapshot: &Snapshot, name: &str) -> Option<i64> {
+    let lower = name.to_lowercase();
+    let mut total = 0i64;
+    let mut collected = false;
+    for article in &snapshot.articles {
+        if article.creator.to_lowercase() != lower {
+            continue;
+        }
+        if let Some(refs) = article.refs {
+            total += refs;
+            collected = true;
+        }
+    }
+    collected.then_some(total)
+}
+
+/// Average inter-edit gap compared in words: «أطول بـ 5 دقائق».
+fn gap_compare_row(a: Option<i64>, b: Option<i64>) -> CompareRow {
+    let delta = match (a, b) {
+        (Some(a), Some(b)) if b > a => format!("أطول بـ {}", humanize_gap(Some(b - a))),
+        (Some(a), Some(b)) if b < a => format!("أقصر بـ {}", humanize_gap(Some(a - b))),
+        (Some(_), Some(_)) => "متطابق".into(),
+        _ => "—".into(),
+    };
+    CompareRow {
+        label: "متوسط الفاصل",
+        a: compact_gap(a),
+        b: compact_gap(b),
+        delta,
+        delta_class: "",
+        wide: false,
+    }
+}
+
+/// Last-edit row: absolute timestamps plus which side edited most recently.
+fn last_edit_compare_row(a: Option<i64>, b: Option<i64>) -> CompareRow {
+    let delta = match (a, b) {
+        (Some(a), Some(b)) if b > a => format!("أحدث بـ {}", humanize_gap(Some(b - a))),
+        (Some(a), Some(b)) if b < a => format!("أقدم بـ {}", humanize_gap(Some(a - b))),
+        (Some(_), Some(_)) => "متطابق".into(),
+        _ => "—".into(),
+    };
+    CompareRow {
+        label: "آخر تعديل",
+        a: format_last_edit(a),
+        b: format_last_edit(b),
+        delta,
+        delta_class: "",
+        wide: true,
+    }
+}
+
+fn compare_rows(snapshot: &Snapshot, a: &UserRow, b: &UserRow) -> Vec<CompareRow> {
+    vec![
+        count_compare_row("المقالات", a.articles_total, b.articles_total),
+        count_compare_row("التعديلات", a.edits_total, b.edits_total),
+        count_compare_row("البايتات المضافة", a.bytes_total, b.bytes_total),
+        optional_count_compare_row(
+            "المراجع",
+            refs_sum(snapshot, &a.name),
+            refs_sum(snapshot, &b.name),
+        ),
+        gap_compare_row(a.avg_gap_s, b.avg_gap_s),
+        last_edit_compare_row(a.last_ts, b.last_ts),
+    ]
+}
+
+/// `a`/`b` are canonical keys or unknown values normalized to server defaults.
+fn compare_href(mode: &str, a: &str, b: &str, metric: &str, interval: &str) -> String {
+    let mut href = format!(
+        "/compare?mode={mode}&a={}&b={}&i={interval}",
+        encode_query_value(a),
+        encode_query_value(b)
+    );
+    if mode == "user" {
+        href.push_str("&m=");
+        href.push_str(metric);
+    }
+    href
+}
+
+/// Exact key first, then a Unicode case-insensitive match, since MediaWiki
+/// user names keep their capitalization but participants may be typed loosely.
+fn resolve_compare_key(candidates: &[(String, String)], raw: Option<&str>) -> Option<String> {
+    let raw = raw?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    if let Some((key, _)) = candidates.iter().find(|(key, _)| key == raw) {
+        return Some(key.clone());
+    }
+    let lower = raw.to_lowercase();
+    candidates
+        .iter()
+        .find(|(key, _)| key.to_lowercase() == lower)
+        .map(|(key, _)| key.clone())
+}
+
+/// First two accepted participants, filled from the remaining list when the
+/// snapshot has fewer than two accepted rows.
+fn user_default_keys(users: &[UserRow]) -> Vec<String> {
+    let mut defaults: Vec<String> = users
+        .iter()
+        .filter(|user| user.status == "مقبول")
+        .map(|user| user.name.clone())
+        .collect();
+    for user in users {
+        if defaults.len() >= 2 {
+            break;
+        }
+        if !defaults.contains(&user.name) {
+            defaults.push(user.name.clone());
+        }
+    }
+    defaults.truncate(2);
+    defaults
+}
+
+async fn compare_page(
+    State(state): State<AppState>,
+    Query(query): Query<CompareQuery>,
+) -> CompareTemplate {
+    let snapshot = state.cache.get();
+    let mode = if query.mode.as_deref() == Some("index") {
+        "index"
+    } else {
+        "user"
+    };
+    let candidates: Vec<(String, String)> = if mode == "user" {
+        snapshot
+            .users
+            .iter()
+            .map(|user| (user.name.clone(), user.name.clone()))
+            .collect()
+    } else {
+        INDEXES
+            .iter()
+            .map(|(key, name, _)| ((*key).to_string(), (*name).to_string()))
+            .collect()
+    };
+    let defaults: Vec<String> = if mode == "user" {
+        user_default_keys(&snapshot.users)
+    } else {
+        INDEXES
+            .iter()
+            .take(2)
+            .map(|(key, _, _)| (*key).to_string())
+            .collect()
+    };
+    let default_a = defaults.first().cloned().unwrap_or_default();
+    let default_b = defaults.get(1).cloned().unwrap_or_default();
+
+    let mut key_a =
+        resolve_compare_key(&candidates, query.a.as_deref()).unwrap_or(default_a.clone());
+    let mut key_b =
+        resolve_compare_key(&candidates, query.b.as_deref()).unwrap_or(default_b.clone());
+    if key_a.is_empty() {
+        key_a = candidates
+            .first()
+            .map(|(key, _)| key.clone())
+            .unwrap_or_default();
+    }
+    if key_b.is_empty() || key_b == key_a {
+        // Never render the same symbol on both sides: the other default comes
+        // first, then any other candidate.
+        key_b = std::iter::empty()
+            .chain(std::iter::once(default_b.clone()))
+            .chain(std::iter::once(default_a.clone()))
+            .chain(candidates.iter().map(|(key, _)| key.clone()))
+            .find(|key| !key.is_empty() && *key != key_a)
+            .unwrap_or_default();
+    }
+
+    let metric: &'static str = if mode == "user" {
+        match query.m.as_deref() {
+            Some("edits") => "edits",
+            Some("bytes") => "bytes",
+            Some("net") => "net",
+            _ => "articles",
+        }
+    } else {
+        "articles"
+    };
+    let interval: &'static str = match query.i.as_deref() {
+        Some("1m") => "1m",
+        Some("10m") => "10m",
+        Some("15m") => "15m",
+        Some("1h") => "1h",
+        Some("1d") => "1d",
+        Some("1w") => "1w",
+        Some("1M") => "1M",
+        _ => "5m",
+    };
+
+    let name_of = |key: &str| {
+        candidates
+            .iter()
+            .find(|(candidate, _)| candidate == key)
+            .map(|(_, name)| name.clone())
+            .unwrap_or_default()
+    };
+    let items: Vec<CompareItem> = candidates
+        .iter()
+        .map(|(key, name)| {
+            let href_a = if key == &key_b {
+                compare_href(mode, &key_b, &key_a, metric, interval)
+            } else {
+                compare_href(mode, key, &key_b, metric, interval)
+            };
+            let href_b = if key == &key_a {
+                compare_href(mode, &key_b, &key_a, metric, interval)
+            } else {
+                compare_href(mode, &key_a, key, metric, interval)
+            };
+            CompareItem {
+                key: key.clone(),
+                name: name.clone(),
+                active_a: key == &key_a,
+                active_b: key == &key_b,
+                href_a,
+                href_b,
+            }
+        })
+        .collect();
+
+    let rows = if mode == "user" {
+        match (
+            snapshot.users.iter().find(|user| user.name == key_a),
+            snapshot.users.iter().find(|user| user.name == key_b),
+        ) {
+            (Some(a), Some(b)) => compare_rows(&snapshot, a, b),
+            _ => Vec::new(),
+        }
+    } else {
+        Vec::new()
+    };
+
+    CompareTemplate {
+        css: include_str!("../static/app.css"),
+        live_reload: cfg!(debug_assertions),
+        content: page_content(&snapshot),
+        meta: meta_status(&snapshot),
+        active_tab: "compare",
+        mode,
+        selected_a: name_of(&key_a),
+        selected_b: name_of(&key_b),
+        insufficient: key_a.is_empty() || key_b.is_empty(),
+        key_a,
+        key_b,
+        metric,
+        interval,
+        rows,
+        items,
+    }
+}
+
+/// Parsed `/articles` query and the rows it matches, in display order. The HTML
+/// table slices these rows into pages; `/articles.csv` takes them whole, so the
+/// two surfaces cannot drift in what they select or how they order it.
+struct ArticleSelection<'a> {
+    q: Option<&'a str>,
+    creator: Option<&'a str>,
+    min_bytes: Option<i64>,
+    min_refs: Option<i64>,
+    has_langlinks: bool,
+    has_infobox: bool,
+    has_refs: bool,
+    min_images: Option<i64>,
+    min_categories: Option<i64>,
+    sort: &'static str,
+    dir: &'static str,
+    rows: Vec<&'a crate::model::ArticleRow>,
+}
+
+impl ArticleSelection<'_> {
+    /// Direction used when the query does not name one.
+    fn default_dir(&self) -> &'static str {
+        if self.sort == "title" {
+            "asc"
+        } else {
+            "desc"
+        }
+    }
+
+    /// `&key=value…` suffix (already percent-encoded) that reproduces this
+    /// selection, empty when every value is the default. The pager appends it
+    /// after `?page=N`; the CSV export prefixes it with `?`.
+    fn query_suffix(&self, per_page: usize) -> String {
+        let kept = [
+            ("q", self.q.map(str::to_string)),
+            ("creator", self.creator.map(str::to_string)),
+            ("min_bytes", self.min_bytes.map(|value| value.to_string())),
+            ("min_refs", self.min_refs.map(|value| value.to_string())),
+            ("has_langlinks", self.has_langlinks.then(|| "1".to_string())),
+            ("has_infobox", self.has_infobox.then(|| "1".to_string())),
+            ("min_images", self.min_images.map(|value| value.to_string())),
+            (
+                "min_categories",
+                self.min_categories.map(|value| value.to_string()),
+            ),
+            ("has_refs", self.has_refs.then(|| "1".to_string())),
+            (
+                "sort",
+                (self.sort != "created").then(|| self.sort.to_string()),
+            ),
+            (
+                "dir",
+                (self.dir != self.default_dir()).then(|| self.dir.to_string()),
+            ),
+            (
+                "per_page",
+                (per_page != articles::PAGE_SIZE).then(|| per_page.to_string()),
+            ),
+        ];
+        let mut suffix = String::new();
+        for (key, value) in kept {
+            if let Some(value) = value {
+                suffix.push('&');
+                suffix.push_str(key);
+                suffix.push('=');
+                suffix.push_str(&encode_query_value(&value));
+            }
+        }
+        suffix
+    }
+}
+
+/// Apply the `/articles` query to the snapshot. Unknown sort falls back to
+/// creation date; direction falls back to the natural direction for the chosen
+/// sort (newest first, titles A→Z).
+fn select_articles<'a>(snapshot: &'a Snapshot, params: &'a PageQuery) -> ArticleSelection<'a> {
+    let q = query_value(&params.q);
+    let creator = query_value(&params.creator);
+    let min_bytes = parse_minimum(&params.min_bytes);
+    let min_refs = parse_minimum(&params.min_refs);
+    let has_langlinks = parse_flag(&params.has_langlinks);
+    let has_infobox = parse_flag(&params.has_infobox);
+    let has_refs = parse_flag(&params.has_refs);
+    let min_images = parse_minimum(&params.min_images);
+    let min_categories = parse_minimum(&params.min_categories);
+
+    let sort: &'static str = match params.sort.as_deref().map(str::trim) {
+        Some("title") => "title",
+        Some("bytes") => "bytes",
+        Some("edits") => "edits",
+        Some("refs") => "refs",
+        Some("langlinks") => "langlinks",
+        Some("images") => "images",
+        Some("categories") => "categories",
+        _ => "created",
+    };
+    let default_dir = if sort == "title" { "asc" } else { "desc" };
+    let dir: &'static str = match params.dir.as_deref().map(str::trim) {
+        Some("asc") => "asc",
+        Some("desc") => "desc",
+        _ => default_dir,
+    };
+
+    let q_lower = q.map(str::to_lowercase);
+    let creator_lower = creator.map(str::to_lowercase);
+    let mut rows: Vec<&crate::model::ArticleRow> = snapshot
+        .articles
+        .iter()
+        .filter(|article| {
+            let matches_q = match &q_lower {
+                Some(needle) => {
+                    contains_ignore_case(&article.title, needle)
+                        || contains_ignore_case(&article.creator, needle)
+                }
+                None => true,
+            };
+            let matches_creator = match &creator_lower {
+                Some(needle) => contains_ignore_case(&article.creator, needle),
+                None => true,
+            };
+            matches_q
+                && matches_creator
+                && min_bytes.is_none_or(|minimum| article.bytes >= minimum)
+                && min_refs.is_none_or(|minimum| article.refs.is_some_and(|refs| refs >= minimum))
+                && (!has_langlinks || article.langlinks.is_some_and(|count| count > 0))
+                && (!has_infobox || article.infobox == Some(true))
+                && (!has_refs || article.refs.is_some_and(|count| count > 0))
+                && min_images
+                    .is_none_or(|minimum| article.images.is_some_and(|count| count >= minimum))
+                && min_categories
+                    .is_none_or(|minimum| article.categories.is_some_and(|count| count >= minimum))
+        })
+        .collect();
+
+    let optional_sort = matches!(sort, "langlinks" | "images" | "categories");
+    rows.sort_by(|a, b| {
+        let order = match sort {
+            "title" => a.title.cmp(&b.title),
+            "bytes" => a.bytes.cmp(&b.bytes),
+            "edits" => a.edits.cmp(&b.edits),
+            "refs" => a.refs.unwrap_or(0).cmp(&b.refs.unwrap_or(0)),
+            "langlinks" => optional_order(a.langlinks, b.langlinks, dir),
+            "images" => optional_order(a.images, b.images, dir),
+            "categories" => optional_order(a.categories, b.categories, dir),
+            _ => a.created_ts.cmp(&b.created_ts),
+        };
+        // Optional metrics already applied the direction and keep «—» last.
+        let order = if optional_sort || dir == "asc" {
+            order
+        } else {
+            order.reverse()
+        };
+        order
+            .then_with(|| a.title.cmp(&b.title))
+            .then_with(|| a.page_id.cmp(&b.page_id))
+    });
+
+    ArticleSelection {
+        q,
+        creator,
+        min_bytes,
+        min_refs,
+        has_langlinks,
+        has_infobox,
+        has_refs,
+        min_images,
+        min_categories,
+        sort,
+        dir,
+        rows,
+    }
+}
+
+/// Totals of the filtered set. Averages cover only rows whose metadata was
+/// collected, so an empty denominator shows «—» instead of a misleading zero.
+fn articles_summary(rows: &[&crate::model::ArticleRow]) -> ArticlesSummary {
+    let bytes: i64 = rows.iter().map(|article| article.bytes).sum();
+    let (refs_sum, refs_count) = rows
+        .iter()
+        .filter_map(|article| article.refs)
+        .fold((0i64, 0usize), |(sum, count), refs| (sum + refs, count + 1));
+    let (gap_sum, gap_count) = rows
+        .iter()
+        .filter_map(|article| article.prev_gap_s)
+        .fold((0i64, 0usize), |(sum, count), gap| (sum + gap, count + 1));
+    ArticlesSummary {
+        articles: time::format_num(rows.len() as i64),
+        bytes: time::format_num(bytes),
+        avg_refs: average_text(refs_sum, refs_count),
+        avg_gap: if gap_count == 0 {
+            "—".into()
+        } else {
+            humanize_gap(Some((gap_sum as f64 / gap_count as f64).round() as i64))
+        },
+    }
+}
+
+/// Mean with one decimal when it is not whole, thousands-separated otherwise.
+fn average_text(sum: i64, count: usize) -> String {
+    if count == 0 {
+        return "—".into();
+    }
+    let average = sum as f64 / count as f64;
+    let rounded = average.round();
+    if (average - rounded).abs() < 0.05 {
+        time::format_num(rounded as i64)
+    } else {
+        format!("{average:.1}")
+    }
+}
+
+/// `BOM + CRLF` CSV so Excel opens the Arabic headers without an import step.
+fn csv_document(rows: &[&crate::model::ArticleRow]) -> String {
+    let mut out = String::with_capacity(3 + rows.len() * 96);
+    out.push('\u{feff}');
+    out.push_str(&CSV_HEADERS.join(","));
+    out.push_str("\r\n");
+    for article in rows {
+        push_csv_field(&mut out, &article.title);
+        out.push(',');
+        push_csv_field(&mut out, &article.creator);
+        out.push(',');
+        push_csv_field(&mut out, &article.created);
+        out.push(',');
+        push_csv_number(&mut out, article.bytes);
+        out.push(',');
+        push_csv_number(&mut out, article.edits);
+        for count in [
+            article.refs,
+            article.langlinks,
+            article.images,
+            article.categories,
+        ] {
+            out.push(',');
+            push_csv_optional(&mut out, count);
+        }
+        out.push(',');
+        match article.infobox {
+            Some(true) => out.push_str("نعم"),
+            Some(false) => out.push_str("لا"),
+            None => {}
+        }
+        out.push(',');
+        push_csv_optional(&mut out, article.prev_gap_s);
+        out.push(',');
+        push_csv_number(&mut out, article.page_id);
+        out.push(',');
+        push_csv_field(
+            &mut out,
+            &format!(
+                "https://ar.wikipedia.org/wiki/{}",
+                encode_path(&article.title)
+            ),
+        );
+        out.push_str("\r\n");
+    }
+    out
+}
+
+/// Quote a CSV field only when it contains a delimiter, quote or line break.
+fn push_csv_field(out: &mut String, value: &str) {
+    if value.contains([',', '"', '\n', '\r']) {
+        out.push('"');
+        for ch in value.chars() {
+            if ch == '"' {
+                out.push('"');
+            }
+            out.push(ch);
+        }
+        out.push('"');
+    } else {
+        out.push_str(value);
+    }
+}
+
+fn push_csv_number(out: &mut String, value: i64) {
+    use std::fmt::Write as _;
+    write!(out, "{value}").expect("writing to a String cannot fail");
+}
+
+/// A value the snapshot never collected stays blank rather than becoming `0`.
+fn push_csv_optional(out: &mut String, value: Option<i64>) {
+    if let Some(value) = value {
+        push_csv_number(out, value);
+    }
+}
+
+/// Percent-encode a title for a MediaWiki `/wiki/` path: spaces become `%20`,
+/// unlike the query encoding the pager uses.
+fn encode_path(value: &str) -> String {
+    encode_query_value(value).replace('+', "%20")
+}
+
+/// `articles-YYYYMMDD-HHMM.csv` in UTC, so two exports in one day differ.
+fn csv_filename(ts: i64) -> String {
+    let (year, month, day) = time::civil_from_days(ts.div_euclid(86_400));
+    let secs = ts.rem_euclid(86_400);
+    format!(
+        "articles-{year:04}{month:02}{day:02}-{:02}{:02}.csv",
+        secs / 3600,
+        (secs % 3600) / 60
+    )
+}
+
+async fn articles_csv(State(state): State<AppState>, Query(params): Query<PageQuery>) -> Response {
+    let snapshot = state.cache.get();
+    let selection = select_articles(&snapshot, &params);
+    let total = selection.rows.len();
+    let body = csv_document(&selection.rows[..total.min(CSV_MAX_ROWS)]);
+    let filename = csv_filename(time::now());
+    Response::builder()
+        .header(header::CONTENT_TYPE, "text/csv; charset=utf-8")
+        .header(
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename={filename}"),
+        )
+        .header("x-truncated", if total > CSV_MAX_ROWS { "1" } else { "0" })
+        .header("x-total-rows", total.to_string())
+        .body(axum::body::Body::from(body))
+        .expect("CSV response headers are valid")
+}
+
 async fn article_list(
     State(state): State<AppState>,
     Query(params): Query<PageQuery>,
@@ -1150,6 +1795,20 @@ mod tests {
         (status, json)
     }
 
+    /// Full response so export tests can assert headers as well as the body.
+    async fn get_full(state: AppState, path: &str) -> (StatusCode, axum::http::HeaderMap, String) {
+        let res = router(state)
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = res.status();
+        let headers = res.headers().clone();
+        let body = axum::body::to_bytes(res.into_body(), 4 * 1024 * 1024)
+            .await
+            .unwrap();
+        (status, headers, String::from_utf8(body.to_vec()).unwrap())
+    }
+
     #[tokio::test]
     async fn home_renders_content_and_tabs() {
         let (status, html) = get_with_state(live_state(), "/").await;
@@ -1645,6 +2304,139 @@ mod tests {
 
     /// BOM, CRLF and the Arabic header row are what make the file open cleanly
     /// in Excel rather than as a single garbled column.
+    #[tokio::test]
+    async fn articles_csv_is_excel_ready() {
+        let (status, headers, body) = get_full(seeded_articles_state(), "/articles.csv").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            headers.get(header::CONTENT_TYPE).unwrap().to_str().unwrap(),
+            "text/csv; charset=utf-8"
+        );
+        let disposition = headers
+            .get(header::CONTENT_DISPOSITION)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(disposition.starts_with("attachment; filename=articles-"));
+        assert!(disposition.ends_with(".csv"));
+        assert_eq!(headers.get("x-truncated").unwrap().to_str().unwrap(), "0");
+        assert_eq!(headers.get("x-total-rows").unwrap().to_str().unwrap(), "4");
+
+        assert!(body.starts_with('\u{feff}'));
+        assert!(body.ends_with("\r\n"));
+        assert_eq!(body.matches('\n').count(), body.matches("\r\n").count());
+        assert_eq!(body.lines().count(), 1 + 4);
+
+        let header_line = body.lines().next().unwrap();
+        let header_line = header_line.strip_prefix('\u{feff}').unwrap();
+        assert_eq!(header_line, CSV_HEADERS.join(","));
+        assert!(header_line.contains("المنشئ"));
+        assert!(header_line.contains("الفاصل عن السابق (ثانية)"));
+        assert!(header_line.contains("الرابط"));
+    }
+
+    /// Every filter and sort the HTML table accepts must select and order the
+    /// same rows in the export.
+    #[tokio::test]
+    async fn articles_csv_matches_article_filters() {
+        let state = seeded_articles_state();
+        for filter in [
+            "",
+            "q=alpha",
+            "q=zzz",
+            "creator=alpha",
+            "min_bytes=600",
+            "min_refs=5",
+            "min_images=5",
+            "min_categories=2",
+            "has_langlinks=1",
+            "has_infobox=1",
+            "has_refs=1",
+            "sort=title&dir=asc",
+            "sort=bytes&dir=asc",
+            "sort=langlinks&dir=asc",
+        ] {
+            let (status, _, csv) =
+                get_full(state.clone(), &format!("/articles.csv?{filter}")).await;
+            assert_eq!(status, StatusCode::OK, "{filter}");
+            let (status, html) =
+                get_with_state(state.clone(), &format!("/articles?{filter}")).await;
+            assert_eq!(status, StatusCode::OK, "{filter}");
+            assert_eq!(
+                csv.lines().count() - 1,
+                html.matches("https://ar.wikipedia.org/wiki/").count(),
+                "{filter}"
+            );
+        }
+
+        let (_, _, creator) = get_full(state.clone(), "/articles.csv?creator=alpha").await;
+        assert!(creator.contains("كتاب باءا"));
+        assert!(creator.contains("قسم دالتا"));
+        assert!(!creator.contains("مقدمة ألفا"));
+
+        let (_, _, none) = get_full(state, "/articles.csv?q=zzz").await;
+        assert_eq!(none.lines().count(), 1);
+    }
+
+    #[tokio::test]
+    async fn articles_csv_reports_truncation() {
+        let state = state_with_articles(CSV_MAX_ROWS + 5);
+        let (status, headers, body) = get_full(state, "/articles.csv").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers.get("x-truncated").unwrap().to_str().unwrap(), "1");
+        assert_eq!(
+            headers.get("x-total-rows").unwrap().to_str().unwrap(),
+            (CSV_MAX_ROWS + 5).to_string()
+        );
+        assert_eq!(body.lines().count(), 1 + CSV_MAX_ROWS);
+        let last = body.lines().nth(CSV_MAX_ROWS).unwrap();
+        assert!(last.starts_with(&format!("مقالة رقم {}", CSV_MAX_ROWS - 1)));
+        assert!(!body
+            .lines()
+            .any(|line| line.starts_with(&format!("مقالة رقم {CSV_MAX_ROWS},"))));
+    }
+
+    /// The strip must describe the whole filtered set, not the current page:
+    /// 100+900+500+700 bytes, refs 1/10/5, gaps 1800/7200/90000 seconds.
+    #[tokio::test]
+    async fn articles_summary_describes_the_filtered_set() {
+        let state = seeded_articles_state();
+        let (status, html) = get_with_state(state.clone(), "/articles").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("ملخص النتائج المصفّاة"));
+        assert!(html.contains("<strong class=\"summary-value\">4</strong>"));
+        assert!(html.contains("<strong class=\"summary-value\">2,200</strong>"));
+        assert!(html.contains("<strong class=\"summary-value\">5.3</strong>"));
+        assert!(html.contains("<strong class=\"summary-value\">9 ساعات</strong>"));
+
+        let (status, filtered) = get_with_state(state, "/articles?creator=alpha").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(filtered.contains("<strong class=\"summary-value\">2</strong>"));
+        assert!(filtered.contains("<strong class=\"summary-value\">1,600</strong>"));
+        assert!(filtered.contains("<strong class=\"summary-value\">7.5</strong>"));
+        assert!(filtered.contains("<strong class=\"summary-value\">12 ساعة</strong>"));
+    }
+
+    #[tokio::test]
+    async fn articles_export_link_keeps_filters_and_sort() {
+        let state = seeded_articles_state();
+        let (status, html) = get_with_state(
+            state.clone(),
+            "/articles?q=Alpha&min_refs=1&has_infobox=1&sort=bytes&dir=asc&per_page=25",
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains(
+            "href=\"/articles.csv?q=Alpha&min_refs=1&has_infobox=1&sort=bytes&dir=asc&per_page=25\" download"
+        ));
+        assert!(html.contains("تصدير CSV"));
+        assert!(html.contains("حتى 10,000"));
+
+        let (status, plain) = get_with_state(state, "/articles").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(plain.contains("href=\"/articles.csv\" download"));
+    }
+
     #[tokio::test]
     async fn stock_pages_render() {
         let (status, users) = get_with_state(live_state(), "/users").await;
