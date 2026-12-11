@@ -1,7 +1,7 @@
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
@@ -15,10 +15,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Fail fast on a malformed data/home.json instead of panicking per request.
     let _ = kwwiki::content::home();
 
+    let db_path = kwwiki::db::path_from_env();
+    let db = kwwiki::db::Db::open_with_retry(&db_path, 5)?;
+    tracing::info!(path = %db_path.display(), version = %db.schema_version()?, "sqlite ready");
+
+    let arwiki = kwwiki::arwiki::ArwikiClient::new()?;
+    if std::env::var("ARWIKI_PROBE").as_deref() == Ok("1") {
+        match arwiki.siteinfo().await {
+            Ok(general) => {
+                tracing::info!(site = %general.sitename, generator = %general.generator, "arwiki connected")
+            }
+            Err(error) => tracing::warn!(error = ?error, "arwiki probe failed"),
+        }
+    }
+
+    let state = kwwiki::web::AppState { db, arwiki };
+
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!("listening on {bind}");
 
-    axum::serve(listener, kwwiki::web::router())
+    axum::serve(listener, kwwiki::web::router(state))
         .with_graceful_shutdown(shutdown_signal())
         .await?;
 

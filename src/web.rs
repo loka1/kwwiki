@@ -83,7 +83,15 @@ pub struct PageQuery {
     page: Option<usize>,
 }
 
-pub fn router() -> Router {
+/// Shared process state. Pages still render static demo data; the database and
+/// arwiki client are wired for the ingestion work that comes next.
+#[derive(Clone)]
+pub struct AppState {
+    pub db: crate::db::Db,
+    pub arwiki: crate::arwiki::ArwikiClient,
+}
+
+pub fn router(state: AppState) -> Router {
     let router = Router::new()
         .route("/", get(home))
         .route("/monitor", get(monitor))
@@ -93,7 +101,7 @@ pub fn router() -> Router {
         .route("/healthz", get(healthz));
     #[cfg(debug_assertions)]
     let router = router.route("/__dev/version", get(dev_version));
-    router
+    router.with_state(state)
 }
 
 async fn healthz() -> &'static str {
@@ -236,8 +244,15 @@ mod tests {
     use axum::http::{Request, StatusCode};
     use tower::ServiceExt;
 
+    fn test_state() -> AppState {
+        AppState {
+            db: crate::db::Db::in_memory().unwrap(),
+            arwiki: crate::arwiki::ArwikiClient::new().unwrap(),
+        }
+    }
+
     async fn get_html(path: &str) -> (StatusCode, String) {
-        let res = router()
+        let res = router(test_state())
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
             .await
             .unwrap();
