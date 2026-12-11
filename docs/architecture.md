@@ -85,6 +85,15 @@ would be more expensive than the storage.
 
 All four return JSON, never HTML, and read only SQLite (the snapshot or revision rows). `Cache-Control` is not set; the browser fetches on visibility and again after a symbol/interval change.
 
+The articles page (`/articles`) filters the snapshot rows in `src/web.rs`
+before pagination: `q` (case-insensitive substring over title or creator),
+`creator` (substring), `min_bytes`, `min_refs`, `sort`
+(`created|title|bytes|edits|refs`) and `dir` (`asc|desc`). Unknown values fall
+back to creation date and the sort's natural direction (newest first, titles
+A→Z); an unknown ref count (`—`) never satisfies `min_refs`. `?page=` is clamped
+after filtering, and the pager links plus the page-jump form carry the active
+filters as a percent-encoded suffix.
+
 ## Module map
 
 | File | Responsibility |

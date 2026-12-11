@@ -45,6 +45,33 @@
 <p class="note">لا توجد بيانات بعد. تُحدَّث الأرقام تلقائيًا كل خمس دقائق من مصادر المسابقة.</p>
 {% endif %}
 
+<section class="panel progress-panel" aria-label="تقدم المسابقة">
+  <div class="panel-head">
+    <h2>تقدم المسابقة</h2>
+    <span class="panel-note">من بداية النافذة حتى آخر تحديث للبيانات</span>
+  </div>
+  <div class="progress">
+    <div class="progress-figures">
+      <div class="progress-figure">
+        <span class="stat-label">اليوم</span>
+        <strong class="progress-value" id="progress-day">—</strong>
+      </div>
+      <div class="progress-figure">
+        <span class="stat-label">المنقضي</span>
+        <strong class="progress-value" id="progress-elapsed">—</strong>
+      </div>
+      <div class="progress-figure">
+        <span class="stat-label">المتبقي</span>
+        <strong class="progress-value" id="progress-left">—</strong>
+      </div>
+    </div>
+    <div class="progress-track" id="progress-bar" role="progressbar" aria-label="نسبة ما انقضى من المسابقة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span class="progress-fill" id="progress-fill"></span>
+    </div>
+    <p class="progress-dates" id="progress-dates">—</p>
+  </div>
+</section>
+
 <hr class="section-divider">
 
 <section class="heatmap" aria-label="الحرارة المسابقة">
@@ -121,6 +148,41 @@
       </div>
     </div>
     <div id="participation-chart" class="panel-chart" role="tabpanel" tabindex="0" aria-label="مشاركة المستخدمين"></div>
+  </section>
+</div>
+
+<div class="help-row">
+  <section class="panel" aria-label="خلاصة اليوم مقابل الأمس">
+    <div class="panel-head">
+      <h2>خلاصة اليوم مقابل الأمس</h2>
+      <span class="panel-note" id="compare-note">التغير بالنسبة المئوية</span>
+    </div>
+    <div class="table-wrap compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">المؤشر</th>
+            <th scope="col" class="num">اليوم</th>
+            <th scope="col" class="num">الأمس</th>
+            <th scope="col" class="num">التغير</th>
+          </tr>
+        </thead>
+        <tbody id="compare-body">
+          <tr><td colspan="4" class="empty-cell">جارٍ تحميل البيانات…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="مقالات تحتاج اهتمامًا">
+    <div class="panel-head">
+      <h2>تحتاج اهتمامًا</h2>
+      <a class="panel-link" href="/articles">كل المقالات</a>
+    </div>
+    <ol class="rank-list" id="review-list">
+      <li class="rank-item muted">جارٍ تحميل البيانات…</li>
+    </ol>
+    <p class="panel-note review-note">مرتبة حسب أقل عدد مراجع معروفة، ثم أصغر حجم. إشارة للمراجعة البشرية فقط وليست حكمًا آليًا.</p>
   </section>
 </div>
 
@@ -228,12 +290,18 @@
     var groups = [];
     var daily = [];
     var articles = [];
+    var windowStart = 0;
+    var windowEnd = 0;
     var loaded = false;
     var loading = null;
     var heatmapChart = null;
     var partChart = null;
     var dailyChart = null;
     var chartsReady = typeof ApexCharts !== "undefined";
+    // src/model.rs: COMPETITION_END = 2027-01-30T23:59:59Z. /api/home reports
+    // window_end as the snapshot time clamped to that deadline, so the deadline
+    // is the only fixed point the progress section needs beyond window_start.
+    var COMPETITION_END = 1801353599;
 
     function checkedValues(name) {
       return Array.prototype.map.call(
@@ -247,6 +315,24 @@
     }
     function fmt(value) {
       return Number(value || 0).toLocaleString("en-US");
+    }
+    var AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    function dateText(seconds) {
+      var date = new Date(seconds * 1000);
+      return date.getUTCDate() + " " + AR_MONTHS[date.getUTCMonth()] + " " + date.getUTCFullYear();
+    }
+    function daysText(count) {
+      if (count === 1) return "يوم واحد";
+      if (count === 2) return "يومان";
+      if (count >= 3 && count <= 10) return count + " أيام";
+      return count + " يومًا";
+    }
+    function refsText(count) {
+      if (!count) return "بلا مراجع";
+      if (count === 1) return "مرجع واحد";
+      if (count === 2) return "مرجعان";
+      if (count <= 10) return count + " مراجع";
+      return count + " مرجعًا";
     }
     function pct(today, yesterday) {
       if (!yesterday) return today > 0 ? 100 : 0;
@@ -336,6 +422,7 @@
 
     function loadData() {
       if (loading) return loading;
+      if (loaded) return loading;
       loading = fetch("/api/home", { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
@@ -346,6 +433,8 @@
           groups = data.groups || [];
           daily = data.daily || [];
           articles = data.articles || [];
+          windowStart = Number(data.window_start || 0);
+          windowEnd = Number(data.window_end || 0);
           loaded = true;
           renderAll();
         })
@@ -631,7 +720,11 @@
 
     function renderParticipation(mode) {
       var target = document.getElementById("participation-chart");
-      if (!target || typeof ApexCharts === "undefined") return;
+      if (!target) return;
+      if (typeof ApexCharts === "undefined") {
+        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+        return;
+      }
       if (!users.length) { target.textContent = "لا بيانات بعد."; return; }
       var rows = users.map(function (user) {
         return {
@@ -769,7 +862,141 @@
       });
     }
 
+    function renderProgress() {
+      var dayEl = document.getElementById("progress-day");
+      if (!dayEl) return;
+      var elapsedEl = document.getElementById("progress-elapsed");
+      var leftEl = document.getElementById("progress-left");
+      var datesEl = document.getElementById("progress-dates");
+      var start = windowStart;
+      var probe = windowEnd || Math.floor(Date.now() / 1000);
+      if (!start || COMPETITION_END <= start) {
+        dayEl.textContent = "—";
+        elapsedEl.textContent = "—";
+        leftEl.textContent = "—";
+        datesEl.textContent = "لا بيانات بعد.";
+        return;
+      }
+      var span = COMPETITION_END - start;
+      var position = Math.min(Math.max(probe - start, 0), span);
+      var elapsed = Math.round((position / span) * 100);
+      var totalDays = Math.ceil(span / 86400);
+      var dayNumber = Math.min(totalDays, Math.floor(position / 86400) + 1);
+      var remaining = Math.max(0, Math.ceil((COMPETITION_END - probe) / 86400));
+      dayEl.textContent = dayNumber + " / " + totalDays;
+      elapsedEl.textContent = elapsed + "%";
+      leftEl.textContent = daysText(remaining);
+      document.getElementById("progress-fill").style.inlineSize = elapsed + "%";
+      var bar = document.getElementById("progress-bar");
+      if (bar) bar.setAttribute("aria-valuenow", String(elapsed));
+      datesEl.textContent = "من " + dateText(start) + " حتى " + dateText(COMPETITION_END) + " (UTC).";
+    }
+
+    function renderCompare() {
+      var body = document.getElementById("compare-body");
+      if (!body) return;
+      body.innerHTML = "";
+      var rows = daily.slice().sort(function (a, b) {
+        return a.day < b.day ? 1 : a.day > b.day ? -1 : 0;
+      });
+      var today = rows[0];
+      var yesterday = rows[1] || null;
+      if (!today) {
+        body.innerHTML = "<tr><td colspan=\"4\" class=\"empty-cell\">لا بيانات يومية بعد.</td></tr>";
+        return;
+      }
+      var note = document.getElementById("compare-note");
+      if (note) {
+        note.textContent = today.day + (yesterday ? " مقابل " + yesterday.day : "") + " (UTC)";
+      }
+      [
+        ["التعديلات", "edits"],
+        ["المقالات المنشأة", "articles"],
+        ["المساهمون النشطون", "editors"],
+        ["البايتات المضافة", "bytes"],
+      ].forEach(function (metric) {
+        var current = Number(today[metric[1]] || 0);
+        var previous = yesterday ? Number(yesterday[metric[1]] || 0) : null;
+        var tr = document.createElement("tr");
+        var label = document.createElement("th");
+        label.scope = "row";
+        label.textContent = metric[0];
+        tr.appendChild(label);
+        [current, previous].forEach(function (value) {
+          var td = document.createElement("td");
+          td.className = "num";
+          td.textContent = value === null ? "—" : fmt(value);
+          tr.appendChild(td);
+        });
+        var change = document.createElement("td");
+        change.className = "num";
+        change.dir = "ltr";
+        if (previous === null) {
+          change.textContent = "—";
+        } else {
+          var delta = pct(current, previous);
+          change.className = "num " + (delta > 0 ? "change-up" : delta < 0 ? "change-down" : "muted");
+          change.textContent = (delta > 0 ? "+" : "") + delta + "%";
+        }
+        tr.appendChild(change);
+        body.appendChild(tr);
+      });
+    }
+
+    function renderReview() {
+      var list = document.getElementById("review-list");
+      if (!list) return;
+      list.innerHTML = "";
+      var rows = articles
+        .filter(function (article) { return article.refs != null; })
+        .sort(function (a, b) { return a.refs - b.refs || a.bytes - b.bytes; })
+        .slice(0, 8);
+      if (!rows.length) {
+        list.innerHTML = "<li class=\"rank-item muted\">لا مقالات بمراجع معروفة بعد.</li>";
+        return;
+      }
+      rows.forEach(function (article, index) {
+        var item = document.createElement("li");
+        item.className = "rank-item";
+        var top = document.createElement("div");
+        top.className = "rank-top";
+        var position = document.createElement("span");
+        position.className = "rank-pos";
+        position.textContent = index + 1;
+        var link = document.createElement("a");
+        link.className = "rank-name";
+        link.href = "https://ar.wikipedia.org/wiki/" + encodeURIComponent(article.title.replace(/ /g, "_"));
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = article.title;
+        var count = document.createElement("span");
+        count.className = "rank-count";
+        count.textContent = refsText(article.refs);
+        top.appendChild(position);
+        top.appendChild(link);
+        top.appendChild(count);
+        var meta = document.createElement("div");
+        meta.className = "rank-meta";
+        var created = article.created_ts ? dateText(article.created_ts) : article.created;
+        [
+          "المنشئ: " + article.creator,
+          "الحجم: " + fmt(article.bytes) + " بايت",
+          "بتاريخ " + created,
+        ].forEach(function (text) {
+          var span = document.createElement("span");
+          span.textContent = text;
+          meta.appendChild(span);
+        });
+        item.appendChild(top);
+        item.appendChild(meta);
+        list.appendChild(item);
+      });
+    }
+
     function renderAll() {
+      renderProgress();
+      renderCompare();
+      renderReview();
       renderPulse();
       renderRankList("rank-creators", "articles");
       renderRankList("rank-editors", "edits");
@@ -822,8 +1049,10 @@
     });
 
     syncSummaries();
+    whenVisible(document.querySelector(".progress-panel"), loadData);
     whenVisible(document.querySelector(".heatmap"), loadData);
     whenVisible(document.querySelector(".dual-row"), loadData);
+    whenVisible(document.querySelector(".help-row"), loadData);
     whenVisible(document.querySelector(".triple-row"), loadData);
     window.addEventListener("resize", function () {
       window.clearTimeout(heatLabelTimer);

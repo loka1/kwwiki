@@ -63,6 +63,18 @@ pub struct ArticlesTemplate {
     pub start_index: usize,
     pub end_index: usize,
     pub pages: Vec<PageLink>,
+    /// Active filter values, echoed back into the form.
+    pub q: String,
+    pub creator: String,
+    pub min_bytes: String,
+    pub min_refs: String,
+    pub sort: &'static str,
+    pub dir: &'static str,
+    /// `&key=value…` suffix (already percent-encoded) for pager links, empty
+    /// when no filter is active.
+    pub query: String,
+    /// True when the snapshot has articles but the filters matched none.
+    pub no_results: bool,
 }
 
 pub struct StockItem {
@@ -95,6 +107,12 @@ pub struct StockTemplate {
 #[derive(Deserialize)]
 pub struct PageQuery {
     page: Option<String>,
+    q: Option<String>,
+    creator: Option<String>,
+    min_bytes: Option<String>,
+    min_refs: Option<String>,
+    sort: Option<String>,
+    dir: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -227,7 +245,31 @@ async fn article_list(
     Query(params): Query<PageQuery>,
 ) -> ArticlesTemplate {
     let snapshot = state.cache.get();
-    let mut all: Vec<RowView> = snapshot
+
+    let q = query_value(&params.q);
+    let creator = query_value(&params.creator);
+    let min_bytes = parse_minimum(&params.min_bytes);
+    let min_refs = parse_minimum(&params.min_refs);
+
+    // Unknown sort falls back to creation date; direction falls back to the
+    // natural direction for the chosen sort (newest first, titles A→Z).
+    let sort = match params.sort.as_deref().map(str::trim) {
+        Some("title") => "title",
+        Some("bytes") => "bytes",
+        Some("edits") => "edits",
+        Some("refs") => "refs",
+        _ => "created",
+    };
+    let default_dir = if sort == "title" { "asc" } else { "desc" };
+    let dir = match params.dir.as_deref().map(str::trim) {
+        Some("asc") => "asc",
+        Some("desc") => "desc",
+        _ => default_dir,
+    };
+
+    let q_lower = q.map(str::to_lowercase);
+    let creator_lower = creator.map(str::to_lowercase);
+    let mut filtered: Vec<&crate::model::ArticleRow> = snapshot
         .articles
         .iter()
         .map(|article| RowView {
@@ -243,10 +285,22 @@ async fn article_list(
                 .unwrap_or_else(|| "—".into()),
         })
         .collect();
-    for (index, row) in all.iter_mut().enumerate() {
-        row.n = index + 1;
-    }
-    let total = all.len();
+
+    filtered.sort_by(|a, b| {
+        let order = match sort {
+            "title" => a.title.cmp(&b.title),
+            "bytes" => a.bytes.cmp(&b.bytes),
+            "edits" => a.edits.cmp(&b.edits),
+            "refs" => a.refs.unwrap_or(0).cmp(&b.refs.unwrap_or(0)),
+            _ => a.created_ts.cmp(&b.created_ts),
+        };
+        let order = if dir == "asc" { order } else { order.reverse() };
+        order
+            .then_with(|| a.title.cmp(&b.title))
+            .then_with(|| a.page_id.cmp(&b.page_id))
+    });
+
+    let total = filtered.len();
     let total_pages = total.div_ceil(articles::PAGE_SIZE).max(1);
     let page = params
         .page
@@ -256,7 +310,43 @@ async fn article_list(
         .clamp(1, total_pages);
     let start = (page - 1) * articles::PAGE_SIZE;
     let end = (start + articles::PAGE_SIZE).min(total);
-    let rows = all.drain(start..end).collect();
+    let rows = filtered[start..end]
+        .iter()
+        .enumerate()
+        .map(|(offset, article)| RowView {
+            n: start + offset + 1,
+            title: article.title.clone(),
+            creator: article.creator.clone(),
+            created: article.created.clone(),
+            bytes: article.bytes,
+            edits: article.edits,
+            refs: article
+                .refs
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "—".into()),
+        })
+        .collect();
+
+    let query = {
+        let kept = [
+            ("q", q.map(str::to_string)),
+            ("creator", creator.map(str::to_string)),
+            ("min_bytes", min_bytes.map(|value| value.to_string())),
+            ("min_refs", min_refs.map(|value| value.to_string())),
+            ("sort", (sort != "created").then(|| sort.to_string())),
+            ("dir", (dir != default_dir).then(|| dir.to_string())),
+        ];
+        let mut suffix = String::new();
+        for (key, value) in kept {
+            if let Some(value) = value {
+                suffix.push('&');
+                suffix.push_str(key);
+                suffix.push('=');
+                suffix.push_str(&encode_query_value(&value));
+            }
+        }
+        suffix
+    };
 
     ArticlesTemplate {
         css: include_str!("../static/app.css"),
@@ -275,6 +365,14 @@ async fn article_list(
                 active: num == page,
             })
             .collect(),
+        q: q.unwrap_or_default().to_string(),
+        creator: creator.unwrap_or_default().to_string(),
+        min_bytes: min_bytes.map(|value| value.to_string()).unwrap_or_default(),
+        min_refs: min_refs.map(|value| value.to_string()).unwrap_or_default(),
+        sort,
+        dir,
+        no_results: !snapshot.articles.is_empty() && total == 0,
+        query,
     }
 }
 
@@ -625,6 +723,73 @@ mod tests {
         };
         state.db.save_snapshot(&snapshot).unwrap();
         state
+    }
+
+    /// Four articles that differ in creator, creation time, size and refs.
+    fn seeded_articles_state() -> AppState {
+        let state = test_state();
+        let articles = vec![
+            crate::model::ArticleRow {
+                page_id: 1,
+                title: "مقدمة ألفا".into(),
+                creator: "Gamma".into(),
+                created_ts: 300,
+                created: "2026-12-11".into(),
+                bytes: 100,
+                edits: 2,
+                refs: Some(1),
+            },
+            crate::model::ArticleRow {
+                page_id: 2,
+                title: "كتاب باءا".into(),
+                creator: "Alpha".into(),
+                created_ts: 100,
+                created: "2026-12-10".into(),
+                bytes: 900,
+                edits: 5,
+                refs: Some(10),
+            },
+            crate::model::ArticleRow {
+                page_id: 3,
+                title: "صفحة جيما".into(),
+                creator: "Beta".into(),
+                created_ts: 200,
+                created: "2026-12-11".into(),
+                bytes: 500,
+                edits: 3,
+                refs: None,
+            },
+            crate::model::ArticleRow {
+                page_id: 4,
+                title: "قسم دالتا".into(),
+                creator: "alpha".into(),
+                created_ts: 400,
+                created: "2026-12-12".into(),
+                bytes: 700,
+                edits: 1,
+                refs: Some(5),
+            },
+        ];
+        let snapshot = Snapshot {
+            generated_at: 1_000,
+            source: "replica+api".into(),
+            window_start: 0,
+            window_end: 2_000,
+            participants_total: 4,
+            accepted_total: 4,
+            new_total: 0,
+            users: vec![test_user("Alpha")],
+            articles,
+            daily: Vec::new(),
+            groups: Vec::new(),
+        };
+        state.db.save_snapshot(&snapshot).unwrap();
+        state
+    }
+
+    fn position(html: &str, needle: &str) -> usize {
+        html.find(needle)
+            .unwrap_or_else(|| panic!("missing {needle:?} in page"))
     }
 
     async fn get_html(path: &str) -> (StatusCode, String) {

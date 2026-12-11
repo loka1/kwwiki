@@ -2,7 +2,47 @@
 
 {% block content %}
 <h1>المقالات</h1>
-<p class="lead">المقالات المنشأة خلال المسابقة، مع ترقيم الصفحات.</p>
+<p class="lead">المقالات المنشأة خلال المسابقة، مع التصفية والفرز وترقيم الصفحات.</p>
+
+<form class="monitor-controls" method="get" action="/articles" role="search" aria-label="تصفية المقالات">
+  <label class="search-box">
+    <span>بحث</span>
+    <input type="search" name="q" value="{{ q }}" placeholder="عنوان أو منشئ">
+  </label>
+  <label class="search-box">
+    <span>المنشئ</span>
+    <input type="text" name="creator" value="{{ creator }}">
+  </label>
+  <label class="search-box">
+    <span>أدنى حجم</span>
+    <input type="number" name="min_bytes" min="1" inputmode="numeric" value="{{ min_bytes }}">
+  </label>
+  <label class="search-box">
+    <span>أدنى مراجع</span>
+    <input type="number" name="min_refs" min="1" inputmode="numeric" value="{{ min_refs }}">
+  </label>
+  <label class="search-box">
+    <span>الترتيب</span>
+    <select name="sort">
+      <option value="created"{% if sort == "created" %} selected{% endif %}>تاريخ الإنشاء</option>
+      <option value="title"{% if sort == "title" %} selected{% endif %}>العنوان</option>
+      <option value="bytes"{% if sort == "bytes" %} selected{% endif %}>الحجم</option>
+      <option value="edits"{% if sort == "edits" %} selected{% endif %}>التعديلات</option>
+      <option value="refs"{% if sort == "refs" %} selected{% endif %}>المراجع</option>
+    </select>
+  </label>
+  <label class="search-box">
+    <span>الاتجاه</span>
+    <select name="dir">
+      <option value="desc"{% if dir == "desc" %} selected{% endif %}>تنازلي</option>
+      <option value="asc"{% if dir == "asc" %} selected{% endif %}>تصاعدي</option>
+    </select>
+  </label>
+  <button type="submit">تطبيق</button>
+  {% if !query.is_empty() %}
+  <a class="panel-link" href="/articles">إزالة التصفية</a>
+  {% endif %}
+</form>
 
 <p class="scroll-hint articles-hint">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
 
@@ -22,7 +62,7 @@
     <tbody>
       {% if rows.is_empty() %}
       <tr>
-        <td class="empty-cell" colspan="7">لا مقالات بعد</td>
+        <td class="empty-cell" colspan="7">{% if no_results %}لا نتائج مطابقة للتصفية{% else %}لا مقالات بعد{% endif %}</td>
       </tr>
       {% else %}
       {% for row in rows %}
@@ -45,8 +85,8 @@
 {% if total_pages > 1 %}
 <nav class="pagination" aria-label="ترقيم الصفحات">
   {% if page > 1 %}
-  <a href="/articles?page=1">الأولى</a>
-  <a href="/articles?page={{ page - 1 }}" rel="prev">السابقة</a>
+  <a href="/articles?page=1{{ query|safe }}">الأولى</a>
+  <a href="/articles?page={{ page - 1 }}{{ query|safe }}" rel="prev">السابقة</a>
   {% else %}
   <span class="disabled">الأولى</span>
   <span class="disabled">السابقة</span>
@@ -57,14 +97,14 @@
   {% if link.active %}
   <span class="active" aria-current="page">{{ link.num }}</span>
   {% else %}
-  <a href="/articles?page={{ link.num }}">{{ link.num }}</a>
+  <a href="/articles?page={{ link.num }}{{ query|safe }}">{{ link.num }}</a>
   {% endif %}
   {% endif %}
   {% endfor %}
 
   {% if page < total_pages %}
-  <a href="/articles?page={{ page + 1 }}" rel="next">التالية</a>
-  <a href="/articles?page={{ total_pages }}">الأخيرة</a>
+  <a href="/articles?page={{ page + 1 }}{{ query|safe }}" rel="next">التالية</a>
+  <a href="/articles?page={{ total_pages }}{{ query|safe }}">الأخيرة</a>
   {% else %}
   <span class="disabled">التالية</span>
   <span class="disabled">الأخيرة</span>
@@ -76,6 +116,12 @@
   <p class="pagination-info">عرض {{ start_index }}–{{ end_index }} من {{ total }} مقالة</p>
   <p class="pagination-info">الصفحة {{ page }} من {{ total_pages }}</p>
   <form class="pager-jump" method="get" action="/articles">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input type="hidden" name="creator" value="{{ creator }}">
+    <input type="hidden" name="min_bytes" value="{{ min_bytes }}">
+    <input type="hidden" name="min_refs" value="{{ min_refs }}">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <input type="hidden" name="dir" value="{{ dir }}">
     <label class="sr-only" for="page-jump">رقم الصفحة</label>
     <input id="page-jump" type="number" name="page" min="1" max="{{ total_pages }}" value="{{ page }}" inputmode="numeric" required>
     <button type="submit">انتقال</button>

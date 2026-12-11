@@ -15,6 +15,13 @@
       <span>{% if mode == "user" %}بحث{% else %}تصفية{% endif %}</span>
       <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}ابحث عن مستخدم{% else %}ابحث عن مؤشر{% endif %}" aria-label="{% if mode == "user" %}بحث في المستخدمين{% else %}بحث في المؤشرات{% endif %}">
     </label>
+    {% if mode == "user" %}
+    <div class="mini-tabs" id="user-sort" role="group" aria-label="ترتيب المستخدمين" style="margin-block-end:0.45rem">
+      <button type="button" class="mini-tab" data-sort="name" data-label="الاسم" aria-pressed="false">الاسم</button>
+      <button type="button" class="mini-tab" data-sort="edits" data-label="التعديلات" aria-pressed="false">التعديلات</button>
+      <button type="button" class="mini-tab" data-sort="today" data-label="اليوم" aria-pressed="false">اليوم</button>
+    </div>
+    {% endif %}
     <ul id="stock-list">
       {% for item in items %}
       <li>
@@ -38,6 +45,16 @@
         <button type="button" class="interval-tab" data-interval="1M">شهر</button>
       </div>
     </div>
+
+    {% if mode == "user" %}
+    <p class="panel-note" id="user-links">
+      <a class="panel-link" id="user-page-link" href="https://ar.wikipedia.org/wiki/مستخدم:{{ selected }}" target="_blank" rel="noopener">صفحة المستخدم</a>
+      <span aria-hidden="true"> · </span>
+      <a class="panel-link" id="contribs-link" href="https://ar.wikipedia.org/wiki/Special:Contributions/{{ selected }}" target="_blank" rel="noopener">مساهماته</a>
+    </p>
+    {% else %}
+    <p class="panel-note" id="index-desc" aria-live="polite"></p>
+    {% endif %}
 
     {% if !stats.is_empty() %}
     <div class="stock-stats" id="stock-stats" aria-label="ملخص المستخدم">
@@ -81,6 +98,29 @@
       </div>
       <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
     </div>
+
+    {% if mode == "user" %}
+    <section class="panel recent-panel" aria-label="أحدث مقالات المستخدم">
+      <div class="panel-head">
+        <h2>أحدث مقالات المستخدم</h2>
+        <span class="panel-note" id="user-articles-note">حتى 8 مقالات</span>
+      </div>
+      <div class="table-wrap">
+        <table class="articles-table recent-table">
+          <thead>
+            <tr>
+              <th>العنوان</th>
+              <th class="num">الحجم</th>
+              <th class="num">المراجع</th>
+            </tr>
+          </thead>
+          <tbody id="user-articles-body">
+            <tr><td colspan="3" class="empty-cell">لا مقالات مسجلة لهذا المستخدم بعد.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
 
     <p class="stock-note">شموع يابانية مبنية على التعديلات المخزنة كل خمس دقائق، مع متوسطات متحركة ومؤشرات إضافية فوق السلسلة.</p>
   </section>
@@ -193,6 +233,213 @@
       }, { rootMargin: "200px" });
       observer.observe(el);
     }
+
+    // ---------- active user + sidebar extras (independent of the chart) ----------
+    function userName() {
+      var link = links.find(function (item) { return keyOf(item) === currentSymbol; });
+      return link ? nameOf(link) : (root.getAttribute("data-selected") || currentSymbol);
+    }
+    function wikiName(name) {
+      return String(name || "").replace(/ /g, "_");
+    }
+    function userPageUrl(name) {
+      return "https://ar.wikipedia.org/wiki/" + encodeURIComponent("مستخدم:" + wikiName(name));
+    }
+    function contributionsUrl(name) {
+      return "https://ar.wikipedia.org/wiki/Special:Contributions/" + encodeURIComponent(wikiName(name));
+    }
+    function articleUrl(title) {
+      return "https://ar.wikipedia.org/wiki/" + encodeURIComponent(String(title || "").replace(/ /g, "_"));
+    }
+
+    var userPageLink = document.getElementById("user-page-link");
+    var contributionsLink = document.getElementById("contribs-link");
+    function setUserLinks(name) {
+      if (!name) return;
+      if (userPageLink) userPageLink.href = userPageUrl(name);
+      if (contributionsLink) contributionsLink.href = contributionsUrl(name);
+    }
+    setUserLinks(userName());
+
+    // One /api/home fetch feeds both the sort counts and the article panel.
+    var homeData = null;
+    var homeUsers = {};
+    var homePromise = null;
+    function loadHome() {
+      if (homePromise) return homePromise;
+      homePromise = fetch("/api/home", { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("http " + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          homeData = data || {};
+          homeUsers = {};
+          (Array.isArray(homeData.users) ? homeData.users : []).forEach(function (row) {
+            if (row && row.name) homeUsers[row.name] = row;
+          });
+          sortLinks();
+          renderUserArticles();
+        })
+        .catch(function () { homePromise = null; });
+      return homePromise;
+    }
+
+    var articlesBody = document.getElementById("user-articles-body");
+    function renderUserArticles() {
+      if (!articlesBody || !homeData) return;
+      var name = userName();
+      var rows = (Array.isArray(homeData.articles) ? homeData.articles : [])
+        .filter(function (article) { return article && article.creator === name; })
+        .sort(function (a, b) { return (Number(b.created_ts) || 0) - (Number(a.created_ts) || 0); })
+        .slice(0, 8);
+      articlesBody.innerHTML = "";
+      if (!rows.length) {
+        var emptyRow = document.createElement("tr");
+        var emptyCell = document.createElement("td");
+        emptyCell.colSpan = 3;
+        emptyCell.className = "empty-cell";
+        emptyCell.textContent = "لا مقالات مسجلة لهذا المستخدم بعد.";
+        emptyRow.appendChild(emptyCell);
+        articlesBody.appendChild(emptyRow);
+        return;
+      }
+      rows.forEach(function (article) {
+        var tr = document.createElement("tr");
+        var titleCell = document.createElement("td");
+        var link = document.createElement("a");
+        link.href = articleUrl(article.title);
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = article.title;
+        titleCell.appendChild(link);
+        tr.appendChild(titleCell);
+        [fmt(article.bytes), article.refs == null ? "—" : fmt(article.refs)].forEach(function (value) {
+          var cell = document.createElement("td");
+          cell.className = "num";
+          cell.textContent = value;
+          tr.appendChild(cell);
+        });
+        articlesBody.appendChild(tr);
+      });
+    }
+
+    var sortKey = "";
+    var sortDir = 1;
+    var sortButtons = Array.prototype.slice.call(document.querySelectorAll("#user-sort .mini-tab"));
+    function sortValue(link) {
+      var row = homeUsers[nameOf(link)];
+      if (!row) return 0;
+      return Number(sortKey === "today" ? row.edits_today : row.edits_total) || 0;
+    }
+    function sortLinks() {
+      if (mode !== "user" || !sortKey) return;
+      var list = document.getElementById("stock-list");
+      if (!list) return;
+      links.slice().sort(function (a, b) {
+        var result = sortKey === "name"
+          ? nameOf(a).localeCompare(nameOf(b), "ar")
+          : sortValue(a) - sortValue(b);
+        if (!result) result = nameOf(a).localeCompare(nameOf(b), "ar");
+        return result * sortDir;
+      }).forEach(function (link) { list.appendChild(link.parentElement); });
+    }
+    function paintSortButtons() {
+      sortButtons.forEach(function (button) {
+        var active = sortKey !== "" && button.getAttribute("data-sort") === sortKey;
+        var base = button.getAttribute("data-label") || "";
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        button.textContent = active ? base + (sortDir > 0 ? " ↑" : " ↓") : base;
+      });
+    }
+    sortButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        var key = button.getAttribute("data-sort");
+        if (sortKey === key) sortDir = -sortDir;
+        else {
+          sortKey = key;
+          sortDir = key === "name" ? 1 : -1;
+        }
+        paintSortButtons();
+        sortLinks();
+      });
+    });
+
+    // ---------- index sidebar groups + description ----------
+    var INDEX_DESCRIPTIONS = {
+      articles: "عدد المقالات المنشأة تراكميًا خلال المسابقة.",
+      edits: "مجموع التعديلات المسجلة تراكميًا.",
+      existing: "تعديلات على مقالات قائمة لم ينشئها المشاركون.",
+      editors: "عدد المساهمين الفريدين تراكميًا.",
+      bytes: "مجموع البايتات المضافة تراكميًا.",
+      net: "صافي تغيّر حجم الصفحات تراكميًا.",
+      perArticle: "متوسط التعديلات لكل مقالة منشأة.",
+      articlesPerEditor: "متوسط المقالات لكل مساهم فريد.",
+      newEditors: "عدد المحررين الجدد الفريدين تراكميًا.",
+      creationShare: "نسبة المقالات المنشأة إلى مجموع التعديلات.",
+      avgBytes: "متوسط البايتات المضافة في كل تعديل.",
+    };
+    var INDEX_GROUPS = [
+      { label: "المحتوى", keys: ["articles", "edits", "existing", "bytes", "net"] },
+      { label: "المجتمع", keys: ["editors", "articlesPerEditor", "newEditors"] },
+      { label: "الجودة", keys: ["perArticle", "creationShare", "avgBytes"] },
+    ];
+    var indexDesc = document.getElementById("index-desc");
+    if (indexDesc) indexDesc.textContent = INDEX_DESCRIPTIONS[currentSymbol] || "";
+
+    function groupLabel(text) {
+      var label = document.createElement("li");
+      label.className = "panel-note";
+      label.setAttribute("role", "presentation");
+      label.style.padding = "0.35rem 0.55rem 0.05rem";
+      label.textContent = text;
+      return label;
+    }
+    function groupIndexItems() {
+      if (mode !== "index") return;
+      var list = document.getElementById("stock-list");
+      if (!list) return;
+      var holders = {};
+      links.forEach(function (link) { holders[keyOf(link)] = link.parentElement; });
+      var placed = {};
+      INDEX_GROUPS.forEach(function (group) {
+        var present = group.keys.filter(function (key) { return holders[key]; });
+        if (!present.length) return;
+        list.appendChild(groupLabel(group.label));
+        present.forEach(function (key) {
+          list.appendChild(holders[key]);
+          placed[key] = true;
+        });
+      });
+      links.forEach(function (link) {
+        var key = keyOf(link);
+        if (!placed[key] && holders[key]) list.appendChild(holders[key]);
+      });
+    }
+    groupIndexItems();
+
+    function updateGroupVisibility() {
+      var list = document.getElementById("stock-list");
+      if (!list || mode !== "index") return;
+      var current = null;
+      var visible = false;
+      function flush() {
+        if (current) current.hidden = !visible;
+      }
+      Array.prototype.forEach.call(list.children, function (child) {
+        if (child.getAttribute("role") === "presentation") {
+          flush();
+          current = child;
+          visible = false;
+        } else if (!child.hidden) {
+          visible = true;
+        }
+      });
+      flush();
+    }
+
+    if (mode === "user") loadHome();
 
     if (typeof LightweightCharts === "undefined") {
       container.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
@@ -462,6 +709,10 @@
       link.addEventListener("click", function () {
         currentSymbol = keyOf(link);
         if (mode === "index") currentMetric = currentSymbol;
+        if (indexDesc) indexDesc.textContent = INDEX_DESCRIPTIONS[currentSymbol] || "";
+        setUserLinks(userName());
+        renderUserArticles();
+        if (mode === "user") loadHome();
         load();
         loadUserStats(currentSymbol);
       });
@@ -475,6 +726,7 @@
           var match = nameOf(link).toLowerCase().indexOf(query) !== -1;
           link.parentElement.hidden = query !== "" && !match;
         });
+        updateGroupVisibility();
       });
     }
     intervalButtons.forEach(function (button) {

@@ -109,7 +109,12 @@ Never commit `data/*.db*`.
   `/api/monitor` when the table is near the viewport.
 - `/users`, `/indices` — sidebar is server-rendered; `/api/series` is fetched for
   the selected user/index and interval.
-- `/articles` — server-rendered, real snapshot rows in pages of 100 (`articles::PAGE_SIZE`); `?page=` is clamped to the first/last page, and a missing or non-numeric page renders page 1.
+- `/articles` — server-rendered, real snapshot rows in pages of 100
+  (`articles::PAGE_SIZE`). Filters: `q` (title/creator substring), `creator`,
+  `min_bytes`, `min_refs`, `sort=created|title|bytes|edits|refs`,
+  `dir=asc|desc`; invalid values fall back to creation date, newest first.
+  Filtering and sorting run before pagination, `?page=` is clamped to the
+  filtered result set, and pager/jump links preserve the active filters.
 - `/api/home`, `/api/monitor`, `/api/series`, `/api/user` — JSON only; read
   SQLite; no wiki calls.
 - `/healthz` — plain `ok`; never touches the database.

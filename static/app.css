@@ -1515,3 +1515,131 @@ h1 {
 .spark.flat {
   color: var(--muted);
 }
+
+/* ---------- competition progress ---------- */
+
+.progress-panel {
+  margin-block-end: 1.25rem;
+}
+
+.progress-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-block-end: 0.6rem;
+}
+
+.progress-figure {
+  display: grid;
+  gap: 0.15rem;
+  min-inline-size: 0;
+  padding: 0.5rem 0.65rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+}
+
+.progress-value {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.progress-track {
+  block-size: 0.55rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  display: block;
+  inline-size: 0;
+  block-size: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--success));
+  transition: inline-size 300ms ease;
+}
+
+.progress-dates {
+  margin-block-start: 0.45rem;
+  color: var(--muted);
+  font-size: 0.6rem;
+}
+
+/* ---------- help row: today vs yesterday + review list ---------- */
+
+.help-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-block-end: 1.25rem;
+}
+
+.compare-wrap {
+  max-block-size: none;
+  background: transparent;
+  border: 0;
+}
+
+.compare-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.74rem;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 0.42rem 0.5rem;
+  border-block-end: 1px solid var(--border-soft);
+  text-align: start;
+}
+
+.compare-table thead th {
+  color: var(--muted);
+  font-size: 0.64rem;
+  font-weight: 600;
+}
+
+.compare-table tbody th {
+  font-weight: 500;
+}
+
+.compare-table tbody tr:last-child th,
+.compare-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.compare-table .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.compare-table .empty-cell {
+  padding-block: 1rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.review-note {
+  display: block;
+  margin-block-start: 0.55rem;
+}
+
+@media (max-width: 900px) {
+  .help-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .progress-value {
+    font-size: 0.95rem;
+  }
+
+  .progress-figure {
+    padding: 0.45rem 0.5rem;
+  }
+}
