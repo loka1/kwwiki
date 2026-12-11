@@ -222,8 +222,8 @@
       }
 
       return list.sort(function (a, b) {
-        var left = a[state.key];
-        var right = b[state.key];
+        var left = state.key === "group" ? (groupNames[a.group] || "") : a[state.key];
+        var right = state.key === "group" ? (groupNames[b.group] || "") : b[state.key];
         if (typeof left === "string" || typeof right === "string") {
           return state.dir * String(left).localeCompare(String(right), "ar");
         }
@@ -284,7 +284,7 @@
       body.innerHTML = list.length
         ? list.map(rowHtml).join("")
         : "<tr><td colspan=\"18\" class=\"empty-cell\">لا بيانات</td></tr>";
-      foot.innerHTML = footHtml(list);
+      foot.innerHTML = list.length ? footHtml(list) : "";
     }
 
     function syncSummaries() {
@@ -336,6 +336,14 @@
     document.getElementById("m-search").addEventListener("input", render);
 
     document.querySelectorAll("#monitor-table thead th[data-key]").forEach(function (th) {
+      th.tabIndex = 0;
+      th.setAttribute("aria-sort", "none");
+      th.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          th.click();
+        }
+      });
       th.addEventListener("click", function () {
         var key = th.getAttribute("data-key");
         if (state.key === key) {
@@ -346,8 +354,10 @@
         }
         document.querySelectorAll("#monitor-table thead th").forEach(function (other) {
           other.classList.remove("sort-asc", "sort-desc");
+          other.setAttribute("aria-sort", "none");
         });
         th.classList.add(state.dir === 1 ? "sort-asc" : "sort-desc");
+        th.setAttribute("aria-sort", state.dir === 1 ? "ascending" : "descending");
         render();
       });
     });

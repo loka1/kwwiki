@@ -5,6 +5,7 @@
 {% endblock %}
 
 {% block content %}
+<h1 class="sr-only">تحليل مساهمات مسابقة ويكيبيديا العربية الكبرى</h1>
 <div class="top-row">
   <section class="today" aria-label="{{ content.today_title }}">
     <h2 class="today-title">{{ content.today_title }}</h2>
@@ -37,6 +38,8 @@
     </div>
   </section>
 </div>
+
+<p class="note">بيانات تجريبية: الأرقام والرسوم لتوضيح الواجهة فقط، وليست إحصاءات حقيقية.</p>
 
 <hr class="section-divider">
 
@@ -93,7 +96,7 @@
     </div>
   </div>
   <div id="heatmap" class="heatmap-chart"></div>
-  <p class="heatmap-note">بيانات اليوم: مساحة البطاقة بحسب المؤشر المختار، واللون بحسب التغير (أخضر ارتفاع، أحمر انخفاض) أو الحجم النسبي (تدرج أزرق).</p>
+  <p class="heatmap-note">بيانات اليوم: مساحة البطاقة بحسب المقياس المختار، واللون بحسب التغير (أخضر ارتفاع، أحمر انخفاض) أو الحجم النسبي (تدرج أزرق).</p>
 </section>
 
 <div class="dual-row">
@@ -109,11 +112,11 @@
     <div class="panel-head">
       <h2>مشاركة المستخدمين</h2>
       <div class="mini-tabs" role="tablist">
-        <button type="button" class="mini-tab active" data-mode="articles" role="tab" aria-selected="true">مقالات منشأة</button>
-        <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false">عدد التعديلات</button>
+        <button type="button" class="mini-tab active" data-mode="articles" role="tab" aria-selected="true" aria-controls="participation-chart">مقالات منشأة</button>
+        <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false" aria-controls="participation-chart">عدد التعديلات</button>
       </div>
     </div>
-    <div id="participation-chart" class="panel-chart"></div>
+    <div id="participation-chart" class="panel-chart" role="tabpanel" tabindex="0" aria-label="مشاركة المستخدمين"></div>
   </section>
 </div>
 
@@ -492,15 +495,16 @@
     renderRankList("rank-editors", "edits");
     renderRankList("rank-active", "active");
 
+    var chartsReady = typeof ApexCharts !== "undefined";
     var target = document.getElementById("heatmap");
-    if (typeof ApexCharts === "undefined") {
+    if (!chartsReady) {
       target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
-      return;
     }
 
     var chart;
 
     function paint() {
+      if (!chartsReady) return;
       var metric = oneValue("metric", "edits");
       var colorMode = oneValue("color", "change");
       var tiles = buildTiles();
@@ -558,6 +562,7 @@
     }
 
     function renderParticipation(mode) {
+      if (!chartsReady) return;
       var rows = participationRows(mode);
       var options = {
         chart: {

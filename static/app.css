@@ -59,6 +59,23 @@ a {
   border-radius: 6px;
 }
 
+.search-box:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 h1,
 h2,
 h3,
@@ -483,7 +500,8 @@ h1 {
 .subfilter .filter-menu {
   position: static;
   min-inline-size: 0;
-  padding: 0.1rem 0 0 0.9rem;
+  padding-block-start: 0.1rem;
+  padding-inline-start: 0.9rem;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -815,7 +833,7 @@ h1 {
   font-size: 0.64rem;
 }
 
-.monitor-table thead th {
+.monitor-table thead th[data-key] {
   cursor: pointer;
   user-select: none;
 }
@@ -832,7 +850,7 @@ h1 {
   text-align: start;
 }
 
-.monitor-table thead th::after {
+.monitor-table thead th[data-key]::after {
   content: " ↕";
   color: var(--border);
   font-size: 0.58rem;
