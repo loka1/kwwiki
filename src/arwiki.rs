@@ -153,6 +153,40 @@ impl ArwikiClient {
     }
 }
 
+/// Turn one `prop=revisions|langlinks|images|categories` page into metadata.
+fn page_meta(page: ApiPage) -> ArticleMeta {
+    let ApiPage {
+        revisions,
+        langlinks,
+        images,
+        categories,
+        ..
+    } = page;
+    let content = revisions
+        .and_then(|revisions| revisions.into_iter().next())
+        .and_then(|revision| revision.slots)
+        .and_then(|slots| slots.main)
+        .map(|slot| slot.content);
+    let infobox = content.as_deref().map(has_infobox);
+    let refs = content
+        .as_deref()
+        .map(|text| text.matches("<ref").count() as i64);
+    ArticleMeta {
+        refs,
+        langlinks: Some(langlinks.len() as i64),
+        images: Some(images.len() as i64),
+        categories: Some(categories.len() as i64),
+        infobox,
+    }
+}
+
+/// `{{معلومات` (Arabic infobox), `{{Infobox`, or `{{infobox`.
+fn has_infobox(wikitext: &str) -> bool {
+    wikitext.contains("{{معلومات")
+        || wikitext.contains("{{Infobox")
+        || wikitext.contains("{{infobox")
+}
+
 fn base_params() -> Vec<(&'static str, &'static str)> {
     vec![("format", "json"), ("formatversion", "2"), ("maxlag", "5")]
 }

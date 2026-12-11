@@ -825,6 +825,152 @@ mod tests {
     }
 
     #[test]
+    fn copies_article_metadata_and_creation_gaps() {
+        let now = COMPETITION_START + 5 * 86_400;
+        let participants = vec![Participant {
+            name: "Alpha".into(),
+            status: "مقبول".into(),
+        }];
+        let events = vec![
+            event(1, "Alpha", now - 3_600, 10, true),
+            event(2, "Alpha", now - 1_800, 11, true),
+            event(3, "Beta", now - 900, 12, true),
+        ];
+        let mut articles_meta = HashMap::new();
+        articles_meta.insert(
+            10,
+            ArticleMeta {
+                refs: Some(4),
+                langlinks: Some(2),
+                images: Some(5),
+                categories: Some(6),
+                infobox: Some(true),
+            },
+        );
+        let snapshot = build_snapshot(now, &participants, &HashMap::new(), &events, &articles_meta);
+        let row = |page_id: i64| {
+            snapshot
+                .articles
+                .iter()
+                .find(|article| article.page_id == page_id)
+                .unwrap()
+        };
+
+        let first = row(10);
+        assert_eq!(first.refs, Some(4));
+        assert_eq!(first.langlinks, Some(2));
+        assert_eq!(first.images, Some(5));
+        assert_eq!(first.categories, Some(6));
+        assert_eq!(first.infobox, Some(true));
+        assert_eq!(first.prev_gap_s, None);
+
+        let second = row(11);
+        assert_eq!(second.prev_gap_s, Some(1_800));
+        assert_eq!(second.refs, None);
+        assert_eq!(second.infobox, None);
+
+        // Another creator starts a new chain: no gap.
+        assert_eq!(row(12).prev_gap_s, None);
+    }
+
+    #[test]
+    fn pulse_groups_come_from_wiki_groups_not_contest_status() {
+        let now = COMPETITION_START + 2 * 86_400 + 3_600;
+        let participants = vec![
+            Participant {
+                name: "Alpha".into(),
+                status: "مقبول".into(),
+            },
+            Participant {
+                name: "Beta".into(),
+                status: "جديد".into(),
+            },
+            Participant {
+                name: "Gamma".into(),
+                status: "مقبول".into(),
+            },
+            Participant {
+                name: "Delta".into(),
+                status: "جديد".into(),
+            },
+        ];
+        let mut meta = HashMap::new();
+        meta.insert(
+            "Alpha".into(),
+            UserMeta {
+                groups: vec!["user".into(), "autoconfirmed".into(), "sysop".into()],
+                ..Default::default()
+            },
+        );
+        meta.insert(
+            "Beta".into(),
+            UserMeta {
+                groups: vec!["user".into(), "autoconfirmed".into(), "rollbacker".into()],
+                ..Default::default()
+            },
+        );
+        meta.insert(
+            "Gamma".into(),
+            UserMeta {
+                groups: vec!["user".into(), "*".into()],
+                ..Default::default()
+            },
+        );
+        meta.insert(
+            "Delta".into(),
+            UserMeta {
+                groups: vec!["user".into(), "patroller".into()],
+                ..Default::default()
+            },
+        );
+
+        let events = vec![
+            event(1, "Alpha", now - 60, 10, true),
+            event(2, "Alpha", now - 120, 11, false),
+            event(3, "Beta", now - 86_460, 12, true),
+        ];
+        let snapshot = build_snapshot(now, &participants, &meta, &events, &HashMap::new());
+
+        let keys: Vec<&str> = snapshot
+            .groups
+            .iter()
+            .map(|group| group.key.as_str())
+            .collect();
+        assert_eq!(keys, ["sysop", "rollbacker", "autoconfirmed", "patroller"]);
+
+        let sysop = &snapshot.groups[0];
+        assert_eq!(sysop.name, "إداريون");
+        assert_eq!(sysop.members, 1);
+        assert_eq!(sysop.today, 2);
+        assert_eq!(sysop.articles_today, 1);
+
+        let rollbacker = &snapshot.groups[1];
+        assert_eq!(rollbacker.name, "مسترجعون");
+        assert_eq!(rollbacker.today, 0);
+        assert_eq!(rollbacker.yesterday, 1);
+        assert_eq!(rollbacker.pct, -100);
+
+        assert_eq!(snapshot.groups[2].name, "مؤكدون تلقائيًا");
+        assert_eq!(snapshot.groups[2].members, 2);
+        assert_eq!(snapshot.groups[3].name, "patroller");
+
+        for contest in ["accepted", "new", "admin", "reviewer"] {
+            assert!(!keys.contains(&contest));
+        }
+        assert!(!keys.contains(&"user"));
+        assert!(!keys.contains(&"*"));
+
+        // The contest bucket used by filters and the monitor table is intact.
+        let alpha = snapshot
+            .users
+            .iter()
+            .find(|user| user.name == "Alpha")
+            .unwrap();
+        assert_eq!(alpha.group, "admin");
+        assert!(alpha.wiki_groups.iter().any(|group| group == "sysop"));
+    }
+
+    #[test]
     fn home_content_uses_snapshot_numbers() {
         let now = 1_796_860_800 + 86_400 + 3_600;
         let participants = vec![Participant {
