@@ -86,95 +86,17 @@
   </table>
 </div>
 
-<p class="note">أرقام تجريبية: النوافذ 1س و6س مشتقة من نشاط اليوم، والأعمدة «منذ البداية» تغطي 30 يومًا.</p>
+<p class="note">تُحدَّث البيانات من قاعدة بيانات المسابقة كل خمس دقائق. الأعمدة «منذ البداية» تغطي فترة المسابقة حتى آخر تحديث.</p>
 {% endblock %}
 
 {% block scripts %}
 <script>
   (function () {
-    var users = [
-      "Mr. Ibrahem",
-      "DERDAKI ILIAS",
-      "Basyony",
-      "Essaidib2",
-      "Rawan",
-      "Tut20",
-      "Saleh-897",
-      "Huthayfah Halabiyeh",
-      "Sabros514",
-      "Ghada Badawi",
-    ];
-    var groupOf = {
-      "Mr. Ibrahem": "accepted",
-      "DERDAKI ILIAS": "accepted",
-      "Basyony": "reviewer",
-      "Essaidib2": "admin",
-      "Rawan": "new",
-      "Tut20": "new",
-      "Saleh-897": "accepted",
-      "Huthayfah Halabiyeh": "accepted",
-      "Sabros514": "accepted",
-      "Ghada Badawi": "accepted",
-    };
+    var rows = [];
+    var loaded = false;
+    var loading = null;
+    var state = { key: "edits_24h", dir: -1 };
     var groupNames = { accepted: "مقبول", new: "جديد", admin: "إداريون", reviewer: "مراجعون" };
-
-    function baseCount(u, d) {
-      return (u * 7 + d * 5 + ((u + 1) * (d + 3)) % 9) % 16;
-    }
-    function dailyEdits(u, back) {
-      return baseCount(u, 13 - back);
-    }
-    function dailyArticles(u, back) {
-      return Math.floor(dailyEdits(u, back) / 5);
-    }
-    function sumBack(fn, u, days) {
-      var sum = 0;
-      for (var i = 0; i < days; i++) sum += fn(u, i);
-      return sum;
-    }
-    function gapText(minutes) {
-      if (minutes === null) return "—";
-      minutes = Math.round(minutes);
-      if (minutes < 60) return minutes + " د";
-      return Math.floor(minutes / 60) + " س " + (minutes % 60) + " د";
-    }
-    function num(value) {
-      return "<td class=\"num\">" + value.toLocaleString("en-US") + "</td>";
-    }
-
-    var rows = users.map(function (name, u) {
-      var e24 = dailyEdits(u, 0);
-      var e24prev = dailyEdits(u, 1);
-      var a24 = dailyArticles(u, 0);
-      var span = (6 + (u % 8)) * 60;
-      var pct = e24prev === 0 ? (e24 > 0 ? 100 : 0) : Math.round(((e24 - e24prev) / e24prev) * 100);
-      return {
-        name: name,
-        group: groupOf[name],
-        e1: Math.round(e24 / 8),
-        e6: Math.round(e24 * 0.6),
-        e24: e24,
-        e7: sumBack(dailyEdits, u, 7),
-        e30: sumBack(dailyEdits, u, 30),
-        a1: Math.round(a24 / 8),
-        a6: Math.round(a24 * 0.6),
-        a24: a24,
-        a7: sumBack(dailyArticles, u, 7),
-        a30: sumBack(dailyArticles, u, 30),
-        editGap: e24 > 1 ? span / (e24 - 1) : null,
-        articleGap: a24 > 1 ? span / (a24 - 1) : null,
-        moving: sumBack(dailyEdits, u, 7) / 7,
-        lastEdit: 4 + u * 3,
-        change: pct,
-      };
-    });
-
-    var totalE24 = rows.reduce(function (sum, row) { return sum + row.e24; }, 0);
-    rows.forEach(function (row) {
-      row.share = totalE24 === 0 ? 0 : Math.round((row.e24 / totalE24) * 100);
-    });
-
-    var state = { key: "e24", dir: -1 };
 
     function values(name) {
       return Array.prototype.map.call(
@@ -185,6 +107,58 @@
     function one(name, fallback) {
       var list = values(name);
       return list.length ? list[0] : fallback;
+    }
+    function fmt(value) {
+      return Number(value || 0).toLocaleString("en-US");
+    }
+    function num(value) {
+      return "<td class=\"num\">" + fmt(value) + "</td>";
+    }
+    function gapText(seconds) {
+      if (seconds === null || seconds === undefined) return "—";
+      var minutes = Math.round(seconds / 60);
+      if (minutes < 60) return minutes + " د";
+      return Math.floor(minutes / 60) + " س " + (minutes % 60) + " د";
+    }
+    function lastEditText(ts) {
+      if (!ts) return "—";
+      var minutes = Math.round((Date.now() / 1000 - ts) / 60);
+      if (minutes <= 1) return "الآن";
+      if (minutes < 60) return "منذ " + minutes + " د";
+      if (minutes < 1440) return "منذ " + Math.floor(minutes / 60) + " س";
+      return "منذ " + Math.floor(minutes / 1440) + " يومًا";
+    }
+    function loadData() {
+      if (loading) return loading;
+      document.getElementById("monitor-body").innerHTML =
+        "<tr><td colspan=\"18\" class=\"empty-cell\">جارٍ تحميل البيانات…</td></tr>";
+      loading = fetch("/api/monitor", { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("http " + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          rows = data.rows || [];
+          loaded = true;
+          render();
+        })
+        .catch(function () {
+          loading = null;
+          document.getElementById("monitor-body").innerHTML =
+            "<tr><td colspan=\"18\" class=\"empty-cell\">تعذّر تحميل البيانات. سيُعاد المحاولة مع التحديث التالي.</td></tr>";
+        });
+      return loading;
+    }
+    function whenVisible(el, fn) {
+      if (!el || !("IntersectionObserver" in window)) { fn(); return; }
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+          fn();
+        });
+      }, { rootMargin: "200px" });
+      observer.observe(el);
     }
 
     function filteredRows() {
@@ -201,75 +175,73 @@
         list = list.filter(function (row) { return groups.indexOf(row.group) !== -1; });
       }
       if (sizes.length === 1) {
-        var sorted = rows.map(function (row) { return row.e24; }).sort(function (a, b) { return a - b; });
-        var median = sorted[Math.floor(sorted.length / 2)];
+        var sorted = rows.map(function (row) { return row.edits_24h; }).sort(function (a, b) { return a - b; });
+        var median = sorted[Math.floor(sorted.length / 2)] || 0;
         list = list.filter(function (row) {
-          return sizes[0] === "big" ? row.e24 >= median : row.e24 < median;
+          return sizes[0] === "big" ? row.edits_24h >= median : row.edits_24h < median;
         });
       }
-      if (changeMode === "up") list = list.filter(function (row) { return row.change > 0; });
-      if (changeMode === "down") list = list.filter(function (row) { return row.change < 0; });
+      if (changeMode === "up") list = list.filter(function (row) { return row.change_24h > 0; });
+      if (changeMode === "down") list = list.filter(function (row) { return row.change_24h < 0; });
       if (query) list = list.filter(function (row) { return row.name.toLowerCase().indexOf(query) !== -1; });
 
       if (scope === "top") {
-        list = list.slice().sort(function (a, b) { return b.e24 - a.e24; }).slice(0, 5);
+        list = list.slice().sort(function (a, b) { return b.edits_24h - a.edits_24h; }).slice(0, 5);
       } else if (scope === "low") {
-        list = list.slice().sort(function (a, b) { return a.e24 - b.e24; }).slice(0, 5);
+        list = list.slice().sort(function (a, b) { return a.edits_24h - b.edits_24h; }).slice(0, 5);
       } else if (scope === "observer") {
         list = list.slice().sort(function (a, b) {
-          return Math.abs(b.change) - Math.abs(a.change);
+          return Math.abs(b.change_24h) - Math.abs(a.change_24h);
         }).slice(0, 5);
       }
 
       return list.sort(function (a, b) {
-        var left = state.key === "group" ? (groupNames[a.group] || "") : a[state.key];
-        var right = state.key === "group" ? (groupNames[b.group] || "") : b[state.key];
+        var left = a[state.key];
+        var right = b[state.key];
         if (typeof left === "string" || typeof right === "string") {
           return state.dir * String(left).localeCompare(String(right), "ar");
         }
-        if (left === null) return 1;
-        if (right === null) return -1;
+        if (left === null || left === undefined) return 1;
+        if (right === null || right === undefined) return -1;
         return state.dir * (left - right);
       });
     }
 
     function rowHtml(row) {
-      var changeClass = row.change > 0 ? "change-up" : row.change < 0 ? "change-down" : "muted";
-      var sign = row.change > 0 ? "+" : "";
+      var changeClass = row.change_24h > 0 ? "change-up" : row.change_24h < 0 ? "change-down" : "muted";
+      var sign = row.change_24h > 0 ? "+" : "";
       return [
         "<tr>",
         "<td>" + row.name + "</td>",
         "<td>" + (groupNames[row.group] || "—") + "</td>",
-        num(row.e1), num(row.e6), num(row.e24), num(row.e7), num(row.e30),
-        num(row.a1), num(row.a6), num(row.a24), num(row.a7), num(row.a30),
-        "<td>" + gapText(row.editGap) + "</td>",
-        "<td>" + gapText(row.articleGap) + "</td>",
-        "<td class=\"num\">" + row.moving.toFixed(1) + "</td>",
-        "<td class=\"num\">" + (row.lastEdit <= 2 ? "الآن" : "منذ " + row.lastEdit + " د") + "</td>",
-        "<td class=\"num " + changeClass + "\" dir=\"ltr\">" + sign + row.change + "%</td>",
-        "<td class=\"num\">" + row.share + "%</td>",
+        num(row.edits_1h), num(row.edits_6h), num(row.edits_24h), num(row.edits_7d), num(row.edits_total),
+        num(row.articles_1h), num(row.articles_6h), num(row.articles_24h), num(row.articles_7d), num(row.articles_total),
+        "<td>" + gapText(row.avg_gap_s) + "</td>",
+        "<td>" + gapText(row.avg_article_gap_s) + "</td>",
+        "<td class=\"num\">" + Number(row.moving_7d || 0).toFixed(1) + "</td>",
+        "<td class=\"num\">" + lastEditText(row.last_ts) + "</td>",
+        "<td class=\"num " + changeClass + "\" dir=\"ltr\">" + sign + row.change_24h + "%</td>",
+        "<td class=\"num\">" + (row.share_24h === undefined ? "—" : row.share_24h + "%") + "</td>",
         "</tr>",
       ].join("");
     }
 
-    function footHtml(rows) {
+    function footHtml(list) {
       function total(key) {
-        return rows.reduce(function (sum, row) { return sum + row[key]; }, 0);
+        return list.reduce(function (sum, row) { return sum + Number(row[key] || 0); }, 0);
       }
-      var prevTotal = rows.reduce(function (sum, row) {
-        return sum + dailyEdits(users.indexOf(row.name), 1);
-      }, 0);
-      var e24 = total("e24");
-      var pct = prevTotal === 0 ? (e24 > 0 ? 100 : 0) : Math.round(((e24 - prevTotal) / prevTotal) * 100);
+      var prev = list.reduce(function (sum, row) { return sum + Number(row.edits_prev_24h || 0); }, 0);
+      var e24 = total("edits_24h");
+      var pct = prev === 0 ? (e24 > 0 ? 100 : 0) : Math.round(((e24 - prev) / prev) * 100);
       var cls = pct > 0 ? "change-up" : pct < 0 ? "change-down" : "muted";
       return [
         "<th>الإجمالي</th>",
         "<th>—</th>",
-        num(total("e1")), num(total("e6")), num(e24), num(total("e7")), num(total("e30")),
-        num(total("a1")), num(total("a6")), num(total("a24")), num(total("a7")), num(total("a30")),
+        num(total("edits_1h")), num(total("edits_6h")), num(e24), num(total("edits_7d")), num(total("edits_total")),
+        num(total("articles_1h")), num(total("articles_6h")), num(total("articles_24h")), num(total("articles_7d")), num(total("articles_total")),
         "<td>—</td>",
         "<td>—</td>",
-        "<td class=\"num\">" + (total("e7") / 7).toFixed(1) + "</td>",
+        "<td class=\"num\">" + (total("edits_7d") / 7).toFixed(1) + "</td>",
         "<td class=\"num\">—</td>",
         "<td class=\"num " + cls + "\" dir=\"ltr\">" + (pct > 0 ? "+" : "") + pct + "%</td>",
         "<td class=\"num\">100%</td>",
@@ -280,11 +252,12 @@
     var foot = document.getElementById("monitor-foot");
 
     function render() {
+      if (!loaded) return;
       var list = filteredRows();
       body.innerHTML = list.length
         ? list.map(rowHtml).join("")
         : "<tr><td colspan=\"18\" class=\"empty-cell\">لا بيانات</td></tr>";
-      foot.innerHTML = list.length ? footHtml(list) : "";
+      foot.innerHTML = footHtml(list);
     }
 
     function syncSummaries() {
@@ -336,16 +309,15 @@
     document.getElementById("m-search").addEventListener("input", render);
 
     document.querySelectorAll("#monitor-table thead th[data-key]").forEach(function (th) {
-      th.tabIndex = 0;
-      th.setAttribute("aria-sort", "none");
-      th.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          th.click();
-        }
-      });
       th.addEventListener("click", function () {
         var key = th.getAttribute("data-key");
+        var map = {
+          name: "name", group: "group", editGap: "avg_gap_s", articleGap: "avg_article_gap_s",
+          moving: "moving_7d", lastEdit: "last_ts", change: "change_24h", share: "share_24h",
+          e1: "edits_1h", e6: "edits_6h", e24: "edits_24h", e7: "edits_7d", e30: "edits_total",
+          a1: "articles_1h", a6: "articles_6h", a24: "articles_24h", a7: "articles_7d", a30: "articles_total",
+        };
+        key = map[key] || key;
         if (state.key === key) {
           state.dir = -state.dir;
         } else {
@@ -354,19 +326,17 @@
         }
         document.querySelectorAll("#monitor-table thead th").forEach(function (other) {
           other.classList.remove("sort-asc", "sort-desc");
-          other.setAttribute("aria-sort", "none");
         });
         th.classList.add(state.dir === 1 ? "sort-asc" : "sort-desc");
-        th.setAttribute("aria-sort", state.dir === 1 ? "ascending" : "descending");
         render();
       });
     });
 
     var initial = document.querySelector('#monitor-table thead th[data-key="e24"]');
-    initial.classList.add("sort-desc");
+    if (initial) initial.classList.add("sort-desc");
 
     syncSummaries();
-    render();
+    whenVisible(document.querySelector(".table-wrap"), loadData);
   })();
 </script>
 {% endblock %}

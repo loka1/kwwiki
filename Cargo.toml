@@ -15,6 +15,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+mysql = { version = "28", default-features = false, features = ["minimal-rust"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

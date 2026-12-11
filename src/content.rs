@@ -1,16 +1,16 @@
-//! Home page metrics, loaded once from `data/home.json`.
+//! Home page labels and the fallback demo metrics, loaded from `data/home.json`.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Stat {
     pub label: String,
     pub value: String,
     pub note: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct IndexCard {
     pub name: String,
     pub value: String,
@@ -19,12 +19,17 @@ pub struct IndexCard {
     pub spark: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct HomeContent {
     pub today_title: String,
     pub stats: Vec<Stat>,
     pub today_stats: Vec<Stat>,
     pub indices: Vec<IndexCard>,
+    /// Set for a live snapshot; empty for the checked-in demo content.
+    #[serde(default)]
+    pub updated_at: String,
+    #[serde(default)]
+    pub source: String,
 }
 
 static HOME: LazyLock<HomeContent> = LazyLock::new(|| {
@@ -32,8 +37,8 @@ static HOME: LazyLock<HomeContent> = LazyLock::new(|| {
         .expect("data/home.json must be valid JSON matching HomeContent")
 });
 
-pub fn home() -> &'static HomeContent {
-    &HOME
+pub fn home() -> HomeContent {
+    HOME.clone()
 }
 
 #[cfg(test)]

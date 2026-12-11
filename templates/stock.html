@@ -8,7 +8,7 @@
 <h1>{{ heading }}</h1>
 <p class="lead">{{ lead }}</p>
 
-<div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected }}">
+<div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}">
   <aside class="stock-sidebar" aria-label="القائمة">
     <ul>
       {% for item in items %}
@@ -35,6 +35,7 @@
     </div>
 
     <div id="candle-chart" class="candle-chart"></div>
+    <p class="chart-status" id="chart-status">جارٍ تحميل البيانات…</p>
 
     <div class="chart-controls">
       {% if mode == "user" %}
@@ -52,7 +53,7 @@
       <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
     </div>
 
-    <p class="stock-note">شموع يابانية تجريبية لمؤشر النشاط. البنية جاهزة لإضافة مؤشرات لاحقًا فوق السلسلة.</p>
+    <p class="stock-note">شموع يابانية مبنية على التعديلات الحقيقية المخزنة كل خمس دقائق. البنية جاهزة لإضافة مؤشرات لاحقًا فوق السلسلة.</p>
   </section>
 </div>
 {% endblock %}
@@ -66,91 +67,36 @@
     var intervalButtons = Array.prototype.slice.call(document.querySelectorAll(".interval-tab"));
     var heading = document.getElementById("stock-symbol");
     var container = document.getElementById("candle-chart");
+    var status = document.getElementById("chart-status");
 
-    var INTERVALS = {
-      "1m": 60,
-      "5m": 300,
-      "10m": 600,
-      "15m": 900,
-      "1h": 3600,
-      "1d": 86400,
-      "1w": 604800,
-      "1M": 2592000,
-    };
-
+    var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
     var currentSymbol =
       new URLSearchParams(location.search).get("u") ||
       root.getAttribute("data-selected") ||
-      links[0].getAttribute("data-symbol");
+      (links[0] && links[0].getAttribute("data-symbol")) || "";
     var currentInterval = "1m";
     var metricButtons = Array.prototype.slice.call(document.querySelectorAll(".metric-tab"));
     var sma9Toggle = document.getElementById("ind-sma9");
     var sma21Toggle = document.getElementById("ind-sma21");
     var volumeToggle = document.getElementById("ind-volume");
     var currentMetric = "edits";
-
-    function hash(text) {
-      var value = 0;
-      for (var i = 0; i < text.length; i++) {
-        value = (value * 31 + text.charCodeAt(i)) >>> 0;
-      }
-      return value;
-    }
-
-    function rng(seed) {
-      var state = seed >>> 0;
-      return function () {
-        state = (state + 0x6D2B79F5) >>> 0;
-        var t = state;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t = (t + Math.imul(t ^ (t >>> 7), t | 61)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-    }
+    var cache = new Map();
+    var requestSeq = 0;
+    var latest = null;
 
     function round2(value) {
       return Math.round(value * 100) / 100;
     }
-
-    function buildCandles(symbol, intervalKey, metric) {
-      var step = INTERVALS[intervalKey] || 60;
-      var count = 96;
-      var now = Math.floor(Date.now() / 1000 / step) * step;
-      var start = now - (count - 1) * step;
-      var seed = hash(mode + ":" + symbol);
-      var random = rng(seed + step);
-      var base;
-      if (mode === "index") {
-        base = 180 + (seed % 400);
-      } else if (metric === "articles") {
-        base = 2 + (seed % 5);
-      } else if (metric === "perArticle") {
-        base = 3 + (seed % 8);
-      } else {
-        base = 8 + (seed % 40);
-      }
-      var volatility = Math.min(base * 0.15, Math.max(0.3, base * 0.05) * Math.sqrt(step / 60));
-      var price = base;
-      var candles = [];
-
-      for (var i = 0; i < count; i++) {
-        var open = price;
-        var close = Math.max(0.1, open + (random() - 0.48) * volatility);
-        var high = Math.max(open, close) + random() * volatility * 0.6;
-        var low = Math.min(open, close) - random() * volatility * 0.6;
-        if (low < 0.1) low = 0.1;
-        var volume = Math.round((2 + random() * 18) * Math.sqrt(step / 60) * 10) / 10;
-        candles.push({
-          time: start + i * step,
-          open: round2(open),
-          high: round2(high),
-          low: round2(low),
-          close: round2(close),
-          volume: volume,
+    function whenVisible(el, fn) {
+      if (!el || !("IntersectionObserver" in window)) { fn(); return; }
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+          fn();
         });
-        price = close;
-      }
-      return candles;
+      }, { rootMargin: "200px" });
+      observer.observe(el);
     }
 
     if (typeof LightweightCharts === "undefined") {
@@ -195,28 +141,18 @@
       wickUpColor: "#22c55e",
       wickDownColor: "#ef4444",
     });
-
     var volumeSeries = chart.addHistogramSeries({
       priceFormat: { type: "volume" },
       priceScaleId: "",
     });
-    volumeSeries.priceScale().applyOptions({
-      scaleMargins: { top: 0.82, bottom: 0 },
-    });
-
+    volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     var sma9Series = chart.addLineSeries({
-      color: "#f59e0b",
-      lineWidth: 1,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
+      color: "#f59e0b", lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
     });
     var sma21Series = chart.addLineSeries({
-      color: "#a78bfa",
-      lineWidth: 1,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
+      color: "#a78bfa", lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
     });
 
     function smaValues(candles, period) {
@@ -229,75 +165,100 @@
       return values;
     }
 
-    function volumeValues(candles) {
-      return candles.map(function (candle) {
-        return {
-          time: candle.time,
-          value: candle.volume,
-          color: candle.close >= candle.open
-            ? "rgba(34, 197, 94, 0.45)"
-            : "rgba(239, 68, 68, 0.45)",
-        };
-      });
-    }
-
-    function apply() {
-      var candles = buildCandles(currentSymbol, currentInterval, currentMetric);
+    function redraw() {
+      if (!latest) return;
+      var candles = latest.candles || [];
       candleSeries.setData(candles);
-      volumeSeries.setData(volumeToggle.checked ? volumeValues(candles) : []);
+      volumeSeries.setData(volumeToggle.checked ? (latest.volume || []) : []);
       sma9Series.setData(sma9Toggle.checked ? smaValues(candles, 9) : []);
       sma21Series.setData(sma21Toggle.checked ? smaValues(candles, 21) : []);
-      chart.timeScale().fitContent();
-      heading.textContent = currentSymbol;
+    }
 
-      links.forEach(function (link) {
-        link.classList.toggle(
-          "active",
-          link.getAttribute("data-symbol") === currentSymbol,
-        );
+    function apply(data) {
+      latest = data;
+      redraw();
+      if (data.candles && data.candles.length) {
+        chart.timeScale().fitContent();
+        status.textContent = "";
+        status.hidden = true;
+      } else {
+        status.hidden = false;
+        status.textContent = "لا توجد بيانات كافية لهذه الفترة بعد.";
+      }
+      var link = links.find(function (item) { return item.getAttribute("data-symbol") === currentSymbol; });
+      if (link) heading.textContent = link.textContent.trim();
+      links.forEach(function (item) {
+        item.classList.toggle("active", item.getAttribute("data-symbol") === currentSymbol);
       });
-
       var url = new URL(location.href);
       url.searchParams.set("u", currentSymbol);
       history.replaceState(null, "", url);
     }
 
+    function load() {
+      var key = [mode, currentSymbol, currentInterval, currentMetric].join("|");
+      if (cache.has(key)) {
+        apply(cache.get(key));
+        return;
+      }
+      var seq = ++requestSeq;
+      status.hidden = false;
+      status.textContent = "جارٍ تحميل البيانات…";
+      var params = new URLSearchParams({
+        mode: mode,
+        symbol: currentSymbol,
+        interval: currentInterval,
+        metric: currentMetric,
+      });
+      fetch("/api/series?" + params.toString(), { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("http " + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          if (seq !== requestSeq) return;
+          if (data.candles && data.candles.length) cache.set(key, data);
+          apply(data);
+        })
+        .catch(function () {
+          if (seq !== requestSeq) return;
+          status.hidden = false;
+          status.textContent = "تعذّر تحميل السلسلة. أعد المحاولة بعد التحديث التالي.";
+        });
+    }
+
     links.forEach(function (link) {
       link.addEventListener("click", function () {
         currentSymbol = link.getAttribute("data-symbol");
-        apply();
+        load();
       });
     });
-
     intervalButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         currentInterval = button.getAttribute("data-interval");
         intervalButtons.forEach(function (other) {
           other.classList.toggle("active", other === button);
         });
-        apply();
+        load();
       });
     });
-
     metricButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         currentMetric = button.getAttribute("data-metric");
         metricButtons.forEach(function (other) {
           other.classList.toggle("active", other === button);
         });
-        apply();
+        load();
       });
     });
-
     [sma9Toggle, sma21Toggle, volumeToggle].forEach(function (toggle) {
-      toggle.addEventListener("change", apply);
+      toggle.addEventListener("change", redraw);
     });
-
     document.getElementById("fit-chart").addEventListener("click", function () {
       chart.timeScale().fitContent();
     });
 
-    apply();
+    whenVisible(document.querySelector(".stock-main"), load);
   })();
 </script>
 {% endblock %}

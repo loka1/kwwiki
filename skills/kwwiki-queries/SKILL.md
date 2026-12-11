@@ -1,44 +1,55 @@
 ---
 name: kwwiki-queries
-description: Query the MediaWiki Action API for competition participants, contributions, creations, and wikitext with correct window bounds and politeness limits. Use when adding ingestion or debugging probe output.
+description: Query the MediaWiki Action API and the Wiki Replica for competition participants, revisions, metadata, and article refs with correct windows, politeness limits, and storage semantics. Use when changing ingestion, SQL, or probe output.
 ---
 
-# kwwiki API queries
+# kwwiki data queries
 
-`docs/queries.md` is the canonical parameter contract. Read it before changing any query.
+`docs/queries.md` is the canonical contract; `src/refresh.rs` implements it.
 
-## Politeness
+## Politeness (Action API)
 
-- `format=json&formatversion=2` on every call.
-- `User-Agent: kwwiki/0.1 (competition analysis; contact: lokashafeek7755@gmail.com)`.
-- `maxlag=5`; on `maxlag` or HTTP 429/503, back off from 1 s, doubling to 30 s.
-- ≥150 ms between requests; batch titles/usernames up to 50.
-- Follow `continue` (`uccontinue`, `rccontinue`, …) to completion.
+- `format=json&formatversion=2`, descriptive User-Agent, `maxlag=5`.
+- Back off from 1 s, doubling to 30 s on maxlag/429/503.
+- ≥150 ms between requests; batch titles/users 50 per call.
+- Follow `continue` to completion.
 
-## Window
+## Window and sources
 
 ```text
 START = 2026-12-10T00:00:00Z
 END   = 2027-01-30T23:59:59Z
 ```
 
-With `ucdir=newer` / `rcdir=newer`, the `start` parameter is the **older** bound; results are ascending.
+- **Replica** (`arwiki_p`): authoritative revision rows; actor-filtered;
+  `rev_parent_id=0` = creation; `delta = rev_len - prev.rev_len`.
+- **Action API**: participant wikitext, `list=users`, and `<ref` counts for
+  creations (`rvprop=ids|content`).
+- **SQLite**: `revisions` (upsert by `rev_id`), `article_refs` (6 h cache),
+  one `snapshot`, `refresh_runs`.
 
 ## Recipes
 
-| Need | API |
+| Need | Source |
 |---|---|
-| Participant rows | `action=parse&prop=wikitext` on `ويكيبيديا:مسابقة ويكيبيديا العربية الكبرى/المشاركون` |
+| Participant rows | `action=parse&prop=wikitext` on the participants page |
 | Account metadata | `list=users&usprop=editcount\|registration\|groups` |
-| Contributions | `list=usercontribs&ucprop=ids\|title\|timestamp\|comment\|size\|sizediff\|tags\|flags` |
-| Creations | `list=recentchanges&rctype=new&rcprop=ids\|title\|timestamp\|sizes\|tags\|comment` |
-| Article text | `prop=revisions&rvprop=content&rvslots=main` |
+| Reference count | `prop=revisions&rvprop=ids\|content&rvslots=main`, count `<ref` |
+| Revision rows | replica query in `docs/queries.md` §6 |
+| Candles/series | `/api/series` from stored `revisions` |
 
-## Probe
+## Verify
 
 ```bash
 bash scripts/probe.sh 'Mr. Ibrahem'
-# revisions=... added_bytes=... max_sizediff=... tags=...
+cargo run -- refresh
+python3 - <<'PY'
+import sqlite3, json
+c = sqlite3.connect("data/kwwiki.db")
+print(c.execute("select count(*) from revisions").fetchone())
+print(json.loads(c.execute("select payload from snapshot").fetchone()[0])["generated_at"])
+PY
 ```
 
-The script reads the first page (≤500 revisions). For complete data, implement continuation, not a raised limit.
+The job must leave the old snapshot in place on failure. Never write to the
+replica and never call MySQL from a web handler.

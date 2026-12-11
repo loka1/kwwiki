@@ -1,6 +1,9 @@
-# MediaWiki Action API queries
+# Data queries
 
-All queries target `https://ar.wikipedia.org/w/api.php`. This file is the canonical parameter contract: future ingestion code must match it.
+Two sources are canonical: the MediaWiki Action API at
+`https://ar.wikipedia.org/w/api.php`, and the Wiki Replica SQL service
+(`arwiki_p`). The refresh job in `src/refresh.rs` implements this contract; the
+web process never calls either source.
 
 ## Common rules
 
@@ -108,3 +111,49 @@ Read `query.pages[].revisions[0].slots.main.content`. `missing` pages must be sk
 - HTTP 429/503 or `maxlag`: back off (start at 1 s, double, cap at 30 s), retry the same request.
 - Network timeout: one retry per request, then mark the participant incomplete and continue; record the failure in the run log.
 - Never write partial participant rows silently: a participant's revisions are replaced only after a fully successful window fetch.
+
+
+## 6. Replica SQL (refresh job)
+
+Database: `arwiki_p` on `arwiki.analytics.db.svc.wikimedia.cloud:3306`
+(override with `REPLICA_HOST` / `REPLICA_DB` / `REPLICA_PORT`). Credentials come
+from `TOOL_REPLICA_USER`/`TOOL_REPLICA_PASSWORD` (build-service containers) or
+`~/replica.my.cnf` (bastion).
+
+Window: `rev_timestamp >= '20261210000000' AND rev_timestamp < now`, namespace 0.
+Only revisions whose `actor_name` is in the participant list are returned.
+
+```sql
+SELECT r.rev_id, a.actor_name, r.rev_timestamp, r.rev_page, r.rev_parent_id,
+       r.rev_len, COALESCE(prev.rev_len, 0), p.page_title, r.rev_minor_edit
+FROM revision r
+JOIN actor a ON a.actor_id = r.rev_actor
+JOIN page p ON p.page_id = r.rev_page
+LEFT JOIN revision prev ON prev.rev_id = r.rev_parent_id
+WHERE a.actor_name IN (<participants>)
+  AND r.rev_timestamp >= ? AND r.rev_timestamp < ?
+  AND p.page_namespace = 0
+ORDER BY r.rev_timestamp, r.rev_id;
+```
+
+Semantics used by the model:
+
+- `rev_parent_id = 0` marks a page creation.
+- `delta = rev_len - COALESCE(prev.rev_len, 0)`; positive deltas feed «حجم
+  الإضافات», signed deltas feed «صافي البايتات».
+- `rev_timestamp` is `YYYYMMDDHHMMSS` in UTC (varbinary); decode names and titles
+  as UTF-8 and replace `_` with spaces in titles for display.
+- `SET max_statement_time = 120` runs first. The replica is read-only; the job
+  never writes there.
+
+Storage contract: revisions are upserted into SQLite by `rev_id`; the snapshot
+records per-user windows (1 h, 6 h, 24 h, 7 d, since start), today/yesterday,
+gaps, moving average, daily edits/articles/editors/bytes, groups and creations.
+`/api/series` buckets the stored revisions into 96 OHLC points per request.
+
+## 7. Article references
+
+Only creations with a missing `article_refs` row, or one older than six hours,
+are re-fetched with recipe 5 (`rvprop=ids|content`). Count `<ref` occurrences and
+store the number (or `NULL` for a missing page) keyed by `pageid`. A failed
+batch keeps the previous cache and does not fail the whole refresh.

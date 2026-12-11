@@ -19,6 +19,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let db = kwwiki::db::Db::open_with_retry(&db_path, 5)?;
     tracing::info!(path = %db_path.display(), version = %db.schema_version()?, "sqlite ready");
 
+    if std::env::args().nth(1).as_deref() == Some("refresh") {
+        let started = kwwiki::time::now();
+        match kwwiki::refresh::run(&db).await {
+            Ok(report) => {
+                tracing::info!(
+                    participants = report.participants,
+                    events = report.events,
+                    articles = report.articles,
+                    refs = report.refs,
+                    source = %report.source,
+                    "refresh finished"
+                );
+                return Ok(());
+            }
+            Err(error) => {
+                let _ = db.record_refresh_run(started, "error", "replica+api", &error.to_string());
+                tracing::error!(%error, "refresh failed");
+                return Err(error);
+            }
+        }
+    }
+
     let arwiki = kwwiki::arwiki::ArwikiClient::new()?;
     if std::env::var("ARWIKI_PROBE").as_deref() == Ok("1") {
         match arwiki.siteinfo().await {
@@ -29,7 +51,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         }
     }
 
-    let state = kwwiki::web::AppState { db, arwiki };
+    let cache = kwwiki::web::SnapshotCache::new(&db);
+    let state = kwwiki::web::AppState { db, arwiki, cache };
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!("listening on {bind}");

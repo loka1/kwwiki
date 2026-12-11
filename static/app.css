@@ -1230,3 +1230,23 @@ h1 {
     max-block-size: 620px;
   }
 }
+
+
+.data-status {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.chart-status {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.empty-cell {
+  color: var(--muted);
+  text-align: center;
+  padding-block: 18px;
+}

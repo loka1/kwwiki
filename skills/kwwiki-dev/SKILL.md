@@ -1,6 +1,6 @@
 ---
 name: kwwiki-dev
-description: Build, run, and test the kwwiki axum/Askama site; add code in the right module while keeping the documented route set. Use when working on src/, Cargo.toml, or CI.
+description: Build, run, test, and extend the kwwiki axum/Askama site, including the web and refresh subcommands and the lazy JSON endpoints. Use when working on src/, Cargo.toml, or CI.
 ---
 
 # kwwiki development
@@ -8,7 +8,8 @@ description: Build, run, and test the kwwiki axum/Askama site; add code in the r
 ## Commands
 
 ```bash
-cargo run                      # http://127.0.0.1:8000
+cargo run                      # web, http://127.0.0.1:8000
+cargo run -- refresh           # heavy refresh; needs replica access
 PORT=8080 cargo run            # ignored if BIND is set
 BIND=0.0.0.0:8080 cargo run
 cargo fmt --check
@@ -16,31 +17,45 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-All three checks must pass before reporting done.
+All three checks must pass before reporting done. The web process must not
+connect to MySQL or the wiki; only `refresh` does.
 
 ## Layout
 
-- `src/main.rs` — tracing, SQLite + arwiki startup, `PORT`/`BIND`, listener, Ctrl-C shutdown.
-- `src/lib.rs` — exposes `arwiki`, `articles`, `content`, `db`, `web` to the binary and tests.
-- `src/web.rs` — `AppState`, `router(state)` with the documented routes, page handlers, tests.
-- `src/content.rs` / `src/articles.rs` — embedded demo JSON and article fixtures.
-- `templates/` — `base.html` shell plus `home.html`, `monitor.html`, `articles.html`, `stock.html`.
-- `static/app.css` — inlined via `include_str!`.
+- `src/main.rs` — tracing, SQLite open, `refresh` subcommand, listener, shutdown.
+- `src/web.rs` — `AppState`, `SnapshotCache`, router, pages, `/api/home`,
+  `/api/monitor`, `/api/series`, tests.
+- `src/model.rs` — snapshot/event/row types and aggregation.
+- `src/refresh.rs` — the five-minute pipeline.
+- `src/replica.rs` — MySQL participant revision query.
+- `src/arwiki.rs` — participants, account metadata, article refs.
+- `src/db.rs` — schema, event upserts, snapshot reads, refs, run log.
+- `src/series.rs` — lazy candles/volume from `revisions`.
+- `templates/` — base + pages; lazy scripts fetch JSON on visibility.
+- `static/app.css` — dark tokens, Cairo, inlined by `base.html`.
 
 ## Adding code
 
-1. Keep the documented route set (`/`, `/monitor`, `/articles`, `/users`, `/indices`, `/healthz`; `/__dev/version` in debug) unless the request explicitly adds a page.
-2. A new page is three things: a `#[derive(Template, WebTemplate)]` struct with `#[template(path = "...")]`, a handler returning it, and a `.route(...)` in `router()`. Add a `oneshot` test in `src/web.rs` that asserts `200` and the page's Arabic text.
-3. Use `askama_web`'s `WebTemplate`; import `askama::Template` and `askama_web::WebTemplate`.
-4. Keep handlers free of business logic; put computation in a separate module with unit tests.
-5. Any new dependency needs a reason: the scaffold is deliberately small.
+1. Keep the release route set: five pages, `/healthz`, `/api/home`,
+   `/api/monitor`, `/api/series`; debug adds `/__dev/version`. Ask before adding
+   another page.
+2. New page = Askama struct + handler + route + `oneshot` test asserting status,
+   Arabic text, and `dir="rtl"`.
+3. Handlers read only `SnapshotCache` / SQLite. Computation belongs in a pure
+   module with unit tests; never call the wiki from a handler.
+4. Schema changes bump `SCHEMA_VERSION` in `src/db.rs`, migrate idempotently, and
+   update `docs/architecture.md` + `docs/queries.md`.
+5. New dependency needs a reason; mysql exists only for the refresh job.
 
 ## Testing
 
-- Router tests use `tower::ServiceExt::oneshot` and `axum::body::to_bytes`.
-- Assert observable output (status, Arabic strings, `dir="rtl"`), not template source.
-- Do not add a test that only restates the template text without checking the response.
+- Router tests use `tower::ServiceExt::oneshot` + `axum::body::to_bytes`.
+- Seed a snapshot with `db.save_snapshot` and events with `db.upsert_events` to
+  exercise `/api/*`.
+- Assert observable output (status, JSON fields, Arabic strings), not template
+  source. Do not re-pin demo values that only exist in the fallback.
 
 ## Docs
 
-Change `docs/architecture.md` when modules or routes change; `docs/runbook.md` when env vars or commands change; `docs/design.md` when the skin changes.
+`docs/architecture.md` for modules/routes/refresh, `docs/queries.md` for SQL/API,
+`docs/runbook.md` for commands/env/cron, `docs/design.md` for the skin.
