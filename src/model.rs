@@ -51,6 +51,9 @@ pub struct UserRow {
     pub bot: bool,
     pub admin: bool,
     pub reviewer: bool,
+    /// Raw MediaWiki groups from `usprop=groups`, e.g. `sysop`, `autoconfirmed`.
+    #[serde(default)]
+    pub wiki_groups: Vec<String>,
 
     pub edits_total: i64,
     pub articles_total: i64,
@@ -85,7 +88,16 @@ pub struct UserRow {
     pub share_24h: i64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ArticleMeta {
+    pub refs: Option<i64>,
+    pub langlinks: Option<i64>,
+    pub images: Option<i64>,
+    pub categories: Option<i64>,
+    pub infobox: Option<bool>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ArticleRow {
     pub page_id: i64,
     pub title: String,
@@ -95,6 +107,17 @@ pub struct ArticleRow {
     pub bytes: i64,
     pub edits: i64,
     pub refs: Option<i64>,
+    #[serde(default)]
+    pub langlinks: Option<i64>,
+    #[serde(default)]
+    pub images: Option<i64>,
+    #[serde(default)]
+    pub categories: Option<i64>,
+    #[serde(default)]
+    pub infobox: Option<bool>,
+    /// Seconds since the same creator's previous article creation, if any.
+    #[serde(default)]
+    pub prev_gap_s: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -404,12 +427,43 @@ struct DayAccum {
     editors: HashSet<String>,
 }
 
+/// MediaWiki group key -> Arabic label, in display precedence order.
+const WIKI_GROUP_LABELS: &[(&str, &str)] = &[
+    ("sysop", "إداريون"),
+    ("bureaucrat", "بيروقراطيون"),
+    ("reviewer", "مراجعون"),
+    ("autoreview", "مراجعون تلقائيون"),
+    ("rollbacker", "مسترجعون"),
+    ("filemover", "ناقلو ملفات"),
+    ("templateeditor", "محررو قوالب"),
+    ("extendedconfirmed", "مؤكدون موسعون"),
+    ("autoconfirmed", "مؤكدون تلقائيًا"),
+    ("confirmed", "مؤكدون"),
+    ("ipblock-exempt", "معفون من حجب IP"),
+    ("checkuser", "مدققو حسابات"),
+    ("oversighter", "مخفون"),
+    ("bot", "بوتات"),
+    ("editor", "محررون"),
+];
+
+/// Groups every account holds implicitly; they are not membership and would
+/// otherwise absorb the whole participant list.
+const IMPLICIT_GROUPS: &[&str] = &["*", "user"];
+
+#[derive(Default)]
+struct WikiGroupAccum {
+    members: i64,
+    today: i64,
+    yesterday: i64,
+    articles_today: i64,
+}
+
 pub fn build_snapshot(
     now: i64,
     participants: &[Participant],
     meta: &HashMap<String, UserMeta>,
     events: &[Event],
-    refs: &HashMap<i64, Option<i64>>,
+    articles_meta: &HashMap<i64, ArticleMeta>,
 ) -> Snapshot {
     let start = COMPETITION_START;
     let end = now.min(COMPETITION_END);
@@ -526,6 +580,7 @@ pub fn build_snapshot(
             bot,
             admin,
             reviewer,
+            wiki_groups: info.groups.clone(),
             edits_total,
             articles_total,
             bytes_total,
@@ -572,21 +627,47 @@ pub fn build_snapshot(
             .then_with(|| a.name.cmp(&b.name))
     });
 
+    // Per creator, in ascending creation order: the gap to the previous
+    // creation. The first article of each creator has no gap.
+    let mut creations: Vec<&Event> = events
+        .iter()
+        .filter(|event| event.creation && event.ts >= start && event.ts <= end)
+        .collect();
+    creations.sort_by_key(|event| (event.user.as_str(), event.ts, event.page_id));
+    let mut prev_gap: HashMap<i64, Option<i64>> = HashMap::new();
+    let mut previous: Option<(&str, i64)> = None;
+    for event in creations {
+        let gap = match previous {
+            Some((user, ts)) if user == event.user => Some(event.ts - ts),
+            _ => None,
+        };
+        prev_gap.insert(event.page_id, gap);
+        previous = Some((event.user.as_str(), event.ts));
+    }
+
     let mut articles: Vec<ArticleRow> = events
         .iter()
         .filter(|event| event.creation && event.ts >= start && event.ts <= end)
-        .map(|event| ArticleRow {
-            page_id: event.page_id,
-            title: event.title.clone(),
-            creator: event.user.clone(),
-            created_ts: event.ts,
-            created: time::day(event.ts),
-            bytes: event.size.max(0),
-            edits: by_page
-                .get(&event.page_id)
-                .map(|list| list.len() as i64)
-                .unwrap_or(1),
-            refs: refs.get(&event.page_id).copied().flatten(),
+        .map(|event| {
+            let meta = articles_meta.get(&event.page_id);
+            ArticleRow {
+                page_id: event.page_id,
+                title: event.title.clone(),
+                creator: event.user.clone(),
+                created_ts: event.ts,
+                created: time::day(event.ts),
+                bytes: event.size.max(0),
+                edits: by_page
+                    .get(&event.page_id)
+                    .map(|list| list.len() as i64)
+                    .unwrap_or(1),
+                refs: meta.and_then(|meta| meta.refs),
+                langlinks: meta.and_then(|meta| meta.langlinks),
+                images: meta.and_then(|meta| meta.images),
+                categories: meta.and_then(|meta| meta.categories),
+                infobox: meta.and_then(|meta| meta.infobox),
+                prev_gap_s: prev_gap.get(&event.page_id).copied().flatten(),
+            }
         })
         .collect();
     articles.sort_by(|a, b| {
@@ -610,24 +691,46 @@ pub fn build_snapshot(
         });
     }
 
+    let mut wiki_group_accum: HashMap<&str, WikiGroupAccum> = HashMap::new();
+    for user in &users {
+        for group in &user.wiki_groups {
+            if IMPLICIT_GROUPS.contains(&group.as_str()) {
+                continue;
+            }
+            let entry = wiki_group_accum.entry(group.as_str()).or_default();
+            entry.members += 1;
+            entry.today += user.edits_today;
+            entry.yesterday += user.edits_yesterday;
+            entry.articles_today += user.articles_today;
+        }
+    }
+
+    // Known groups in precedence order, then any remaining group alphabetically.
     let mut groups = Vec::new();
-    for (key, name) in [
-        ("accepted", "مقبول"),
-        ("new", "جديد"),
-        ("admin", "إداريون"),
-        ("reviewer", "مراجعون"),
-    ] {
-        let members: Vec<&UserRow> = users.iter().filter(|u| u.group == key).collect();
-        let today_edits: i64 = members.iter().map(|u| u.edits_today).sum();
-        let yesterday_edits: i64 = members.iter().map(|u| u.edits_yesterday).sum();
+    for (key, name) in WIKI_GROUP_LABELS {
+        if let Some(accum) = wiki_group_accum.remove(*key) {
+            groups.push(GroupRow {
+                key: (*key).into(),
+                name: (*name).into(),
+                today: accum.today,
+                yesterday: accum.yesterday,
+                pct: pct(accum.today, accum.yesterday),
+                articles_today: accum.articles_today,
+                members: accum.members,
+            });
+        }
+    }
+    let mut extra: Vec<(&str, WikiGroupAccum)> = wiki_group_accum.into_iter().collect();
+    extra.sort_by(|a, b| a.0.cmp(b.0));
+    for (key, accum) in extra {
         groups.push(GroupRow {
             key: key.into(),
-            name: name.into(),
-            today: today_edits,
-            yesterday: yesterday_edits,
-            pct: pct(today_edits, yesterday_edits),
-            articles_today: members.iter().map(|u| u.articles_today).sum(),
-            members: members.len() as i64,
+            name: key.into(),
+            today: accum.today,
+            yesterday: accum.yesterday,
+            pct: pct(accum.today, accum.yesterday),
+            articles_today: accum.articles_today,
+            members: accum.members,
         });
     }
 

@@ -35,8 +35,8 @@
     <div class="stock-head">
       <h2 id="stock-symbol">{{ selected }}</h2>
       <div class="interval-tabs" id="interval-tabs">
-        <button type="button" class="interval-tab active" data-interval="1m">1د</button>
-        <button type="button" class="interval-tab" data-interval="5m">5د</button>
+        <button type="button" class="interval-tab" data-interval="1m">1د</button>
+        <button type="button" class="interval-tab active" data-interval="5m">5د</button>
         <button type="button" class="interval-tab" data-interval="10m">10د</button>
         <button type="button" class="interval-tab" data-interval="15m">15د</button>
         <button type="button" class="interval-tab" data-interval="1h">1س</button>
@@ -47,11 +47,13 @@
     </div>
 
     {% if mode == "user" %}
+    {% if !selected.is_empty() %}
     <p class="panel-note" id="user-links">
       <a class="panel-link" id="user-page-link" href="https://ar.wikipedia.org/wiki/مستخدم:{{ selected }}" target="_blank" rel="noopener">صفحة المستخدم</a>
       <span aria-hidden="true"> · </span>
       <a class="panel-link" id="contribs-link" href="https://ar.wikipedia.org/wiki/Special:Contributions/{{ selected }}" target="_blank" rel="noopener">مساهماته</a>
     </p>
+    {% endif %}
     {% else %}
     <p class="panel-note" id="index-desc" aria-live="polite"></p>
     {% endif %}
@@ -85,8 +87,8 @@
           </div>
         </div>
         <div class="legend-range" id="legend-range" hidden>
-          <span class="legend-cell"><span class="legend-key">أعلى قيمة</span><span class="legend-val" id="legend-range-high" dir="ltr">—</span></span>
-          <span class="legend-cell"><span class="legend-key">أدنى قيمة</span><span class="legend-val" id="legend-range-low" dir="ltr">—</span></span>
+          <span class="legend-cell"><span class="legend-key">أعلى قيمة</span><span class="legend-val" id="legend-range-high" dir="ltr"></span></span>
+          <span class="legend-cell"><span class="legend-key">أدنى قيمة</span><span class="legend-val" id="legend-range-low" dir="ltr"></span></span>
         </div>
       </div>
     </div>
@@ -135,7 +137,7 @@
             </tr>
           </thead>
           <tbody id="user-articles-body">
-            <tr><td colspan="3" class="empty-cell">لا مقالات مسجلة لهذا المستخدم بعد.</td></tr>
+            <tr><td colspan="3" class="empty-cell">{% if selected.is_empty() %}لا بيانات لعرض المقالات.{% else %}لا مقالات مسجلة لهذا المستخدم بعد.{% endif %}</td></tr>
           </tbody>
         </table>
       </div>
@@ -191,7 +193,7 @@
       return keyOf(item) === initial || nameOf(item) === initial;
     });
     var currentSymbol = initialLink ? keyOf(initialLink) : initial;
-    var currentInterval = "1m";
+    var currentInterval = "5m";
     var metricButtons = Array.prototype.slice.call(document.querySelectorAll(".metric-tab"));
     var chartTypeButtons = Array.prototype.slice.call(document.querySelectorAll(".chart-type-tab"));
     var sma9Toggle = document.getElementById("ind-sma9");
@@ -297,9 +299,42 @@
     setUserLinks(userName());
 
     // One /api/home fetch feeds both the sort counts and the article panel.
+    var sortKey = "";
+    var sortDir = 1;
+    var sortButtons = Array.prototype.slice.call(document.querySelectorAll("#user-sort .mini-tab"));
     var homeData = null;
     var homeUsers = {};
     var homePromise = null;
+    var homeFailed = false;
+    var articlesBody = document.getElementById("user-articles-body");
+
+    function setArticlesMessage(text) {
+      if (!articlesBody) return;
+      articlesBody.innerHTML = "";
+      var row = document.createElement("tr");
+      var cell = document.createElement("td");
+      cell.colSpan = 3;
+      cell.className = "empty-cell";
+      cell.textContent = text;
+      row.appendChild(cell);
+      articlesBody.appendChild(row);
+    }
+
+    function setHomeFailed(failed) {
+      homeFailed = failed;
+      var sortBox = document.getElementById("user-sort");
+      if (sortBox) sortBox.style.opacity = failed ? "0.6" : "";
+      sortButtons.forEach(function (button) {
+        if (failed) {
+          button.setAttribute("aria-disabled", "true");
+          button.title = "تعذّر تحميل بيانات الترتيب، اضغط لإعادة المحاولة.";
+        } else {
+          button.removeAttribute("aria-disabled");
+          button.removeAttribute("title");
+        }
+      });
+    }
+
     function loadHome() {
       if (homePromise) return homePromise;
       homePromise = fetch("/api/home", { cache: "no-store" })
@@ -313,32 +348,33 @@
           (Array.isArray(homeData.users) ? homeData.users : []).forEach(function (row) {
             if (row && row.name) homeUsers[row.name] = row;
           });
+          setHomeFailed(false);
           sortLinks();
           renderUserArticles();
         })
-        .catch(function () { homePromise = null; });
+        .catch(function () {
+          homePromise = null;
+          setHomeFailed(true);
+          setArticlesMessage("تعذّر تحميل بيانات الترتيب/المقالات.");
+        });
       return homePromise;
     }
-
-    var articlesBody = document.getElementById("user-articles-body");
     function renderUserArticles() {
       if (!articlesBody || !homeData) return;
       var name = userName();
+      if (!name) {
+        setArticlesMessage("لا بيانات لعرض المقالات.");
+        return;
+      }
       var rows = (Array.isArray(homeData.articles) ? homeData.articles : [])
         .filter(function (article) { return article && article.creator === name; })
         .sort(function (a, b) { return (Number(b.created_ts) || 0) - (Number(a.created_ts) || 0); })
         .slice(0, 8);
-      articlesBody.innerHTML = "";
       if (!rows.length) {
-        var emptyRow = document.createElement("tr");
-        var emptyCell = document.createElement("td");
-        emptyCell.colSpan = 3;
-        emptyCell.className = "empty-cell";
-        emptyCell.textContent = "لا مقالات مسجلة لهذا المستخدم بعد.";
-        emptyRow.appendChild(emptyCell);
-        articlesBody.appendChild(emptyRow);
+        setArticlesMessage("لا مقالات مسجلة لهذا المستخدم بعد.");
         return;
       }
+      articlesBody.innerHTML = "";
       rows.forEach(function (article) {
         var tr = document.createElement("tr");
         var titleCell = document.createElement("td");
@@ -359,9 +395,6 @@
       });
     }
 
-    var sortKey = "";
-    var sortDir = 1;
-    var sortButtons = Array.prototype.slice.call(document.querySelectorAll("#user-sort .mini-tab"));
     function sortValue(link) {
       var row = homeUsers[nameOf(link)];
       if (!row) return 0;
@@ -369,6 +402,9 @@
     }
     function sortLinks() {
       if (mode !== "user" || !sortKey) return;
+      if (homeFailed) return;
+      // A numeric sort without fetched counts would reorder every row as 0.
+      if (sortKey !== "name" && !links.some(function (link) { return homeUsers[nameOf(link)]; })) return;
       var list = document.getElementById("stock-list");
       if (!list) return;
       links.slice().sort(function (a, b) {
@@ -390,6 +426,10 @@
     }
     sortButtons.forEach(function (button) {
       button.addEventListener("click", function () {
+        if (homeFailed) {
+          loadHome();
+          return;
+        }
         var key = button.getAttribute("data-sort");
         if (sortKey === key) sortDir = -sortDir;
         else {
@@ -735,6 +775,17 @@
       legendBody.hidden = false;
     }
 
+    function rangeStats(candles, visible) {
+      var high = null;
+      var low = null;
+      candles.forEach(function (candle) {
+        if (visible && (candle.time < visible.from || candle.time > visible.to)) return;
+        high = high === null ? candle.high : Math.max(high, candle.high);
+        low = low === null ? candle.low : Math.min(low, candle.low);
+      });
+      return high === null || low === null ? null : { high: high, low: low };
+    }
+
     function updateRangeLegend(range) {
       var candles = (latest && latest.candles) || [];
       if (!candles.length) {
@@ -749,19 +800,17 @@
           visible = null;
         }
       }
-      var high = null;
-      var low = null;
-      candles.forEach(function (candle) {
-        if (visible && (candle.time < visible.from || candle.time > visible.to)) return;
-        high = high === null ? candle.high : Math.max(high, candle.high);
-        low = low === null ? candle.low : Math.min(low, candle.low);
-      });
-      if (high === null || low === null) {
+      var valid = visible && typeof visible.from === "number" && typeof visible.to === "number" && visible.from <= visible.to;
+      // Before the first fit the scale can report no range yet; fall back to
+      // every loaded candle so the row is never left on placeholders.
+      var stats = valid ? rangeStats(candles, visible) : null;
+      if (!stats) stats = rangeStats(candles, null);
+      if (!stats) {
         legendRange.hidden = true;
         return;
       }
-      legendRangeHigh.textContent = fmtLegend(high);
-      legendRangeLow.textContent = fmtLegend(low);
+      legendRangeHigh.textContent = fmtLegend(stats.high);
+      legendRangeLow.textContent = fmtLegend(stats.low);
       legendRange.hidden = false;
     }
 
@@ -773,6 +822,7 @@
       updateLogToggle(data.candles || []);
       if (data.candles && data.candles.length) {
         var count = data.candles.length;
+        updateRangeLegend();
         fitTimeScale(count);
         // The first pass can run before the auto-sized canvas settles; repeat
         // after layout so the spacing matches the rendered pane width.

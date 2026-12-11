@@ -8,7 +8,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::time::Duration;
 
-use crate::model::{Participant, UserMeta};
+use crate::model::{ArticleMeta, Participant, UserMeta};
 
 pub const API_URL: &str = "https://ar.wikipedia.org/w/api.php";
 const USER_AGENT: &str = "kwwiki/0.1 (competition analysis; contact: lokashafeek7755@gmail.com)";
@@ -111,11 +111,15 @@ impl ArwikiClient {
         Ok(out)
     }
 
-    /// Count `<ref` occurrences for pages whose cached value is stale.
-    pub async fn article_refs(
+    /// One query per ≤50 pages: wikitext plus langlinks, images and categories.
+    ///
+    /// `maxlag=5` and the 150 ms pause match the rest of the client. A page
+    /// without a revision (deleted, missing, redirect in another namespace)
+    /// reports no refs and no infobox but still yields its list counts.
+    pub async fn article_metadata(
         &self,
         pages: &[(i64, String)],
-    ) -> ApiResult<HashMap<i64, Option<i64>>> {
+    ) -> ApiResult<HashMap<i64, ArticleMeta>> {
         let mut out = HashMap::new();
         for chunk in pages.chunks(50) {
             let titles = chunk
@@ -125,9 +129,12 @@ impl ArwikiClient {
                 .join("|");
             let params = [
                 ("action", "query"),
-                ("prop", "revisions"),
-                ("rvprop", "ids|content"),
+                ("prop", "revisions|langlinks|images|categories"),
+                ("rvprop", "content|timestamp"),
                 ("rvslots", "main"),
+                ("lllimit", "max"),
+                ("imlimit", "max"),
+                ("cllimit", "max"),
                 ("titles", titles.as_str()),
                 ("format", "json"),
                 ("formatversion", "2"),
@@ -135,13 +142,10 @@ impl ArwikiClient {
             ];
             let response: RevisionsResponse = self.json(&params).await?;
             for page in response.query.pages {
-                let refs = page
-                    .revisions
-                    .and_then(|revisions| revisions.into_iter().next())
-                    .and_then(|revision| revision.slots)
-                    .and_then(|slots| slots.main)
-                    .map(|slot| slot.content.matches("<ref").count() as i64);
-                out.insert(page.pageid, refs);
+                if page.pageid <= 0 {
+                    continue;
+                }
+                out.insert(page.pageid, page_meta(page));
             }
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
@@ -265,6 +269,13 @@ struct ApiPage {
     pageid: i64,
     #[serde(default)]
     revisions: Option<Vec<ApiRevision>>,
+    /// List props are counted only; their item shape is not modelled.
+    #[serde(default)]
+    langlinks: Vec<serde_json::Value>,
+    #[serde(default)]
+    images: Vec<serde_json::Value>,
+    #[serde(default)]
+    categories: Vec<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -288,6 +299,68 @@ struct ApiSlot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Shape of `prop=revisions|langlinks|images|categories&formatversion=2`.
+    const METADATA: &str = r#"{
+        "batchcomplete": true,
+        "query": { "pages": [
+            {
+                "pageid": 11,
+                "ns": 0,
+                "title": "ألف",
+                "langlinks": [{"lang": "en", "title": "Alpha"}, {"lang": "fr", "title": "Alpha"}],
+                "images": [{"ns": 6, "title": "ملف:One.svg"}],
+                "categories": [
+                    {"ns": 14, "title": "تصنيف:أ"},
+                    {"ns": 14, "title": "تصنيف:ب"},
+                    {"ns": 14, "title": "تصنيف:ج"}
+                ],
+                "revisions": [{"revid": 5, "timestamp": "2026-12-10T00:00:00Z",
+                    "slots": {"main": {"content": "نص <ref name=\"a\"/><ref>b</ref> {{معلومات شخص|اسم=أ}}"}}}]
+            },
+            {
+                "pageid": 12,
+                "title": "باء",
+                "langlinks": [],
+                "images": [],
+                "categories": [{"ns": 14, "title": "تصنيف:د"}],
+                "revisions": [{"revid": 6, "slots": {"main": {"content": "{{Infobox writer}}\nبدون مراجع"}}}]
+            },
+            {"pageid": 13, "title": "جيم", "missing": true}
+        ]}
+    }"#;
+
+    #[test]
+    fn parses_article_metadata_per_page() {
+        let response: RevisionsResponse = serde_json::from_str(METADATA).unwrap();
+        let mut pages = response.query.pages.into_iter();
+        let first = page_meta(pages.next().unwrap());
+        assert_eq!(first.refs, Some(2));
+        assert_eq!(first.langlinks, Some(2));
+        assert_eq!(first.images, Some(1));
+        assert_eq!(first.categories, Some(3));
+        assert_eq!(first.infobox, Some(true));
+
+        let second = page_meta(pages.next().unwrap());
+        assert_eq!(second.refs, Some(0));
+        assert_eq!(second.langlinks, Some(0));
+        assert_eq!(second.images, Some(0));
+        assert_eq!(second.categories, Some(1));
+        assert_eq!(second.infobox, Some(true));
+
+        let missing = page_meta(pages.next().unwrap());
+        assert_eq!(missing.refs, None);
+        assert_eq!(missing.infobox, None);
+        assert_eq!(missing.langlinks, Some(0));
+    }
+
+    #[test]
+    fn detects_both_infobox_markers() {
+        assert!(has_infobox("{{معلومات لاعب"));
+        assert!(has_infobox("{{Infobox settlement"));
+        assert!(has_infobox("{{infobox book"));
+        assert!(!has_infobox("{{مصدر|تاريخ=ديسمبر 2026}}"));
+    }
 
     #[test]
     fn parses_participants_and_skips_examples() {

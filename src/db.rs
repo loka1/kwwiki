@@ -9,11 +9,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use crate::model::{Event, Snapshot};
+use crate::model::{ArticleMeta, Event, Snapshot};
 
 pub type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-pub const SCHEMA_VERSION: &str = "2";
+pub const SCHEMA_VERSION: &str = "3";
 pub const REFS_MAX_AGE_S: i64 = 6 * 3_600;
 
 /// Shared handle to the SQLite connection. Clone is cheap; all clones use the
@@ -64,8 +64,6 @@ impl Db {
                  key TEXT PRIMARY KEY,
                  value TEXT NOT NULL
              );
-             INSERT INTO meta(key, value) VALUES('schema_version', '2')
-                 ON CONFLICT(key) DO UPDATE SET value=excluded.value;
              CREATE TABLE IF NOT EXISTS revisions (
                  rev_id INTEGER PRIMARY KEY,
                  user TEXT NOT NULL,
@@ -85,6 +83,10 @@ impl Db {
              CREATE TABLE IF NOT EXISTS article_refs (
                  page_id INTEGER PRIMARY KEY,
                  refs INTEGER,
+                 langlinks INTEGER,
+                 images INTEGER,
+                 categories INTEGER,
+                 infobox INTEGER,
                  updated_at INTEGER NOT NULL
              );
              CREATE TABLE IF NOT EXISTS snapshot (
@@ -102,6 +104,14 @@ impl Db {
                  source TEXT NOT NULL,
                  detail TEXT NOT NULL DEFAULT ''
              );",
+        )?;
+        // Existing databases get the newer article_refs columns before the
+        // version is stamped; a fresh table already has them.
+        migrate_article_refs(&conn)?;
+        conn.execute(
+            "INSERT INTO meta(key, value) VALUES('schema_version', ?1)
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            [SCHEMA_VERSION],
         )?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
@@ -237,8 +247,12 @@ impl Db {
             .unwrap_or(0)
     }
 
-    /// Pages without a refs row, or with a row older than `max_age_s`.
-    pub fn refs_needed(&self, pages: &[(i64, String)], now: i64) -> DbResult<Vec<(i64, String)>> {
+    /// Pages without a metadata row, or with a row older than `max_age_s`.
+    pub fn metadata_needed(
+        &self,
+        pages: &[(i64, String)],
+        now: i64,
+    ) -> DbResult<Vec<(i64, String)>> {
         let conn = self.conn();
         let mut stmt = conn.prepare("SELECT updated_at FROM article_refs WHERE page_id = ?1")?;
         let mut needed = Vec::new();
@@ -251,25 +265,49 @@ impl Db {
         Ok(needed)
     }
 
-    pub fn save_refs(&self, page_id: i64, refs: Option<i64>, now: i64) -> DbResult<()> {
+    pub fn save_metadata(&self, page_id: i64, meta: &ArticleMeta, now: i64) -> DbResult<()> {
         self.conn().execute(
-            "INSERT INTO article_refs(page_id, refs, updated_at) VALUES(?1, ?2, ?3)
-             ON CONFLICT(page_id) DO UPDATE SET refs=excluded.refs, updated_at=excluded.updated_at",
-            params![page_id, refs, now],
+            "INSERT INTO article_refs
+             (page_id, refs, langlinks, images, categories, infobox, updated_at)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(page_id) DO UPDATE SET
+               refs=excluded.refs, langlinks=excluded.langlinks, images=excluded.images,
+               categories=excluded.categories, infobox=excluded.infobox,
+               updated_at=excluded.updated_at",
+            params![
+                page_id,
+                meta.refs,
+                meta.langlinks,
+                meta.images,
+                meta.categories,
+                meta.infobox,
+                now
+            ],
         )?;
         Ok(())
     }
 
-    pub fn refs_map(&self) -> DbResult<HashMap<i64, Option<i64>>> {
+    pub fn metadata_map(&self) -> DbResult<HashMap<i64, ArticleMeta>> {
         let conn = self.conn();
-        let mut stmt = conn.prepare("SELECT page_id, refs FROM article_refs")?;
+        let mut stmt = conn.prepare(
+            "SELECT page_id, refs, langlinks, images, categories, infobox FROM article_refs",
+        )?;
         let rows = stmt.query_map([], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, Option<i64>>(1)?))
+            Ok((
+                row.get::<_, i64>(0)?,
+                ArticleMeta {
+                    refs: row.get(1)?,
+                    langlinks: row.get(2)?,
+                    images: row.get(3)?,
+                    categories: row.get(4)?,
+                    infobox: row.get::<_, Option<i64>>(5)?.map(|value| value != 0),
+                },
+            ))
         })?;
         let mut map = HashMap::new();
         for row in rows {
-            let (page_id, refs) = row?;
-            map.insert(page_id, refs);
+            let (page_id, meta) = row?;
+            map.insert(page_id, meta);
         }
         Ok(map)
     }
@@ -301,6 +339,33 @@ impl Db {
             Ok(None)
         }
     }
+}
+
+/// Columns added to `article_refs` in schema version 3.
+const ARTICLE_META_COLUMNS: &[(&str, &str)] = &[
+    ("langlinks", "INTEGER"),
+    ("images", "INTEGER"),
+    ("categories", "INTEGER"),
+    ("infobox", "INTEGER"),
+];
+
+/// Widen a pre-version-3 `article_refs` table in place. `CREATE TABLE IF NOT
+/// EXISTS` cannot add columns to an existing table, so each column is checked
+/// first; running this again is a no-op.
+fn migrate_article_refs(conn: &Connection) -> rusqlite::Result<()> {
+    let mut stmt = conn.prepare("PRAGMA table_info(article_refs)")?;
+    let existing: Vec<String> = stmt
+        .query_map([], |row| row.get(1))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (name, kind) in ARTICLE_META_COLUMNS {
+        if !existing.iter().any(|column| column == name) {
+            conn.execute(
+                &format!("ALTER TABLE article_refs ADD COLUMN {name} {kind}"),
+                [],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// `DB_PATH` wins; on Toolforge store under `$TOOL_DATA_DIR/kwwiki/`; locally
@@ -362,6 +427,56 @@ mod tests {
         drop(Db::open(&path).unwrap());
         let db = Db::open(&path).unwrap();
         assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn migrates_article_refs_to_metadata_columns() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v2.db");
+        // A version-2 database: article_refs without the metadata columns.
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE meta (
+                     key TEXT PRIMARY KEY,
+                     value TEXT NOT NULL
+                 );
+                 INSERT INTO meta(key, value) VALUES('schema_version', '2');
+                 CREATE TABLE article_refs (
+                     page_id INTEGER PRIMARY KEY,
+                     refs INTEGER,
+                     updated_at INTEGER NOT NULL
+                 );
+                 INSERT INTO article_refs(page_id, refs, updated_at) VALUES(7, 12, 999);",
+            )
+            .unwrap();
+        }
+
+        let db = Db::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
+        let map = db.metadata_map().unwrap();
+        let kept = map.get(&7).unwrap();
+        assert_eq!(kept.refs, Some(12));
+        assert_eq!(kept.langlinks, None);
+        assert_eq!(kept.images, None);
+        assert_eq!(kept.categories, None);
+        assert_eq!(kept.infobox, None);
+
+        let rich = ArticleMeta {
+            refs: Some(1),
+            langlinks: Some(2),
+            images: Some(3),
+            categories: Some(4),
+            infobox: Some(false),
+        };
+        db.save_metadata(8, &rich, 1_000).unwrap();
+        drop(db);
+
+        // Reopening runs the migration again; it must be a no-op and keep rows.
+        let db = Db::open(&path).unwrap();
+        let map = db.metadata_map().unwrap();
+        assert_eq!(map.get(&7).unwrap().refs, Some(12));
+        assert_eq!(map.get(&8), Some(&rich));
     }
 
     #[test]

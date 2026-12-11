@@ -9,11 +9,53 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&amp;display=swap">
   <title>تحليل مساهمات المسابقة</title>
   <style>{{ css|safe }}</style>
+  <style>
+    .meta-status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.9rem;
+      margin-block-end: 0.5rem;
+      min-height: 1.4rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .meta-status [hidden] {
+      display: none;
+    }
+    .meta-time {
+      font-variant-numeric: tabular-nums;
+    }
+    .meta-chip {
+      border: 1px solid var(--danger);
+      border-radius: 999px;
+      padding-inline: 0.55rem;
+      color: var(--danger);
+      font-weight: 600;
+    }
+    .header-status {
+      display: flex;
+      align-items: center;
+      padding-inline-end: 0.8rem;
+      margin-inline-end: 0.6rem;
+      border-inline-end: 1px solid var(--border-soft);
+      color: var(--muted);
+      font-size: 0.66rem;
+      white-space: nowrap;
+    }
+    .refresh-count {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
   {% block head %}{% endblock %}
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
+      <div class="header-status">
+        <span class="refresh-count" id="meta-countdown" data-generated-at="{{ meta.generated_at }}" data-has-snapshot="{{ meta.has_snapshot }}">{{ meta.countdown }}</span>
+      </div>
       <section class="stats" aria-label="ملخص المسابقة">
         {% for stat in content.stats %}
         <div class="stat" title="{{ stat.note }}">
@@ -38,8 +80,110 @@
   </main>
 
   <footer class="site-footer">
+    <div class="meta-status" id="meta-status" role="status" aria-live="polite">
+      <span class="meta-item" id="meta-updated"{% if !meta.has_snapshot %} hidden{% endif %}>آخر تحديث: <span class="meta-time" id="meta-time" dir="ltr">{{ meta.updated_at }}</span></span>
+      <span class="meta-item" id="meta-source-item"{% if meta.source == "" %} hidden{% endif %}>المصدر: <span id="meta-source">{{ meta.source }}</span></span>
+      <span class="meta-item" id="meta-wait"{% if meta.has_snapshot %} hidden{% endif %}>بانتظار أول تحديث</span>
+      <span class="meta-chip" id="meta-chip"{% if !(meta.has_snapshot && meta.stale) %} hidden{% endif %}>بيانات قديمة</span>
+    </div>
     <p>مشروع مفتوح المصدر · <a href="https://github.com/loka1/kwwiki">المستودع</a> · <a href="https://github.com/loka1/arwikistar">arwikistar</a></p>
   </footer>
+
+  <script>
+    (function () {
+      var REFRESH_SECONDS = 300;
+      var RETRY_MS = 10000;
+      var status = document.getElementById("meta-status");
+      var countdown = document.getElementById("meta-countdown");
+      if (!status && !countdown) return;
+      var updated = document.getElementById("meta-updated");
+      var time = document.getElementById("meta-time");
+      var sourceItem = document.getElementById("meta-source-item");
+      var source = document.getElementById("meta-source");
+      var wait = document.getElementById("meta-wait");
+      var chip = document.getElementById("meta-chip");
+      var generatedAt = countdown ? Number(countdown.dataset.generatedAt) || 0 : 0;
+      var hasSnapshot = countdown ? countdown.dataset.hasSnapshot === "true" : false;
+      var polling = false;
+      var retryTimer = null;
+
+      function pad(value) {
+        return (value < 10 ? "0" : "") + value;
+      }
+
+      function secondsLeft() {
+        return generatedAt + REFRESH_SECONDS - Math.floor(Date.now() / 1000);
+      }
+
+      function tick() {
+        if (!countdown) return;
+        if (!hasSnapshot) {
+          countdown.textContent = "بانتظار أول تحديث";
+          return;
+        }
+        var left = secondsLeft();
+        if (left > 0) {
+          countdown.textContent =
+            "التحديث القادم بعد " + pad(Math.floor(left / 60)) + ":" + pad(left % 60);
+          return;
+        }
+        countdown.textContent = "جارٍ التحديث…";
+        if (!retryTimer) poll();
+      }
+
+      function retryLater() {
+        if (retryTimer) return;
+        retryTimer = setTimeout(function () {
+          retryTimer = null;
+          poll();
+        }, RETRY_MS);
+      }
+
+      function apply(meta) {
+        var has = !!meta.source && meta.source !== "demo";
+        hasSnapshot = has;
+        if (has) {
+          generatedAt = Number(meta.generated_at) || 0;
+        }
+        if (countdown) {
+          countdown.dataset.generatedAt = String(generatedAt);
+          countdown.dataset.hasSnapshot = has ? "true" : "false";
+        }
+        if (retryTimer) {
+          clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+        if (updated) updated.hidden = !has;
+        if (wait) wait.hidden = has;
+        if (sourceItem) sourceItem.hidden = !has;
+        if (has && time) {
+          time.textContent = new Date(generatedAt * 1000).toISOString().slice(0, 19) + "Z";
+        }
+        if (has && source) source.textContent = meta.source;
+        if (chip) chip.hidden = !(has && meta.stale);
+        tick();
+        if (hasSnapshot && secondsLeft() <= 0) retryLater();
+      }
+
+      async function poll() {
+        if (polling) return;
+        polling = true;
+        try {
+          var res = await fetch("/api/meta", { cache: "no-store" });
+          if (!res.ok) throw new Error("meta");
+          apply(await res.json());
+        } catch (e) {
+          if (hasSnapshot) retryLater();
+        }
+        polling = false;
+      }
+
+      setInterval(tick, 1000);
+      setInterval(poll, 60000);
+      tick();
+      poll();
+    })();
+  </script>
 
   {% if live_reload %}
   <script>

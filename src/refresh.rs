@@ -1,7 +1,7 @@
 //! The five-minute refresh job.
 //!
-//! Flow: Action API (participants + account metadata + missing refs) and the
-//! Wiki Replica (revision rows) -> SQLite -> one immutable snapshot. Web
+//! Flow: Action API (participants + account metadata + article metadata) and
+//! the Wiki Replica (revision rows) -> SQLite -> one immutable snapshot. Web
 //! requests only read SQLite.
 
 use std::collections::HashMap;
@@ -60,27 +60,27 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
         .into_iter()
         .collect();
 
-    let mut refs = db.refs_map()?;
-    let needed = db.refs_needed(&creations, started)?;
+    let mut articles_meta = db.metadata_map()?;
+    let needed = db.metadata_needed(&creations, started)?;
     let mut refs_count = 0;
     if !needed.is_empty() {
-        match api.article_refs(&needed).await {
+        match api.article_metadata(&needed).await {
             Ok(fetched) => {
-                for (page_id, value) in &fetched {
-                    let _ = db.save_refs(*page_id, *value, started);
-                    if value.is_some() {
+                for (page_id, meta) in fetched {
+                    if meta.refs.is_some() {
                         refs_count += 1;
                     }
+                    db.save_metadata(page_id, &meta, started)?;
+                    articles_meta.insert(page_id, meta);
                 }
-                refs = db.refs_map()?;
             }
             Err(error) => {
-                tracing::warn!(%error, "reference fetch failed; keeping cached values");
+                tracing::warn!(%error, "article metadata fetch failed; keeping cached values");
             }
         }
     }
 
-    let mut snapshot = build_snapshot(end, &participants, &meta, &stored, &refs);
+    let mut snapshot = build_snapshot(end, &participants, &meta, &stored, &articles_meta);
     snapshot.source = "replica+api".into();
     db.save_snapshot(&snapshot)?;
     db.record_refresh_run(

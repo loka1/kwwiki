@@ -1,5 +1,26 @@
 {% extends "base.html" %}
 
+{% block head %}
+<style>
+  #monitor-table.hide-edits .col-edits,
+  #monitor-table.hide-articles .col-articles,
+  #monitor-table.hide-gaps .col-gaps,
+  #monitor-table.hide-summary .col-summary {
+    display: none;
+  }
+  #monitor-table.cols-hidden {
+    min-inline-size: max-content;
+  }
+  .monitor-columns .filter-menu {
+    min-inline-size: 13rem;
+    max-inline-size: min(20rem, calc(100vw - 2.5rem));
+  }
+  .monitor-columns .filter-menu label {
+    white-space: normal;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 <h1>مراقبة المسابقة</h1>
 <p class="lead">جدول متابعة نشاط المشاركين عبر نوافذ زمنية متعددة، مع الفرز والتصفية.</p>
@@ -51,6 +72,15 @@
 </div>
 
 <div class="monitor-controls" aria-label="إجراءات العرض السريعة">
+  <details class="filter monitor-columns" id="m-columns">
+    <summary><span class="filter-label">الأعمدة</span> <span class="filter-value" id="mv-columns">الكل</span></summary>
+    <div class="filter-menu">
+      <label><input type="checkbox" name="m-col" value="edits" checked> التعديلات</label>
+      <label><input type="checkbox" name="m-col" value="articles" checked> المقالات</label>
+      <label><input type="checkbox" name="m-col" value="gaps" checked> الفوارق</label>
+      <label><input type="checkbox" name="m-col" value="summary" checked> المتوسط/آخر تعديل/التغيير/الحصة</label>
+    </div>
+  </details>
   <button type="button" class="mini-tab" data-preset="busy" aria-pressed="false">الأكثر نشاطًا اليوم</button>
   <button type="button" class="mini-tab" data-preset="new" aria-pressed="false">جدد</button>
   <button type="button" class="mini-tab" data-preset="idle" aria-pressed="false">بلا نشاط اليوم</button>
@@ -68,26 +98,26 @@
       <tr>
         <th rowspan="2" data-key="name">المستخدم</th>
         <th rowspan="2" data-key="group">المجموعة</th>
-        <th colspan="5">التعديلات</th>
-        <th colspan="5">المقالات</th>
-        <th rowspan="2" data-key="editGap">متوسط الفاصل (تعديل)</th>
-        <th rowspan="2" data-key="articleGap">متوسط الفاصل (مقالة)</th>
-        <th rowspan="2" data-key="moving" class="num">المتوسط المتحرك (7أيام)</th>
-        <th rowspan="2" data-key="lastEdit" class="num">آخر تعديل</th>
-        <th rowspan="2" data-key="change" class="num">التغير 24س</th>
-        <th rowspan="2" data-key="share" class="num">الحصة</th>
+        <th colspan="5" class="col-edits">التعديلات</th>
+        <th colspan="5" class="col-articles">المقالات</th>
+        <th rowspan="2" data-key="editGap" class="col-gaps">متوسط الفاصل (تعديل)</th>
+        <th rowspan="2" data-key="articleGap" class="col-gaps">متوسط الفاصل (مقالة)</th>
+        <th rowspan="2" data-key="moving" class="num col-summary">المتوسط المتحرك (7أيام)</th>
+        <th rowspan="2" data-key="lastEdit" class="num col-summary">آخر تعديل</th>
+        <th rowspan="2" data-key="change" class="num col-summary">التغير 24س</th>
+        <th rowspan="2" data-key="share" class="num col-summary">الحصة</th>
       </tr>
       <tr>
-        <th data-key="e1" class="num">1س</th>
-        <th data-key="e6" class="num">6س</th>
-        <th data-key="e24" class="num">24س</th>
-        <th data-key="e7" class="num">7أيام</th>
-        <th data-key="e30" class="num">منذ البداية</th>
-        <th data-key="a1" class="num">1س</th>
-        <th data-key="a6" class="num">6س</th>
-        <th data-key="a24" class="num">24س</th>
-        <th data-key="a7" class="num">7أيام</th>
-        <th data-key="a30" class="num">منذ البداية</th>
+        <th data-key="e1" class="num col-edits">1س</th>
+        <th data-key="e6" class="num col-edits">6س</th>
+        <th data-key="e24" class="num col-edits">24س</th>
+        <th data-key="e7" class="num col-edits">7أيام</th>
+        <th data-key="e30" class="num col-edits">منذ البداية</th>
+        <th data-key="a1" class="num col-articles">1س</th>
+        <th data-key="a6" class="num col-articles">6س</th>
+        <th data-key="a24" class="num col-articles">24س</th>
+        <th data-key="a7" class="num col-articles">7أيام</th>
+        <th data-key="a30" class="num col-articles">منذ البداية</th>
       </tr>
     </thead>
     <tbody id="monitor-body"></tbody>
@@ -134,8 +164,8 @@
       if (isNaN(date.getTime())) return "—";
       return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
     }
-    function num(value) {
-      return "<td class=\"num\">" + fmt(value) + "</td>";
+    function num(value, group) {
+      return "<td class=\"num" + (group ? " col-" + group : "") + "\">" + fmt(value) + "</td>";
     }
     function gapText(seconds) {
       if (seconds === null || seconds === undefined) return "—";
@@ -158,7 +188,7 @@
       var first = !rows.length;
       if (first) {
         body.innerHTML =
-          "<tr><td colspan=\"18\" class=\"empty-cell\">جارٍ تحميل البيانات…</td></tr>";
+          "<tr><td colspan=\"" + columnSpan() + "\" class=\"empty-cell\">جارٍ تحميل البيانات…</td></tr>";
       }
       refreshButton.disabled = true;
       if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
@@ -182,7 +212,7 @@
           updatedNote.textContent = " · تعذّر التحديث";
           if (!rows.length) {
             body.innerHTML =
-              "<tr><td colspan=\"18\" class=\"empty-cell\">تعذّر تحميل البيانات. سيُعاد المحاولة مع التحديث التالي.</td></tr>";
+              "<tr><td colspan=\"" + columnSpan() + "\" class=\"empty-cell\">تعذّر تحميل البيانات. سيُعاد المحاولة مع التحديث التالي.</td></tr>";
           }
         })
         .then(function () {
@@ -261,14 +291,14 @@
         "<tr>",
         "<td>" + row.name + "</td>",
         "<td>" + (groupNames[row.group] || "—") + "</td>",
-        num(row.edits_1h), num(row.edits_6h), num(row.edits_24h), num(row.edits_7d), num(row.edits_total),
-        num(row.articles_1h), num(row.articles_6h), num(row.articles_24h), num(row.articles_7d), num(row.articles_total),
-        "<td>" + gapText(row.avg_gap_s) + "</td>",
-        "<td>" + gapText(row.avg_article_gap_s) + "</td>",
-        "<td class=\"num\">" + Number(row.moving_7d || 0).toFixed(1) + "</td>",
-        "<td class=\"num\">" + lastEditText(row.last_ts) + "</td>",
-        "<td class=\"num " + changeClass + "\" dir=\"ltr\">" + sign + row.change_24h + "%</td>",
-        "<td class=\"num\">" + (row.share_24h === undefined ? "—" : row.share_24h + "%") + "</td>",
+        num(row.edits_1h, "edits"), num(row.edits_6h, "edits"), num(row.edits_24h, "edits"), num(row.edits_7d, "edits"), num(row.edits_total, "edits"),
+        num(row.articles_1h, "articles"), num(row.articles_6h, "articles"), num(row.articles_24h, "articles"), num(row.articles_7d, "articles"), num(row.articles_total, "articles"),
+        "<td class=\"col-gaps\">" + gapText(row.avg_gap_s) + "</td>",
+        "<td class=\"col-gaps\">" + gapText(row.avg_article_gap_s) + "</td>",
+        "<td class=\"num col-summary\">" + Number(row.moving_7d || 0).toFixed(1) + "</td>",
+        "<td class=\"num col-summary\">" + lastEditText(row.last_ts) + "</td>",
+        "<td class=\"num col-summary " + changeClass + "\" dir=\"ltr\">" + sign + row.change_24h + "%</td>",
+        "<td class=\"num col-summary\">" + (row.share_24h === undefined ? "—" : row.share_24h + "%") + "</td>",
         "</tr>",
       ].join("");
     }
@@ -284,14 +314,14 @@
       return [
         "<th>الإجمالي</th>",
         "<th>—</th>",
-        num(total("edits_1h")), num(total("edits_6h")), num(e24), num(total("edits_7d")), num(total("edits_total")),
-        num(total("articles_1h")), num(total("articles_6h")), num(total("articles_24h")), num(total("articles_7d")), num(total("articles_total")),
-        "<td>—</td>",
-        "<td>—</td>",
-        "<td class=\"num\">" + (total("edits_7d") / 7).toFixed(1) + "</td>",
-        "<td class=\"num\">—</td>",
-        "<td class=\"num " + cls + "\" dir=\"ltr\">" + (pct > 0 ? "+" : "") + pct + "%</td>",
-        "<td class=\"num\">100%</td>",
+        num(total("edits_1h"), "edits"), num(total("edits_6h"), "edits"), num(e24, "edits"), num(total("edits_7d"), "edits"), num(total("edits_total"), "edits"),
+        num(total("articles_1h"), "articles"), num(total("articles_6h"), "articles"), num(total("articles_24h"), "articles"), num(total("articles_7d"), "articles"), num(total("articles_total"), "articles"),
+        "<td class=\"col-gaps\">—</td>",
+        "<td class=\"col-gaps\">—</td>",
+        "<td class=\"num col-summary\">" + (total("edits_7d") / 7).toFixed(1) + "</td>",
+        "<td class=\"num col-summary\">—</td>",
+        "<td class=\"num col-summary " + cls + "\" dir=\"ltr\">" + (pct > 0 ? "+" : "") + pct + "%</td>",
+        "<td class=\"num col-summary\">100%</td>",
       ].join("");
     }
 
@@ -303,6 +333,59 @@
     var updatedNote = document.getElementById("m-updated-note");
     var presetButtons = Array.prototype.slice.call(document.querySelectorAll("button[data-preset]"));
     var noteTimer = null;
+    var columnInputs = Array.prototype.slice.call(document.querySelectorAll('input[name="m-col"]'));
+    var columnKey = "kwwiki.monitor.columns";
+    var columnCounts = { edits: 5, articles: 5, gaps: 2, summary: 4 };
+
+    function visibleGroups() {
+      return columnInputs
+        .filter(function (input) { return input.checked; })
+        .map(function (input) { return input.value; });
+    }
+    function columnSpan() {
+      return visibleGroups().reduce(function (span, id) {
+        return span + (columnCounts[id] || 0);
+      }, 2);
+    }
+    function saveColumns() {
+      var state = {};
+      columnInputs.forEach(function (input) { state[input.value] = input.checked; });
+      try {
+        localStorage.setItem(columnKey, JSON.stringify(state));
+      } catch (error) {
+        /* التخزين المحلي غير متاح */
+      }
+    }
+    function restoreColumns() {
+      var saved = null;
+      try {
+        saved = JSON.parse(localStorage.getItem(columnKey) || "null");
+      } catch (error) {
+        saved = null;
+      }
+      if (!saved || typeof saved !== "object") return;
+      columnInputs.forEach(function (input) {
+        var value = saved[input.value];
+        if (value === true || value === false) input.checked = value;
+      });
+    }
+    function applyColumns() {
+      var table = document.getElementById("monitor-table");
+      var hidden = 0;
+      columnInputs.forEach(function (input) {
+        var off = !input.checked;
+        table.classList.toggle("hide-" + input.value, off);
+        if (off) hidden += 1;
+      });
+      table.classList.toggle("cols-hidden", hidden > 0);
+      document.getElementById("mv-columns").textContent = hidden === 0
+        ? "الكل"
+        : (columnInputs.length - hidden) + "/" + columnInputs.length;
+      body.querySelectorAll(".empty-cell").forEach(function (cell) {
+        cell.colSpan = columnSpan();
+      });
+      saveColumns();
+    }
 
     function setUpdated(ts) {
       updatedValue.textContent = ts ? stampText(ts) : "—";
@@ -316,30 +399,52 @@
       }, 4000);
     }
 
-    var csvHeaders = [
-      "المستخدم", "المجموعة",
-      "التعديلات 1س", "التعديلات 6س", "التعديلات 24س", "التعديلات 7أيام", "التعديلات منذ البداية",
-      "المقالات 1س", "المقالات 6س", "المقالات 24س", "المقالات 7أيام", "المقالات منذ البداية",
-      "متوسط الفاصل (تعديل)", "متوسط الفاصل (مقالة)", "المتوسط المتحرك (7أيام)",
-      "آخر تعديل", "التغير 24س", "الحصة",
+    var csvBase = [
+      ["المستخدم", function (row) { return row.name; }],
+      ["المجموعة", function (row) { return groupNames[row.group] || ""; }],
     ];
+    var csvGroups = {
+      edits: [
+        ["التعديلات 1س", function (row) { return row.edits_1h; }],
+        ["التعديلات 6س", function (row) { return row.edits_6h; }],
+        ["التعديلات 24س", function (row) { return row.edits_24h; }],
+        ["التعديلات 7أيام", function (row) { return row.edits_7d; }],
+        ["التعديلات منذ البداية", function (row) { return row.edits_total; }],
+      ],
+      articles: [
+        ["المقالات 1س", function (row) { return row.articles_1h; }],
+        ["المقالات 6س", function (row) { return row.articles_6h; }],
+        ["المقالات 24س", function (row) { return row.articles_24h; }],
+        ["المقالات 7أيام", function (row) { return row.articles_7d; }],
+        ["المقالات منذ البداية", function (row) { return row.articles_total; }],
+      ],
+      gaps: [
+        ["متوسط الفاصل (تعديل)", function (row) { return row.avg_gap_s; }],
+        ["متوسط الفاصل (مقالة)", function (row) { return row.avg_article_gap_s; }],
+      ],
+      summary: [
+        ["المتوسط المتحرك (7أيام)", function (row) { return Number(row.moving_7d || 0).toFixed(1); }],
+        ["آخر تعديل", function (row) { return row.last_ts ? stampText(row.last_ts) : ""; }],
+        ["التغير 24س", function (row) { return row.change_24h; }],
+        ["الحصة", function (row) { return row.share_24h; }],
+      ],
+    };
     function csvCell(value) {
       var text = value === null || value === undefined ? "" : String(value);
       return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
     }
+    function csvColumns() {
+      var columns = csvBase.slice();
+      visibleGroups().forEach(function (id) {
+        if (csvGroups[id]) columns = columns.concat(csvGroups[id]);
+      });
+      return columns;
+    }
     function csvText(list) {
-      var lines = [csvHeaders.map(csvCell).join(",")];
+      var columns = csvColumns();
+      var lines = [columns.map(function (column) { return csvCell(column[0]); }).join(",")];
       list.forEach(function (row) {
-        lines.push([
-          row.name,
-          groupNames[row.group] || "",
-          row.edits_1h, row.edits_6h, row.edits_24h, row.edits_7d, row.edits_total,
-          row.articles_1h, row.articles_6h, row.articles_24h, row.articles_7d, row.articles_total,
-          row.avg_gap_s, row.avg_article_gap_s,
-          Number(row.moving_7d || 0).toFixed(1),
-          row.last_ts ? stampText(row.last_ts) : "",
-          row.change_24h, row.share_24h,
-        ].map(csvCell).join(","));
+        lines.push(columns.map(function (column) { return csvCell(column[1](row)); }).join(","));
       });
       return lines.join("\r\n") + "\r\n";
     }
@@ -407,6 +512,12 @@
     });
     refreshButton.addEventListener("click", function () { loadData(true); });
     csvButton.addEventListener("click", downloadCsv);
+    columnInputs.forEach(function (input) {
+      input.addEventListener("change", function () {
+        applyColumns();
+        if (loaded) render();
+      });
+    });
 
     function render() {
       if (!loaded) return;
@@ -453,6 +564,7 @@
 
     document.querySelectorAll(".monitor-controls input[type=checkbox]").forEach(function (input) {
       input.addEventListener("change", function () {
+        if (input.name === "m-col") return;
         var menu = input.closest(".filter-menu");
         if (menu && menu.hasAttribute("data-single") && input.checked) {
           menu.querySelectorAll(":scope > label > input[type=checkbox]").forEach(function (other) {
@@ -503,6 +615,8 @@
       if (!isNaN(parsed)) setUpdated(parsed / 1000);
     })();
 
+    restoreColumns();
+    applyColumns();
     syncSummaries();
     whenVisible(document.querySelector(".table-wrap"), loadData);
   })();

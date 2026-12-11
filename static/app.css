@@ -368,7 +368,7 @@ h1 {
 .heatmap-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.6rem 1rem;
   margin-block-end: 0.65rem;
@@ -376,30 +376,46 @@ h1 {
 
 .heatmap-head h2 {
   margin: 0;
+  padding-block-start: 0.22rem;
   font-size: 0.92rem;
+}
+
+.heatmap-head:has(details[open]) {
+  padding-block-end: 0.7rem;
+  border-block-end: 1px solid var(--border-soft);
 }
 
 .heatmap-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .filter {
-  position: relative;
-  padding: 0.18rem 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.95rem;
+  padding: 0.1rem 0.7rem;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 999px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .filter:hover {
   border-color: rgb(79 156 249 / 45%);
+  background: var(--surface);
 }
 
 .filter[open] {
-  border-color: var(--accent);
+  order: 99;
+  flex: 1 1 100%;
+  display: block;
+  padding: 0.3rem 0.7rem 0.55rem;
+  background: var(--surface-2);
+  border-color: rgb(79 156 249 / 65%);
+  border-radius: 14px;
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
@@ -419,6 +435,17 @@ h1 {
   content: "▾";
   color: var(--muted);
   font-size: 0.58rem;
+  line-height: 1;
+  transition: transform 0.18s ease, color 0.15s ease;
+}
+
+.filter:hover > summary::after {
+  color: var(--accent);
+}
+
+.filter[open] > summary::after {
+  color: var(--accent);
+  transform: rotate(180deg);
 }
 
 .filter-label {
@@ -428,40 +455,61 @@ h1 {
 }
 
 .filter-value {
+  color: var(--fg);
   font-size: 0.7rem;
   font-weight: 600;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter[open] .filter-value {
+  color: var(--accent);
 }
 
 .filter-menu {
-  position: absolute;
-  inset-block-start: calc(100% + 0.35rem);
-  inset-inline-start: 0;
-  z-index: 20;
-  min-inline-size: 11rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.05rem;
-  padding: 0.4rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
+  margin-block-start: 0.45rem;
+  padding-block-start: 0.5rem;
+  background: transparent;
+  border: 0;
+  border-block-start: 1px solid var(--border-soft);
+  border-radius: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.1rem 0.4rem;
+  animation: tray-in 160ms ease-out;
+}
+
+@keyframes tray-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .filter-menu label {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.3rem 0.4rem;
+  padding: 0.34rem 0.5rem;
   border-radius: 8px;
   font-size: 0.72rem;
   white-space: nowrap;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .filter-menu label:hover {
   background: var(--accent-soft);
+}
+
+.filter-menu label:has(input:checked) {
+  color: var(--fg);
+  font-weight: 600;
 }
 
 .filter-menu input {
@@ -469,9 +517,146 @@ h1 {
   accent-color: var(--accent);
 }
 
-.subfilter {
+.filter-menu input[type="checkbox"] {
+  inline-size: 0.95rem;
+  block-size: 0.95rem;
+  cursor: pointer;
+}
+
+.filter-field {
+  grid-column: span 2;
+  gap: 0.4rem;
+}
+
+.filter-number {
+  inline-size: 4.5rem;
+  padding: 0.2rem 0.45rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--fg);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.filter-number:focus-visible {
+  border-color: rgb(79 156 249 / 65%);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.filter-hint {
+  grid-column: 1 / -1;
+  margin: 0.35rem 0 0;
+  padding-inline: 0.5rem;
+  color: var(--muted);
+  font-size: 0.6rem;
+  line-height: 1.6;
+  white-space: normal;
+}
+
+.filter-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: 1.95rem;
+  max-inline-size: 100%;
+  padding: 0.1rem 0.7rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.filter-search:hover {
+  border-color: rgb(79 156 249 / 45%);
+  background: var(--surface);
+}
+
+.filter-search:focus-within {
+  background: var(--surface);
+  border-color: rgb(79 156 249 / 65%);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.filter-search input {
+  inline-size: 7.5rem;
+  max-inline-size: 42vw;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+  font-size: 0.7rem;
+}
+
+.filter-search input::placeholder {
+  color: var(--muted);
+}
+
+.filter-bar {
+  order: 100;
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.6rem;
   margin-block-start: 0.15rem;
-  padding-block-start: 0.15rem;
+  padding-block-start: 0.45rem;
+  border-block-start: 1px dashed var(--border-soft);
+}
+
+.filter-count {
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-count.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.filter-action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.7rem;
+  padding: 0.1rem 0.7rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--fg);
+  font-size: 0.66rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.filter-action:hover {
+  background: var(--accent-soft);
+  border-color: rgb(79 156 249 / 45%);
+  color: var(--accent);
+}
+
+.filter-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--fg);
+}
+
+.subfilter {
+  grid-column: 1 / -1;
+  margin-block-start: 0.2rem;
+  padding-block-start: 0.35rem;
   border-block-start: 1px solid var(--border-soft);
 }
 
@@ -482,9 +667,16 @@ h1 {
 .subfilter > summary {
   list-style: none;
   cursor: pointer;
-  padding: 0.25rem 0.4rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
   color: var(--muted);
   font-size: 0.66rem;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.subfilter > summary:hover {
+  background: var(--accent-soft);
+  color: var(--fg);
 }
 
 .subfilter > summary::-webkit-details-marker {
@@ -498,13 +690,15 @@ h1 {
 }
 
 .subfilter .filter-menu {
-  position: static;
-  min-inline-size: 0;
-  padding-block-start: 0.1rem;
-  padding-inline-start: 0.9rem;
-  border: 0;
+  margin-block-start: 0.3rem;
+  padding: 0.4rem 0 0.1rem;
+  padding-inline-start: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   background: transparent;
-  box-shadow: none;
+  border: 0;
+  border-block-start: 1px solid var(--border-soft);
+  border-radius: 0;
+  animation: none;
 }
 
 .heatmap-chart {
@@ -1703,5 +1897,112 @@ h1 {
 
   .progress-figure {
     padding: 0.45rem 0.5rem;
+  }
+}
+
+/* ---------- loading states ---------- */
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  display: block;
+  inline-size: 100%;
+  block-size: 0.65rem;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, #1e2b3a 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.4s linear infinite;
+}
+
+.skeleton-short {
+  inline-size: 55%;
+}
+
+.load-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-block: 0.3rem;
+  list-style: none;
+}
+
+.load-note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.62rem;
+}
+
+td .skeleton,
+.empty-cell .skeleton {
+  inline-size: 32%;
+  min-inline-size: 4rem;
+  margin-inline: auto;
+  margin-block-end: 0.4rem;
+}
+
+.heatmap-chart .load-placeholder,
+.panel-chart .load-placeholder {
+  padding-block: 3.5rem 1.5rem;
+}
+
+.heatmap-chart .load-placeholder .skeleton,
+.panel-chart .load-placeholder .skeleton {
+  max-inline-size: 26rem;
+}
+
+.quality-load {
+  grid-column: 1 / -1;
+}
+
+.progress-track.is-loading {
+  background: linear-gradient(90deg, var(--surface-2) 25%, #1e2b3a 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.4s linear infinite;
+}
+
+.progress.is-loading .progress-value {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .progress-track.is-loading {
+    animation: none;
+    background: var(--surface-2);
+  }
+
+  .filter-menu {
+    animation: none;
+  }
+
+  .filter,
+  .filter > summary::after,
+  .filter-action,
+  .filter-search,
+  .filter-number {
+    transition: none;
+  }
+
+  .progress-fill {
+    transition: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .filter-menu {
+    gap: 0.1rem 0.6rem;
+    padding: 0.45rem;
+  }
+
+  .filter-search input {
+    inline-size: 6rem;
   }
 }

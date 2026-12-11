@@ -15,6 +15,7 @@ use crate::articles;
 use crate::content::{self, HomeContent};
 use crate::db::Db;
 use crate::model::{Snapshot, UserRow};
+use crate::time;
 
 #[derive(Template, WebTemplate)]
 #[template(path = "home.html")]
@@ -22,6 +23,7 @@ pub struct HomeTemplate {
     pub css: &'static str,
     pub live_reload: bool,
     pub content: HomeContent,
+    pub meta: MetaStatus,
     pub active_tab: &'static str,
 }
 
@@ -31,6 +33,7 @@ pub struct MonitorTemplate {
     pub css: &'static str,
     pub live_reload: bool,
     pub content: HomeContent,
+    pub meta: MetaStatus,
     pub active_tab: &'static str,
 }
 
@@ -42,6 +45,14 @@ pub struct RowView {
     pub bytes: i64,
     pub edits: i64,
     pub refs: String,
+    /// Other-language editions of the article; «—» when not collected.
+    pub langlinks: String,
+    pub images: String,
+    pub categories: String,
+    /// «نعم» only when the article has an infobox.
+    pub infobox: String,
+    /// Time since the same creator's previous article, in Arabic words.
+    pub prev_gap: String,
 }
 
 pub struct PageLink {
@@ -55,6 +66,7 @@ pub struct ArticlesTemplate {
     pub css: &'static str,
     pub live_reload: bool,
     pub content: HomeContent,
+    pub meta: MetaStatus,
     pub active_tab: &'static str,
     pub rows: Vec<RowView>,
     pub page: usize,
@@ -96,6 +108,7 @@ pub struct StockTemplate {
     pub css: &'static str,
     pub live_reload: bool,
     pub content: HomeContent,
+    pub meta: MetaStatus,
     pub active_tab: &'static str,
     pub heading: &'static str,
     pub lead: &'static str,
@@ -177,6 +190,64 @@ impl SnapshotCache {
     }
 }
 
+/// The refresh job runs every five minutes; three missed runs mean the numbers
+/// may no longer describe the wiki, not just that a browser is behind.
+const STALE_AFTER_S: i64 = 15 * 60;
+
+/// Cadence of the refresh job, used for the countdown in the header.
+const REFRESH_INTERVAL_S: i64 = 5 * 60;
+
+/// Snapshot description rendered in the shell and served by `/api/meta`.
+#[derive(Clone, Default)]
+pub struct MetaStatus {
+    /// True when a real snapshot (not the empty placeholder) is loaded.
+    pub has_snapshot: bool,
+    /// Timestamp the countdown is anchored to.
+    pub generated_at: i64,
+    /// ISO timestamp of the snapshot; empty without one.
+    pub updated_at: String,
+    pub source: String,
+    pub stale: bool,
+    /// Initial countdown text, ticked client-side.
+    pub countdown: String,
+}
+
+/// A snapshot is stale when it is absent or older than the freshness window.
+fn snapshot_stale(snapshot: &Snapshot) -> bool {
+    !snapshot.is_live() || time::now().saturating_sub(snapshot.generated_at) > STALE_AFTER_S
+}
+
+fn meta_status(snapshot: &Snapshot) -> MetaStatus {
+    let live = snapshot.is_live();
+    let remaining = (snapshot.generated_at + REFRESH_INTERVAL_S - time::now()).max(0);
+    MetaStatus {
+        has_snapshot: live,
+        generated_at: snapshot.generated_at,
+        updated_at: if live {
+            time::format_iso(snapshot.generated_at)
+        } else {
+            String::new()
+        },
+        source: if live {
+            snapshot.source.clone()
+        } else {
+            String::new()
+        },
+        stale: snapshot_stale(snapshot),
+        countdown: if !live {
+            "بانتظار أول تحديث".into()
+        } else if remaining > 0 {
+            format!(
+                "التحديث القادم بعد {:02}:{:02}",
+                remaining / 60,
+                remaining % 60
+            )
+        } else {
+            "جارٍ التحديث…".into()
+        },
+    }
+}
+
 pub fn router(state: AppState) -> Router {
     let router = Router::new()
         .route("/", get(home))
@@ -188,6 +259,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/monitor", get(api_monitor))
         .route("/api/series", get(api_series))
         .route("/api/user", get(api_user))
+        .route("/api/meta", get(api_meta))
         .route("/healthz", get(healthz));
     #[cfg(debug_assertions)]
     let router = router.route("/__dev/version", get(dev_version));
@@ -229,6 +301,7 @@ async fn home(State(state): State<AppState>) -> HomeTemplate {
         css: include_str!("../static/app.css"),
         live_reload: cfg!(debug_assertions),
         content: page_content(&snapshot),
+        meta: meta_status(&snapshot),
         active_tab: "overview",
     }
 }
@@ -239,6 +312,7 @@ async fn monitor(State(state): State<AppState>) -> MonitorTemplate {
         css: include_str!("../static/app.css"),
         live_reload: cfg!(debug_assertions),
         content: page_content(&snapshot),
+        meta: meta_status(&snapshot),
         active_tab: "monitor",
     }
 }
@@ -280,6 +354,46 @@ fn encode_query_value(value: &str) -> String {
 
 fn contains_ignore_case(haystack: &str, needle_lower: &str) -> bool {
     haystack.to_lowercase().contains(needle_lower)
+}
+
+/// Snapshot counts are optional: a snapshot taken before the metadata existed
+/// has no value at all, which the table shows as «—» rather than zero.
+fn count_or_dash(value: Option<i64>) -> String {
+    match value {
+        Some(value) => value.to_string(),
+        None => "—".into(),
+    }
+}
+
+/// Arabic counted phrase: 1 «دقيقة واحدة», 2 «دقيقتان», 3–10 «7 دقائق»,
+/// 11 and above «40 دقيقة».
+fn arabic_count(value: i64, one: &str, two: &str, few: &str, many: &str) -> String {
+    match value {
+        1 => one.to_string(),
+        2 => two.to_string(),
+        3..=10 => format!("{value} {few}"),
+        _ => format!("{value} {many}"),
+    }
+}
+
+/// The gap to the same creator's previous article in words, from minutes up.
+fn humanize_gap(seconds: Option<i64>) -> String {
+    let Some(seconds) = seconds else {
+        return "أول مقالة".into();
+    };
+    let minutes = seconds.max(0) / 60;
+    if minutes < 1 {
+        return "أقل من دقيقة".into();
+    }
+    if minutes < 60 {
+        return arabic_count(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+    }
+    let hours = minutes / 60;
+    if hours < 24 {
+        return arabic_count(hours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
+    }
+    let days = hours / 24;
+    arabic_count(days, "يوم واحد", "يومان", "أيام", "يومًا")
 }
 
 async fn article_list(
@@ -376,10 +490,15 @@ async fn article_list(
             created: article.created.clone(),
             bytes: article.bytes,
             edits: article.edits,
-            refs: article
-                .refs
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "—".into()),
+            refs: count_or_dash(article.refs),
+            langlinks: count_or_dash(article.langlinks),
+            images: count_or_dash(article.images),
+            categories: count_or_dash(article.categories),
+            infobox: match article.infobox {
+                Some(true) => "نعم".into(),
+                _ => "—".into(),
+            },
+            prev_gap: humanize_gap(article.prev_gap_s),
         })
         .collect();
 
@@ -412,6 +531,7 @@ async fn article_list(
         css: include_str!("../static/app.css"),
         live_reload: cfg!(debug_assertions),
         content: page_content(&snapshot),
+        meta: meta_status(&snapshot),
         active_tab: "articles",
         rows,
         page,
@@ -470,6 +590,7 @@ async fn users_page(
         css: include_str!("../static/app.css"),
         live_reload: cfg!(debug_assertions),
         content: page_content(&snapshot),
+        meta: meta_status(&snapshot),
         active_tab: "users",
         heading: "المستخدمون",
         lead: "اختر مستخدمًا لعرض نشاطه كشموع يابانية حسب الفترة الزمنية.",
@@ -603,6 +724,7 @@ async fn indices_page(
         css: include_str!("../static/app.css"),
         live_reload: cfg!(debug_assertions),
         content: page_content(&snapshot),
+        meta: meta_status(&snapshot),
         active_tab: "indices",
         heading: "المؤشرات",
         lead: "اختر مؤشرًا لعرض حركته كشموع يابانية حسب الفترة الزمنية.",
@@ -640,6 +762,18 @@ async fn api_monitor(State(state): State<AppState>) -> Json<serde_json::Value> {
         "generated_at": snapshot.generated_at,
         "source": snapshot.source,
         "rows": rows,
+    }))
+}
+
+/// Snapshot freshness for the shell: one cache read, no database query.
+async fn api_meta(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let snapshot = state.cache.get();
+    Json(serde_json::json!({
+        "generated_at": snapshot.generated_at,
+        "source": snapshot.source,
+        "participants_total": snapshot.participants_total,
+        "articles_total": snapshot.articles.len(),
+        "stale": snapshot_stale(&snapshot),
     }))
 }
 
@@ -714,6 +848,7 @@ mod tests {
             bot: false,
             admin: false,
             reviewer: false,
+            wiki_groups: Vec::new(),
             edits_total: 3,
             articles_total: 1,
             bytes_total: 300,
@@ -761,6 +896,7 @@ mod tests {
                 bytes: 4_000 + i,
                 edits: 1,
                 refs: Some(3),
+                ..Default::default()
             })
             .collect();
         let snapshot = Snapshot {
@@ -799,6 +935,11 @@ mod tests {
                 bytes: 100,
                 edits: 2,
                 refs: Some(1),
+                langlinks: Some(41),
+                images: Some(13),
+                categories: Some(27),
+                infobox: Some(true),
+                prev_gap_s: None,
             },
             crate::model::ArticleRow {
                 page_id: 2,
@@ -809,6 +950,11 @@ mod tests {
                 bytes: 900,
                 edits: 5,
                 refs: Some(10),
+                langlinks: Some(3),
+                images: None,
+                categories: Some(2),
+                infobox: Some(false),
+                prev_gap_s: Some(1_800),
             },
             crate::model::ArticleRow {
                 page_id: 3,
@@ -819,6 +965,11 @@ mod tests {
                 bytes: 500,
                 edits: 3,
                 refs: None,
+                langlinks: None,
+                images: None,
+                categories: None,
+                infobox: None,
+                prev_gap_s: Some(7_200),
             },
             crate::model::ArticleRow {
                 page_id: 4,
@@ -829,6 +980,11 @@ mod tests {
                 bytes: 700,
                 edits: 1,
                 refs: Some(5),
+                langlinks: Some(2),
+                images: Some(5),
+                categories: None,
+                infobox: Some(true),
+                prev_gap_s: Some(90_000),
             },
         ];
         let snapshot = Snapshot {
@@ -853,6 +1009,14 @@ mod tests {
             .unwrap_or_else(|| panic!("missing {needle:?} in page"))
     }
 
+    /// The `<tr>` that carries an article title, so per-row cells can be
+    /// asserted without depending on other rows.
+    fn article_row<'a>(html: &'a str, title: &str) -> &'a str {
+        let start = position(html, title);
+        let end = start + html[start..].find("</tr>").expect("row closes");
+        &html[start..end]
+    }
+
     async fn get_html(path: &str) -> (StatusCode, String) {
         let res = router(test_state())
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
@@ -875,6 +1039,12 @@ mod tests {
             .await
             .unwrap();
         (status, String::from_utf8(body.to_vec()).unwrap())
+    }
+
+    async fn get_json(state: AppState, path: &str) -> (StatusCode, serde_json::Value) {
+        let (status, body) = get_with_state(state, path).await;
+        let json = serde_json::from_str(&body).expect("endpoint must return JSON");
+        (status, json)
     }
 
     #[tokio::test]
@@ -1046,6 +1216,60 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert!(html.contains("عرض 1–4 من 4 مقالة"));
         assert!(html.contains("name=\"min_bytes\" min=\"1\" inputmode=\"numeric\" value=\"\""));
+    }
+
+    #[tokio::test]
+    async fn articles_metadata_columns_render() {
+        let state = seeded_articles_state();
+        let (status, html) = get_with_state(state, "/articles").await;
+        assert_eq!(status, StatusCode::OK);
+
+        assert!(html.contains("<th class=\"num\">ويكيات أخرى</th>"));
+        assert!(html.contains("<th class=\"num\">صور</th>"));
+        assert!(html.contains("<th class=\"num\">تصنيفات</th>"));
+        assert!(html.contains("<th>معلومات</th>"));
+        assert!(html.contains("<th>الفاصل عن السابق</th>"));
+
+        // First article of its creator: no previous gap to measure.
+        let row = article_row(&html, "مقدمة ألفا");
+        assert!(row.contains("<td class=\"num\">41</td>"));
+        assert!(row.contains("<td class=\"num\">13</td>"));
+        assert!(row.contains("<td class=\"num\">27</td>"));
+        assert!(row.contains("<td>نعم</td>"));
+        assert!(row.contains("<td>أول مقالة</td>"));
+
+        // Missing image count, no infobox, and a 30-minute gap.
+        let row = article_row(&html, "كتاب باءا");
+        assert!(row.contains("<td class=\"num\">3</td>"));
+        assert!(row.contains("<td class=\"num\">—</td>"));
+        assert!(row.contains("<td class=\"num\">2</td>"));
+        assert!(row.contains("<td>—</td>"));
+        assert!(row.contains("<td>30 دقيقة</td>"));
+
+        // A snapshot from before the metadata existed: every new count is —.
+        let row = article_row(&html, "صفحة جيما");
+        assert_eq!(row.matches("<td class=\"num\">—</td>").count(), 4);
+        assert!(row.contains("<td>—</td>"));
+        assert!(row.contains("<td>ساعتان</td>"));
+
+        let row = article_row(&html, "قسم دالتا");
+        assert!(row.contains("<td class=\"num\">2</td>"));
+        assert!(row.contains("<td class=\"num\">5</td>"));
+        assert!(row.contains("<td class=\"num\">—</td>"));
+        assert!(row.contains("<td>نعم</td>"));
+        assert!(row.contains("<td>يوم واحد</td>"));
+    }
+
+    #[test]
+    fn gap_phrases_use_arabic_plurals() {
+        assert_eq!(humanize_gap(None), "أول مقالة");
+        assert_eq!(humanize_gap(Some(59)), "أقل من دقيقة");
+        assert_eq!(humanize_gap(Some(60)), "دقيقة واحدة");
+        assert_eq!(humanize_gap(Some(3 * 60)), "3 دقائق");
+        assert_eq!(humanize_gap(Some(60 * 60)), "ساعة واحدة");
+        assert_eq!(humanize_gap(Some(2 * 60 * 60)), "ساعتان");
+        assert_eq!(humanize_gap(Some(11 * 60 * 60)), "11 ساعة");
+        assert_eq!(humanize_gap(Some(24 * 60 * 60)), "يوم واحد");
     }
 
     #[tokio::test]
@@ -1234,6 +1458,101 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert!(body.contains("\"Alpha\""));
         assert!(body.contains("replica+api"));
+    }
+
+    #[tokio::test]
+    async fn api_meta_reports_fresh_and_stale_snapshots() {
+        let state = test_state();
+        let article = crate::model::ArticleRow {
+            page_id: 1,
+            title: "مقالة".into(),
+            creator: "Alpha".into(),
+            created_ts: 0,
+            created: "2026-12-11".into(),
+            bytes: 100,
+            edits: 1,
+            refs: None,
+            ..Default::default()
+        };
+        let fresh = Snapshot {
+            generated_at: crate::time::now() - 60,
+            source: "replica+api".into(),
+            participants_total: 2,
+            articles: vec![article],
+            ..Snapshot::default()
+        };
+        state.db.save_snapshot(&fresh).unwrap();
+
+        let (status, meta) = get_json(state.clone(), "/api/meta").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(meta["generated_at"].as_i64(), Some(fresh.generated_at));
+        assert_eq!(meta["source"].as_str(), Some("replica+api"));
+        assert_eq!(meta["participants_total"].as_i64(), Some(2));
+        assert_eq!(meta["articles_total"].as_i64(), Some(1));
+        assert_eq!(meta["stale"].as_bool(), Some(false));
+
+        let stale = Snapshot {
+            generated_at: crate::time::now() - STALE_AFTER_S - 1,
+            ..fresh
+        };
+        state.db.save_snapshot(&stale).unwrap();
+
+        let (status, meta) = get_json(state, "/api/meta").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(meta["generated_at"].as_i64(), Some(stale.generated_at));
+        assert_eq!(meta["stale"].as_bool(), Some(true));
+    }
+
+    #[tokio::test]
+    async fn api_meta_without_snapshot_is_stale() {
+        let (status, meta) = get_json(test_state(), "/api/meta").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(meta["generated_at"].as_i64(), Some(0));
+        assert_eq!(meta["source"].as_str(), Some(""));
+        assert_eq!(meta["participants_total"].as_i64(), Some(0));
+        assert_eq!(meta["articles_total"].as_i64(), Some(0));
+        assert_eq!(meta["stale"].as_bool(), Some(true));
+    }
+
+    #[tokio::test]
+    async fn shell_renders_snapshot_status() {
+        // No snapshot: waiting text, no update line, no chip.
+        let (status, html) = get_html("/").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("id=\"meta-wait\">بانتظار أول تحديث"));
+        assert!(html.contains("id=\"meta-updated\" hidden"));
+        assert!(html.contains("id=\"meta-chip\" hidden"));
+        assert!(html.contains(
+            "id=\"meta-countdown\" data-generated-at=\"0\" data-has-snapshot=\"false\">بانتظار أول تحديث"
+        ));
+
+        // An old snapshot shows its time and source, plus the warning chip; its
+        // countdown is already overdue.
+        let (status, html) = get_with_state(state_with_articles(1), "/monitor").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("آخر تحديث: <span class=\"meta-time\" id=\"meta-time\" dir=\"ltr\">1970-01-01T00:16:40Z</span>"));
+        assert!(html.contains("المصدر: <span id=\"meta-source\">replica+api</span>"));
+        assert!(html.contains("id=\"meta-chip\">بيانات قديمة"));
+        assert!(html.contains("id=\"meta-wait\" hidden"));
+        assert!(html.contains(
+            "id=\"meta-countdown\" data-generated-at=\"1000\" data-has-snapshot=\"true\">جارٍ التحديث…"
+        ));
+
+        // A fresh snapshot keeps the chip out of the page.
+        let state = test_state();
+        state
+            .db
+            .save_snapshot(&Snapshot {
+                generated_at: crate::time::now(),
+                source: "replica+api".into(),
+                ..Snapshot::default()
+            })
+            .unwrap();
+        let (status, html) = get_with_state(state, "/articles").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("id=\"meta-chip\" hidden"));
+        assert!(html.contains("id=\"meta-updated\">"));
+        assert!(html.contains("data-has-snapshot=\"true\">التحديث القادم بعد 0"));
     }
 
     #[tokio::test]

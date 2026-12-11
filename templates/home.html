@@ -45,12 +45,12 @@
 <p class="note">لا توجد بيانات بعد. تُحدَّث الأرقام تلقائيًا كل خمس دقائق من مصادر المسابقة.</p>
 {% endif %}
 
-<section class="panel progress-panel" aria-label="تقدم المسابقة">
+<section class="panel progress-panel" aria-label="تقدم المسابقة" aria-busy="true">
   <div class="panel-head">
     <h2>تقدم المسابقة</h2>
     <span class="panel-note">من بداية النافذة حتى آخر تحديث للبيانات</span>
   </div>
-  <div class="progress">
+  <div class="progress is-loading" id="progress-block">
     <div class="progress-figures">
       <div class="progress-figure">
         <span class="stat-label">اليوم</span>
@@ -65,10 +65,10 @@
         <strong class="progress-value" id="progress-left">—</strong>
       </div>
     </div>
-    <div class="progress-track" id="progress-bar" role="progressbar" aria-label="نسبة ما انقضى من المسابقة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="progress-track is-loading" id="progress-bar" role="progressbar" aria-label="نسبة ما انقضى من المسابقة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <span class="progress-fill" id="progress-fill"></span>
     </div>
-    <p class="progress-dates" id="progress-dates">—</p>
+    <p class="progress-dates" id="progress-dates">جارٍ تحميل البيانات…</p>
   </div>
 </section>
 
@@ -78,6 +78,11 @@
   <div class="heatmap-head">
     <h2>الحرارة المسابقة</h2>
     <div class="heatmap-controls">
+      <label class="filter-search">
+        <span class="filter-label">بحث</span>
+        <input type="search" id="f-search" placeholder="اسم المستخدم" autocomplete="off" spellcheck="false">
+      </label>
+
       <details class="filter" id="f-users">
         <summary><span class="filter-label">كل المستخدمين</span> <span class="filter-value" id="v-users">الكل</span></summary>
         <div class="filter-menu" data-single>
@@ -124,22 +129,64 @@
           <label><input type="checkbox" name="color" value="size"> حجم نسبي</label>
         </div>
       </details>
+
+      <details class="filter" id="f-edits">
+        <summary><span class="filter-label">أقل تعديلات اليوم</span> <span class="filter-value" id="v-edits">بدون</span></summary>
+        <div class="filter-menu">
+          <label class="filter-field">الحد الأدنى
+            <input type="number" id="f-minedits" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
+          </label>
+          <p class="filter-hint">يُطبَّق على عدد تعديلات اليوم لكل مستخدم.</p>
+        </div>
+      </details>
+
+      <details class="filter" id="f-change">
+        <summary><span class="filter-label">حد التغير</span> <span class="filter-value" id="v-change">الكل</span></summary>
+        <div class="filter-menu" data-single>
+          <label><input type="checkbox" name="change" value="all" checked> الكل</label>
+          <label><input type="checkbox" name="change" value="up"> المرتفعون فقط</label>
+          <label><input type="checkbox" name="change" value="down"> المنخفضون فقط</label>
+          <label class="filter-field">العتبة %
+            <input type="number" id="f-threshold" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
+          </label>
+          <p class="filter-hint">مثال: «المنخفضون» بعتبة 20 يعني انخفاضًا أكبر من 20%.</p>
+        </div>
+      </details>
+
+      <div class="filter-bar">
+        <span class="filter-count" id="filter-count">لا فلاتر نشطة</span>
+        <div class="filter-actions">
+          <button type="button" class="filter-action" id="filter-close">إغلاق</button>
+          <button type="button" class="filter-action" id="filter-clear" disabled>مسح الكل</button>
+        </div>
+      </div>
     </div>
   </div>
-  <div id="heatmap" class="heatmap-chart"></div>
+  <div id="heatmap" class="heatmap-chart" aria-busy="true">
+    <div class="load-placeholder">
+      <span class="skeleton"></span>
+      <span class="skeleton skeleton-short"></span>
+      <span class="load-note">جارٍ تحميل البيانات…</span>
+    </div>
+  </div>
   <p class="heatmap-note">بيانات اليوم: مساحة البطاقة بحسب المقياس المختار، واللون بحسب التغير (أخضر ارتفاع، أحمر انخفاض) أو الحجم النسبي (تدرج أزرق).</p>
 </section>
 
 <div class="dual-row">
-  <section class="panel" aria-label="نبض المجموعات">
+  <section class="panel" aria-label="نبض المجموعات" aria-busy="true">
     <div class="panel-head">
       <h2>نبض المجموعات</h2>
       <span class="panel-note">التغير مقارنة بالأمس</span>
     </div>
-    <ul class="pulse-list" id="pulse-list"></ul>
+    <ul class="pulse-list" id="pulse-list">
+      <li class="load-placeholder">
+        <span class="skeleton skeleton-short"></span>
+        <span class="load-note">جارٍ تحميل البيانات…</span>
+      </li>
+    </ul>
   </section>
 
-  <section class="panel" aria-label="مشاركة المستخدمين">
+  <section class="panel" aria-label="مشاركة المستخدمين" aria-busy="true">
     <div class="panel-head">
       <h2>مشاركة المستخدمين</h2>
       <div class="mini-tabs" role="tablist">
@@ -147,12 +194,17 @@
         <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false" aria-controls="participation-chart">عدد التعديلات</button>
       </div>
     </div>
-    <div id="participation-chart" class="panel-chart" role="tabpanel" tabindex="0" aria-label="مشاركة المستخدمين"></div>
+    <div id="participation-chart" class="panel-chart" role="tabpanel" tabindex="0" aria-label="مشاركة المستخدمين">
+      <div class="load-placeholder">
+        <span class="skeleton"></span>
+        <span class="load-note">جارٍ تحميل البيانات…</span>
+      </div>
+    </div>
   </section>
 </div>
 
 <div class="help-row">
-  <section class="panel" aria-label="خلاصة اليوم مقابل الأمس">
+  <section class="panel" aria-label="خلاصة اليوم مقابل الأمس" aria-busy="true">
     <div class="panel-head">
       <h2>خلاصة اليوم مقابل الأمس</h2>
       <span class="panel-note" id="compare-note">التغير بالنسبة المئوية</span>
@@ -168,77 +220,101 @@
           </tr>
         </thead>
         <tbody id="compare-body">
-          <tr><td colspan="4" class="empty-cell">جارٍ تحميل البيانات…</td></tr>
+          <tr>
+            <td colspan="4" class="empty-cell">
+              <span class="skeleton skeleton-short"></span>
+              <span class="load-note">جارٍ تحميل البيانات…</span>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>
   </section>
 
-  <section class="panel" aria-label="مقالات تحتاج اهتمامًا">
+  <section class="panel" aria-label="مقالات تحتاج اهتمامًا" aria-busy="true">
     <div class="panel-head">
       <h2>تحتاج اهتمامًا</h2>
       <a class="panel-link" href="/articles">كل المقالات</a>
     </div>
     <ol class="rank-list" id="review-list">
-      <li class="rank-item muted">جارٍ تحميل البيانات…</li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
     <p class="panel-note review-note">مرتبة حسب أقل عدد مراجع معروفة، ثم أصغر حجم. إشارة للمراجعة البشرية فقط وليست حكمًا آليًا.</p>
   </section>
 </div>
 
 <div class="triple-row">
-  <section class="panel" aria-label="أكثر المنشئين للمقالات">
+  <section class="panel" aria-label="أكثر المنشئين للمقالات" aria-busy="true">
     <div class="panel-head">
       <h2>أكثر المنشئين للمقالات</h2>
       <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
     </div>
-    <ol class="rank-list" id="rank-creators"></ol>
+    <ol class="rank-list" id="rank-creators">
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+    </ol>
   </section>
 
-  <section class="panel" aria-label="أكثر المحررين تعديلًا">
+  <section class="panel" aria-label="أكثر المحررين تعديلًا" aria-busy="true">
     <div class="panel-head">
       <h2>أكثر المحررين تعديلًا</h2>
       <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
     </div>
-    <ol class="rank-list" id="rank-editors"></ol>
+    <ol class="rank-list" id="rank-editors">
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+    </ol>
   </section>
 
-  <section class="panel" aria-label="الأكثر نشاطًا اليوم">
+  <section class="panel" aria-label="الأكثر نشاطًا اليوم" aria-busy="true">
     <div class="panel-head">
       <h2>الأكثر نشاطًا اليوم</h2>
       <span class="panel-note">الفاصل، الحصة، التغير</span>
     </div>
-    <ol class="rank-list" id="rank-active"></ol>
+    <ol class="rank-list" id="rank-active">
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+    </ol>
   </section>
 
-  <section class="panel" aria-label="الأكثر إضافة للبايتات">
+  <section class="panel" aria-label="الأكثر إضافة للبايتات" aria-busy="true">
     <div class="panel-head">
       <h2>الأكثر إضافة للبايتات</h2>
       <span class="panel-note">البايتات المضافة، اليوم، الحصة</span>
     </div>
-    <ol class="rank-list" id="rank-bytes"></ol>
+    <ol class="rank-list" id="rank-bytes">
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+    </ol>
   </section>
 </div>
 
 <div class="dual-row">
-  <section class="panel" aria-label="نشاط المسابقة اليومي">
+  <section class="panel" aria-label="نشاط المسابقة اليومي" aria-busy="true">
     <div class="panel-head">
       <h2>نشاط المسابقة اليومي</h2>
       <span class="panel-note">التعديلات والمقالات حسب اليوم (UTC)</span>
     </div>
-    <div id="daily-chart" class="panel-chart"></div>
+    <div id="daily-chart" class="panel-chart">
+      <div class="load-placeholder">
+        <span class="skeleton"></span>
+        <span class="skeleton skeleton-short"></span>
+        <span class="load-note">جارٍ تحميل البيانات…</span>
+      </div>
+    </div>
   </section>
 
-  <section class="panel" aria-label="جودة المقالات">
+  <section class="panel" aria-label="جودة المقالات" aria-busy="true">
     <div class="panel-head">
       <h2>جودة المقالات</h2>
       <span class="panel-note">من بيانات المراجع المخزنة</span>
     </div>
-    <div class="quality-grid" id="quality-grid"></div>
+    <div class="quality-grid" id="quality-grid">
+      <div class="load-placeholder quality-load">
+        <span class="skeleton skeleton-short"></span>
+        <span class="load-note">جارٍ تحميل البيانات…</span>
+      </div>
+    </div>
   </section>
 </div>
 
-<section class="panel recent-panel" aria-label="أحدث المقالات المنشأة">
+<section class="panel recent-panel" aria-label="أحدث المقالات المنشأة" aria-busy="true">
   <div class="panel-head">
     <h2>أحدث المقالات المنشأة</h2>
     <a class="panel-link" href="/articles">كل المقالات</a>
@@ -254,7 +330,14 @@
           <th class="num">المراجع</th>
         </tr>
       </thead>
-      <tbody id="recent-body"></tbody>
+      <tbody id="recent-body">
+        <tr>
+          <td colspan="5" class="empty-cell">
+            <span class="skeleton skeleton-short"></span>
+            <span class="load-note">جارٍ تحميل البيانات…</span>
+          </td>
+        </tr>
+      </tbody>
     </table>
   </div>
 </section>
@@ -302,6 +385,7 @@
     // window_end as the snapshot time clamped to that deadline, so the deadline
     // is the only fixed point the progress section needs beyond window_start.
     var COMPETITION_END = 1801353599;
+    var filterTimer = null;
 
     function checkedValues(name) {
       return Array.prototype.map.call(
@@ -348,6 +432,101 @@
     function showMessage(selector, text) {
       var el = document.querySelector(selector);
       if (el) el.textContent = text;
+    }
+    function numberValue(id) {
+      var el = document.getElementById(id);
+      if (!el) return 0;
+      var value = Number(el.value);
+      return isFinite(value) ? value : 0;
+    }
+    function searchValue() {
+      var el = document.getElementById("f-search");
+      return el ? el.value.trim().toLowerCase() : "";
+    }
+    function changeFilter() {
+      return {
+        mode: oneValue("change", "all"),
+        threshold: Math.max(0, numberValue("f-threshold")),
+      };
+    }
+    function activeFilterCount() {
+      var scope = oneValue("scope", "all");
+      var count = 0;
+      if (scope !== "all") count++;
+      if (scope === "rules" && checkedValues("group").length) count++;
+      if (checkedValues("size").length) count++;
+      if (oneValue("metric", "edits") !== "edits") count++;
+      if (oneValue("color", "change") !== "change") count++;
+      if (searchValue()) count++;
+      if (Math.max(0, numberValue("f-minedits")) > 0) count++;
+      if (changeFilter().mode !== "all") count++;
+      return count;
+    }
+    function activeCountText(count) {
+      if (!count) return "لا فلاتر نشطة";
+      if (count === 1) return "فلتر واحد نشط";
+      if (count === 2) return "فلتران نشطان";
+      if (count <= 10) return count + " فلاتر نشطة";
+      return count + " فلترًا نشطًا";
+    }
+    function ltr(text) {
+      return "\u2066" + text + "\u2069";
+    }
+    function closeTrays() {
+      document.querySelectorAll(".heatmap-controls details[open]").forEach(function (item) {
+        item.removeAttribute("open");
+      });
+    }
+    function resetFilters() {
+      var defaults = { scope: "all", metric: "edits", color: "change", change: "all" };
+      document.querySelectorAll('.heatmap-controls input[type="checkbox"]').forEach(function (input) {
+        input.checked = defaults[input.name] !== undefined && input.value === defaults[input.name];
+      });
+      ["f-search", "f-minedits", "f-threshold"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.value = id === "f-search" ? "" : "0";
+      });
+      closeTrays();
+      syncSummaries();
+      if (loaded) paintHeatmap();
+    }
+    function markReady() {
+      document.querySelectorAll('main [aria-busy="true"]').forEach(function (el) {
+        el.setAttribute("aria-busy", "false");
+      });
+      var block = document.getElementById("progress-block");
+      if (block) block.classList.remove("is-loading");
+      var track = document.getElementById("progress-bar");
+      if (track) track.classList.remove("is-loading");
+    }
+    function showLoadError() {
+      var message = "تعذّر تحميل البيانات. أعد تحميل الصفحة للمحاولة من جديد.";
+      [
+        "#pulse-list", "#rank-creators", "#rank-editors", "#rank-active",
+        "#rank-bytes", "#review-list",
+      ].forEach(function (selector) {
+        var el = document.querySelector(selector);
+        if (el) el.innerHTML = "<li class=\"empty-cell\">" + message + "</li>";
+      });
+      ["#heatmap", "#participation-chart", "#daily-chart"].forEach(function (selector) {
+        showMessage(selector, message);
+      });
+      var compare = document.getElementById("compare-body");
+      if (compare) {
+        compare.innerHTML = "<tr><td colspan=\"4\" class=\"empty-cell\">" + message + "</td></tr>";
+      }
+      var quality = document.getElementById("quality-grid");
+      if (quality) quality.innerHTML = "<p class=\"load-note quality-load\">" + message + "</p>";
+      var recent = document.getElementById("recent-body");
+      if (recent) {
+        recent.innerHTML = "<tr><td colspan=\"5\" class=\"empty-cell\">" + message + "</td></tr>";
+      }
+      ["progress-day", "progress-elapsed", "progress-left"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = "—";
+      });
+      showMessage("#progress-dates", message);
+      markReady();
     }
     function whenVisible(el, fn) {
       if (!el || !("IntersectionObserver" in window)) { fn(); return; }
@@ -440,9 +619,7 @@
         })
         .catch(function () {
           loading = null;
-          showMessage("#pulse-list", "تعذّر تحميل البيانات. سيُعاد المحاولة مع التحديث التالي.");
-          showMessage("#heatmap", "تعذّر تحميل البيانات. سيُعاد المحاولة مع التحديث التالي.");
-          showMessage("#participation-chart", "تعذّر تحميل البيانات. سيُعاد المحاولة مع التحديث التالي.");
+          showLoadError();
         });
       return loading;
     }
@@ -482,12 +659,23 @@
           group: user.group,
           total: today,
           pct: pct(today, yesterday),
+          editsToday: Number(user.edits_today || 0),
           empty: false,
         };
       });
       if (scope === "rules" && selectedGroups.length) {
         list = list.filter(function (tile) { return selectedGroups.indexOf(tile.group) !== -1; });
       }
+      var query = searchValue();
+      var minEdits = Math.max(0, numberValue("f-minedits"));
+      var change = changeFilter();
+      list = list.filter(function (tile) {
+        if (query && tile.name.toLowerCase().indexOf(query) === -1) return false;
+        if (minEdits && tile.editsToday < minEdits) return false;
+        if (change.mode === "up" && tile.pct < (change.threshold || 1)) return false;
+        if (change.mode === "down" && tile.pct > -(change.threshold || 1)) return false;
+        return true;
+      });
       var sorted = list.map(function (tile) { return tile.total; }).sort(function (a, b) { return a - b; });
       var median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
       if (sizes.length === 1 && sizes[0] === "big") {
@@ -503,7 +691,12 @@
         list = list.slice().sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); }).slice(0, 3);
       }
       if (!list.length) {
-        return [{ name: "لا بيانات", total: 1, pct: 0, empty: true }];
+        return [{
+          name: activeFilterCount() ? "لا نتائج مطابقة للفلاتر" : "لا بيانات",
+          total: 1,
+          pct: 0,
+          empty: true,
+        }];
       }
       return list.sort(function (a, b) { return b.total - a.total; });
     }
@@ -532,6 +725,8 @@
       var scope = oneValue("scope", "all");
       var selectedGroups = checkedValues("group");
       var sizes = checkedValues("size");
+      var minEdits = Math.max(0, numberValue("f-minedits"));
+      var change = changeFilter();
       document.getElementById("v-users").textContent = scopeNames[scope] || "الكل";
       document.getElementById("v-groups").textContent = selectedGroups.length
         ? selectedGroups.length + " مجموعة" : "الكل";
@@ -541,7 +736,23 @@
         metricNames[oneValue("metric", "edits")] || "عدد التعديلات";
       document.getElementById("v-color").textContent =
         oneValue("color", "change") === "size" ? "حجم نسبي" : "حسب التغير";
+      document.getElementById("v-edits").textContent =
+        minEdits > 0 ? ltr("≥ " + fmt(minEdits)) : "بدون";
+      document.getElementById("v-change").textContent =
+        change.mode === "up"
+          ? (change.threshold > 0 ? ltr("ارتفاع ≥ " + change.threshold + "%") : "المرتفعون")
+          : change.mode === "down"
+            ? (change.threshold > 0 ? ltr("انخفاض > " + change.threshold + "%") : "المنخفضون")
+            : "الكل";
       document.getElementById("f-groups").hidden = scope !== "rules";
+      var active = activeFilterCount();
+      var countEl = document.getElementById("filter-count");
+      if (countEl) {
+        countEl.textContent = activeCountText(active);
+        countEl.classList.toggle("active", active > 0);
+      }
+      var clearEl = document.getElementById("filter-clear");
+      if (clearEl) clearEl.disabled = active === 0;
     }
 
     function renderPulse() {
@@ -695,6 +906,7 @@
         return { x: labelFor(tile, metric, colorMode), y: Math.max(1, tile.total) };
       }) }];
       if (!heatmapChart) {
+        target.textContent = "";
         heatmapChart = new ApexCharts(target, {
           chart: {
             type: "treemap", height: 340, background: "transparent",
@@ -755,6 +967,7 @@
         theme: { mode: "dark" },
       };
       if (!partChart) {
+        target.textContent = "";
         partChart = new ApexCharts(target, options);
         partChart.render();
       } else {
@@ -795,6 +1008,7 @@
         theme: { mode: "dark" },
       };
       if (!dailyChart) {
+        target.textContent = "";
         dailyChart = new ApexCharts(target, options);
         dailyChart.render();
       } else {
@@ -883,7 +1097,7 @@
       var totalDays = Math.ceil(span / 86400);
       var dayNumber = Math.min(totalDays, Math.floor(position / 86400) + 1);
       var remaining = Math.max(0, Math.ceil((COMPETITION_END - probe) / 86400));
-      dayEl.textContent = dayNumber + " / " + totalDays;
+      dayEl.textContent = ltr(dayNumber + " / " + totalDays);
       elapsedEl.textContent = elapsed + "%";
       leftEl.textContent = daysText(remaining);
       document.getElementById("progress-fill").style.inlineSize = elapsed + "%";
@@ -930,13 +1144,15 @@
         });
         var change = document.createElement("td");
         change.className = "num";
-        change.dir = "ltr";
         if (previous === null) {
           change.textContent = "—";
         } else {
           var delta = pct(current, previous);
           change.className = "num " + (delta > 0 ? "change-up" : delta < 0 ? "change-down" : "muted");
-          change.textContent = (delta > 0 ? "+" : "") + delta + "%";
+          var deltaEl = document.createElement("span");
+          deltaEl.dir = "ltr";
+          deltaEl.textContent = (delta > 0 ? "+" : "") + delta + "%";
+          change.appendChild(deltaEl);
         }
         tr.appendChild(change);
         body.appendChild(tr);
@@ -1007,6 +1223,7 @@
       renderQuality();
       paintHeatmap();
       renderParticipation(document.querySelector(".mini-tab.active")?.getAttribute("data-mode") || "articles");
+      markReady();
     }
 
     document.querySelectorAll(".mini-tab").forEach(function (button) {
@@ -1047,6 +1264,22 @@
         if (loaded) paintHeatmap();
       });
     });
+
+    ["f-search", "f-minedits", "f-threshold"].forEach(function (id) {
+      var input = document.getElementById(id);
+      if (!input) return;
+      input.addEventListener("input", function () {
+        syncSummaries();
+        if (!loaded) return;
+        window.clearTimeout(filterTimer);
+        filterTimer = window.setTimeout(function () { paintHeatmap(); }, 220);
+      });
+    });
+
+    var clearButton = document.getElementById("filter-clear");
+    if (clearButton) clearButton.addEventListener("click", resetFilters);
+    var closeButton = document.getElementById("filter-close");
+    if (closeButton) closeButton.addEventListener("click", closeTrays);
 
     syncSummaries();
     whenVisible(document.querySelector(".progress-panel"), loadData);

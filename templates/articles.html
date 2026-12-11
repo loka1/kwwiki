@@ -63,6 +63,11 @@
         <th>العنوان</th>
         <th>المنشئ</th>
         <th>التاريخ</th>
+        <th class="num">ويكيات أخرى</th>
+        <th class="num">صور</th>
+        <th class="num">تصنيفات</th>
+        <th>معلومات</th>
+        <th>الفاصل عن السابق</th>
         <th class="num">الحجم</th>
         <th class="num">التعديلات</th>
         <th class="num">المراجع</th>
@@ -71,7 +76,7 @@
     <tbody>
       {% if rows.is_empty() %}
       <tr>
-        <td class="empty-cell" colspan="7">{% if no_results %}لا نتائج مطابقة للتصفية{% else %}لا مقالات بعد{% endif %}</td>
+        <td class="empty-cell" colspan="12">{% if no_results %}لا نتائج مطابقة للتصفية{% else %}لا مقالات بعد{% endif %}</td>
       </tr>
       {% else %}
       {% for row in rows %}
@@ -80,6 +85,11 @@
         <td><a href="https://ar.wikipedia.org/wiki/{{ row.title|urlencode }}" target="_blank" rel="noopener">{{ row.title }}</a></td>
         <td>{{ row.creator }}</td>
         <td>{{ row.created }}</td>
+        <td class="num">{{ row.langlinks }}</td>
+        <td class="num">{{ row.images }}</td>
+        <td class="num">{{ row.categories }}</td>
+        <td>{{ row.infobox }}</td>
+        <td>{{ row.prev_gap }}</td>
         <td class="num">{{ row.bytes }}</td>
         <td class="num">{{ row.edits }}</td>
         <td class="num">{{ row.refs }}</td>
@@ -140,7 +150,7 @@
 {% endif %}
 
 {% if content.updated_at != "" %}
-<p class="note">تُحدَّث القائمة من قاعدة بيانات المسابقة كل خمس دقائق. تشير «—» إلى عدد مراجع لم يُجمَع بعد.</p>
+<p class="note">تُحدَّث القائمة من قاعدة بيانات المسابقة كل خمس دقائق. تشير «—» إلى قيمة لم تُجمَع بعد في هذه اللقطة.</p>
 {% else %}
 <p class="note">لا توجد مقالات بعد. ستظهر القائمة بعد أول تحديث للمسابقة.</p>
 {% endif %}
