@@ -2006,3 +2006,75 @@ td .skeleton,
     inline-size: 6rem;
   }
 }
+
+/* ---------- home highlights: best articles, new participants, groups ---------- */
+
+.best-note {
+  display: block;
+  margin-block-start: 0.55rem;
+}
+
+.new-status {
+  flex-shrink: 0;
+  padding-inline: 0.4rem;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.new-status.new {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.new-status.idle {
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.groups-chart {
+  min-block-size: 240px;
+}
+
+.groups-chart .load-placeholder {
+  padding-block: 3rem 1rem;
+}
+
+.group-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.35rem 0 0;
+  list-style: none;
+}
+
+.group-bar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.74rem;
+}
+
+.group-bar-value {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.group-bar-track {
+  margin-block-start: 0.25rem;
+  block-size: 0.45rem;
+  overflow: hidden;
+  background: var(--surface-2);
+  border-radius: 999px;
+}
+
+.group-bar-fill {
+  display: block;
+  block-size: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}

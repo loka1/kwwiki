@@ -6,7 +6,8 @@
 flowchart LR
   client[Browser] --> axum["axum router<br/>src/web.rs"]
   axum --> pages["five SSR pages"]
-  axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series, /api/user"]
+  axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series,<br/>/api/user, /api/meta"]
+  base["base.html shell<br/>1 s countdown"] --> api
   cache["SnapshotCache<br/>version check"] --> axum
   db[(SQLite<br/>snapshot + revisions)] --> cache
   pages --> base["Askama + base.html<br/>inlined CSS"]
@@ -17,6 +18,15 @@ One release binary. Each page renders from an immutable snapshot in
 `web::SnapshotCache`. The cache reads `snapshot.version` on every request and
 deserializes the JSON only after the refresh job writes a new version. Heavy
 wiki queries never run in a request.
+
+The shell (`templates/base.html`) server-renders the header countdown and the
+footer update line, then the inline script ticks the countdown every second and
+re-polls `/api/meta` every 60 s; a failed poll retries after 10 s while a
+snapshot is present. The countdown is anchored to `generated_at + 300 s`, so it
+shows «التحديث القادم بعد mm:ss», switches to «جارٍ التحديث…» when overdue, and
+«بانتظار أول تحديث» without a snapshot. A snapshot older than 15 minutes
+(three missed runs) is flagged `stale`; the footer then shows the «بيانات قديمة»
+chip.
 
 The overview's secondary sections (competition progress, today vs yesterday,
 needs-attention articles, heatmap, groups, participation, four rankings, daily
@@ -40,7 +50,39 @@ fixed deadline. «خلاصة اليوم مقابل الأمس» compares the las
 edits, created articles, active editors and added bytes, showing `—` when
 yesterday has no row. «تحتاج اهتمامًا» lists up to eight created articles with a
 known ref count, fewest refs first then smallest size, as a human-review hint,
-not an automated verdict.
+not an automated verdict. «نبض المجموعات» lists the real MediaWiki groups
+aggregated from each participant's `wiki_groups`.
+
+An inline filter tray sits above the heatmap: user-name search, scope
+(all/rules/watch/observer/top/low), a wiki-group subfilter shown for «حسب
+القواعد» and built from the `groups` payload, size big/small against the median,
+the area metric, change-vs-size coloring, a minimum today's-edit count and an
+up/down change threshold. It also shows the active-filter count with «مسح الكل»
+and «إغلاق». Filtering repaints the treemap client-side; it never refetches.
+Every lazy panel ships a loading placeholder (`progress.is-loading` or
+`.skeleton` blocks) and `aria-busy="true"`, and a failed `/api/home` replaces
+each panel with one shared error message.
+
+**`/monitor`.** The 18-column table filters by user scope, contest group
+(`accepted|new|admin|reviewer`), size bucket, 24-hour change and name, and sorts
+by any column. «الأعمدة» toggles four column groups — edits (5), articles (5),
+gaps (2), summary (4) — persisted in `localStorage` under
+`kwwiki.monitor.columns`; base columns المستخدم/المجموعة always stay. «تنزيل
+CSV» exports the currently filtered and sorted rows with only the visible
+column groups (UTF-8 BOM, CRLF, timestamped filename). «تحديث» force-refetches
+`/api/monitor`; the presets «الأكثر نشاطًا اليوم», «جدد» and «بلا نشاط اليوم»
+set scope/group/size filters in one click. The line above the table shows the
+last `generated_at` (server-rendered from the snapshot, then refreshed from the
+endpoint).
+
+**Stock pages (`/users`, `/indices`).** Both default to the 5-minute interval
+(the first tab, also `currentInterval` in the script) over `/api/series`.
+Candles/line/area plus SMA 9/21, EMA 9/21, VWAP, volume and log-scale toggles
+are shared; the chart box carries a crosshair legend (time, selected metric,
+open/high/low/close, volume) and a visible-range high/low row. A failed fetch
+hides the legend and leaves `#chart-status` with the error, while a thin top
+`#load-bar` and the in-chart pill mark loading and the legend is hidden during
+the request.
 
 **`/users`.** A stock-style page over the participant list: searchable sidebar
 plus three sort toggles — name (Arabic collation), total edits, today's edits —
@@ -63,16 +105,23 @@ still filters the list.
 `min_bytes`, `min_refs`, `sort` (`created|title|bytes|edits|refs`) and `dir`
 (`asc|desc`). Unknown values fall back to creation date and the sort's natural
 direction (newest first, titles A→Z); an unknown ref count (`—`) never satisfies
-`min_refs`. `?page=` is clamped after filtering, and the pager links plus the
-page-jump form carry the active filters as a percent-encoded suffix. An empty
-result distinguishes «لا نتائج مطابقة للتصفية» (the snapshot has articles, the
-filters matched none) from «لا مقالات بعد» (no articles at all).
+`min_refs`. `per_page` accepts 25/50/100/200 (default 100); `?page=` is clamped
+after filtering, and the pager links plus the page-jump form carry the active
+filters as a percent-encoded suffix. An empty result distinguishes «لا نتائج
+مطابقة للتصفية» (the snapshot has articles, the filters matched none) from «لا
+مقالات بعد» (no articles at all).
+
+Metadata columns — «ويكيات أخرى» (langlinks), «صور» (images), «تصنيفات»
+(categories), «معلومات» (infobox) and «الفاصل عن السابق» (the gap to the same
+creator's previous creation) — come from the Action API metadata cache
+(`prop=revisions|langlinks|images|categories`). Unknown counts render `—`,
+infobox renders «نعم» only when present, and a first article shows «أول مقالة».
 
 ## Refresh loop (every five minutes)
 
 ```mermaid
 flowchart LR
-  cron["Toolforge scheduled job<br/>kwwiki refresh"] --> api["Action API<br/>participants, users, refs"]
+  cron["Toolforge scheduled job<br/>kwwiki refresh"] --> api["Action API<br/>participants, users,<br/>article metadata"]
   cron --> replica["Wiki Replica<br/>arwiki_p revision rows"]
   api --> refresh["src/refresh.rs"]
   replica --> refresh
@@ -89,44 +138,79 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
 `refresh` steps:
 
 1. `action=parse` the participant wikitext; trim bidi marks and deduplicate.
-2. Batch `list=users` (50 per request) for registration, edit count, groups.
+2. Batch `list=users` (50 per request) for registration, edit count and raw
+   `groups` (stored as `wiki_groups` on each user row).
 3. Query the replica for every participant revision in namespace 0 from
    `2026-12-10T00:00:00Z` to now. The actor filter comes from the participant
    list, so the scan is small.
 4. Upsert revisions into SQLite (`rev_id` primary key; deletions are not
    reconciled, which is acceptable for this competition window).
-5. Fetch `<ref` counts for creations whose cached value is missing or older
-   than six hours.
-6. Build one `Snapshot` (per-user windows/gaps, daily series, groups, article
-   rows) and write it to the `snapshot` table.
+5. Fetch article metadata for creations whose `article_refs` row is missing or
+   older than six hours: one `prop=revisions|langlinks|images|categories`
+   request per ≤50 titles with `lllimit/imlimit/cllimit=max`, `rvslots=main`
+   and the usual `maxlag=5` + 150 ms spacing. It yields `<ref` count, infobox
+   detection and the three list counts. List continuation is **not** followed,
+   so counts are capped at the API list limit.
+6. Build one `Snapshot` (per-user windows/gaps, today/yesterday, daily series,
+   wiki-group aggregates, article rows with `prev_gap_s`) and write it to the
+   `snapshot` table.
 
 If the replica or participant fetch fails, the job exits non-zero and the old
-snapshot stays live. The footer shows the snapshot timestamp and source.
+snapshot stays live. A failed metadata batch only keeps the previous cached
+values. The footer shows the snapshot timestamp and source.
 
-## SQLite schema (version 2)
+## SQLite schema (version 3)
 
 | Table | Contents |
 |---|---|
 | `revisions` | `rev_id`, user, unix timestamp, page id/title, parent id, size, previous size, delta, creation/minor flags; indexes on `(user, ts)`, `ts`, `page_id` |
-| `article_refs` | page id, `<ref` count, `updated_at`; refreshed after six hours |
+| `article_refs` | page id, nullable `<ref` count, `langlinks`, `images`, `categories`, `infobox`, `updated_at`; refreshed after six hours |
 | `snapshot` | one row: monotonically increasing `version`, `generated_at`, `source`, JSON payload |
 | `refresh_runs` | start/finish, status, source, detail for the cron log |
 | `meta` | `schema_version` and small key/value state |
+
+Version 3 widens `article_refs` in place: `CREATE TABLE IF NOT EXISTS` cannot add
+columns, so startup checks `PRAGMA table_info` and runs one nullable `ALTER TABLE
+... ADD COLUMN` per missing metadata column before stamping `schema_version=3`.
+The migration is idempotent and runs in both `web` and `refresh` (each opens the
+DB through `Db::open`).
 
 The snapshot is the page contract; `revisions` powers the lazy candlestick
 endpoint. Old revision rows are kept: the window is short and a full re-query
 would be more expensive than the storage.
 
+## Snapshot model
+
+- `users[]` carries the contest status and a UI `group`, the raw
+  `wiki_groups` from `usprop=groups`, the windowed counters and
+  today/yesterday aggregates.
+- `groups[]` is no longer contest status: it aggregates real MediaWiki groups
+  across participants. Implicit `*`/`user` are skipped; known groups appear in
+  `WIKI_GROUP_LABELS` precedence (إداريون، بيروقراطيون، مراجعون، …) with summed
+  today/yesterday edits and created articles, and any remaining group follows
+  alphabetically under its raw key. This is the «نبض المجموعات» and heatmap
+  wiki-group subfilter source.
+- The UI `group` used by the monitor group filter has its own precedence:
+  `sysop` → admin, then `editor|reviewer|rollbacker|patroller` → reviewer, then
+  status `new`, else accepted.
+- `articles[]` carries the metadata columns (`langlinks`, `images`,
+  `categories`, `infobox`) as optionals plus `prev_gap_s`, the seconds since the
+  same creator's previous creation (first article = none).
+
 ## Lazy endpoints
 
 | Route | Returns |
 |---|---|
-| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users/groups, daily rows, and article rows used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, quality panel, recent-articles table, user sidebar sort and user latest-articles panel |
-| `/api/monitor` | the 18 monitor fields per participant |
+| `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract |
+| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, and article rows (with metadata + `prev_gap_s`) used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, quality panel, recent-articles table, user sidebar sort and user latest-articles panel |
+| `/api/monitor` | `generated_at`, `source` and the 18 monitor fields per participant (the table's «آخر تحديث» line) |
 | `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | OHLC candles + volume, computed from `revisions` on demand (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |
 
-All four return JSON, never HTML, and read only SQLite (the snapshot or revision rows). `Cache-Control` is not set; the browser fetches on visibility and again after a symbol/interval change.
+All five return JSON, never HTML, and read only SQLite (the snapshot or revision
+rows). `Cache-Control` is not set. `/api/meta` is polled by the shell every
+60 s; page sections fetch on visibility, and `/api/series` again after a
+symbol/interval/metric change.
 
 ## Module map
 
@@ -134,15 +218,15 @@ All four return JSON, never HTML, and read only SQLite (the snapshot or revision
 |---|---|
 | `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, listener, shutdown |
 | `src/lib.rs` | modules: `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
-| `src/model.rs` | shared snapshot/event/row types; aggregation, groups, daily series, `HomeContent` builder |
+| `src/model.rs` | shared snapshot/event/row types; per-user aggregation, wiki-group aggregates, daily series, `HomeContent` builder |
 | `src/refresh.rs` | the five-minute pipeline (API + replica → SQLite → snapshot) |
 | `src/replica.rs` | MySQL connection (env or `~/replica.my.cnf`), participant revision query |
-| `src/arwiki.rs` | Action API: participants, account metadata, article refs |
+| `src/arwiki.rs` | Action API: participants, account metadata (`wiki_groups`), article metadata (refs, langlinks, images, categories, infobox) |
 | `src/series.rs` | lazy candlestick/volume aggregation |
-| `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, refs, run log |
+| `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, metadata cache/needs, run log |
 | `src/web.rs` | `AppState`, `SnapshotCache`, router, pages, JSON endpoints, tests |
 | `src/content.rs` | page labels + placeholder values (`data/home.json`) |
-| `src/articles.rs` | articles page size (100 rows per page); rows come from the snapshot |
+| `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
 | `templates/` | base shell; home, monitor, articles, stock pages + lazy scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |
 
@@ -160,5 +244,6 @@ job references the published build image (`--image tools-harbor.wmcloud.org/tool
 - Server-rendered HTML; JavaScript is inline per page and progressive. No asset
   route: templates, CSS and the checked-in JSON are embedded with `include_str!`.
 - Cairo is the only font; chart options set the same family.
-- The release route surface is the five pages, `/healthz`, and the four
-  `/api/*` endpoints (`home`, `monitor`, `series`, `user`); debug adds `/__dev/version`.
+- The release route surface is the five pages, `/healthz`, and the five
+  `/api/*` endpoints (`meta`, `home`, `monitor`, `series`, `user`); debug adds
+  `/__dev/version`.

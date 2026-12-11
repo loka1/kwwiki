@@ -18,6 +18,27 @@
   .monitor-columns .filter-menu label {
     white-space: normal;
   }
+  #monitor-table tbody tr.user-row {
+    cursor: pointer;
+  }
+  #monitor-table .user-name {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  #monitor-table .user-name:hover {
+    text-decoration: underline;
+  }
+  #monitor-table .user-ext {
+    margin-inline-start: 0.35rem;
+    border-block-end: 1px dotted var(--border);
+    color: var(--muted);
+    font-size: 0.62rem;
+    font-weight: 400;
+    text-decoration: none;
+  }
+  #monitor-table .user-ext:hover {
+    color: var(--fg);
+  }
 </style>
 {% endblock %}
 
@@ -85,6 +106,7 @@
   <button type="button" class="mini-tab" data-preset="new" aria-pressed="false">جدد</button>
   <button type="button" class="mini-tab" data-preset="idle" aria-pressed="false">بلا نشاط اليوم</button>
   <button type="button" id="m-refresh" class="mini-tab">تحديث</button>
+  <button type="button" id="m-copy-names" class="mini-tab">نسخ أسماء المعروضين</button>
   <button type="button" id="m-csv" class="fit-button">تنزيل CSV</button>
 </div>
 
@@ -284,12 +306,30 @@
       });
     }
 
+    function esc(value) {
+      return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, function (ch) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+      });
+    }
+    function userHref(name) {
+      return "/users?u=" + encodeURIComponent(name);
+    }
+    function wikiUserHref(name) {
+      return "https://ar.wikipedia.org/wiki/" + encodeURIComponent("مستخدم:" + name);
+    }
+    function wikiContribsHref(name) {
+      return "https://ar.wikipedia.org/wiki/Special:Contributions/" + encodeURIComponent(name);
+    }
     function rowHtml(row) {
       var changeClass = row.change_24h > 0 ? "change-up" : row.change_24h < 0 ? "change-down" : "muted";
       var sign = row.change_24h > 0 ? "+" : "";
       return [
-        "<tr>",
-        "<td>" + row.name + "</td>",
+        "<tr class=\"user-row\">",
+        "<td class=\"user-cell\">" +
+          "<a class=\"user-name\" data-user-link href=\"" + userHref(row.name) + "\" title=\"عرض ملف المستخدم\">" + esc(row.name) + "</a>" +
+          "<a class=\"user-ext\" href=\"" + wikiUserHref(row.name) + "\" target=\"_blank\" rel=\"noopener\" title=\"صفحة المستخدم في ويكيبيديا العربية\">صفحة</a>" +
+          "<a class=\"user-ext\" href=\"" + wikiContribsHref(row.name) + "\" target=\"_blank\" rel=\"noopener\" title=\"مساهمات المستخدم في ويكيبيديا العربية\">مساهمات</a>" +
+        "</td>",
         "<td>" + (groupNames[row.group] || "—") + "</td>",
         num(row.edits_1h, "edits"), num(row.edits_6h, "edits"), num(row.edits_24h, "edits"), num(row.edits_7d, "edits"), num(row.edits_total, "edits"),
         num(row.articles_1h, "articles"), num(row.articles_6h, "articles"), num(row.articles_24h, "articles"), num(row.articles_7d, "articles"), num(row.articles_total, "articles"),
@@ -329,6 +369,7 @@
     var foot = document.getElementById("monitor-foot");
     var refreshButton = document.getElementById("m-refresh");
     var csvButton = document.getElementById("m-csv");
+    var copyNamesButton = document.getElementById("m-copy-names");
     var updatedValue = document.getElementById("m-updated-value");
     var updatedNote = document.getElementById("m-updated-note");
     var presetButtons = Array.prototype.slice.call(document.querySelectorAll("button[data-preset]"));
@@ -469,6 +510,24 @@
       flashNote(" · تم تصدير " + list.length + " صفًا");
     }
 
+    function copyNames() {
+      if (!loaded) {
+        flashNote(" · البيانات لم تُحمَّل بعد");
+        return;
+      }
+      var names = filteredRows().map(function (row) { return row.name; });
+      if (!names.length) {
+        flashNote(" · لا أسماء للنسخ");
+        return;
+      }
+      if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+      navigator.clipboard.writeText(names.join("\n")).then(function () {
+        flashNote(" · تم النسخ (" + names.length + ")");
+      }, function () {
+        /* الحافظة محجوبة: لا رسالة خطأ */
+      });
+    }
+
     function setChecked(name, chosen) {
       document.querySelectorAll('input[name="' + name + '"]').forEach(function (input) {
         input.checked = chosen.indexOf(input.value) !== -1;
@@ -512,6 +571,18 @@
     });
     refreshButton.addEventListener("click", function () { loadData(true); });
     csvButton.addEventListener("click", downloadCsv);
+    copyNamesButton.addEventListener("click", copyNames);
+    body.addEventListener("click", function (event) {
+      var target = event.target;
+      var row = target && target.closest ? target.closest("tr.user-row") : null;
+      if (!row) return;
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (target.closest("a, button, input, select, textarea, label")) return;
+      if (window.getSelection && String(window.getSelection())) return;
+      var link = row.querySelector("a[data-user-link]");
+      if (link) window.location.href = link.getAttribute("href");
+    });
     columnInputs.forEach(function (input) {
       input.addEventListener("change", function () {
         applyColumns();

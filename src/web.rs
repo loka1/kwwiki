@@ -80,6 +80,12 @@ pub struct ArticlesTemplate {
     pub creator: String,
     pub min_bytes: String,
     pub min_refs: String,
+    /// Quality filters: 1 means "must be positive / present".
+    pub has_langlinks: bool,
+    pub has_infobox: bool,
+    pub has_refs: bool,
+    pub min_images: String,
+    pub min_categories: String,
     pub sort: &'static str,
     pub dir: &'static str,
     /// Rows per page, one of 25/50/100/200.
@@ -126,6 +132,11 @@ pub struct PageQuery {
     creator: Option<String>,
     min_bytes: Option<String>,
     min_refs: Option<String>,
+    has_langlinks: Option<String>,
+    has_infobox: Option<String>,
+    has_refs: Option<String>,
+    min_images: Option<String>,
+    min_categories: Option<String>,
     sort: Option<String>,
     dir: Option<String>,
     per_page: Option<String>,
@@ -331,6 +342,31 @@ fn parse_minimum(raw: &Option<String>) -> Option<i64> {
         .filter(|value| *value > 0)
 }
 
+/// Presence flag: only the literal `1` turns the filter on, so a missing or
+/// malformed value is the same as no filter.
+fn parse_flag(raw: &Option<String>) -> bool {
+    query_value(raw) == Some("1")
+}
+
+/// Order two optional metrics. Known values sort naturally; an uncollected
+/// value («—») always lands last, in both directions.
+fn optional_order(a: Option<i64>, b: Option<i64>, dir: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            let order = a.cmp(&b);
+            if dir == "asc" {
+                order
+            } else {
+                order.reverse()
+            }
+        }
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
 /// Percent-encode a query-string value. Kept local so the page does not need
 /// another dependency; unreserved characters stay literal.
 fn encode_query_value(value: &str) -> String {
@@ -406,6 +442,11 @@ async fn article_list(
     let creator = query_value(&params.creator);
     let min_bytes = parse_minimum(&params.min_bytes);
     let min_refs = parse_minimum(&params.min_refs);
+    let has_langlinks = parse_flag(&params.has_langlinks);
+    let has_infobox = parse_flag(&params.has_infobox);
+    let has_refs = parse_flag(&params.has_refs);
+    let min_images = parse_minimum(&params.min_images);
+    let min_categories = parse_minimum(&params.min_categories);
 
     // Unknown sort falls back to creation date; direction falls back to the
     // natural direction for the chosen sort (newest first, titles A→Z).
@@ -414,6 +455,9 @@ async fn article_list(
         Some("bytes") => "bytes",
         Some("edits") => "edits",
         Some("refs") => "refs",
+        Some("langlinks") => "langlinks",
+        Some("images") => "images",
+        Some("categories") => "categories",
         _ => "created",
     };
     let default_dir = if sort == "title" { "asc" } else { "desc" };
@@ -447,15 +491,24 @@ async fn article_list(
         })
         .collect();
 
+    let optional_sort = matches!(sort, "langlinks" | "images" | "categories");
     filtered.sort_by(|a, b| {
         let order = match sort {
             "title" => a.title.cmp(&b.title),
             "bytes" => a.bytes.cmp(&b.bytes),
             "edits" => a.edits.cmp(&b.edits),
             "refs" => a.refs.unwrap_or(0).cmp(&b.refs.unwrap_or(0)),
+            "langlinks" => optional_order(a.langlinks, b.langlinks, dir),
+            "images" => optional_order(a.images, b.images, dir),
+            "categories" => optional_order(a.categories, b.categories, dir),
             _ => a.created_ts.cmp(&b.created_ts),
         };
-        let order = if dir == "asc" { order } else { order.reverse() };
+        // Optional metrics already applied the direction and keep «—» last.
+        let order = if optional_sort || dir == "asc" {
+            order
+        } else {
+            order.reverse()
+        };
         order
             .then_with(|| a.title.cmp(&b.title))
             .then_with(|| a.page_id.cmp(&b.page_id))
@@ -994,6 +1047,47 @@ mod tests {
             window_end: 2_000,
             participants_total: 4,
             accepted_total: 4,
+            new_total: 0,
+            users: vec![test_user("Alpha")],
+            articles,
+            daily: Vec::new(),
+            groups: Vec::new(),
+        };
+        state.db.save_snapshot(&snapshot).unwrap();
+        state
+    }
+
+    /// 150 articles whose quality metadata alternates: even positions carry
+    /// every marker, odd positions carry none (langlinks is an explicit 0).
+    fn quality_articles_state() -> AppState {
+        let state = test_state();
+        let articles = (0..150)
+            .map(|i| {
+                let even = i % 2 == 0;
+                crate::model::ArticleRow {
+                    page_id: 500 + i,
+                    title: format!("مقالة جودة {i}"),
+                    creator: "Alpha".into(),
+                    created_ts: 10_000 - i,
+                    created: "2026-12-11".into(),
+                    bytes: 1_000 + i,
+                    edits: 1,
+                    refs: even.then_some(2),
+                    langlinks: even.then_some(2),
+                    images: even.then_some(4),
+                    categories: even.then_some(3),
+                    infobox: Some(even),
+                    prev_gap_s: None,
+                }
+            })
+            .collect();
+        let snapshot = Snapshot {
+            generated_at: 1_000,
+            source: "replica+api".into(),
+            window_start: 0,
+            window_end: 2_000,
+            participants_total: 1,
+            accepted_total: 1,
             new_total: 0,
             users: vec![test_user("Alpha")],
             articles,

@@ -12,6 +12,7 @@ web process never calls either source.
 - Send `maxlag=5`; if the response contains `"maxlag"`, wait and retry.
 - Keep at least 150 ms between requests; a single ingest run is sequential.
 - Follow the `continue` object exactly (`continue`, plus query-specific keys such as `uccontinue`/`rccontinue`) until it is absent. `uclimit`/`rclimit` cap each page at 500 for users.
+- For `prop` list modules (`langlinks`, `images`, `categories`) the refresh client sends `lllimit/imlimit/cllimit=max` and **does not** follow `llcontinue`/`imcontinue`/`clcontinue`; counts are therefore capped at the API list limit. Follow those keys if exact counts are ever required.
 - Treat `"error"` responses as failures; do not silently drop a participant.
 - Batch `titles`/`ususers` up to 50 per request.
 
@@ -93,18 +94,36 @@ Verified semantics:
 - `rctype=new` restricts to page creations; `rcprop=sizes` returns `oldlen` and `newlen` (creations have `oldlen=0`).
 - `revid`, `pageid`, and `rcid` are stable identifiers for de-duplication.
 
-## 5. Article wikitext (batch up to 50 titles)
+## 5. Article metadata (batch up to 50 titles)
+
+One request per batch returns the wikitext plus the three list modules:
 
 ```text
 action=query
-prop=revisions
-rvprop=content|timestamp|user
+prop=revisions|langlinks|images|categories
+rvprop=content|timestamp
 rvslots=main
+lllimit=max
+imlimit=max
+cllimit=max
 titles=<title1>|<title2>|...
 formatversion=2
+maxlag=5
 ```
 
-Read `query.pages[].revisions[0].slots.main.content`. `missing` pages must be skipped, not treated as empty text.
+Read `query.pages[]`. Per page:
+
+- `langlinks`, `images`, `categories` arrays → their lengths become the cached
+  counts (an empty array is `0`, not missing).
+- `revisions[0].slots.main.content` → count `<ref` occurrences and detect an
+  infobox by the markers `{{معلومات`, `{{Infobox`, or `{{infobox`.
+- A page without a revision (deleted, missing, redirect in another namespace)
+  reports `pageid <= 0` and is skipped; when content is absent the ref count and
+  infobox stay `NULL` while the list counts remain available.
+
+No `continue` is followed for the list modules, so each count is capped at the
+`max` limit (typically 500). This is the refresh job's metadata
+source (`src/arwiki.rs::article_metadata`), not a per-article wikitext scan.
 
 ## Failure handling
 
@@ -148,12 +167,17 @@ Semantics used by the model:
 
 Storage contract: revisions are upserted into SQLite by `rev_id`; the snapshot
 records per-user windows (1 h, 6 h, 24 h, 7 d, since start), today/yesterday,
-gaps, moving average, daily edits/articles/editors/bytes, groups and creations.
+gaps, moving average, daily edits/articles/editors/bytes, raw `wiki_groups` per
+user, wiki-group aggregates and creations with their metadata counts and
+previous-creation gap.
 `/api/series` buckets the stored revisions into 96 OHLC points per request.
 
-## 7. Article references
+## 7. Article metadata cache
 
-Only creations with a missing `article_refs` row, or one older than six hours,
-are re-fetched with recipe 5 (`rvprop=ids|content`). Count `<ref` occurrences and
-store the number (or `NULL` for a missing page) keyed by `pageid`. A failed
-batch keeps the previous cache and does not fail the whole refresh.
+Only creations with a missing `article_refs` row, or one older than six hours
+(`REFS_MAX_AGE_S`), are re-fetched with recipe 5 in batches of ≤50 titles.
+Store per page: the `<ref` count, `langlinks`, `images`, `categories` and the
+infobox flag — all nullable — keyed by `pageid`; a missing revision stores
+`NULL` refs/infobox while the list counts stay `0`. The columns were added in
+schema version 3 (nullable `ALTER TABLE` migration). A failed batch keeps the
+previous cache and does not fail the whole refresh.

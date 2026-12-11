@@ -1,10 +1,36 @@
 {% extends "base.html" %}
 
+{% block head %}
+<style>
+  .articles-controls label.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.18rem 0.6rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.64rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .articles-controls label.check input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .articles-controls label.check:has(input:checked) {
+    color: var(--fg);
+    border-color: var(--accent);
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 <h1>المقالات</h1>
 <p class="lead">المقالات المنشأة خلال المسابقة، مع التصفية والفرز وترقيم الصفحات.</p>
 
-<form class="monitor-controls" method="get" action="/articles" role="search" aria-label="تصفية المقالات">
+<form class="monitor-controls articles-controls" method="get" action="/articles" role="search" aria-label="تصفية المقالات">
   <label class="search-box">
     <span>بحث</span>
     <input type="search" name="q" value="{{ q }}" placeholder="عنوان أو منشئ">
@@ -22,6 +48,23 @@
     <input type="number" name="min_refs" min="1" inputmode="numeric" value="{{ min_refs }}">
   </label>
   <label class="search-box">
+    <span>أدنى صور</span>
+    <input type="number" name="min_images" min="1" inputmode="numeric" value="{{ min_images }}">
+  </label>
+  <label class="search-box">
+    <span>أدنى تصنيفات</span>
+    <input type="number" name="min_categories" min="1" inputmode="numeric" value="{{ min_categories }}">
+  </label>
+  <label class="check" title="صفحات لها نسخ بلغات أخرى">
+    <input type="checkbox" name="has_langlinks" value="1"{% if has_langlinks %} checked{% endif %}> ويكي أخرى
+  </label>
+  <label class="check" title="صفحات تحتوي على معلومات">
+    <input type="checkbox" name="has_infobox" value="1"{% if has_infobox %} checked{% endif %}> معلومات
+  </label>
+  <label class="check" title="صفحات تحتوي على مراجع">
+    <input type="checkbox" name="has_refs" value="1"{% if has_refs %} checked{% endif %}> مراجع
+  </label>
+  <label class="search-box">
     <span>الترتيب</span>
     <select name="sort">
       <option value="created"{% if sort == "created" %} selected{% endif %}>تاريخ الإنشاء</option>
@@ -29,6 +72,9 @@
       <option value="bytes"{% if sort == "bytes" %} selected{% endif %}>الحجم</option>
       <option value="edits"{% if sort == "edits" %} selected{% endif %}>التعديلات</option>
       <option value="refs"{% if sort == "refs" %} selected{% endif %}>المراجع</option>
+      <option value="langlinks"{% if sort == "langlinks" %} selected{% endif %}>ويكيات أخرى</option>
+      <option value="images"{% if sort == "images" %} selected{% endif %}>الصور</option>
+      <option value="categories"{% if sort == "categories" %} selected{% endif %}>التصنيفات</option>
     </select>
   </label>
   <label class="search-box">
@@ -139,6 +185,11 @@
     <input type="hidden" name="creator" value="{{ creator }}">
     <input type="hidden" name="min_bytes" value="{{ min_bytes }}">
     <input type="hidden" name="min_refs" value="{{ min_refs }}">
+    {% if has_langlinks %}<input type="hidden" name="has_langlinks" value="1">{% endif %}
+    {% if has_infobox %}<input type="hidden" name="has_infobox" value="1">{% endif %}
+    <input type="hidden" name="min_images" value="{{ min_images }}">
+    <input type="hidden" name="min_categories" value="{{ min_categories }}">
+    {% if has_refs %}<input type="hidden" name="has_refs" value="1">{% endif %}
     <input type="hidden" name="sort" value="{{ sort }}">
     <input type="hidden" name="dir" value="{{ dir }}">
     <input type="hidden" name="per_page" value="{{ per_page }}">

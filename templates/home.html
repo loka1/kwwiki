@@ -241,6 +241,43 @@
 </div>
 
 <div class="triple-row">
+  <section class="panel best-panel" aria-label="أفضل المقالات" aria-busy="true">
+    <div class="panel-head">
+      <h2>أفضل المقالات</h2>
+      <a class="panel-link" href="/articles">كل المقالات</a>
+    </div>
+    <ol class="rank-list" id="best-list">
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+    </ol>
+    <p class="panel-note best-note">بحسب عدد المراجع المعروفة، ثم الحجم.</p>
+  </section>
+
+  <section class="panel new-panel" aria-label="المشاركون الجدد" aria-busy="true">
+    <div class="panel-head">
+      <h2>المشاركون الجدد</h2>
+      <span class="panel-note">حسب حالة الانضمام أو غياب المساهمات</span>
+    </div>
+    <ul class="rank-list new-list" id="new-users">
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+    </ul>
+  </section>
+
+  <section class="panel groups-panel" aria-label="توزيع المجموعات" aria-busy="true">
+    <div class="panel-head">
+      <h2>توزيع المجموعات</h2>
+      <span class="panel-note">عدد الأعضاء في كل مجموعة</span>
+    </div>
+    <div id="groups-chart" class="groups-chart">
+      <div class="load-placeholder">
+        <span class="skeleton"></span>
+        <span class="skeleton skeleton-short"></span>
+        <span class="load-note">جارٍ تحميل البيانات…</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="triple-row">
   <section class="panel" aria-label="أكثر المنشئين للمقالات" aria-busy="true">
     <div class="panel-head">
       <h2>أكثر المنشئين للمقالات</h2>
@@ -377,6 +414,7 @@
     var heatmapChart = null;
     var partChart = null;
     var dailyChart = null;
+    var groupsChart = null;
     var chartsReady = typeof ApexCharts !== "undefined";
     // src/model.rs: COMPETITION_END = 2027-01-30T23:59:59Z. /api/home reports
     // window_end as the snapshot time clamped to that deadline, so the deadline
@@ -401,6 +439,11 @@
     function dateText(seconds) {
       var date = new Date(seconds * 1000);
       return date.getUTCDate() + " " + AR_MONTHS[date.getUTCMonth()] + " " + date.getUTCFullYear();
+    }
+    function dateFromIso(text) {
+      var date = new Date(text || "");
+      if (isNaN(date.getTime())) return text || "—";
+      return dateText(date.getTime() / 1000);
     }
     function daysText(count) {
       if (count === 1) return "يوم واحد";
@@ -500,12 +543,12 @@
       var message = "تعذّر تحميل البيانات. أعد تحميل الصفحة للمحاولة من جديد.";
       [
         "#pulse-list", "#rank-creators", "#rank-editors", "#rank-active",
-        "#rank-bytes", "#review-list",
+        "#rank-bytes", "#review-list", "#best-list", "#new-users",
       ].forEach(function (selector) {
         var el = document.querySelector(selector);
         if (el) el.innerHTML = "<li class=\"empty-cell\">" + message + "</li>";
       });
-      ["#heatmap", "#participation-chart", "#daily-chart"].forEach(function (selector) {
+      ["#heatmap", "#participation-chart", "#daily-chart", "#groups-chart"].forEach(function (selector) {
         showMessage(selector, message);
       });
       var groupMenu = document.getElementById("group-menu");
@@ -1249,12 +1292,177 @@
       });
     }
 
+    function renderBest() {
+      var list = document.getElementById("best-list");
+      if (!list) return;
+      list.innerHTML = "";
+      var rows = articles
+        .filter(function (article) { return article.refs != null; })
+        .sort(function (a, b) { return b.refs - a.refs || b.bytes - a.bytes; })
+        .slice(0, 6);
+      if (!rows.length) {
+        list.innerHTML = "<li class=\"rank-item muted\">لا مقالات بمراجع معروفة بعد.</li>";
+        return;
+      }
+      rows.forEach(function (article, index) {
+        var item = document.createElement("li");
+        item.className = "rank-item";
+        var top = document.createElement("div");
+        top.className = "rank-top";
+        var position = document.createElement("span");
+        position.className = "rank-pos";
+        position.textContent = index + 1;
+        var link = document.createElement("a");
+        link.className = "rank-name";
+        link.href = "https://ar.wikipedia.org/wiki/" + encodeURIComponent(article.title.replace(/ /g, "_"));
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = article.title;
+        var count = document.createElement("span");
+        count.className = "rank-count";
+        count.textContent = refsText(article.refs);
+        top.appendChild(position);
+        top.appendChild(link);
+        top.appendChild(count);
+        var meta = document.createElement("div");
+        meta.className = "rank-meta";
+        ["المنشئ: " + article.creator, "الحجم: " + fmt(article.bytes) + " بايت"].forEach(function (text) {
+          var span = document.createElement("span");
+          span.textContent = text;
+          meta.appendChild(span);
+        });
+        item.appendChild(top);
+        item.appendChild(meta);
+        list.appendChild(item);
+      });
+    }
+
+    function renderNewUsers() {
+      var list = document.getElementById("new-users");
+      if (!list) return;
+      list.innerHTML = "";
+      var rows = users
+        .filter(function (user) { return user.status === "جديد" || !user.edits_total; })
+        .sort(function (a, b) {
+          var aNew = a.status === "جديد" ? 1 : 0;
+          var bNew = b.status === "جديد" ? 1 : 0;
+          if (aNew !== bNew) return bNew - aNew;
+          return (Date.parse(b.registered || "") || 0) - (Date.parse(a.registered || "") || 0);
+        })
+        .slice(0, 8);
+      if (!rows.length) {
+        list.innerHTML = "<li class=\"rank-item muted\">لا مشاركين جدد أو دون مساهمات بعد.</li>";
+        return;
+      }
+      rows.forEach(function (user) {
+        var item = document.createElement("li");
+        item.className = "rank-item new-item";
+        var top = document.createElement("div");
+        top.className = "rank-top";
+        var link = document.createElement("a");
+        link.className = "rank-name";
+        link.href = "https://ar.wikipedia.org/wiki/" + encodeURIComponent("مستخدم:" + user.name);
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = user.name;
+        var badge = document.createElement("span");
+        var isNew = user.status === "جديد";
+        badge.className = "new-status " + (isNew ? "new" : "idle");
+        badge.textContent = isNew ? "جديد" : "دون مساهمات";
+        top.appendChild(link);
+        top.appendChild(badge);
+        var meta = document.createElement("div");
+        meta.className = "rank-meta";
+        var facts = [];
+        if (user.group) facts.push("المجموعة: " + groupName(user.group));
+        if (user.registered) facts.push("انضم: " + dateFromIso(user.registered));
+        facts.push("التعديلات: " + fmt(user.edits_total));
+        facts.forEach(function (text) {
+          var span = document.createElement("span");
+          span.textContent = text;
+          meta.appendChild(span);
+        });
+        item.appendChild(top);
+        item.appendChild(meta);
+        list.appendChild(item);
+      });
+    }
+
+    function renderGroups() {
+      var target = document.getElementById("groups-chart");
+      if (!target) return;
+      target.innerHTML = "";
+      if (!groups.length) { target.textContent = "لا مجموعات بعد."; return; }
+      var withMembers = groups.filter(function (group) { return Number(group.members) > 0; });
+      var data = withMembers.length ? withMembers : groups;
+      var max = data.reduce(function (top, group) { return Math.max(top, Number(group.members) || 0); }, 0);
+      if (typeof ApexCharts === "undefined") {
+        var list = document.createElement("ul");
+        list.className = "group-bars";
+        data.forEach(function (group) {
+          var row = document.createElement("li");
+          row.className = "group-bar";
+          var head = document.createElement("div");
+          head.className = "group-bar-head";
+          var name = document.createElement("span");
+          name.textContent = group.name;
+          var value = document.createElement("strong");
+          value.className = "group-bar-value";
+          value.textContent = fmt(group.members);
+          head.appendChild(name);
+          head.appendChild(value);
+          var track = document.createElement("div");
+          track.className = "group-bar-track";
+          var fill = document.createElement("span");
+          fill.className = "group-bar-fill";
+          fill.style.inlineSize = (max ? Math.round((Number(group.members) / max) * 100) : 0) + "%";
+          track.appendChild(fill);
+          row.appendChild(head);
+          row.appendChild(track);
+          list.appendChild(row);
+        });
+        target.appendChild(list);
+        return;
+      }
+      var options = {
+        chart: {
+          type: "bar", height: 240, background: "transparent",
+          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          toolbar: { show: false }, animations: { enabled: false },
+        },
+        series: [{
+          name: "الأعضاء",
+          data: data.map(function (group) { return Number(group.members) || 0; }),
+        }],
+        plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "55%" } },
+        colors: ["#4f9cf9"],
+        dataLabels: { enabled: true, style: { fontSize: "10px", colors: ["#f0f6fc"] } },
+        xaxis: {
+          categories: data.map(function (group) { return group.name; }),
+          labels: { style: { fontSize: "10px" } },
+        },
+        yaxis: { labels: { style: { fontSize: "10px" } } },
+        grid: { borderColor: "#30363d" },
+        tooltip: { theme: "dark" },
+        theme: { mode: "dark" },
+      };
+      if (!groupsChart) {
+        groupsChart = new ApexCharts(target, options);
+        groupsChart.render();
+      } else {
+        groupsChart.updateOptions(options, false, false);
+      }
+    }
+
     function renderAll() {
       renderGroupMenu();
       syncSummaries();
       renderProgress();
       renderCompare();
       renderReview();
+      renderBest();
+      renderNewUsers();
+      renderGroups();
       renderPulse();
       renderRankList("rank-creators", "articles");
       renderRankList("rank-editors", "edits");

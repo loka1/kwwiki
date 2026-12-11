@@ -10,12 +10,16 @@ Live: <https://quarry-documentation.toolforge.org>
 
 | Route | Contents |
 |---|---|
-| `/` | header/today/indices from the snapshot; «تقدم المسابقة», «خلاصة اليوم مقابل الأمس», «تحتاج اهتمامًا» (fewest known refs, then smallest size), heatmap, pulse, participation, four rankings, daily activity, quality and recent articles lazy-load from a single `/api/home` payload |
-| `/monitor` | filterable/sortable 18-column table from `/api/monitor` |
-| `/articles` | server-side filters (`q` over title/creator, `creator`, `min_bytes`, `min_refs`, `sort`, `dir`) over creations in pages of 100, with filter-preserving الأولى/السابقة/التالية/الأخيرة and page-jump controls, «عرض x–y من n» position lines, reference counts, and distinct no-results and empty states |
-| `/users` | searchable sidebar sortable by name, total edits or today's edits (counts from `/api/home`), arwiki user-page and contributions links, summary cards from `/api/user`, a latest-articles panel filtered client-side from `/api/home`, and stock charts (candles/line/area with SMA, EMA 9/21, VWAP, volume and log-scale toggles) from `/api/series` |
-| `/indices` | eleven cumulative competition indices with a one-line description each and a sidebar grouped into المحتوى/المجتمع/الجودة, as stock charts |
+| `/` | header/today/indices from the snapshot; «تقدم المسابقة», «خلاصة اليوم مقابل الأمس», «تحتاج اهتمامًا» (fewest known refs, then smallest size), heatmap with its inline filter tray (search, scope, wiki groups, size, metric, color, minimum today's edits, change threshold), «نبض المجموعات» from real wiki groups, participation, four rankings, daily activity, quality and recent articles lazy-load from a single `/api/home` payload with skeleton placeholders |
+| `/monitor` | filterable/sortable 18-column table from `/api/monitor`; «الأعمدة» hides the edits/articles/gaps/summary groups (remembered in `localStorage`), «تنزيل CSV» exports visible columns of the filtered rows, «تحديث» refetches, three presets set scope/group/size, and a line shows the snapshot time |
+| `/articles` | server-side filters (`q` over title/creator, `creator`, `min_bytes`, `min_refs`, `sort`, `dir`) over creations in pages of 25/50/100/200, with filter-preserving الأولى/السابقة/التالية/الأخيرة and page-jump controls, «عرض x–y من n» position lines, metadata columns (other wikis, images, categories, infobox, previous-article gap) where `—` means not collected yet, and distinct no-results and empty states |
+| `/users` | searchable sidebar sortable by name, total edits or today's edits (counts from `/api/home`), arwiki user-page and contributions links, summary cards from `/api/user`, a latest-articles panel filtered client-side from `/api/home`, and 5-minute-default stock charts (candles/line/area with SMA, EMA 9/21, VWAP, volume and log-scale toggles) from `/api/series` |
+| `/indices` | eleven cumulative competition indices with a one-line description each and a sidebar grouped into المحتوى/المجتمع/الجودة, as 5-minute-default stock charts |
 | `/healthz` | plain health check |
+
+Every page server-renders the header countdown and footer last-update/source,
+then polls `/api/meta` every 60 s; a snapshot older than 15 minutes shows the
+«بيانات قديمة» chip.
 
 ## Quick start
 
@@ -41,7 +45,8 @@ cargo run -- refresh
 1. **Wiki Replica** (`arwiki_p`) — participant revision rows: timestamp, page,
    parent, size deltas, creation flag. Queried only by `refresh`.
 2. **MediaWiki Action API** — participant list, account registration/groups,
-   and cached `<ref` counts for created articles.
+   and cached article metadata: `<ref` count, langlinks, images, categories and
+   infobox flag (six-hour TTL).
 3. **SQLite** — the durable cache: `revisions`, `article_refs`, one `snapshot`
    row, `refresh_runs`. The web process reads this file only.
 
@@ -72,7 +77,7 @@ cargo test
 ## What is here
 
 - `src/main.rs` — `web` and `refresh` subcommands, SQLite open, listener.
-- `src/web.rs` — router, pages, `/api/*` lazy endpoints (including `/api/user`), snapshot cache, tests.
+- `src/web.rs` — router, pages, `/api/*` lazy endpoints (including `/api/meta` and `/api/user`), snapshot cache, tests.
 - `src/refresh.rs`, `src/replica.rs`, `src/arwiki.rs` — the refresh pipeline.
 - `src/model.rs`, `src/series.rs`, `src/db.rs` — snapshot aggregation, OHLC
   series, SQLite schema.
