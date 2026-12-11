@@ -98,12 +98,12 @@ The script reads the first page of `usercontribs` (≤500 revisions). For a full
 |---|---|
 | `address already in use` | another instance is running; change `PORT` |
 | HTML rendered without styles | `HomeTemplate` must pass `include_str!("../static/app.css")`; check the `css` field |
-| `404` on any path other than `/`, `/monitor`, `/articles`, `/users`, or `/indices` | expected outside debug; debug builds also serve `/__dev/version` |
+| `404` on any path other than `/`, `/monitor`, `/articles`, `/users`, `/indices`, or `/healthz` | expected outside debug; debug builds also serve `/__dev/version` |
 | page does not refresh after an edit | run through `./scripts/dev.sh`; a plain `cargo run` does not rebuild. Check `cargo-watch` is installed and the browser console shows the `/__dev/version` poll |
 | `probe.sh` prints zeros | wrong username, outside the window, or the API returned an error; inspect the raw response by adding `set -x` |
 
 ## Known limitations
 
-- Single route, no persistence, no authentication.
-- Bind defaults to loopback; exposing the port requires `BIND=0.0.0.0:...` and an external access control layer.
-- No deployment configuration in this repository yet.
+- Static demo data, no persistence, no authentication.
+- Binds `0.0.0.0:$PORT` by default for the Toolforge proxy; set `BIND=127.0.0.1:$PORT` for loopback-only local runs.
+- Deployed to Toolforge by `.github/workflows/deploy.yml` (see Deploy above); the build service needs the GitHub repository to stay public.
