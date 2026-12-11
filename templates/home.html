@@ -2,6 +2,97 @@
 
 {% block head %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/apexcharts@4/dist/apexcharts.css">
+<style>
+  .chart-data {
+    margin-block: 0.6rem 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .chart-data > summary {
+    padding-block: 0.25rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+  .chart-data > summary:hover,
+  .chart-data[open] > summary {
+    color: var(--fg);
+  }
+  .chart-data > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .chart-data-count {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-data-scroll {
+    margin-block-start: 0.35rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+  }
+  .chart-data-table {
+    inline-size: 100%;
+    min-inline-size: 30rem;
+    border-collapse: collapse;
+    font-size: 0.7rem;
+  }
+  .chart-data-table caption {
+    padding: 0.45rem 0.6rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+    text-align: start;
+  }
+  .chart-data-table th,
+  .chart-data-table td {
+    padding: 0.3rem 0.55rem;
+    border-block-start: 1px solid var(--border-soft);
+    text-align: start;
+    white-space: nowrap;
+  }
+  .chart-data-table thead th {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .chart-data-table .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-data-table td.up {
+    color: var(--success);
+  }
+  .chart-data-table td.down {
+    color: var(--danger);
+  }
+  .chart-data-table .chart-data-empty {
+    padding-block: 0.9rem;
+    text-align: center;
+    white-space: normal;
+  }
+  .heatmap-chart:focus-visible,
+  #pulse-summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: var(--radius-sm);
+  }
+  .heatmap-chart svg .apexcharts-treemap-series rect[tabindex="0"] {
+    cursor: pointer;
+  }
+  .heatmap-chart svg .apexcharts-treemap-series rect:focus {
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+  .heatmap-chart svg .apexcharts-treemap-series rect:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -159,7 +250,7 @@
       </div>
     </div>
   </div>
-  <div id="heatmap" class="heatmap-chart" aria-busy="true">
+  <div id="heatmap" class="heatmap-chart" role="group" tabindex="0" aria-label="خريطة الحرارة: جارٍ تحميل البيانات" aria-busy="true">
     <div class="load-placeholder">
       <span class="skeleton"></span>
       <span class="skeleton skeleton-short"></span>
@@ -175,27 +266,66 @@
       <h2>نبض المجموعات</h2>
       <span class="panel-note">التغير مقارنة بالأمس</span>
     </div>
-    <ul class="pulse-list" id="pulse-list">
-      <li class="load-placeholder">
-        <span class="skeleton skeleton-short"></span>
-        <span class="load-note">جارٍ تحميل البيانات…</span>
-      </li>
-    </ul>
+    <div id="pulse-summary" role="group" tabindex="0" aria-label="نبض المجموعات: جارٍ تحميل البيانات">
+      <ul class="pulse-list" id="pulse-list">
+        <li class="load-placeholder">
+          <span class="skeleton skeleton-short"></span>
+          <span class="load-note">جارٍ تحميل البيانات…</span>
+        </li>
+      </ul>
+    </div>
+    <details class="chart-data" id="pulse-data">
+      <summary>عرض البيانات كجدول <span class="chart-data-count" id="pulse-data-count"></span></summary>
+      <div class="chart-data-scroll">
+        <table class="chart-data-table">
+          <caption class="chart-data-caption" id="pulse-data-caption">نبض المجموعات — جارٍ تحميل البيانات.</caption>
+          <thead>
+            <tr>
+              <th scope="col">المجموعة</th>
+              <th scope="col" class="num">الأعضاء</th>
+              <th scope="col" class="num">التغير</th>
+            </tr>
+          </thead>
+          <tbody id="pulse-data-body">
+            <tr><td colspan="3" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
   </section>
 
   <section class="panel" aria-label="مشاركة المستخدمين" aria-busy="true">
     <div class="panel-head">
       <h2>مشاركة المستخدمين</h2>
       <div class="mini-tabs" role="tablist">
-        <button type="button" class="mini-tab active" data-mode="articles" role="tab" aria-selected="true" aria-controls="participation-chart">مقالات منشأة</button>
-        <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false" aria-controls="participation-chart">عدد التعديلات</button>
+        <button type="button" class="mini-tab active" data-mode="articles" role="tab" aria-selected="true" aria-controls="participation-panel">مقالات منشأة</button>
+        <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false" aria-controls="participation-panel">عدد التعديلات</button>
       </div>
     </div>
-    <div id="participation-chart" class="panel-chart" role="tabpanel" tabindex="0" aria-label="مشاركة المستخدمين">
-      <div class="load-placeholder">
-        <span class="skeleton"></span>
-        <span class="load-note">جارٍ تحميل البيانات…</span>
+    <div id="participation-panel" role="tabpanel" aria-label="مشاركة المستخدمين">
+      <div id="participation-chart" class="panel-chart" role="img" tabindex="0" aria-label="مشاركة المستخدمين: جارٍ تحميل البيانات">
+        <div class="load-placeholder">
+          <span class="skeleton"></span>
+          <span class="load-note">جارٍ تحميل البيانات…</span>
+        </div>
       </div>
+      <details class="chart-data" id="participation-data">
+        <summary>عرض البيانات كجدول <span class="chart-data-count" id="participation-data-count"></span></summary>
+        <div class="chart-data-scroll">
+          <table class="chart-data-table">
+            <caption class="chart-data-caption" id="participation-data-caption">مشاركة المستخدمين — جارٍ تحميل البيانات.</caption>
+            <thead>
+              <tr>
+                <th scope="col">المستخدم</th>
+                <th scope="col" class="num" id="participation-data-head">عدد المقالات</th>
+              </tr>
+            </thead>
+            <tbody id="participation-data-body">
+              <tr><td colspan="2" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   </section>
 </div>
@@ -617,6 +747,16 @@
       ["#heatmap", "#participation-chart", "#daily-chart", "#groups-chart", "#records-grid"].forEach(function (selector) {
         showMessage(selector, message);
       });
+      var heatEl = document.getElementById("heatmap");
+      if (heatEl) heatEl.setAttribute("aria-label", message);
+      var partEl = document.getElementById("participation-chart");
+      if (partEl) partEl.setAttribute("aria-label", message);
+      var pulseSummary = document.getElementById("pulse-summary");
+      if (pulseSummary) pulseSummary.setAttribute("aria-label", message);
+      var pulseBody = document.getElementById("pulse-data-body");
+      if (pulseBody) pulseBody.innerHTML = "<tr><td colspan=\"3\" class=\"chart-data-empty\">" + message + "</td></tr>";
+      var partBody = document.getElementById("participation-data-body");
+      if (partBody) partBody.innerHTML = "<tr><td colspan=\"2\" class=\"chart-data-empty\">" + message + "</td></tr>";
       var groupMenu = document.getElementById("group-menu");
       if (groupMenu) {
         groupMenu.innerHTML = "<p class=\"filter-hint\">تعذّر تحميل المجموعات.</p>";
@@ -655,11 +795,22 @@
     var HEAT_TILE_MIN_W = 52;
     var HEAT_TILE_MIN_H = 30;
     var heatLabelTimer = null;
+    var heatTiles = null;
+    var heatMetric = "articles";
+    var heatColor = "change";
+
+    function applyHeatA11yNow() {
+      if (!heatTiles) return;
+      applyHeatA11y(heatTiles, heatMetric, heatColor);
+    }
 
     function scheduleHeatLabels(delay) {
       window.clearTimeout(heatLabelTimer);
       heatLabelTimer = window.setTimeout(function () {
-        window.requestAnimationFrame(applyHeatLabels);
+        window.requestAnimationFrame(function () {
+          applyHeatLabels();
+          applyHeatA11yNow();
+        });
       }, delay || 60);
     }
 
@@ -706,6 +857,49 @@
           size = Math.max(HEAT_LABEL_MIN, size - 1);
         }
         if (width > tile.w) label.style.display = "none";
+      });
+    }
+
+    // The treemap is pure SVG, so expose every tile to assistive tech and the
+    // keyboard by pairing each rectangle with its datalabel's series value.
+    function applyHeatA11y(tiles, metric, colorMode) {
+      var target = document.getElementById("heatmap");
+      var svg = target && target.querySelector("svg");
+      if (!svg || !tiles || !tiles.length) return;
+      var rects = Array.prototype.slice.call(svg.querySelectorAll(".apexcharts-treemap-series rect"));
+      if (!rects.length) return;
+      var centers = rects.map(function (rect) {
+        var x = parseFloat(rect.getAttribute("x")) || 0;
+        var y = parseFloat(rect.getAttribute("y")) || 0;
+        var w = parseFloat(rect.getAttribute("width")) || 0;
+        var h = parseFloat(rect.getAttribute("height")) || 0;
+        return { cx: x + w / 2, cy: y + h / 2 };
+      });
+      var tileByLabel = {};
+      tiles.forEach(function (tile) {
+        tileByLabel[labelFor(tile, metric, colorMode)] = tile;
+      });
+      var tileForRect = new Array(rects.length);
+      Array.prototype.forEach.call(svg.querySelectorAll("text.apexcharts-datalabel"), function (label) {
+        var tile = tileByLabel[(label.textContent || "").trim()];
+        if (!tile) return;
+        var lx = parseFloat(label.getAttribute("x")) || 0;
+        var ly = parseFloat(label.getAttribute("y")) || 0;
+        var best = -1;
+        var nearest = Infinity;
+        centers.forEach(function (center, index) {
+          var distance = Math.abs(center.cx - lx) + Math.abs(center.cy - ly);
+          if (distance < nearest) { nearest = distance; best = index; }
+        });
+        if (best >= 0 && !tileForRect[best]) tileForRect[best] = tile;
+      });
+      var aligned = rects.length === tiles.length;
+      rects.forEach(function (rect, index) {
+        var tile = tileForRect[index] || (aligned ? tiles[index] : null);
+        if (!tile) return;
+        rect.setAttribute("tabindex", "0");
+        rect.setAttribute("role", "img");
+        rect.setAttribute("aria-label", heatTileLabel(tile, metric));
       });
     }
 
@@ -828,6 +1022,61 @@
       return label;
     }
 
+    function usersText(count) {
+      var value = Number(count) || 0;
+      if (value === 1) return "مستخدم واحد";
+      if (value === 2) return "مستخدمان";
+      if (value <= 10) return fmt(value) + " مستخدمين";
+      return fmt(value) + " مستخدمًا";
+    }
+    function groupsText(count) {
+      var value = Number(count) || 0;
+      if (value === 1) return "مجموعة واحدة";
+      if (value === 2) return "مجموعتان";
+      if (value <= 10) return fmt(value) + " مجموعات";
+      return fmt(value) + " مجموعة";
+    }
+    function signedPct(value) {
+      var number = Number(value) || 0;
+      return (number > 0 ? "+" : "") + number + "%";
+    }
+
+    // Text exposed to assistive tech for each focusable heatmap tile.
+    function heatTileLabel(tile, metric) {
+      if (tile.empty) return tile.name;
+      var label = tile.name + " — " + valueText(metric, tile.total) +
+        " — التغير " + signedPct(tile.pct) + " مقارنة بالأمس";
+      if (tile.group) label += " — المجموعة: " + groupName(tile.group);
+      return label;
+    }
+
+    function heatSummary(tiles, metric, colorMode) {
+      var real = tiles.filter(function (tile) { return !tile.empty; });
+      if (!real.length) {
+        return "خريطة الحرارة — " + (tiles.length ? tiles[0].name : "لا بيانات بعد.");
+      }
+      var byTotal = real.slice().sort(function (a, b) { return b.total - a.total; });
+      var top = byTotal[0];
+      var low = byTotal[byTotal.length - 1];
+      var text = "خريطة الحرارة — " + usersText(real.length) +
+        " · المقياس: " + (metricNames[metric] || metric) +
+        " · التلوين: " + (colorMode === "size" ? "حجم نسبي" : "حسب التغير");
+      if (colorMode === "size") {
+        text += " · أفتح قيمة: " + top.name + " (" + valueText(metric, top.total) + ")" +
+          " · أغمق قيمة: " + low.name + " (" + valueText(metric, low.total) + ")";
+      } else {
+        var byPercent = real.slice().sort(function (a, b) {
+          return (Number(a.pct) || 0) - (Number(b.pct) || 0);
+        });
+        var worst = byPercent[0];
+        var best = byPercent[byPercent.length - 1];
+        text += " · أغمق بطاقة: " + worst.name + " (" + signedPct(worst.pct) + ")" +
+          " · أفتح بطاقة: " + best.name + " (" + signedPct(best.pct) + ")" +
+          " · نطاق التغير من " + signedPct(worst.pct) + " إلى " + signedPct(best.pct);
+      }
+      return text;
+    }
+
     var scopeNames = {
       all: "الكل", rules: "حسب القواعد", watch: "قائمة المراقبة",
       observer: "راصد المسابقة", top: "الأكثر نشاطًا", low: "الأقل نشاطًا",
@@ -925,6 +1174,54 @@
         list.appendChild(row);
       });
       if (!groups.length) list.textContent = "لا بيانات بعد.";
+
+      var body = document.getElementById("pulse-data-body");
+      var countEl = document.getElementById("pulse-data-count");
+      var caption = document.getElementById("pulse-data-caption");
+      var summary = document.getElementById("pulse-summary");
+      if (!groups.length) {
+        if (caption) caption.textContent = "نبض المجموعات — لا بيانات بعد.";
+        if (countEl) countEl.textContent = "";
+        if (body) body.innerHTML = '<tr><td colspan="3" class="chart-data-empty">لا بيانات بعد.</td></tr>';
+        if (summary) summary.setAttribute("aria-label", "نبض المجموعات — لا بيانات بعد.");
+        return;
+      }
+      var biggest = groups.slice().sort(function (a, b) {
+        return (Number(b.members) || 0) - (Number(a.members) || 0);
+      })[0];
+      var pcts = groups.map(function (group) { return Number(group.pct) || 0; });
+      if (caption) {
+        caption.textContent = "نبض المجموعات — " + groupsText(groups.length) + "، التغير مقارنة بالأمس.";
+      }
+      if (countEl) countEl.textContent = "(" + groups.length + ")";
+      if (summary) {
+        summary.setAttribute("aria-label",
+          "نبض المجموعات — " + groupsText(groups.length) +
+          " · أكبر مجموعة: " + biggest.name + " (" + memberText(biggest.members) + ")" +
+          " · نطاق التغير من " + signedPct(Math.min.apply(null, pcts)) +
+          " إلى " + signedPct(Math.max.apply(null, pcts)));
+      }
+      if (body) {
+        body.innerHTML = "";
+        groups.forEach(function (group) {
+          var row = document.createElement("tr");
+          var name = document.createElement("td");
+          name.textContent = group.name;
+          var members = document.createElement("td");
+          members.className = "num";
+          members.dir = "ltr";
+          members.textContent = fmt(group.members);
+          var change = document.createElement("td");
+          var value = Number(group.pct) || 0;
+          change.className = "num " + (value > 0 ? "up" : value < 0 ? "down" : "");
+          change.dir = "ltr";
+          change.textContent = signedPct(value);
+          row.appendChild(name);
+          row.appendChild(members);
+          row.appendChild(change);
+          body.appendChild(row);
+        });
+      }
     }
 
     function gapText(seconds) {
@@ -1057,12 +1354,21 @@
       if (!target) return;
       if (typeof ApexCharts === "undefined") {
         target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+        target.setAttribute("aria-label", "خريطة الحرارة — تعذّر تحميل مكتبة الرسم البياني.");
         return;
       }
-      if (!users.length) { target.textContent = "لا بيانات بعد."; return; }
+      if (!users.length) {
+        target.textContent = "لا بيانات بعد.";
+        target.setAttribute("aria-label", "خريطة الحرارة — لا بيانات بعد.");
+        return;
+      }
       var metric = oneValue("metric", "articles");
       var colorMode = oneValue("color", "change");
       var tiles = buildTiles();
+      heatTiles = tiles;
+      heatMetric = metric;
+      heatColor = colorMode;
+      target.setAttribute("aria-label", heatSummary(tiles, metric, colorMode));
       var colors = tiles.map(function (tile) {
         if (tile.empty) return "#30363d";
         return colorMode === "size" ? sizeColor(tile, tiles) : changeColor(tile.pct);
@@ -1095,20 +1401,63 @@
       }
     }
 
+    function renderParticipationTable(mode, rows, target) {
+      var body = document.getElementById("participation-data-body");
+      var countEl = document.getElementById("participation-data-count");
+      var caption = document.getElementById("participation-data-caption");
+      var head = document.getElementById("participation-data-head");
+      var metricLabel = mode === "edits" ? "عدد التعديلات" : "عدد المقالات";
+      if (head) head.textContent = metricLabel;
+      if (!rows.length) {
+        if (caption) caption.textContent = "مشاركة المستخدمين — لا بيانات بعد.";
+        if (countEl) countEl.textContent = "";
+        if (body) body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">لا بيانات بعد.</td></tr>';
+        target.setAttribute("aria-label", "مشاركة المستخدمين — " + metricLabel + ": لا بيانات بعد.");
+        return;
+      }
+      if (caption) {
+        caption.textContent = "مشاركة المستخدمين — " + metricLabel + " لكل مستخدم، تنازليًا (" + rows.length + " صفًا).";
+      }
+      if (countEl) countEl.textContent = "(" + rows.length + ")";
+      if (body) {
+        body.innerHTML = "";
+        rows.forEach(function (row) {
+          var tr = document.createElement("tr");
+          var name = document.createElement("td");
+          name.textContent = row.name;
+          var value = document.createElement("td");
+          value.className = "num";
+          value.dir = "ltr";
+          value.textContent = fmt(row.value);
+          tr.appendChild(name);
+          tr.appendChild(value);
+          body.appendChild(tr);
+        });
+      }
+      var top = rows[0];
+      var low = rows[rows.length - 1];
+      target.setAttribute("aria-label",
+        "مشاركة المستخدمين — " + metricLabel +
+        " · الأعلى: " + top.name + " (" + valueText(mode, top.value) + ")" +
+        " · النطاق: " + fmt(low.value) + "–" + fmt(top.value) +
+        " · " + rows.length + " صفًا من " + usersText(users.length));
+    }
+
     function renderParticipation(mode) {
       var target = document.getElementById("participation-chart");
       if (!target) return;
-      if (typeof ApexCharts === "undefined") {
-        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
-        return;
-      }
-      if (!users.length) { target.textContent = "لا بيانات بعد."; return; }
       var rows = users.map(function (user) {
         return {
           name: user.name,
           value: mode === "edits" ? user.edits_today : user.articles_today,
         };
       }).sort(function (a, b) { return b.value - a.value; }).slice(0, 20);
+      renderParticipationTable(mode, rows, target);
+      if (typeof ApexCharts === "undefined") {
+        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+        return;
+      }
+      if (!users.length) { target.textContent = "لا بيانات بعد."; return; }
       var options = {
         chart: {
           type: "bar", height: 520, background: "transparent",
@@ -1916,7 +2265,10 @@
     window.addEventListener("resize", function () {
       window.clearTimeout(heatLabelTimer);
       heatLabelTimer = window.setTimeout(function () {
-        window.requestAnimationFrame(applyHeatLabels);
+        window.requestAnimationFrame(function () {
+          applyHeatLabels();
+          applyHeatA11yNow();
+        });
       }, 200);
     });
     if (document.fonts && document.fonts.ready) {
