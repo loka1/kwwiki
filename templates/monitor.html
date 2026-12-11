@@ -100,6 +100,44 @@
   .view-empty[hidden] {
     display: none;
   }
+  .view-io {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .view-io .mini-tab {
+    flex: 1 1 6rem;
+    min-inline-size: 0;
+  }
+  .view-mode {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.5rem;
+    margin-block-start: 0.15rem;
+  }
+  .view-mode label {
+    padding-block: 0.15rem;
+    font-size: 0.68rem;
+  }
+  #m-import-file[hidden] {
+    display: none;
+  }
+  .view-error {
+    grid-column: 1 / -1;
+    margin: 0.15rem 0 0;
+    padding: 0.3rem 0.5rem;
+    background: transparent;
+    border: 1px solid var(--danger);
+    border-radius: 8px;
+    color: var(--danger);
+    font-size: 0.66rem;
+    line-height: 1.5;
+  }
+  .view-error[hidden] {
+    display: none;
+  }
   .pace-badge {
     display: inline-block;
     padding: 0.04rem 0.45rem;
@@ -293,6 +331,16 @@
       </div>
       <ul class="view-list" id="m-view-list"></ul>
       <p class="view-empty" id="m-view-empty">لا توجد عروض محفوظة بعد.</p>
+      <div class="view-io">
+        <button type="button" class="mini-tab" id="m-export-views">تصدير العروض</button>
+        <button type="button" class="mini-tab" id="m-import-views">استيراد العروض</button>
+        <input type="file" id="m-import-file" accept=".json,application/json" hidden>
+      </div>
+      <div class="view-mode" role="radiogroup" aria-label="طريقة الاستيراد">
+        <label><input type="radio" name="m-import-mode" value="merge" checked> دمج بالأسماء</label>
+        <label><input type="radio" name="m-import-mode" value="replace"> استبدال الكل</label>
+      </div>
+      <p class="view-error" id="m-view-error" role="alert" hidden></p>
     </div>
   </details>
   <button type="button" class="mini-tab" data-preset="busy" aria-pressed="false">الأكثر نشاطًا اليوم</button>
@@ -979,6 +1027,26 @@
         return null;
       }
     }
+    function normalizeView(view) {
+      // v1 views carried search/preset/columns; v2 added wiki group/pace/min.
+      // v3 adds the population filters, whose absence falls back to the preset.
+      var pace = view.pace === "up" || view.pace === "flat" || view.pace === "quiet" ? view.pace : "all";
+      var min1h = Number(view.min1h);
+      return {
+        id: typeof view.id === "string" && view.id ? view.id : "v" + Math.random().toString(36).slice(2, 9),
+        name: view.name,
+        search: typeof view.search === "string" ? view.search : "",
+        preset: typeof view.preset === "string" ? view.preset : null,
+        columns: view.columns && typeof view.columns === "object" ? view.columns : {},
+        groups: Array.isArray(view.groups) ? view.groups.filter(function (key) { return typeof key === "string"; }) : [],
+        pace: pace,
+        min1h: isFinite(min1h) && min1h > 0 ? Math.floor(min1h) : 0,
+        scope: typeof view.scope === "string" ? view.scope : null,
+        scopeGroups: Array.isArray(view.scopeGroups) ? view.scopeGroups.filter(function (key) { return typeof key === "string"; }) : null,
+        size: Array.isArray(view.size) ? view.size.filter(function (key) { return typeof key === "string"; }) : null,
+        change: typeof view.change === "string" ? view.change : null,
+      };
+    }
     function loadViews() {
       var saved = readStoredViews(viewsKey);
       var migrate = false;
@@ -991,26 +1059,7 @@
       if (!saved || !Array.isArray(saved.views)) return;
       views = saved.views.filter(function (view) {
         return view && typeof view.name === "string" && view.name !== "";
-      }).map(function (view) {
-        // v1 views carried search/preset/columns; v2 added wiki group/pace/min.
-        // v3 adds the population filters, whose absence falls back to the preset.
-        var pace = view.pace === "up" || view.pace === "flat" || view.pace === "quiet" ? view.pace : "all";
-        var min1h = Number(view.min1h);
-        return {
-          id: typeof view.id === "string" && view.id ? view.id : "v" + Math.random().toString(36).slice(2, 9),
-          name: view.name,
-          search: typeof view.search === "string" ? view.search : "",
-          preset: typeof view.preset === "string" ? view.preset : null,
-          columns: view.columns && typeof view.columns === "object" ? view.columns : {},
-          groups: Array.isArray(view.groups) ? view.groups.filter(function (key) { return typeof key === "string"; }) : [],
-          pace: pace,
-          min1h: isFinite(min1h) && min1h > 0 ? Math.floor(min1h) : 0,
-          scope: typeof view.scope === "string" ? view.scope : null,
-          scopeGroups: Array.isArray(view.scopeGroups) ? view.scopeGroups.filter(function (key) { return typeof key === "string"; }) : null,
-          size: Array.isArray(view.size) ? view.size.filter(function (key) { return typeof key === "string"; }) : null,
-          change: typeof view.change === "string" ? view.change : null,
-        };
-      });
+      }).map(normalizeView);
       defaultViewId = typeof saved.defaultId === "string" ? saved.defaultId : null;
       if (migrate) storeViews();
     }
@@ -1155,6 +1204,163 @@
       storeViews();
       renderViews();
       flashNote(" · حُذف العرض");
+    });
+
+    var viewError = document.getElementById("m-view-error");
+    var importFile = document.getElementById("m-import-file");
+    function showViewError(message) {
+      viewError.textContent = message;
+      viewError.hidden = false;
+    }
+    function clearViewError() {
+      viewError.textContent = "";
+      viewError.hidden = true;
+    }
+    function stringArray(value) {
+      return Array.isArray(value) && value.every(function (key) { return typeof key === "string"; });
+    }
+    function validImportedView(view) {
+      if (!view || typeof view !== "object" || Array.isArray(view)) return false;
+      if (typeof view.name !== "string" || view.name.trim() === "") return false;
+      if (view.id !== undefined && typeof view.id !== "string") return false;
+      if (view.search !== undefined && typeof view.search !== "string") return false;
+      if (view.preset !== undefined && view.preset !== null && typeof view.preset !== "string") return false;
+      if (view.columns !== undefined) {
+        if (!view.columns || typeof view.columns !== "object" || Array.isArray(view.columns)) return false;
+        if (!Object.keys(view.columns).every(function (key) { return typeof view.columns[key] === "boolean"; })) return false;
+      }
+      if (view.scope !== undefined && view.scope !== null && typeof view.scope !== "string") return false;
+      if (view.change !== undefined && view.change !== null && typeof view.change !== "string") return false;
+      if (view.scopeGroups !== undefined && view.scopeGroups !== null && !stringArray(view.scopeGroups)) return false;
+      if (view.size !== undefined && view.size !== null && !stringArray(view.size)) return false;
+      if (view.wikiGroups !== undefined && !stringArray(view.wikiGroups)) return false;
+      if (view.groups !== undefined && !stringArray(view.groups)) return false;
+      if (view.pace !== undefined && ["all", "up", "flat", "quiet"].indexOf(view.pace) === -1) return false;
+      if (view.min1h !== undefined && (typeof view.min1h !== "number" || !isFinite(view.min1h) || view.min1h < 0)) return false;
+      return true;
+    }
+    function importedView(view) {
+      var copy = {};
+      Object.keys(view).forEach(function (key) { copy[key] = view[key]; });
+      if (Array.isArray(view.wikiGroups)) copy.groups = view.wikiGroups;
+      return normalizeView(copy);
+    }
+    function exportViews() {
+      var payload = {
+        version: 3,
+        exported_at: new Date().toISOString(),
+        views: views.map(function (view) {
+          return {
+            id: view.id,
+            name: view.name,
+            search: view.search,
+            preset: view.preset,
+            columns: view.columns,
+            scope: view.scope,
+            scopeGroups: view.scopeGroups,
+            size: view.size,
+            change: view.change,
+            wikiGroups: view.groups,
+            pace: view.pace,
+            min1h: view.min1h,
+          };
+        }),
+      };
+      var now = new Date();
+      function pad(value) { return (value < 10 ? "0" : "") + value; }
+      var base = "kwwiki-monitor-views-" + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
+        "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".json";
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = base;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      clearViewError();
+      flashNote(" · تم تصدير العروض (" + views.length + ")");
+    }
+    function importViews(payload) {
+      for (var i = 0; i < payload.views.length; i += 1) {
+        if (!validImportedView(payload.views[i])) {
+          showViewError("عرض غير صالح في الملف: تحقق من الاسم والحقول.");
+          return;
+        }
+      }
+      var incoming = payload.views.map(importedView);
+      if (one("m-import-mode", "merge") === "replace") {
+        var seen = {};
+        incoming.forEach(function (view) {
+          if (seen[view.id]) view.id = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+          seen[view.id] = true;
+        });
+        views = incoming;
+      } else {
+        incoming.forEach(function (view) {
+          var existing = null;
+          views.forEach(function (item) { if (!existing && item.name === view.name) existing = item; });
+          if (existing) {
+            view.id = existing.id;
+            views[views.indexOf(existing)] = view;
+            return;
+          }
+          var clash = null;
+          views.forEach(function (item) { if (!clash && item.id === view.id) clash = item; });
+          if (clash) view.id = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+          views.push(view);
+        });
+      }
+      if (defaultViewId && !findView(defaultViewId)) defaultViewId = null;
+      storeViews();
+      renderViews();
+      clearViewError();
+      flashNote(" · استُوردت العروض (" + incoming.length + ")");
+    }
+    function readViewsFile(file) {
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onerror = function () {
+        importFile.value = "";
+        showViewError("تعذّرت قراءة الملف. حاول مرة أخرى.");
+      };
+      reader.onload = function () {
+        importFile.value = "";
+        var payload = null;
+        try {
+          payload = JSON.parse(String(reader.result || ""));
+        } catch (error) {
+          showViewError("ملف JSON غير صالح: تعذّر تحليل المحتوى.");
+          return;
+        }
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+          showViewError("بنية الملف غير صحيحة: لا توجد قائمة عروض.");
+          return;
+        }
+        if (payload.version !== 3) {
+          showViewError("إصدار الملف غير مدعوم؛ المطلوب الإصدار 3.");
+          return;
+        }
+        if (!Array.isArray(payload.views)) {
+          showViewError("بنية الملف غير صحيحة: لا توجد قائمة عروض.");
+          return;
+        }
+        importViews(payload);
+      };
+      try {
+        reader.readAsText(file, "utf-8");
+      } catch (error) {
+        showViewError("تعذّرت قراءة الملف. حاول مرة أخرى.");
+      }
+    }
+    document.getElementById("m-export-views").addEventListener("click", exportViews);
+    document.getElementById("m-import-views").addEventListener("click", function () {
+      clearViewError();
+      importFile.click();
+    });
+    importFile.addEventListener("change", function () {
+      readViewsFile(importFile.files && importFile.files[0]);
     });
 
     function rowsInBody() {
