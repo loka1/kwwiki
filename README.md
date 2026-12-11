@@ -10,11 +10,11 @@ Live: <https://quarry-documentation.toolforge.org>
 
 | Route | Contents |
 |---|---|
-| `/` | header/today/indices from the snapshot; heatmap, group pulse, participation and rankings lazy-load from `/api/home` |
+| `/` | header/today/indices from the snapshot; heatmap, pulse, participation, four rankings, daily activity, quality and recent articles lazy-load from `/api/home` |
 | `/monitor` | filterable/sortable 18-column table from `/api/monitor` |
 | `/articles` | real creations with pagination and reference counts |
-| `/users` | stock-style candlesticks per participant from `/api/series` |
-| `/indices` | cumulative competition indices as candlesticks |
+| `/users` | per-participant summary cards, searchable sidebar, and stock-style candlesticks from `/api/series` |
+| `/indices` | eight cumulative competition indices (articles, edits, existing, editors, bytes, net, ratios) as candlesticks |
 | `/healthz` | plain health check |
 
 ## Quick start
@@ -25,9 +25,9 @@ Live: <https://quarry-documentation.toolforge.org>
 ```
 
 Requires `cargo-watch` (`cargo install cargo-watch`). Without a snapshot the UI
-falls back to `data/home.json` and the demo article list; the footer says
-«بيانات تجريبية». To see real data locally, run `refresh` on Toolforge and copy
-the SQLite file (see the runbook).
+shows placeholder values («—») and empty states; it never invents numbers. To see
+real data locally, run `refresh` on Toolforge and copy the SQLite file (see the
+runbook).
 
 Refresh the data (on Toolforge or a host with replica credentials):
 
@@ -72,7 +72,7 @@ cargo test
 ## What is here
 
 - `src/main.rs` — `web` and `refresh` subcommands, SQLite open, listener.
-- `src/web.rs` — router, pages, `/api/*` lazy endpoints, snapshot cache, tests.
+- `src/web.rs` — router, pages, `/api/*` lazy endpoints (including `/api/user`), snapshot cache, tests.
 - `src/refresh.rs`, `src/replica.rs`, `src/arwiki.rs` — the refresh pipeline.
 - `src/model.rs`, `src/series.rs`, `src/db.rs` — snapshot aggregation, OHLC
   series, SQLite schema.

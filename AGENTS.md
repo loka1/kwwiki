@@ -8,7 +8,7 @@ A contribution-analysis site for the Arabic Wikipedia Grand Competition. Current
 
 - **Five pages plus `/healthz` in release:** `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), and `/indices` (المؤشرات), sharing `templates/base.html`. Debug builds also serve `/__dev/version` for live reload.
 - **Real data from three sources:** the Wiki Replica supplies participant revisions (MySQL), the Action API supplies participants/account metadata/reference counts, and SQLite stores everything. The web process reads SQLite only; it never calls MySQL or the wiki.
-- **Five-minute refresh:** `kwwiki refresh` (Toolforge scheduled job, `src/refresh.rs`) writes revisions, refs and one snapshot row. `/api/home`, `/api/monitor`, and `/api/series` serve lazy JSON; pages render the snapshot through `SnapshotCache`. When no snapshot exists, checked-in demo data is the fallback.
+- **Five-minute refresh:** `kwwiki refresh` (Toolforge scheduled job, `src/refresh.rs`) writes revisions, refs and one snapshot row. `/api/home`, `/api/monitor`, `/api/series`, and `/api/user` serve lazy JSON; pages render the snapshot through `SnapshotCache`. With no snapshot, pages show placeholders and empty states, never demo numbers.
 - Inline app JavaScript exists only on `/` (heatmap, filters, rankings), `/monitor` (filters, search, sort, totals), and `/users`/`/indices` (chart controls). Debug builds add the reload poller described below.
 - **Public GitHub repo:** `loka1/kwwiki`. The Toolforge build service clones it anonymously, so it must stay public.
 
@@ -35,14 +35,14 @@ A change without its docs update is not done. A change that alters the route sur
 ## Hard rules
 
 - **Arabic-only UI.** No `?lang=`, no English toggle, no LTR variant. English is allowed only for project names, URLs, and symbol names (usernames/indices).
-- **Do not add routes, handlers, pages, or state, or change the database schema, unless the request explicitly asks.** The release route set is the five pages plus `/healthz`; the only debug route is `/__dev/version` (`#[cfg(debug_assertions)]`) and its poller in `base.html` behind `{% if live_reload %}`, kept out of release behavior. After adding a requested route, update `docs/architecture.md` and the smoke test.
+- **Do not add routes, handlers, pages, or state, or change the database schema, unless the request explicitly asks.** The release route set is the five pages, `/healthz`, and `/api/home`, `/api/monitor`, `/api/series`, `/api/user`; the only debug route is `/__dev/version` (`#[cfg(debug_assertions)]`) and its poller in `base.html` behind `{% if live_reload %}`, kept out of release behavior. After adding a requested route, update `docs/architecture.md` and the smoke test.
 - **Allowed external assets:** ApexCharts 4 on the overview page and Lightweight Charts 4.2 on the user/index pages, both from jsDelivr and pinned to a major/version (keep their offline fallback text); plus the Cairo webfont from Google Fonts (weights 400-700). Do not add other CDN assets.
 - **CSS lives in `static/app.css`** and is inlined by the templates through `include_str!`. The only external stylesheets are Cairo (Google Fonts) and ApexCharts' jsDelivr stylesheet on `/`; do not add an asset route or any other stylesheet.
 - **Cairo is the only font.** All text inherits `--font-sans`; chart options set `fontFamily: "Cairo, sans-serif"`. Do not introduce another family.
 - **Logical CSS properties only** (`margin-inline`, `padding-inline`, `border-block`, `text-align: start`). `left`/`right` are bugs in RTL.
-- **Pages read the snapshot, not the wiki.** Handlers use `SnapshotCache::get()`; only `refresh` may call the replica or the Action API. `data/home.json` and `src/articles.rs` are fallbacks, not the source of live values.
+- **Pages read the snapshot, not the wiki.** Handlers use `SnapshotCache::get()`; only `refresh` may call the replica or the Action API. `data/home.json` holds labels/placeholders only; article rows come from the snapshot.
 - **The refresh job and the web process share one SQLite file.** Do not add a second database or a second writer. Schema changes bump `SCHEMA_VERSION` and update `docs/architecture.md`; keep `journal_mode=TRUNCATE`/`busy_timeout` for NFS.
-- **Lazy endpoints are part of the contract.** `/api/home`, `/api/monitor`, and `/api/series` return JSON; page HTML must still render its headings and controls without JavaScript.
+- **Lazy endpoints are part of the contract.** `/api/home`, `/api/monitor`, `/api/series`, and `/api/user` return JSON; page HTML must still render its headings and controls without JavaScript.
 - **Use tokens from `:root`**; do not invent colors outside the token table.
 - **API query parameters come from `docs/queries.md`.** Do not redesign a query inline.
 - **Analysis thresholds come from `docs/analysis-plan.md`.** Do not tune them without updating that doc and its calibration caveat.

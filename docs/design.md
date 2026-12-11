@@ -24,19 +24,25 @@
 
 | Class | Purpose |
 |---|---|
-| `.dual-row` | two-column grid holding «نبض المجموعات» and «مشاركة المستخدمين»; stacks under 900px |
+| `.dual-row` | two-column grid holding «نبض المجموعات»/«مشاركة المستخدمين» and the daily/quality pair; stacks under 900px |
 | `.panel` / `.panel-head` / `.panel-note` | bordered card holding one secondary section |
 | `.pulse-list` / `.pulse-item` / `.pulse-pct` | group rows with red/green percent change (`pulse-up`, `pulse-down`, `pulse-flat`) |
 | `.mini-tabs` / `.mini-tab` | two-tab switch inside the participation panel |
 | `.panel-chart` | ApexCharts horizontal bar chart of the top 10 users |
-| `.metric-tabs` / `.metric-tab` | user chart series: edits, articles, edits per article |
+| `.metric-tabs` / `.metric-tab` | user chart series: edits, articles, added bytes, net bytes, edits per article |
 | `.indicator-toggles` | SMA 9 / SMA 21 / volume checkboxes |
 | `.fit-button` | “ملاءمة” resets the time scale |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
 | `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item |
+| `.stock-search` | inline filter above the symbol list |
+| `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, bytes, gaps, last edit) |
 | `.interval-tabs` / `.interval-tab` | 1m–1M period switch |
 | `.candle-chart` | 440px Lightweight Charts candlestick + volume container (520px at ≥1700px) |
-| `.articles-table` | server-rendered article list: title, creator, date, bytes, edits, refs |
+| `.articles-table` | server-rendered article list: title, creator, date, bytes, edits, refs; also used for the home recent-articles table |
+| `.triple-row` | auto-fitting ranking grid (creators, editors, today, bytes) |
+| `.quality-grid` / `.quality-card` | article-quality cards on the home page |
+| `.recent-panel` | home panel wrapping the latest articles table |
+| `.panel-link` | small “all articles” link in a panel head |
 | `.pagination` / `.pagination-info` | page links, active/disabled states, and “showing x–y of n” |
 | `.monitor-controls` / `.search-box` | filter row and username search above the monitor table |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |

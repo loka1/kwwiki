@@ -13,9 +13,8 @@ PORT=8080 cargo run
 ```
 
 The web process opens SQLite but never connects to MySQL or the wiki. With no
-snapshot row it renders the checked-in fallback content (`data/home.json`,
-`src/articles.rs`) and shows «بيانات تجريبية» in the footer; the lazy sections
-report that no data is available yet.
+snapshot row it renders placeholder values («—») and empty states; nothing is
+invented. The lazy sections report that no data is available yet.
 
 ## Refresh the data
 
@@ -110,9 +109,9 @@ Never commit `data/*.db*`.
   `/api/monitor` when the table is near the viewport.
 - `/users`, `/indices` — sidebar is server-rendered; `/api/series` is fetched for
   the selected user/index and interval.
-- `/articles` — server-rendered, real snapshot rows with pagination.
-- `/api/home`, `/api/monitor`, `/api/series` — JSON only; read SQLite; no wiki
-  calls.
+- `/articles` — server-rendered, real snapshot rows in pages of 100 (`articles::PAGE_SIZE`); `?page=` is clamped to the first/last page, and a missing or non-numeric page renders page 1.
+- `/api/home`, `/api/monitor`, `/api/series`, `/api/user` — JSON only; read
+  SQLite; no wiki calls.
 - `/healthz` — plain `ok`; never touches the database.
 
 ## Live development
@@ -124,8 +123,7 @@ Never commit `data/*.db*`.
 `cargo-watch` watches `src/`, `templates/`, `static/`, `data/`, `Cargo.toml`, and
 `rust-toolchain`; debug builds poll `/__dev/version` and reload. Notes:
 
-- Editing `data/home.json` only changes the fallback; the live snapshot comes
-  from SQLite.
+- Editing `data/home.json` only changes labels/placeholder values; the live snapshot comes from SQLite.
 - SQLite files under `data/` are ignored by the watcher (`--ignore 'data/*.db*'`).
 - The overview uses ApexCharts 4 and the stock pages Lightweight Charts 4.2 from
   jsDelivr; without network the chart box shows its fallback text.
@@ -153,7 +151,7 @@ the deploy with a notice. The repository must stay public (anonymous clone).
 `mount: all`, health `/healthz`. The build image contains `/workspace`, the
 release binary at `target/release/kwwiki`, and `Procfile` (`web: …`). After the
 first deployment, create the refresh job as above and run it once so the site
-leaves the demo fallback.
+leaves the placeholder/empty state.
 
 Verify:
 

@@ -10,10 +10,14 @@
 
 <div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}">
   <aside class="stock-sidebar" aria-label="القائمة">
-    <ul>
+    <label class="stock-search">
+      <span>{% if mode == "user" %}بحث{% else %}تصفية{% endif %}</span>
+      <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}ابحث عن مستخدم{% else %}ابحث عن مؤشر{% endif %}" aria-label="{% if mode == "user" %}بحث في المستخدمين{% else %}بحث في المؤشرات{% endif %}">
+    </label>
+    <ul id="stock-list">
       {% for item in items %}
       <li>
-        <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-symbol="{{ item.name }}">{{ item.name }}</button>
+        <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-key="{{ item.key }}" data-name="{{ item.name }}" data-symbol="{{ item.key }}">{{ item.name }}</button>
       </li>
       {% endfor %}
     </ul>
@@ -34,6 +38,17 @@
       </div>
     </div>
 
+    {% if !stats.is_empty() %}
+    <div class="stock-stats" id="stock-stats" aria-label="ملخص المستخدم">
+      {% for stat in stats %}
+      <article class="stock-stat">
+        <span>{{ stat.label }}</span>
+        <strong>{{ stat.value }}</strong>
+      </article>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <div id="candle-chart" class="candle-chart"></div>
     <p class="chart-status" id="chart-status">جارٍ تحميل البيانات…</p>
 
@@ -42,18 +57,29 @@
       <div class="metric-tabs" id="metric-tabs">
         <button type="button" class="metric-tab active" data-metric="edits">التعديلات</button>
         <button type="button" class="metric-tab" data-metric="articles">المقالات</button>
+        <button type="button" class="metric-tab" data-metric="bytes">البايتات المضافة</button>
+        <button type="button" class="metric-tab" data-metric="net">صافي البايتات</button>
         <button type="button" class="metric-tab" data-metric="perArticle">تعديلات/مقالة</button>
       </div>
       {% endif %}
+      <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم">
+        <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">شموع</button>
+        <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">خط</button>
+        <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">مساحة</button>
+      </div>
       <div class="indicator-toggles">
         <label><input type="checkbox" id="ind-sma9" checked> SMA 9</label>
         <label><input type="checkbox" id="ind-sma21"> SMA 21</label>
+        <label><input type="checkbox" id="ind-ema9" checked> EMA 9</label>
+        <label><input type="checkbox" id="ind-ema21"> EMA 21</label>
+        <label><input type="checkbox" id="ind-vwap"> VWAP</label>
         <label><input type="checkbox" id="ind-volume" checked> الحجم</label>
+        <label><input type="checkbox" id="ind-log"> لوغاريتمي</label>
       </div>
       <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
     </div>
 
-    <p class="stock-note">شموع يابانية مبنية على التعديلات الحقيقية المخزنة كل خمس دقائق. البنية جاهزة لإضافة مؤشرات لاحقًا فوق السلسلة.</p>
+    <p class="stock-note">شموع يابانية مبنية على التعديلات المخزنة كل خمس دقائق، مع متوسطات متحركة ومؤشرات إضافية فوق السلسلة.</p>
   </section>
 </div>
 {% endblock %}
@@ -70,22 +96,81 @@
     var status = document.getElementById("chart-status");
 
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
-    var currentSymbol =
+    function keyOf(link) { return link.getAttribute("data-key") || link.getAttribute("data-symbol"); }
+    function nameOf(link) { return link.getAttribute("data-name") || link.textContent.trim(); }
+    var initial =
       new URLSearchParams(location.search).get("u") ||
       root.getAttribute("data-selected") ||
-      (links[0] && links[0].getAttribute("data-symbol")) || "";
+      (links[0] && keyOf(links[0])) || "";
+    var initialLink = links.find(function (item) {
+      return keyOf(item) === initial || nameOf(item) === initial;
+    });
+    var currentSymbol = initialLink ? keyOf(initialLink) : initial;
     var currentInterval = "1m";
     var metricButtons = Array.prototype.slice.call(document.querySelectorAll(".metric-tab"));
+    var chartTypeButtons = Array.prototype.slice.call(document.querySelectorAll(".chart-type-tab"));
     var sma9Toggle = document.getElementById("ind-sma9");
     var sma21Toggle = document.getElementById("ind-sma21");
+    var ema9Toggle = document.getElementById("ind-ema9");
+    var ema21Toggle = document.getElementById("ind-ema21");
+    var vwapToggle = document.getElementById("ind-vwap");
     var volumeToggle = document.getElementById("ind-volume");
-    var currentMetric = "edits";
+    var logToggle = document.getElementById("ind-log");
+    var currentChartType = "candles";
+    var currentMetric = mode === "index" ? currentSymbol : "edits";
     var cache = new Map();
     var requestSeq = 0;
     var latest = null;
 
     function round2(value) {
       return Math.round(value * 100) / 100;
+    }
+    function fmt(value) {
+      return Number(value || 0).toLocaleString("en-US");
+    }
+    function statValue(label, value) {
+      var box = document.createElement("article");
+      box.className = "stock-stat";
+      var name = document.createElement("span");
+      name.textContent = label;
+      var strong = document.createElement("strong");
+      strong.textContent = value;
+      box.appendChild(name);
+      box.appendChild(strong);
+      return box;
+    }
+    var statsBox = document.getElementById("stock-stats");
+    var statsSeq = 0;
+    function loadUserStats(symbol) {
+      if (mode !== "user" || !statsBox) return;
+      var seq = ++statsSeq;
+      fetch("/api/user?u=" + encodeURIComponent(symbol), { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("http " + response.status);
+          return response.json();
+        })
+        .then(function (user) {
+          if (seq !== statsSeq || symbol !== currentSymbol) return;
+          var gap = user.avg_gap_s
+            ? (user.avg_gap_s < 3600 ? Math.max(1, Math.floor(user.avg_gap_s / 60)) + " د" : Math.floor(user.avg_gap_s / 3600) + " س")
+            : "—";
+          var last = user.last_ts
+            ? new Date(user.last_ts * 1000).toISOString().slice(5, 16).replace("T", " ")
+            : "—";
+          var stats = [
+            ["التعديلات", fmt(user.edits_total)],
+            ["المقالات", fmt(user.articles_total)],
+            ["البايتات المضافة", fmt(user.bytes_total)],
+            ["صافي البايتات", fmt(user.net_total)],
+            ["تعديلات اليوم", fmt(user.edits_today)],
+            ["متوسط الفاصل", gap],
+            ["المتوسط المتحرك", Number(user.moving_7d || 0).toFixed(1)],
+            ["آخر تعديل", last],
+          ];
+          statsBox.innerHTML = "";
+          stats.forEach(function (row) { statsBox.appendChild(statValue(row[0], row[1])); });
+        })
+        .catch(function () {});
     }
     function whenVisible(el, fn) {
       if (!el || !("IntersectionObserver" in window)) { fn(); return; }
@@ -101,7 +186,7 @@
 
     if (typeof LightweightCharts === "undefined") {
       container.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
-      document.querySelectorAll(".stock-link, [data-interval], [data-metric], #fit-chart, .indicator-toggles input").forEach(function (el) {
+      document.querySelectorAll(".stock-link, [data-interval], [data-metric], [data-chart], #fit-chart, .indicator-toggles input").forEach(function (el) {
         el.disabled = true;
       });
       return;
@@ -141,11 +226,27 @@
       wickUpColor: "#22c55e",
       wickDownColor: "#ef4444",
     });
+    var lineSeries = chart.addLineSeries({
+      color: "#58a6ff", lineWidth: 2, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    var areaSeries = chart.addAreaSeries({
+      lineColor: "#58a6ff",
+      topColor: "rgba(88, 166, 255, 0.35)",
+      bottomColor: "rgba(88, 166, 255, 0.02)",
+      lineWidth: 2,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
     var volumeSeries = chart.addHistogramSeries({
       priceFormat: { type: "volume" },
       priceScaleId: "",
     });
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    // Reserve a footer band for the volume histogram and a slim header so the
+    // price series always paints across most of the pane.
+    chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.08, bottom: 0.18 } });
     var sma9Series = chart.addLineSeries({
       color: "#f59e0b", lineWidth: 1, priceLineVisible: false,
       lastValueVisible: false, crosshairMarkerVisible: false,
@@ -153,6 +254,18 @@
     var sma21Series = chart.addLineSeries({
       color: "#a78bfa", lineWidth: 1, priceLineVisible: false,
       lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    var ema9Series = chart.addLineSeries({
+      color: "#38bdf8", lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    var ema21Series = chart.addLineSeries({
+      color: "#fb7185", lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    var vwapSeries = chart.addLineSeries({
+      color: "#eab308", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed,
+      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
     });
 
     function smaValues(candles, period) {
@@ -165,30 +278,135 @@
       return values;
     }
 
+    function emaValues(candles, period) {
+      if (candles.length < period) return [];
+      var factor = 2 / (period + 1);
+      var seed = 0;
+      for (var i = 0; i < period; i++) seed += candles[i].close;
+      var previous = seed / period;
+      var values = [{ time: candles[period - 1].time, value: round2(previous) }];
+      for (var j = period; j < candles.length; j++) {
+        previous = candles[j].close * factor + previous * (1 - factor);
+        values.push({ time: candles[j].time, value: round2(previous) });
+      }
+      return values;
+    }
+
+    function vwapValues(candles, volume) {
+      var traded = new Map();
+      (volume || []).forEach(function (point) {
+        traded.set(point.time, Number(point.value) || 0);
+      });
+      var cumValue = 0;
+      var cumVolume = 0;
+      var values = [];
+      candles.forEach(function (candle) {
+        var size = traded.get(candle.time) || 0;
+        if (size > 0) {
+          cumValue += ((candle.high + candle.low + candle.close) / 3) * size;
+          cumVolume += size;
+        }
+        if (cumVolume > 0) {
+          values.push({ time: candle.time, value: round2(cumValue / cumVolume) });
+        }
+      });
+      return values;
+    }
+
+    function applyScaleMode() {
+      var logarithmic = logToggle.checked && !logToggle.disabled;
+      chart.priceScale("right").applyOptions({
+        mode: logarithmic ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal,
+      });
+    }
+
+    function updateLogToggle(candles) {
+      var positive = candles.length > 0 && candles.every(function (candle) {
+        return candle.low > 0 && candle.close > 0;
+      });
+      logToggle.disabled = !positive;
+      logToggle.title = positive ? "مقياس لوغاريتمي للسعر" : "المقياس اللوغاريتمي يحتاج قيمًا موجبة كلها";
+      if (!positive) logToggle.checked = false;
+      applyScaleMode();
+    }
+
+    // Fit the real candles across the pane. With only a couple of days of
+    // events the library default zoom leaves the series as a thin sliver, so
+    // derive the bar spacing from the container width and candle count.
+    function fitTimeScale(count) {
+      var width = container.clientWidth || 640;
+      var priceWidth = 64;
+      try {
+        var measured = chart.priceScale("right").width();
+        if (measured) priceWidth = measured;
+      } catch (error) {
+        priceWidth = 64;
+      }
+      var usable = Math.max(180, width - priceWidth - 6);
+      var spacing = count > 0 ? Math.floor(usable / count) : 10;
+      spacing = Math.max(8, Math.min(40, spacing));
+      var visibleBars = Math.max(1, Math.floor(usable / spacing));
+      var rightOffset = 2;
+      if (count < visibleBars) {
+        // One or two candles (1d/1w): park them mid-pane instead of against
+        // the right edge so the single wide bar stays readable.
+        rightOffset = Math.max(2, Math.min(30, Math.round((visibleBars - count) / 2)));
+      }
+      chart.timeScale().applyOptions({ minBarSpacing: 8, rightOffset: rightOffset });
+      chart.timeScale().fitContent();
+      chart.timeScale().applyOptions({ barSpacing: spacing });
+    }
+
+    function applyPriceMargins() {
+      // Keep the price series across most of the pane; only reserve a footer
+      // band while the volume histogram is actually drawn.
+      chart.priceScale("right").applyOptions({
+        scaleMargins: { top: 0.08, bottom: volumeToggle.checked ? 0.18 : 0.04 },
+      });
+    }
+
     function redraw() {
       if (!latest) return;
       var candles = latest.candles || [];
-      candleSeries.setData(candles);
+      var closes = candles.map(function (candle) {
+        return { time: candle.time, value: candle.close };
+      });
+      applyPriceMargins();
+      candleSeries.setData(currentChartType === "candles" ? candles : []);
+      lineSeries.setData(currentChartType === "line" ? closes : []);
+      areaSeries.setData(currentChartType === "area" ? closes : []);
       volumeSeries.setData(volumeToggle.checked ? (latest.volume || []) : []);
       sma9Series.setData(sma9Toggle.checked ? smaValues(candles, 9) : []);
       sma21Series.setData(sma21Toggle.checked ? smaValues(candles, 21) : []);
+      ema9Series.setData(ema9Toggle.checked ? emaValues(candles, 9) : []);
+      ema21Series.setData(ema21Toggle.checked ? emaValues(candles, 21) : []);
+      vwapSeries.setData(vwapToggle.checked ? vwapValues(candles, latest.volume) : []);
     }
 
     function apply(data) {
       latest = data;
       redraw();
+      updateLogToggle(data.candles || []);
       if (data.candles && data.candles.length) {
-        chart.timeScale().fitContent();
+        var count = data.candles.length;
+        fitTimeScale(count);
+        // The first pass can run before the auto-sized canvas settles; repeat
+        // after layout so the spacing matches the rendered pane width.
+        if (window.requestAnimationFrame) {
+          requestAnimationFrame(function () {
+            if (latest === data) fitTimeScale(count);
+          });
+        }
         status.textContent = "";
         status.hidden = true;
       } else {
         status.hidden = false;
         status.textContent = "لا توجد بيانات كافية لهذه الفترة بعد.";
       }
-      var link = links.find(function (item) { return item.getAttribute("data-symbol") === currentSymbol; });
-      if (link) heading.textContent = link.textContent.trim();
+      var link = links.find(function (item) { return keyOf(item) === currentSymbol; });
+      if (link) heading.textContent = nameOf(link);
       links.forEach(function (item) {
-        item.classList.toggle("active", item.getAttribute("data-symbol") === currentSymbol);
+        item.classList.toggle("active", keyOf(item) === currentSymbol);
       });
       var url = new URL(location.href);
       url.searchParams.set("u", currentSymbol);
@@ -208,7 +426,7 @@
         mode: mode,
         symbol: currentSymbol,
         interval: currentInterval,
-        metric: currentMetric,
+        metric: mode === "index" ? currentSymbol : currentMetric,
       });
       fetch("/api/series?" + params.toString(), { cache: "no-store" })
         .then(function (response) {
@@ -229,10 +447,23 @@
 
     links.forEach(function (link) {
       link.addEventListener("click", function () {
-        currentSymbol = link.getAttribute("data-symbol");
+        currentSymbol = keyOf(link);
+        if (mode === "index") currentMetric = currentSymbol;
         load();
+        loadUserStats(currentSymbol);
       });
     });
+
+    var filter = document.getElementById("stock-filter");
+    if (filter) {
+      filter.addEventListener("input", function () {
+        var query = filter.value.trim().toLowerCase();
+        links.forEach(function (link) {
+          var match = nameOf(link).toLowerCase().indexOf(query) !== -1;
+          link.parentElement.hidden = query !== "" && !match;
+        });
+      });
+    }
     intervalButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         currentInterval = button.getAttribute("data-interval");
@@ -251,14 +482,42 @@
         load();
       });
     });
-    [sma9Toggle, sma21Toggle, volumeToggle].forEach(function (toggle) {
+    chartTypeButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        currentChartType = button.getAttribute("data-chart");
+        chartTypeButtons.forEach(function (other) {
+          var active = other === button;
+          other.classList.toggle("active", active);
+          other.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        redraw();
+        if (latest && latest.candles && latest.candles.length) fitTimeScale(latest.candles.length);
+      });
+    });
+    [sma9Toggle, sma21Toggle, ema9Toggle, ema21Toggle, vwapToggle, volumeToggle].forEach(function (toggle) {
       toggle.addEventListener("change", redraw);
     });
+    logToggle.addEventListener("change", applyScaleMode);
     document.getElementById("fit-chart").addEventListener("click", function () {
-      chart.timeScale().fitContent();
+      if (latest && latest.candles && latest.candles.length) {
+        fitTimeScale(latest.candles.length);
+      } else {
+        chart.timeScale().fitContent();
+      }
     });
 
+    var resizeTimer = null;
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          if (latest && latest.candles && latest.candles.length) fitTimeScale(latest.candles.length);
+        }, 150);
+      }).observe(container);
+    }
+
     whenVisible(document.querySelector(".stock-main"), load);
+    loadUserStats(currentSymbol);
   })();
 </script>
 {% endblock %}

@@ -24,7 +24,7 @@ connect to MySQL or the wiki; only `refresh` does.
 
 - `src/main.rs` — tracing, SQLite open, `refresh` subcommand, listener, shutdown.
 - `src/web.rs` — `AppState`, `SnapshotCache`, router, pages, `/api/home`,
-  `/api/monitor`, `/api/series`, tests.
+  `/api/monitor`, `/api/series`, `/api/user`, tests.
 - `src/model.rs` — snapshot/event/row types and aggregation.
 - `src/refresh.rs` — the five-minute pipeline.
 - `src/replica.rs` — MySQL participant revision query.
@@ -37,7 +37,7 @@ connect to MySQL or the wiki; only `refresh` does.
 ## Adding code
 
 1. Keep the release route set: five pages, `/healthz`, `/api/home`,
-   `/api/monitor`, `/api/series`; debug adds `/__dev/version`. Ask before adding
+   `/api/monitor`, `/api/series`, `/api/user`; debug adds `/__dev/version`. Ask before adding
    another page.
 2. New page = Askama struct + handler + route + `oneshot` test asserting status,
    Arabic text, and `dir="rtl"`.
