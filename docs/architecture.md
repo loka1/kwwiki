@@ -37,8 +37,8 @@ flowchart LR
 ```
 
 The same build image runs two commands: `web` (Procfile, port 8000) and
-`./target/release/kwwiki refresh` (scheduled job, `toolforge jobs run
---schedule '*/5 * * * *'`). Both use `--mount all`; the job writes the NFS-backed
+`/workspace/target/release/kwwiki refresh` (scheduled job, `toolforge jobs run
+--schedule '*/5 * * * *' --image tools-harbor.wmcloud.org/tool-quarry-documentation/web:latest`). Both use `--mount all`; the job writes the NFS-backed
 SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
 `synchronous=FULL`, `busy_timeout=5000`).
 
@@ -107,7 +107,7 @@ set; the browser fetches on visibility and again after a symbol/interval change.
 `.github/workflows/deploy.yml` runs tests/clippy/build on every push to `main`,
 then triggers the Toolforge component. `toolforge.yaml` defines the `web`
 webservice (`command: web`, port 8000, `mount: all`, `/healthz`). The scheduled
-job references the same build image (`--image web`) and writes the shared DB.
+job references the published build image (`--image tools-harbor.wmcloud.org/tool-quarry-documentation/web:latest`) and writes the shared DB.
 
 ## Conventions
 

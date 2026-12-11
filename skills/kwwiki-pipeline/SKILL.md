@@ -7,7 +7,7 @@ description: Operate and debug kwwiki's five-minute data pipeline: refresh job, 
 
 ## Flow
 
-`toolforge jobs run kwwiki-refresh --image web --schedule '*/5 * * * *' --command './target/release/kwwiki refresh' --mount all`
+`toolforge jobs run kwwiki-refresh --image tools-harbor.wmcloud.org/tool-quarry-documentation/web:latest --schedule '*/5 * * * *' --command '/workspace/target/release/kwwiki refresh' --mount all`
 
 1. Action API participant list + account metadata.
 2. Replica `arwiki_p` revision rows for those participants (namespace 0, window).

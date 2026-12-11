@@ -69,16 +69,16 @@ deployment (image shortname `web`):
 ```bash
 ssh -i ~/.ssh/lokasBot_id -o IdentitiesOnly=yes lokas7755@login.toolforge.org
 become quarry-documentation toolforge jobs run kwwiki-refresh \
-  --image web \
+  --image tools-harbor.wmcloud.org/tool-quarry-documentation/web:latest \
   --schedule '*/5 * * * *' \
-  --command './target/release/kwwiki refresh' \
+  --command '/workspace/target/release/kwwiki refresh' \
   --mount all \
   --timeout 240 \
   --filelog
 
 # prove one run first if you prefer:
 become quarry-documentation toolforge jobs run kwwiki-refresh-once \
-  --image web --command './target/release/kwwiki refresh' --mount all --wait
+  --image tools-harbor.wmcloud.org/tool-quarry-documentation/web:latest --command '/workspace/target/release/kwwiki refresh' --mount all --wait
 
 become quarry-documentation toolforge jobs list
 become quarry-documentation toolforge jobs logs kwwiki-refresh
