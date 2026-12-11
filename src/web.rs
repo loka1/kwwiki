@@ -488,6 +488,13 @@ async fn article_list(
                 && matches_creator
                 && min_bytes.is_none_or(|minimum| article.bytes >= minimum)
                 && min_refs.is_none_or(|minimum| article.refs.is_some_and(|refs| refs >= minimum))
+                && (!has_langlinks || article.langlinks.is_some_and(|count| count > 0))
+                && (!has_infobox || article.infobox == Some(true))
+                && (!has_refs || article.refs.is_some_and(|count| count > 0))
+                && min_images
+                    .is_none_or(|minimum| article.images.is_some_and(|count| count >= minimum))
+                && min_categories
+                    .is_none_or(|minimum| article.categories.is_some_and(|count| count >= minimum))
         })
         .collect();
 
@@ -561,6 +568,14 @@ async fn article_list(
             ("creator", creator.map(str::to_string)),
             ("min_bytes", min_bytes.map(|value| value.to_string())),
             ("min_refs", min_refs.map(|value| value.to_string())),
+            ("has_langlinks", has_langlinks.then(|| "1".to_string())),
+            ("has_infobox", has_infobox.then(|| "1".to_string())),
+            ("min_images", min_images.map(|value| value.to_string())),
+            (
+                "min_categories",
+                min_categories.map(|value| value.to_string()),
+            ),
+            ("has_refs", has_refs.then(|| "1".to_string())),
             ("sort", (sort != "created").then(|| sort.to_string())),
             ("dir", (dir != default_dir).then(|| dir.to_string())),
             (
@@ -602,6 +617,15 @@ async fn article_list(
         creator: creator.unwrap_or_default().to_string(),
         min_bytes: min_bytes.map(|value| value.to_string()).unwrap_or_default(),
         min_refs: min_refs.map(|value| value.to_string()).unwrap_or_default(),
+        has_langlinks,
+        has_infobox,
+        has_refs,
+        min_images: min_images
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
+        min_categories: min_categories
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
         sort,
         dir,
         per_page,
@@ -1352,6 +1376,128 @@ mod tests {
         assert!(row.contains("<td class=\"num\">—</td>"));
         assert!(row.contains("<td>نعم</td>"));
         assert!(row.contains("<td>يوم واحد</td>"));
+    }
+
+    #[tokio::test]
+    async fn articles_quality_filters_narrow_the_list() {
+        let state = seeded_articles_state();
+
+        let (status, html) = get_with_state(state.clone(), "/articles?has_langlinks=1").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("عرض 1–3 من 3 مقالة"));
+        assert!(!html.contains("صفحة جيما"));
+        assert!(html.contains("name=\"has_langlinks\" value=\"1\" checked"));
+
+        let (status, html) = get_with_state(state.clone(), "/articles?has_infobox=1").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("مقدمة ألفا"));
+        assert!(html.contains("قسم دالتا"));
+        assert!(!html.contains("كتاب باءا"));
+        assert!(!html.contains("صفحة جيما"));
+
+        let (status, html) = get_with_state(state.clone(), "/articles?has_refs=1").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("عرض 1–3 من 3 مقالة"));
+        assert!(!html.contains("صفحة جيما"));
+
+        // An unknown count («—») never satisfies a numeric minimum.
+        let (status, html) = get_with_state(state.clone(), "/articles?min_images=10").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("عرض 1–1 من 1 مقالة"));
+        assert!(html.contains("مقدمة ألفا"));
+        assert!(html.contains("value=\"10\""));
+
+        let (status, html) = get_with_state(state.clone(), "/articles?min_images=5").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("مقدمة ألفا"));
+        assert!(html.contains("قسم دالتا"));
+
+        let (status, html) = get_with_state(state.clone(), "/articles?min_categories=2").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("مقدمة ألفا"));
+        assert!(html.contains("كتاب باءا"));
+        assert!(!html.contains("قسم دالتا"));
+
+        // Quality filters compose with the search box.
+        let (status, html) = get_with_state(state, "/articles?q=alpha&has_langlinks=1").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("كتاب باءا"));
+        assert!(html.contains("قسم دالتا"));
+        assert!(!html.contains("مقدمة ألفا"));
+    }
+
+    #[tokio::test]
+    async fn articles_quality_filters_ignore_invalid_values() {
+        let (status, html) = get_with_state(
+            seeded_articles_state(),
+            "/articles?has_langlinks=yes&has_infobox=true&has_refs=0\
+             &min_images=-2&min_categories=abc&per_page=abc",
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("عرض 1–4 من 4 مقالة"));
+        assert!(!html.contains("name=\"has_langlinks\" value=\"1\" checked"));
+        assert!(!html.contains("name=\"has_infobox\" value=\"1\" checked"));
+        assert!(!html.contains("<input type=\"hidden\" name=\"has_langlinks\""));
+        assert!(!html.contains("<input type=\"hidden\" name=\"has_refs\""));
+        assert!(html.contains("name=\"min_images\" min=\"1\" inputmode=\"numeric\" value=\"\""));
+        assert!(html.contains("name=\"min_categories\" min=\"1\" inputmode=\"numeric\" value=\"\""));
+        assert!(!html.contains("has_langlinks=1"));
+        assert!(!html.contains("min_images="));
+    }
+
+    #[tokio::test]
+    async fn articles_sort_by_langlinks_keeps_missing_last() {
+        let state = seeded_articles_state();
+
+        let (status, html) =
+            get_with_state(state.clone(), "/articles?sort=langlinks&dir=desc").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(position(&html, "مقدمة ألفا") < position(&html, "كتاب باءا"));
+        assert!(position(&html, "كتاب باءا") < position(&html, "قسم دالتا"));
+        assert!(position(&html, "قسم دالتا") < position(&html, "صفحة جيما"));
+        assert!(html.contains("<option value=\"langlinks\" selected>"));
+
+        let (status, html) = get_with_state(state, "/articles?sort=langlinks&dir=asc").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(position(&html, "قسم دالتا") < position(&html, "كتاب باءا"));
+        assert!(position(&html, "كتاب باءا") < position(&html, "مقدمة ألفا"));
+        assert!(position(&html, "مقدمة ألفا") < position(&html, "صفحة جيما"));
+    }
+
+    #[tokio::test]
+    async fn articles_quality_filters_survive_pagination() {
+        let state = quality_articles_state();
+        let filters = "q=Alpha&has_langlinks=1&has_infobox=1&min_images=1\
+                       &min_categories=1&has_refs=1&min_refs=2&per_page=25";
+        let suffix = "&q=Alpha&min_refs=2&has_langlinks=1&has_infobox=1&min_images=1\
+                      &min_categories=1&has_refs=1&per_page=25";
+
+        let (status, first) = get_with_state(state.clone(), &format!("/articles?{filters}")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(first.matches("مقالة جودة ").count(), 25);
+        assert!(first.contains("عرض 1–25 من 75 مقالة"));
+        assert!(first.contains("الصفحة 1 من 3"));
+        assert!(first.contains(&format!("href=\"/articles?page=2{suffix}\" rel=\"next\"")));
+        assert!(first.contains("<input type=\"hidden\" name=\"q\" value=\"Alpha\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"has_langlinks\" value=\"1\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"has_infobox\" value=\"1\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"has_refs\" value=\"1\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"min_images\" value=\"1\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"min_categories\" value=\"1\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"per_page\" value=\"25\">"));
+        assert!(first.contains("name=\"has_langlinks\" value=\"1\" checked"));
+
+        let (status, second) = get_with_state(state, &format!("/articles?page=2&{filters}")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(second.contains("عرض 26–50 من 75 مقالة"));
+        assert!(second.contains("الصفحة 2 من 3"));
+        assert!(second.contains(&format!("href=\"/articles?page=1{suffix}\"")));
+        assert!(!second.contains("href=\"/articles?page=4"));
     }
 
     #[test]
