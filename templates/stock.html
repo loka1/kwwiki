@@ -177,6 +177,13 @@
       },
     });
 
+    // Canvas text does not repaint when the Cairo webfont finishes loading.
+    if (document.fonts) {
+      document.fonts.ready.then(function () {
+        chart.applyOptions({ layout: { fontFamily: "Cairo, sans-serif" } });
+      });
+    }
+
     var candleSeries = chart.addCandlestickSeries({
       upColor: "#22c55e",
       downColor: "#ef4444",
