@@ -76,6 +76,94 @@
     font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
   }
+  .filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-block: 0 0.75rem;
+  }
+  .filter-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.2rem 0.6rem;
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--fg);
+    font-size: 0.66rem;
+    line-height: 1.5;
+    text-decoration: none;
+  }
+  .filter-chip:hover,
+  .filter-chip:focus-visible {
+    border-color: var(--accent);
+    background: var(--surface-2);
+  }
+  .filter-chip .chip-label {
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .filter-chip .chip-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .filter-chip .chip-x {
+    color: var(--muted);
+    font-size: 0.85rem;
+    line-height: 1;
+  }
+  .filter-chip:hover .chip-x,
+  .filter-chip:focus-visible .chip-x {
+    color: var(--danger);
+  }
+  .chip-action {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 0.66rem;
+    font-family: inherit;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chip-action:hover,
+  .chip-action:focus-visible {
+    border-color: var(--accent);
+    color: var(--fg);
+  }
+  .chip-clear:hover,
+  .chip-clear:focus-visible {
+    border-color: var(--danger);
+    color: var(--fg);
+  }
+  .copy-fallback {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    background: var(--surface);
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 0.66rem;
+  }
+  .copy-fallback[hidden] {
+    display: none;
+  }
+  .chip-status {
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
 </style>
 {% endblock %}
 
@@ -151,6 +239,75 @@
   <a class="panel-link" href="/articles">إزالة التصفية</a>
   {% endif %}
 </form>
+
+{% if !query.is_empty() %}
+<div class="filter-chips" role="group" aria-label="التصفية النشطة">
+  {% if q != "" %}
+  <a class="filter-chip" href="/articles?page=1{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية البحث">
+    <span class="chip-label">بحث</span><span class="chip-value">{{ q }}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if creator != "" %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية المنشئ">
+    <span class="chip-label">المنشئ</span><span class="chip-value">{{ creator }}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if min_bytes != "" %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى حجم">
+    <span class="chip-label">أدنى حجم</span><span class="chip-value">{{ min_bytes }}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if min_refs != "" %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى مراجع">
+    <span class="chip-label">أدنى مراجع</span><span class="chip-value">{{ min_refs }}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if has_langlinks %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية ويكي أخرى">
+    <span class="chip-label">ويكي أخرى</span><span class="chip-value">مفعّل</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if has_infobox %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية معلومات">
+    <span class="chip-label">معلومات</span><span class="chip-value">مفعّل</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if min_images != "" %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى صور">
+    <span class="chip-label">أدنى صور</span><span class="chip-value">{{ min_images }}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if min_categories != "" %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى تصنيفات">
+    <span class="chip-label">أدنى تصنيفات</span><span class="chip-value">{{ min_categories }}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if has_refs %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية مراجع">
+    <span class="chip-label">مراجع</span><span class="chip-value">مفعّل</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if sort != "created" %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية الترتيب">
+    <span class="chip-label">الترتيب</span><span class="chip-value">{% if sort == "title" %}العنوان{% else if sort == "bytes" %}الحجم{% else if sort == "edits" %}التعديلات{% else if sort == "refs" %}المراجع{% else if sort == "langlinks" %}ويكيات أخرى{% else if sort == "images" %}الصور{% else if sort == "categories" %}التصنيفات{% else %}تاريخ الإنشاء{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية الاتجاه">
+    <span class="chip-label">الاتجاه</span><span class="chip-value">{% if dir == "asc" %}تصاعدي{% else %}تنازلي{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  {% if per_page != 100 %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}" aria-label="إزالة تصفية عدد الصفوف">
+    <span class="chip-label">لكل صفحة</span><span class="chip-value">{{ per_page }}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
+  <button type="button" class="chip-action" id="copy-filter" data-url="/articles?page={{ page }}{{ query }}">نسخ رابط التصفية</button>
+  <a class="chip-action chip-clear" href="/articles">مسح الكل</a>
+  <input type="text" id="copy-filter-url" class="copy-fallback" readonly hidden aria-label="رابط التصفية">
+  <span class="chip-status" id="copy-filter-status" role="status" aria-live="polite"></span>
+</div>
+{% endif %}
 
 <div class="articles-actions">
   <a class="export-link" href="/articles.csv{{ csv_query|safe }}" download>تصدير CSV</a>
@@ -269,5 +426,52 @@
 <p class="note">تُحدَّث القائمة من قاعدة بيانات المسابقة كل خمس دقائق. تشير «—» إلى قيمة لم تُجمَع بعد في هذه اللقطة.</p>
 {% else %}
 <p class="note">لا توجد مقالات بعد. ستظهر القائمة بعد أول تحديث للمسابقة.</p>
+{% endif %}
+
+{% if !query.is_empty() %}
+<script>
+  (function () {
+    var button = document.getElementById("copy-filter");
+    var fallback = document.getElementById("copy-filter-url");
+    var status = document.getElementById("copy-filter-status");
+    if (!button) return;
+
+    function setStatus(text) {
+      if (status) status.textContent = text;
+    }
+
+    // Clipboard API needs a secure context; file:// and plain http hosts fall
+    // back to a readonly input the user can copy by hand.
+    function fallbackCopy(url) {
+      if (!fallback) return;
+      fallback.hidden = false;
+      fallback.value = url;
+      fallback.focus();
+      fallback.select();
+      var copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch (error) {
+        copied = false;
+      }
+      setStatus(copied ? " · نُسخ الرابط" : " · انسخ الرابط يدويًا");
+    }
+
+    button.addEventListener("click", function () {
+      var rel = button.getAttribute("data-url");
+      if (!rel) return;
+      var url = new URL(rel, window.location.origin).href;
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(url).then(function () {
+          setStatus(" · نُسخ الرابط");
+        }, function () {
+          fallbackCopy(url);
+        });
+      } else {
+        fallbackCopy(url);
+      }
+    });
+  })();
+</script>
 {% endif %}
 {% endblock %}
