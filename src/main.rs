@@ -10,7 +10,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(8000);
-    let bind = std::env::var("BIND").unwrap_or_else(|_| format!("127.0.0.1:{port}"));
+    let bind = std::env::var("BIND").unwrap_or_else(|_| format!("0.0.0.0:{port}"));
 
     // Fail fast on a malformed data/home.json instead of panicking per request.
     let _ = kwwiki::content::home();

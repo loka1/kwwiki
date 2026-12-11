@@ -1,0 +1,59 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Force a full Toolforge rebuild and rerun
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --release
+      - name: Clippy (warnings are errors)
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Build (same command as the Toolforge Rust buildpack)
+        run: cargo build --release
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      # secrets are not allowed in `steps.if`; hoisting to job env is.
+      TOKEN: ${{ secrets.TOOLS_DEPLOY_TOKEN }}
+    steps:
+      - name: Arm check
+        if: ${{ env.TOKEN == '' }}
+        run: |
+          echo "::notice title=Toolforge deploy skipped::TOOLS_DEPLOY_TOKEN is not set."
+          echo "Run the one-time Toolforge setup in docs/runbook.md, then:"
+          echo "  gh secret set TOOLS_DEPLOY_TOKEN --repo ${{ github.repository }}"
+
+      - name: Trigger Toolforge deployment
+        if: ${{ env.TOKEN != '' }}
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          flags=""
+          if [ "${FORCE:-false}" = "true" ]; then
+            flags="&force-build=true&force-run=true"
+          fi
+          echo "POST deployment (force=${FORCE:-false})"
+          curl --fail-with-body -sS -X POST \
+            "https://api.svc.toolforge.org/components/v1/tool/quarry-documentation/deployment?token=${TOKEN}${flags}" \
+            | tee deployment.json
+          echo
