@@ -2,7 +2,7 @@
 
 Contribution analysis for the Arabic Wikipedia Grand Competition (Wikipedia:مسابقة ويكيبيديا العربية الكبرى) — built for the organizing and judging committees.
 
-> **Status: live data.** The site reads a SQLite snapshot refreshed every five minutes from the Wiki Replica (`arwiki_p`), the MediaWiki Action API, and the local store. Pages load the snapshot; heavy sections (heatmap, rankings, monitor table, stock charts) fetch JSON lazily. Debug builds add `/__dev/version` so the page reloads after every edit. The site deploys to Toolforge on every merge to `main`; a scheduled job runs the refresh (see [`docs/runbook.md`](docs/runbook.md)).
+> **Status: live data.** The site reads a SQLite snapshot refreshed every five minutes from the Wiki Replica (`arwiki_p`), the MediaWiki Action API, and the local store. Pages load the snapshot; heavy panels (competition progress, today vs yesterday, needs-attention, heatmap, rankings, monitor table, user/index charts) fetch JSON lazily. Debug builds add `/__dev/version` so the page reloads after every edit. The site deploys to Toolforge on every merge to `main`; a scheduled job runs the refresh (see [`docs/runbook.md`](docs/runbook.md)).
 
 Live: <https://quarry-documentation.toolforge.org>
 
@@ -10,11 +10,11 @@ Live: <https://quarry-documentation.toolforge.org>
 
 | Route | Contents |
 |---|---|
-| `/` | header/today/indices from the snapshot; heatmap, pulse, participation, four rankings, daily activity, quality and recent articles lazy-load from `/api/home` |
+| `/` | header/today/indices from the snapshot; «تقدم المسابقة», «خلاصة اليوم مقابل الأمس», «تحتاج اهتمامًا» (fewest known refs, then smallest size), heatmap, pulse, participation, four rankings, daily activity, quality and recent articles lazy-load from a single `/api/home` payload |
 | `/monitor` | filterable/sortable 18-column table from `/api/monitor` |
-| `/articles` | real creations in pages of 100 with الأولى/السابقة/التالية/الأخيرة controls, «عرض x–y من n» position lines, a no-JS page jump form, reference counts, and an empty state |
-| `/users` | per-participant summary cards from `/api/user`, searchable sidebar, and stock charts (candles/line/area with SMA, EMA 9/21, VWAP, volume and log-scale toggles) from `/api/series` |
-| `/indices` | eleven cumulative competition indices (articles, edits, existing, editors, bytes, net, ratios, `newEditors`, `creationShare`, `avgBytes`) as stock charts |
+| `/articles` | server-side filters (`q` over title/creator, `creator`, `min_bytes`, `min_refs`, `sort`, `dir`) over creations in pages of 100, with filter-preserving الأولى/السابقة/التالية/الأخيرة and page-jump controls, «عرض x–y من n» position lines, reference counts, and distinct no-results and empty states |
+| `/users` | searchable sidebar sortable by name, total edits or today's edits (counts from `/api/home`), arwiki user-page and contributions links, summary cards from `/api/user`, a latest-articles panel filtered client-side from `/api/home`, and stock charts (candles/line/area with SMA, EMA 9/21, VWAP, volume and log-scale toggles) from `/api/series` |
+| `/indices` | eleven cumulative competition indices with a one-line description each and a sidebar grouped into المحتوى/المجتمع/الجودة, as stock charts |
 | `/healthz` | plain health check |
 
 ## Quick start

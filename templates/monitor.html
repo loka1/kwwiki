@@ -31,6 +31,7 @@
     <div class="filter-menu">
       <label><input type="checkbox" name="m-size" value="big"> كبير</label>
       <label><input type="checkbox" name="m-size" value="small"> صغير</label>
+      <label><input type="checkbox" name="m-size" value="idle"> بلا نشاط اليوم</label>
     </div>
   </details>
 
@@ -48,6 +49,16 @@
     <input type="search" id="m-search" placeholder="اسم المستخدم">
   </label>
 </div>
+
+<div class="monitor-controls" aria-label="إجراءات العرض السريعة">
+  <button type="button" class="mini-tab" data-preset="busy" aria-pressed="false">الأكثر نشاطًا اليوم</button>
+  <button type="button" class="mini-tab" data-preset="new" aria-pressed="false">جدد</button>
+  <button type="button" class="mini-tab" data-preset="idle" aria-pressed="false">بلا نشاط اليوم</button>
+  <button type="button" id="m-refresh" class="mini-tab">تحديث</button>
+  <button type="button" id="m-csv" class="fit-button">تنزيل CSV</button>
+</div>
+
+<p class="note" id="m-updated" aria-live="polite">آخر تحديث: <span id="m-updated-value" dir="ltr">{% if content.updated_at != "" %}{{ content.updated_at }}{% else %}—{% endif %}</span><span id="m-updated-note"></span></p>
 
 <p class="scroll-hint monitor-hint">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
 
@@ -99,8 +110,10 @@
     var rows = [];
     var loaded = false;
     var loading = null;
+    var requestSeq = 0;
     var state = { key: "edits_24h", dir: -1 };
     var groupNames = { accepted: "مقبول", new: "جديد", admin: "إداريون", reviewer: "مراجعون" };
+    var sizeNames = { big: "كبير", small: "صغير", idle: "بلا نشاط اليوم" };
 
     function values(name) {
       return Array.prototype.map.call(
@@ -114,6 +127,12 @@
     }
     function fmt(value) {
       return Number(value || 0).toLocaleString("en-US");
+    }
+    function stampText(ts) {
+      if (!ts) return "—";
+      var date = new Date(Number(ts) * 1000);
+      if (isNaN(date.getTime())) return "—";
+      return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
     }
     function num(value) {
       return "<td class=\"num\">" + fmt(value) + "</td>";
@@ -132,24 +151,44 @@
       if (minutes < 1440) return "منذ " + Math.floor(minutes / 60) + " س";
       return "منذ " + Math.floor(minutes / 1440) + " يومًا";
     }
-    function loadData() {
-      if (loading) return loading;
-      document.getElementById("monitor-body").innerHTML =
-        "<tr><td colspan=\"18\" class=\"empty-cell\">جارٍ تحميل البيانات…</td></tr>";
-      loading = fetch("/api/monitor", { cache: "no-store" })
+    function loadData(force) {
+      if (loading && !force) return loading;
+      var seq = ++requestSeq;
+      loading = true;
+      var first = !rows.length;
+      if (first) {
+        body.innerHTML =
+          "<tr><td colspan=\"18\" class=\"empty-cell\">جارٍ تحميل البيانات…</td></tr>";
+      }
+      refreshButton.disabled = true;
+      if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
+      updatedNote.textContent = " · جارٍ التحديث…";
+
+      fetch("/api/monitor", { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
           return response.json();
         })
         .then(function (data) {
+          if (seq !== requestSeq) return;
           rows = data.rows || [];
           loaded = true;
+          setUpdated(data.generated_at);
+          updatedNote.textContent = "";
           render();
         })
         .catch(function () {
+          if (seq !== requestSeq) return;
+          updatedNote.textContent = " · تعذّر التحديث";
+          if (!rows.length) {
+            body.innerHTML =
+              "<tr><td colspan=\"18\" class=\"empty-cell\">تعذّر تحميل البيانات. سيُعاد المحاولة مع التحديث التالي.</td></tr>";
+          }
+        })
+        .then(function () {
+          if (seq !== requestSeq) return;
           loading = null;
-          document.getElementById("monitor-body").innerHTML =
-            "<tr><td colspan=\"18\" class=\"empty-cell\">تعذّر تحميل البيانات. سيُعاد المحاولة مع التحديث التالي.</td></tr>";
+          refreshButton.disabled = false;
         });
       return loading;
     }
@@ -178,12 +217,16 @@
       if (scope === "rules" && groups.length) {
         list = list.filter(function (row) { return groups.indexOf(row.group) !== -1; });
       }
-      if (sizes.length === 1) {
+      var buckets = sizes.filter(function (value) { return value === "big" || value === "small"; });
+      if (buckets.length === 1) {
         var sorted = rows.map(function (row) { return row.edits_24h; }).sort(function (a, b) { return a - b; });
         var median = sorted[Math.floor(sorted.length / 2)] || 0;
         list = list.filter(function (row) {
-          return sizes[0] === "big" ? row.edits_24h >= median : row.edits_24h < median;
+          return buckets[0] === "big" ? row.edits_24h >= median : row.edits_24h < median;
         });
+      }
+      if (sizes.indexOf("idle") !== -1) {
+        list = list.filter(function (row) { return row.edits_24h === 0; });
       }
       if (changeMode === "up") list = list.filter(function (row) { return row.change_24h > 0; });
       if (changeMode === "down") list = list.filter(function (row) { return row.change_24h < 0; });
@@ -254,6 +297,116 @@
 
     var body = document.getElementById("monitor-body");
     var foot = document.getElementById("monitor-foot");
+    var refreshButton = document.getElementById("m-refresh");
+    var csvButton = document.getElementById("m-csv");
+    var updatedValue = document.getElementById("m-updated-value");
+    var updatedNote = document.getElementById("m-updated-note");
+    var presetButtons = Array.prototype.slice.call(document.querySelectorAll("button[data-preset]"));
+    var noteTimer = null;
+
+    function setUpdated(ts) {
+      updatedValue.textContent = ts ? stampText(ts) : "—";
+    }
+    function flashNote(text) {
+      if (noteTimer) clearTimeout(noteTimer);
+      updatedNote.textContent = text;
+      noteTimer = setTimeout(function () {
+        updatedNote.textContent = "";
+        noteTimer = null;
+      }, 4000);
+    }
+
+    var csvHeaders = [
+      "المستخدم", "المجموعة",
+      "التعديلات 1س", "التعديلات 6س", "التعديلات 24س", "التعديلات 7أيام", "التعديلات منذ البداية",
+      "المقالات 1س", "المقالات 6س", "المقالات 24س", "المقالات 7أيام", "المقالات منذ البداية",
+      "متوسط الفاصل (تعديل)", "متوسط الفاصل (مقالة)", "المتوسط المتحرك (7أيام)",
+      "آخر تعديل", "التغير 24س", "الحصة",
+    ];
+    function csvCell(value) {
+      var text = value === null || value === undefined ? "" : String(value);
+      return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    }
+    function csvText(list) {
+      var lines = [csvHeaders.map(csvCell).join(",")];
+      list.forEach(function (row) {
+        lines.push([
+          row.name,
+          groupNames[row.group] || "",
+          row.edits_1h, row.edits_6h, row.edits_24h, row.edits_7d, row.edits_total,
+          row.articles_1h, row.articles_6h, row.articles_24h, row.articles_7d, row.articles_total,
+          row.avg_gap_s, row.avg_article_gap_s,
+          Number(row.moving_7d || 0).toFixed(1),
+          row.last_ts ? stampText(row.last_ts) : "",
+          row.change_24h, row.share_24h,
+        ].map(csvCell).join(","));
+      });
+      return lines.join("\r\n") + "\r\n";
+    }
+    function downloadCsv() {
+      if (!loaded) {
+        flashNote(" · البيانات لم تُحمَّل بعد");
+        return;
+      }
+      var list = filteredRows();
+      var blob = new Blob(["\ufeff" + csvText(list)], { type: "text/csv;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var now = new Date();
+      function pad(value) { return (value < 10 ? "0" : "") + value; }
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = "monitor-" + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
+        "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      flashNote(" · تم تصدير " + list.length + " صفًا");
+    }
+
+    function setChecked(name, chosen) {
+      document.querySelectorAll('input[name="' + name + '"]').forEach(function (input) {
+        input.checked = chosen.indexOf(input.value) !== -1;
+      });
+    }
+    function clearPresets() {
+      presetButtons.forEach(function (button) {
+        button.classList.remove("active");
+        button.setAttribute("aria-pressed", "false");
+      });
+    }
+    function applyPreset(preset) {
+      if (preset === "busy") {
+        setChecked("m-scope", ["top"]);
+        setChecked("m-group", []);
+        setChecked("m-size", []);
+        setChecked("m-change", ["all"]);
+      } else if (preset === "new") {
+        setChecked("m-scope", ["rules"]);
+        setChecked("m-group", ["new"]);
+        setChecked("m-size", []);
+        setChecked("m-change", ["all"]);
+      } else if (preset === "idle") {
+        setChecked("m-scope", ["all"]);
+        setChecked("m-group", []);
+        setChecked("m-size", ["idle"]);
+        setChecked("m-change", ["all"]);
+      }
+      presetButtons.forEach(function (button) {
+        var active = button.getAttribute("data-preset") === preset;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      syncSummaries();
+      render();
+    }
+    presetButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        applyPreset(button.getAttribute("data-preset"));
+      });
+    });
+    refreshButton.addEventListener("click", function () { loadData(true); });
+    csvButton.addEventListener("click", downloadCsv);
 
     function render() {
       if (!loaded) return;
@@ -275,8 +428,9 @@
       };
       document.getElementById("mv-users").textContent = scopeNames[scope] || "الكل";
       document.getElementById("mv-groups").textContent = groups.length ? groups.length + " مجموعة" : "الكل";
-      document.getElementById("mv-size").textContent = sizes.length === 1
-        ? (sizes[0] === "big" ? "كبير" : "صغير") : "الكل";
+      document.getElementById("mv-size").textContent = sizes.length
+        ? sizes.map(function (value) { return sizeNames[value] || value; }).join(" و ")
+        : "الكل";
       document.getElementById("mv-change").textContent = changeMode === "up"
         ? "ارتفاع" : changeMode === "down" ? "انخفاض" : "الكل";
       document.getElementById("m-groups").hidden = scope !== "rules";
@@ -305,12 +459,16 @@
             if (other !== input) other.checked = false;
           });
         }
+        clearPresets();
         syncSummaries();
         render();
       });
     });
 
-    document.getElementById("m-search").addEventListener("input", render);
+    document.getElementById("m-search").addEventListener("input", function () {
+      clearPresets();
+      render();
+    });
 
     document.querySelectorAll("#monitor-table thead th[data-key]").forEach(function (th) {
       th.addEventListener("click", function () {
@@ -338,6 +496,12 @@
 
     var initial = document.querySelector('#monitor-table thead th[data-key="e24"]');
     if (initial) initial.classList.add("sort-desc");
+
+    (function normalizeStamp() {
+      var raw = updatedValue.textContent.trim();
+      var parsed = raw ? Date.parse(raw) : NaN;
+      if (!isNaN(parsed)) setUpdated(parsed / 1000);
+    })();
 
     syncSummaries();
     whenVisible(document.querySelector(".table-wrap"), loadData);

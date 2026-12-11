@@ -69,6 +69,26 @@
 
     <div id="candle-chart" class="candle-chart">
       <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
+      <div class="chart-legend" id="chart-legend">
+        <p class="legend-hint" id="legend-hint">حرّك المؤشر على الشموع</p>
+        <div class="legend-body" id="legend-body" hidden>
+          <div class="legend-line">
+            <span class="legend-time" id="legend-time" dir="ltr">—</span>
+            <span class="legend-cell"><span class="legend-key" id="legend-metric-label">القيمة</span><span class="legend-val" id="legend-metric-value" dir="ltr">—</span></span>
+          </div>
+          <div class="legend-line">
+            <span class="legend-cell"><span class="legend-key">افتتاح</span><span class="legend-val" id="legend-open" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key">أعلى</span><span class="legend-val" id="legend-high" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key">أدنى</span><span class="legend-val" id="legend-low" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key">إغلاق</span><span class="legend-val" id="legend-close" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key">الحجم</span><span class="legend-val" id="legend-volume" dir="ltr">—</span></span>
+          </div>
+        </div>
+        <div class="legend-range" id="legend-range" hidden>
+          <span class="legend-cell"><span class="legend-key">أعلى قيمة</span><span class="legend-val" id="legend-range-high" dir="ltr">—</span></span>
+          <span class="legend-cell"><span class="legend-key">أدنى قيمة</span><span class="legend-val" id="legend-range-low" dir="ltr">—</span></span>
+        </div>
+      </div>
     </div>
     <p class="chart-status" id="chart-status">جارٍ تحميل البيانات…</p>
 
@@ -139,10 +159,25 @@
     var status = document.getElementById("chart-status");
     var loadBar = document.getElementById("load-bar");
     var loadPill = document.getElementById("chart-load-pill");
+    var legend = document.getElementById("chart-legend");
+    var legendHint = document.getElementById("legend-hint");
+    var legendBody = document.getElementById("legend-body");
+    var legendRange = document.getElementById("legend-range");
+    var legendTime = document.getElementById("legend-time");
+    var legendMetricLabel = document.getElementById("legend-metric-label");
+    var legendMetricValue = document.getElementById("legend-metric-value");
+    var legendOpen = document.getElementById("legend-open");
+    var legendHigh = document.getElementById("legend-high");
+    var legendLow = document.getElementById("legend-low");
+    var legendClose = document.getElementById("legend-close");
+    var legendVolume = document.getElementById("legend-volume");
+    var legendRangeHigh = document.getElementById("legend-range-high");
+    var legendRangeLow = document.getElementById("legend-range-low");
 
     function setLoading(active) {
       if (loadBar) loadBar.hidden = !active;
       if (loadPill) loadPill.hidden = !active;
+      if (legend) legend.hidden = active;
     }
 
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
@@ -525,6 +560,20 @@
       priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
     });
 
+    chart.subscribeCrosshairMove(function (param) {
+      if (!latest || legend.hidden) return;
+      var candle = param && param.time !== undefined ? candleByTime.get(param.time) : null;
+      if (!candle) {
+        resetLegend();
+        return;
+      }
+      renderLegend(candle);
+    });
+
+    chart.timeScale().subscribeVisibleTimeRangeChange(function (range) {
+      updateRangeLegend(range);
+    });
+
     function smaValues(candles, period) {
       var values = [];
       for (var i = period - 1; i < candles.length; i++) {
@@ -640,8 +689,86 @@
       vwapSeries.setData(vwapToggle.checked ? vwapValues(candles, latest.volume) : []);
     }
 
+    function fmtLegend(value) {
+      return Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    }
+
+    function legendStamp(ts) {
+      var date = new Date(ts * 1000);
+      return date.toISOString().slice(0, 16).replace("T", " ");
+    }
+
+    var candleByTime = new Map();
+    var volumeByTime = new Map();
+
+    function indexTimeSeries() {
+      candleByTime = new Map();
+      volumeByTime = new Map();
+      var candles = (latest && latest.candles) || [];
+      candles.forEach(function (candle) { candleByTime.set(candle.time, candle); });
+      ((latest && latest.volume) || []).forEach(function (point) {
+        volumeByTime.set(point.time, Number(point.value) || 0);
+      });
+    }
+
+    function activeMetricLabel() {
+      if (mode === "index") return heading.textContent.trim();
+      var active = metricButtons.find(function (button) { return button.classList.contains("active"); });
+      return active ? active.textContent.trim() : "القيمة";
+    }
+
+    function resetLegend() {
+      legendBody.hidden = true;
+      legendHint.hidden = false;
+    }
+
+    function renderLegend(candle) {
+      legendTime.textContent = legendStamp(candle.time);
+      legendMetricLabel.textContent = activeMetricLabel();
+      legendMetricValue.textContent = fmtLegend(candle.close);
+      legendOpen.textContent = fmtLegend(candle.open);
+      legendHigh.textContent = fmtLegend(candle.high);
+      legendLow.textContent = fmtLegend(candle.low);
+      legendClose.textContent = fmtLegend(candle.close);
+      legendVolume.textContent = volumeByTime.has(candle.time) ? fmtLegend(volumeByTime.get(candle.time)) : "—";
+      legendHint.hidden = true;
+      legendBody.hidden = false;
+    }
+
+    function updateRangeLegend(range) {
+      var candles = (latest && latest.candles) || [];
+      if (!candles.length) {
+        legendRange.hidden = true;
+        return;
+      }
+      var visible = range;
+      if (visible === undefined) {
+        try {
+          visible = chart.timeScale().getVisibleRange();
+        } catch (error) {
+          visible = null;
+        }
+      }
+      var high = null;
+      var low = null;
+      candles.forEach(function (candle) {
+        if (visible && (candle.time < visible.from || candle.time > visible.to)) return;
+        high = high === null ? candle.high : Math.max(high, candle.high);
+        low = low === null ? candle.low : Math.min(low, candle.low);
+      });
+      if (high === null || low === null) {
+        legendRange.hidden = true;
+        return;
+      }
+      legendRangeHigh.textContent = fmtLegend(high);
+      legendRangeLow.textContent = fmtLegend(low);
+      legendRange.hidden = false;
+    }
+
     function apply(data) {
       latest = data;
+      indexTimeSeries();
+      resetLegend();
       redraw();
       updateLogToggle(data.candles || []);
       if (data.candles && data.candles.length) {
@@ -651,12 +778,16 @@
         // after layout so the spacing matches the rendered pane width.
         if (window.requestAnimationFrame) {
           requestAnimationFrame(function () {
-            if (latest === data) fitTimeScale(count);
+            if (latest !== data) return;
+            fitTimeScale(count);
+            updateRangeLegend();
           });
         }
+        updateRangeLegend();
         status.textContent = "";
         status.hidden = true;
       } else {
+        legendRange.hidden = true;
         status.hidden = false;
         status.textContent = "لا توجد بيانات كافية لهذه الفترة بعد.";
       }

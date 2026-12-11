@@ -25,28 +25,37 @@
 | Class | Purpose |
 |---|---|
 | `.dual-row` | two-column grid holding «نبض المجموعات»/«مشاركة المستخدمين» and the daily/quality pair; stacks under 900px |
+| `.help-row` | two-column grid holding «خلاصة اليوم مقابل الأمس»/«تحتاج اهتمامًا»; stacks under 900px |
+| `.progress-panel` / `.progress-figures` | competition-progress panel: three figures (day, elapsed, remaining) above the bar |
+| `.progress-figure` / `.progress-value` | one progress figure card with a tabular value |
+| `.progress-track` / `.progress-fill` | pill track and accent→success fill whose `inline-size` is the elapsed percentage; the track's `aria-valuenow` mirrors it |
+| `.progress-dates` | muted UTC window line under the progress bar |
+| `.compare-wrap` / `.compare-table` | borderless today-vs-yesterday table (metric, today, yesterday, percent change); `.num` aligns values to the end |
+| `.review-note` | muted caveat under the needs-attention list: review hint, not a verdict |
 | `.panel` / `.panel-head` / `.panel-note` | bordered card holding one secondary section |
+| `.rank-list` / `.rank-item` | ranking and needs-attention lists: position, link, count, and meta line |
+| `.rank-top` / `.rank-pos` / `.rank-count` / `.rank-meta` | ranking row layout: rank number, name link, trailing count, and the created/size/creator meta line |
 | `.pulse-list` / `.pulse-item` / `.pulse-pct` | group rows with red/green percent change (`pulse-up`, `pulse-down`, `pulse-flat`) |
-| `.mini-tabs` / `.mini-tab` | two-tab switch inside the participation panel |
+| `.mini-tabs` / `.mini-tab` | two-tab switch inside the participation panel; also the `/users` sidebar sort toggles (الاسم / التعديلات / اليوم), which append ↑/↓ to the active label |
 | `.panel-chart` | ApexCharts horizontal bar chart of the top 20 users by the selected metric |
 | `.metric-tabs` / `.metric-tab` | user chart series: edits, articles, added bytes, net bytes, edits per article |
 | `.chart-types` / `.chart-type-tab` | stock chart type: شموع / خط / مساحة (candles, line, area) |
 | `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, volume and log-scale checkboxes (log disabled when the series has non-positive values) |
 | `.fit-button` | “ملاءمة” resets the time scale |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
-| `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item |
+| `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item; on `/users` it can be sorted by name or by edit counts from `/api/home`, on `/indices` it carries المحتوى/المجتمع/الجودة group labels |
 | `.stock-search` | inline filter above the symbol list |
 | `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, added/net bytes, today's edits, average gap, 7-day moving average, last edit) |
 | `.interval-tabs` / `.interval-tab` | 1m–1M period switch |
 | `.candle-chart` | 440px Lightweight Charts container for candles, line, or area plus volume and indicator overlays (520px at ≥1700px); bar spacing and price-scale margins adapt to the interval, viewport and enabled overlays |
-| `.articles-table` | server-rendered article list: title, creator, date, bytes, edits, refs; also used for the home recent-articles table; shows «لا مقالات بعد» via `.empty-cell` when the snapshot has no articles |
+| `.articles-table` | server-rendered article list: title, creator, date, bytes, edits, refs; also used for the home recent-articles table and the `/users` latest-articles panel (title, bytes, refs); empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا مقالات مسجلة لهذا المستخدم بعد.» on `/users` |
 | `.triple-row` | auto-fitting ranking grid (creators, editors, today, bytes) |
 | `.quality-grid` / `.quality-card` | article-quality cards on the home page |
-| `.recent-panel` | home panel wrapping the latest articles table |
-| `.panel-link` | small “all articles” link in a panel head |
-| `.pagination` | الأولى/السابقة/التالية/الأخيرة controls plus a windowed page-number list (first, last, and pages within ±2), with active/disabled states |
-| `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` |
-| `.monitor-controls` / `.search-box` | filter row and username search above the monitor table |
+| `.recent-panel` | panel wrapping an articles table on `/` (recent articles) and `/users` (that user's latest articles) |
+| `.panel-link` | small panel-head/link-row link: «كل المقالات», `/users` user page and contributions links, and «إزالة التصفية» |
+| `.pagination` | الأولى/السابقة/التالية/الأخيرة controls plus a windowed page-number list (first, last, and pages within ±2), with active/disabled states; every link keeps the active `/articles` filters |
+| `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` with the active filters carried as hidden fields |
+| `.monitor-controls` / `.search-box` | filter row above the monitor table and the `/articles` filter form (search, creator, minimum size/refs, sort, direction) |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
 | `.monitor-table` | 18-column sortable table: sticky grouped header rows, sticky first column, totals footer |
 | `.change-up` / `.change-down` | green/red values for 24-hour change |
@@ -61,11 +70,11 @@
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
 | `.site-footer` | bottom band with repo and arwikistar links |
-| `.lead` | muted page lead paragraph (monitor page) |
-| `.note` | muted footnote (monitor page) |
+| `.lead` | muted page lead paragraph (articles, users, indices, monitor) |
+| `.note` | muted footnote (articles, users, indices, monitor) |
 | `.stats` / `.stat` | compact header metric strip; `.stat-label`, `.stat-value`; separated by hairline borders |
 | `.quick-links` / `.quick-grid` / `.quick-card` | home page cards linking to /monitor, /articles, /users, /indices |
-| `.rank-name` | ranking username link to `/users?u=<encoded name>`; `.rank-pos` shows 1–5 |
+| `.rank-name` | ranking username link to `/users?u=<encoded name>` (positions 1–5) or, in the needs-attention list, the article link to arwiki (positions 1–8) |
 | `.top-row` | two-column grid: «ملخص اليوم» cards beside the «المؤشرات» cards; stacks under 1100px |
 | `.index-cards` / `.index-card` | stock-style index cards: name, value, colored change, sparkline; 2 columns, 1 under 520px |
 | `.spark` | inline SVG polyline; green for `up`, red for `down` |
@@ -87,11 +96,13 @@
 - **Footer status:** `.data-status` shows the snapshot timestamp and source
   («قاعدة بيانات المسابقة + واجهة ويكيبيديا» for `replica+api`), or
   «بيانات تجريبية — لم يعمل تحديث البيانات بعد» when no snapshot exists.
-- **Lazy sections:** heatmap, pulse, participation, rankings and the monitor
-  table are empty until their `IntersectionObserver` fires; the data scripts then
-  fill them from `/api/*`. Loading/error text uses `.empty-cell` and
-  `.chart-status`.
-- **Stock charts:** `#chart-status` reports «جارٍ تحميل البيانات…», an empty
+- **Lazy sections:** progress, compare, needs-attention, heatmap, pulse,
+  participation, rankings and the monitor table show placeholders until their
+  `IntersectionObserver` fires; one `/api/home` fetch then fills every overview
+  section. Loading/error text uses `.empty-cell` and `.chart-status`.
+- **Stock pages:** `#chart-status` reports «جارٍ تحميل البيانات…», an empty
   period, or a fetch failure; the canvas stays mounted so controls keep working.
+  The `/users` sidebar sort counts and latest-articles panel stay empty until
+  `/api/home` resolves, and an unknown user shows the panel's empty row.
 - Real rows can contain `—` for a reference count that has not been collected
   yet; do not style it as a zero.

@@ -18,12 +18,55 @@ One release binary. Each page renders from an immutable snapshot in
 deserializes the JSON only after the refresh job writes a new version. Heavy
 wiki queries never run in a request.
 
-The overview's secondary sections (heatmap, groups, participation, four
-rankings, daily activity, article quality, recent articles) and the monitor
-table are **lazy**: the HTML ships headings and controls, then
-an `IntersectionObserver` fetches `/api/home` or `/api/monitor` with
-`rootMargin: 200px`. The stock pages fetch `/api/series` for the selected
-symbol/interval/metric and cache results in the page.
+The overview's secondary sections (competition progress, today vs yesterday,
+needs-attention articles, heatmap, groups, participation, four rankings, daily
+activity, article quality, recent articles) and the monitor table are **lazy**:
+the HTML ships headings and controls, then an `IntersectionObserver` fetches
+`/api/home` or `/api/monitor` with `rootMargin: 200px`. One memoized
+`/api/home` fetch feeds every overview section and starts from whichever
+observed section (`.progress-panel`, `.heatmap`, `.dual-row`, `.help-row`,
+`.triple-row`) becomes visible first. `/users` and `/indices` fetch `/api/series`
+for the selected symbol/interval/metric; `/users` also fetches `/api/user` for
+the summary cards and `/api/home` once for the sidebar sort counts and the
+latest-articles table. All are cached in the page.
+
+## Pages
+
+**`/` (overview).** The header metrics, today cards and index cards render from
+the snapshot; the rest is lazy from `/api/home`. «تقدم المسابقة» derives the
+day number, elapsed percent and remaining days from `window_start`,
+`window_end` (snapshot time clamped to `COMPETITION_END`, 2027-01-30) and the
+fixed deadline. «خلاصة اليوم مقابل الأمس» compares the last two `daily` rows on
+edits, created articles, active editors and added bytes, showing `—` when
+yesterday has no row. «تحتاج اهتمامًا» lists up to eight created articles with a
+known ref count, fewest refs first then smallest size, as a human-review hint,
+not an automated verdict.
+
+**`/users`.** A stock-style page over the participant list: searchable sidebar
+plus three sort toggles — name (Arabic collation), total edits, today's edits —
+whose counts (`edits_total`, `edits_today`) come from the same `/api/home`
+payload; numeric sorts start descending, name ascending. The selected user's
+«صفحة المستخدم» and «مساهماته» links point at arwiki and follow the selection,
+as do the `/api/user` summary cards, the `/api/series?mode=user` chart and the
+«أحدث مقالات المستخدم» panel: that creator's newest eight rows filtered
+client-side from `/api/home.articles`.
+
+**`/indices`.** Eleven cumulative indices from `/api/series?mode=index`, each
+with a one-line description under the chart title from a client-side map. The
+sidebar is grouped into المحتوى (articles, edits, existing, bytes, net),
+المجتمع (editors, articlesPerEditor, newEditors) and الجودة (perArticle,
+creationShare, avgBytes); a group with no visible member is hidden. Search
+still filters the list.
+
+**`/articles`.** Server-side filter of the snapshot before pagination: `q`
+(case-insensitive substring over title or creator), `creator` (substring),
+`min_bytes`, `min_refs`, `sort` (`created|title|bytes|edits|refs`) and `dir`
+(`asc|desc`). Unknown values fall back to creation date and the sort's natural
+direction (newest first, titles A→Z); an unknown ref count (`—`) never satisfies
+`min_refs`. `?page=` is clamped after filtering, and the pager links plus the
+page-jump form carry the active filters as a percent-encoded suffix. An empty
+result distinguishes «لا نتائج مطابقة للتصفية» (the snapshot has articles, the
+filters matched none) from «لا مقالات بعد» (no articles at all).
 
 ## Refresh loop (every five minutes)
 
@@ -78,21 +121,12 @@ would be more expensive than the storage.
 
 | Route | Returns |
 |---|---|
-| `/api/home` | snapshot timestamp/source, users/groups, daily rows, and article rows used by the heatmap, pulse, participation, rankings, daily chart, quality panel, and recent-articles table |
+| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users/groups, daily rows, and article rows used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, quality panel, recent-articles table, user sidebar sort and user latest-articles panel |
 | `/api/monitor` | the 18 monitor fields per participant |
-| `/api/series?mode=user|index&symbol=…&interval=…&metric=…` | OHLC candles + volume, computed from `revisions` on demand (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
+| `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | OHLC candles + volume, computed from `revisions` on demand (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |
 
 All four return JSON, never HTML, and read only SQLite (the snapshot or revision rows). `Cache-Control` is not set; the browser fetches on visibility and again after a symbol/interval change.
-
-The articles page (`/articles`) filters the snapshot rows in `src/web.rs`
-before pagination: `q` (case-insensitive substring over title or creator),
-`creator` (substring), `min_bytes`, `min_refs`, `sort`
-(`created|title|bytes|edits|refs`) and `dir` (`asc|desc`). Unknown values fall
-back to creation date and the sort's natural direction (newest first, titles
-A→Z); an unknown ref count (`—`) never satisfies `min_refs`. `?page=` is clamped
-after filtering, and the pager links plus the page-jump form carry the active
-filters as a percent-encoded suffix.
 
 ## Module map
 

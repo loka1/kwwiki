@@ -1189,6 +1189,68 @@ h1 {
   }
 }
 
+.chart-legend {
+  position: absolute;
+  inset-block-start: 0.55rem;
+  inset-inline-end: 0.6rem;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  max-inline-size: min(20rem, calc(100% - 1.2rem));
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.6rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.chart-legend[hidden] {
+  display: none;
+}
+
+.legend-hint {
+  margin: 0;
+}
+
+.legend-body[hidden],
+.legend-range[hidden] {
+  display: none;
+}
+
+.legend-line,
+.legend-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.5rem;
+}
+
+.legend-range {
+  padding-block-start: 0.2rem;
+  border-block-start: 1px solid var(--border-soft);
+}
+
+.legend-cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.16rem;
+}
+
+.legend-key {
+  color: var(--muted);
+  font-size: 0.55rem;
+}
+
+.legend-val,
+.legend-time {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
 .chart-controls {
   display: flex;
   flex-wrap: wrap;

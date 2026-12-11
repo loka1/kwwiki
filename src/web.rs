@@ -70,6 +70,8 @@ pub struct ArticlesTemplate {
     pub min_refs: String,
     pub sort: &'static str,
     pub dir: &'static str,
+    /// Rows per page, one of 25/50/100/200.
+    pub per_page: usize,
     /// `&key=value…` suffix (already percent-encoded) for pager links, empty
     /// when no filter is active.
     pub query: String,
@@ -113,6 +115,7 @@ pub struct PageQuery {
     min_refs: Option<String>,
     sort: Option<String>,
     dir: Option<String>,
+    per_page: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -344,16 +347,25 @@ async fn article_list(
             .then_with(|| a.page_id.cmp(&b.page_id))
     });
 
+    // Only the four documented page sizes are accepted; anything else keeps
+    // the 100-row default.
+    let per_page = match params.per_page.as_deref().map(str::trim) {
+        Some("25") => 25,
+        Some("50") => 50,
+        Some("200") => 200,
+        _ => articles::PAGE_SIZE,
+    };
+
     let total = filtered.len();
-    let total_pages = total.div_ceil(articles::PAGE_SIZE).max(1);
+    let total_pages = total.div_ceil(per_page).max(1);
     let page = params
         .page
         .as_deref()
         .and_then(|value| value.parse::<usize>().ok())
         .unwrap_or(1)
         .clamp(1, total_pages);
-    let start = (page - 1) * articles::PAGE_SIZE;
-    let end = (start + articles::PAGE_SIZE).min(total);
+    let start = (page - 1) * per_page;
+    let end = (start + per_page).min(total);
     let rows = filtered[start..end]
         .iter()
         .enumerate()
@@ -379,6 +391,10 @@ async fn article_list(
             ("min_refs", min_refs.map(|value| value.to_string())),
             ("sort", (sort != "created").then(|| sort.to_string())),
             ("dir", (dir != default_dir).then(|| dir.to_string())),
+            (
+                "per_page",
+                (per_page != articles::PAGE_SIZE).then(|| per_page.to_string()),
+            ),
         ];
         let mut suffix = String::new();
         for (key, value) in kept {
@@ -415,6 +431,7 @@ async fn article_list(
         min_refs: min_refs.map(|value| value.to_string()).unwrap_or_default(),
         sort,
         dir,
+        per_page,
         no_results: !snapshot.articles.is_empty() && total == 0,
         query,
     }
@@ -1087,6 +1104,78 @@ mod tests {
         assert!(second.contains("عرض 101–150 من 150 مقالة"));
         assert!(second.contains(&format!("href=\"/articles?page=1{suffix}\"")));
         assert!(!second.contains("href=\"/articles?page=3"));
+    }
+
+    #[tokio::test]
+    async fn articles_per_page_controls_size_and_links() {
+        let state = state_with_articles(150);
+
+        let (status, first) = get_with_state(state.clone(), "/articles?per_page=25").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(first.matches("مقالة رقم ").count(), 25);
+        assert!(first.contains("عرض 1–25 من 150 مقالة"));
+        assert!(first.contains("الصفحة 1 من 6"));
+        assert!(first.contains("href=\"/articles?page=2&per_page=25\" rel=\"next\""));
+        assert!(first.contains("<input type=\"hidden\" name=\"per_page\" value=\"25\">"));
+        // The numbering is the global filtered position, not the page offset.
+        assert!(first.contains("<td class=\"num\">25</td>"));
+        assert!(!first.contains("<td class=\"num\">26</td>"));
+
+        let (status, second) = get_with_state(state.clone(), "/articles?per_page=25&page=2").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(second.matches("مقالة رقم ").count(), 25);
+        assert!(second.contains("عرض 26–50 من 150 مقالة"));
+        assert!(second.contains("الصفحة 2 من 6"));
+        assert!(second.contains("<td class=\"num\">26</td>"));
+
+        // Values outside the four documented sizes fall back to 100 rows.
+        let (status, invalid) = get_with_state(state.clone(), "/articles?per_page=150").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(invalid.matches("مقالة رقم ").count(), articles::PAGE_SIZE);
+        assert!(invalid.contains("الصفحة 1 من 2"));
+        assert!(!invalid.contains("per_page="));
+
+        let (status, text) = get_with_state(state.clone(), "/articles?per_page=abc").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(text.matches("مقالة رقم ").count(), articles::PAGE_SIZE);
+
+        // 200 rows per page fits a 150-row result set on a single page.
+        let (status, wide) = get_with_state(state, "/articles?per_page=200").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(wide.matches("مقالة رقم ").count(), 150);
+        assert!(wide.contains("عرض 1–150 من 150 مقالة"));
+        assert!(wide.contains("الصفحة 1 من 1"));
+        assert!(!wide.contains("class=\"pagination\""));
+        assert!(wide.contains("<input type=\"hidden\" name=\"per_page\" value=\"200\">"));
+    }
+
+    #[tokio::test]
+    async fn articles_per_page_composes_with_filters() {
+        let state = state_with_articles(150);
+        let suffix = "&q=Alpha&min_refs=3&sort=bytes&dir=asc&per_page=25";
+
+        let (status, first) = get_with_state(
+            state.clone(),
+            "/articles?q=Alpha&min_refs=3&sort=bytes&dir=asc&per_page=25",
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(first.matches("مقالة رقم ").count(), 25);
+        assert!(first.contains("عرض 1–25 من 150 مقالة"));
+        assert!(first.contains(&format!("href=\"/articles?page=2{suffix}\" rel=\"next\"")));
+        assert!(first.contains("<input type=\"hidden\" name=\"q\" value=\"Alpha\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"per_page\" value=\"25\">"));
+
+        let (status, second) = get_with_state(
+            state,
+            "/articles?page=2&q=Alpha&min_refs=3&sort=bytes&dir=asc&per_page=25",
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(second.matches("مقالة رقم ").count(), 25);
+        assert!(second.contains("عرض 26–50 من 150 مقالة"));
+        assert!(second.contains(&format!("href=\"/articles?page=1{suffix}\"")));
+        assert!(second.contains(&format!("href=\"/articles?page=6{suffix}\"")));
     }
 
     #[tokio::test]
