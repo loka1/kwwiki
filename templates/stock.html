@@ -817,12 +817,15 @@
     function apply(data) {
       latest = data;
       indexTimeSeries();
+      // Fill the range row from the loaded candles before any chart work, so
+      // the first paint can never show an empty «أعلى قيمة / أدنى قيمة» row
+      // even if the scale is not ready or a later chart call throws.
+      updateRangeLegend(null);
       resetLegend();
       redraw();
       updateLogToggle(data.candles || []);
       if (data.candles && data.candles.length) {
         var count = data.candles.length;
-        updateRangeLegend();
         fitTimeScale(count);
         // The first pass can run before the auto-sized canvas settles; repeat
         // after layout so the spacing matches the rendered pane width.
@@ -881,6 +884,9 @@
         .catch(function () {
           if (seq !== requestSeq) return;
           setLoading(false);
+          // A failed first load has no candles to summarise; keep the legend
+          // out of the way instead of showing labels without values.
+          if (!latest) legend.hidden = true;
           status.hidden = false;
           status.textContent = "تعذّر تحميل السلسلة. أعد المحاولة بعد التحديث التالي.";
         });

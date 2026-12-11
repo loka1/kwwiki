@@ -431,17 +431,26 @@ struct DayAccum {
 const WIKI_GROUP_LABELS: &[(&str, &str)] = &[
     ("sysop", "إداريون"),
     ("bureaucrat", "بيروقراطيون"),
+    ("interface-admin", "إداريو واجهة"),
+    ("checkuser", "مدققو حسابات"),
+    ("oversighter", "مخفون"),
+    ("temporary-account-viewer", "مستخدمو حسابات مؤقتة"),
+    ("abusefilter", "محررو مرشحات الإساءة"),
     ("reviewer", "مراجعون"),
+    ("patroller", "خفراء"),
     ("autoreview", "مراجعون تلقائيون"),
     ("rollbacker", "مسترجعون"),
     ("filemover", "ناقلو ملفات"),
+    ("extendedmover", "ناقلو صفحات"),
+    ("uploader", "رافعو ملفات"),
     ("templateeditor", "محررو قوالب"),
+    ("translationadmin", "إداريو ترجمة"),
     ("extendedconfirmed", "مؤكدون موسعون"),
     ("autoconfirmed", "مؤكدون تلقائيًا"),
     ("confirmed", "مؤكدون"),
+    ("event-organizer", "منظمو فعاليات"),
+    ("massmessage-sender", "مرسلوا رسائل جماعية"),
     ("ipblock-exempt", "معفون من حجب IP"),
-    ("checkuser", "مدققو حسابات"),
-    ("oversighter", "مخفون"),
     ("bot", "بوتات"),
     ("editor", "محررون"),
 ];
@@ -893,6 +902,10 @@ mod tests {
                 name: "Delta".into(),
                 status: "جديد".into(),
             },
+            Participant {
+                name: "Epsilon".into(),
+                status: "مقبول".into(),
+            },
         ];
         let mut meta = HashMap::new();
         meta.insert(
@@ -923,6 +936,21 @@ mod tests {
                 ..Default::default()
             },
         );
+        meta.insert(
+            "Epsilon".into(),
+            UserMeta {
+                groups: vec![
+                    "user".into(),
+                    "abusefilter".into(),
+                    "event-organizer".into(),
+                    "extendedmover".into(),
+                    "interface-admin".into(),
+                    "temporary-account-viewer".into(),
+                    "somefutureright".into(),
+                ],
+                ..Default::default()
+            },
+        );
 
         let events = vec![
             event(1, "Alpha", now - 60, 10, true),
@@ -936,23 +964,56 @@ mod tests {
             .iter()
             .map(|group| group.key.as_str())
             .collect();
-        assert_eq!(keys, ["sysop", "rollbacker", "autoconfirmed", "patroller"]);
+        assert_eq!(
+            keys,
+            [
+                "sysop",
+                "interface-admin",
+                "temporary-account-viewer",
+                "abusefilter",
+                "patroller",
+                "rollbacker",
+                "extendedmover",
+                "autoconfirmed",
+                "event-organizer",
+                "somefutureright",
+            ]
+        );
 
-        let sysop = &snapshot.groups[0];
+        let group = |key: &str| {
+            snapshot
+                .groups
+                .iter()
+                .find(|group| group.key == key)
+                .unwrap()
+        };
+
+        let sysop = group("sysop");
         assert_eq!(sysop.name, "إداريون");
         assert_eq!(sysop.members, 1);
         assert_eq!(sysop.today, 2);
         assert_eq!(sysop.articles_today, 1);
 
-        let rollbacker = &snapshot.groups[1];
+        let rollbacker = group("rollbacker");
         assert_eq!(rollbacker.name, "مسترجعون");
         assert_eq!(rollbacker.today, 0);
         assert_eq!(rollbacker.yesterday, 1);
         assert_eq!(rollbacker.pct, -100);
 
-        assert_eq!(snapshot.groups[2].name, "مؤكدون تلقائيًا");
-        assert_eq!(snapshot.groups[2].members, 2);
-        assert_eq!(snapshot.groups[3].name, "patroller");
+        assert_eq!(group("interface-admin").name, "إداريو واجهة");
+        assert_eq!(
+            group("temporary-account-viewer").name,
+            "مستخدمو حسابات مؤقتة"
+        );
+        assert_eq!(group("abusefilter").name, "محررو مرشحات الإساءة");
+        assert_eq!(group("patroller").name, "خفراء");
+        assert_eq!(group("extendedmover").name, "ناقلو صفحات");
+        assert_eq!(group("event-organizer").name, "منظمو فعاليات");
+        assert_eq!(group("autoconfirmed").members, 2);
+
+        // Unknown groups keep the API key as their label.
+        assert_eq!(group("somefutureright").name, "somefutureright");
+        assert_eq!(group("somefutureright").members, 1);
 
         for contest in ["accepted", "new", "admin", "reviewer"] {
             assert!(!keys.contains(&contest));

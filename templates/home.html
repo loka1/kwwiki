@@ -93,12 +93,9 @@
           <label><input type="checkbox" name="scope" value="top"> الأكثر نشاطًا</label>
           <label><input type="checkbox" name="scope" value="low"> الأقل نشاطًا</label>
           <details class="subfilter" id="f-groups" hidden>
-            <summary>المجموعات <span class="filter-value" id="v-groups">الكل</span></summary>
-            <div class="filter-menu">
-              <label><input type="checkbox" name="group" value="accepted"> مقبول</label>
-              <label><input type="checkbox" name="group" value="new"> جديد</label>
-              <label><input type="checkbox" name="group" value="admin"> إداريون</label>
-              <label><input type="checkbox" name="group" value="reviewer"> مراجعون</label>
+            <summary>المجموعات <span class="filter-value" id="v-groups">—</span></summary>
+            <div class="filter-menu" id="group-menu">
+              <p class="filter-hint">جارٍ تحميل المجموعات…</p>
             </div>
           </details>
         </div>
@@ -511,6 +508,10 @@
       ["#heatmap", "#participation-chart", "#daily-chart"].forEach(function (selector) {
         showMessage(selector, message);
       });
+      var groupMenu = document.getElementById("group-menu");
+      if (groupMenu) {
+        groupMenu.innerHTML = "<p class=\"filter-hint\">تعذّر تحميل المجموعات.</p>";
+      }
       var compare = document.getElementById("compare-body");
       if (compare) {
         compare.innerHTML = "<tr><td colspan=\"4\" class=\"empty-cell\">" + message + "</td></tr>";
@@ -657,6 +658,7 @@
         return {
           name: user.name,
           group: user.group,
+          wikiGroups: user.wiki_groups || [],
           total: today,
           pct: pct(today, yesterday),
           editsToday: Number(user.edits_today || 0),
@@ -664,7 +666,11 @@
         };
       });
       if (scope === "rules" && selectedGroups.length) {
-        list = list.filter(function (tile) { return selectedGroups.indexOf(tile.group) !== -1; });
+        list = list.filter(function (tile) {
+          return selectedGroups.some(function (key) {
+            return tile.wikiGroups.indexOf(key) !== -1;
+          });
+        });
       }
       var query = searchValue();
       var minEdits = Math.max(0, numberValue("f-minedits"));
@@ -728,8 +734,11 @@
       var minEdits = Math.max(0, numberValue("f-minedits"));
       var change = changeFilter();
       document.getElementById("v-users").textContent = scopeNames[scope] || "الكل";
-      document.getElementById("v-groups").textContent = selectedGroups.length
-        ? selectedGroups.length + " مجموعة" : "الكل";
+      var groupLabel = "الكل";
+      if (!loaded) groupLabel = "—";
+      else if (!groupsAvailable()) groupLabel = "لا مجموعات";
+      else if (selectedGroups.length) groupLabel = selectedGroups.length + " مجموعة";
+      document.getElementById("v-groups").textContent = groupLabel;
       document.getElementById("v-size").textContent = sizes.length === 1
         ? (sizes[0] === "big" ? "كبير" : "صغير") : "الكل";
       document.getElementById("v-metric").textContent =
@@ -753,6 +762,37 @@
       }
       var clearEl = document.getElementById("filter-clear");
       if (clearEl) clearEl.disabled = active === 0;
+    }
+
+    function groupsAvailable() {
+      if (!groups.length) return false;
+      return users.some(function (user) {
+        return (user.wiki_groups || []).length > 0;
+      });
+    }
+    function renderGroupMenu() {
+      var menu = document.getElementById("group-menu");
+      if (!menu) return;
+      var selected = checkedValues("group");
+      menu.innerHTML = "";
+      if (!groupsAvailable()) {
+        var empty = document.createElement("p");
+        empty.className = "filter-hint";
+        empty.textContent = "لا مجموعات متاحة في هذه البيانات.";
+        menu.appendChild(empty);
+        return;
+      }
+      groups.forEach(function (group) {
+        var label = document.createElement("label");
+        var input = document.createElement("input");
+        input.type = "checkbox";
+        input.name = "group";
+        input.value = group.key;
+        input.checked = selected.indexOf(group.key) !== -1;
+        label.appendChild(input);
+        label.appendChild(document.createTextNode(" " + group.name));
+        menu.appendChild(label);
+      });
     }
 
     function renderPulse() {
@@ -1210,6 +1250,8 @@
     }
 
     function renderAll() {
+      renderGroupMenu();
+      syncSummaries();
       renderProgress();
       renderCompare();
       renderReview();
@@ -1252,8 +1294,11 @@
       });
     });
 
-    document.querySelectorAll(".heatmap-controls input[type=checkbox]").forEach(function (input) {
-      input.addEventListener("change", function () {
+    var heatmapControls = document.querySelector(".heatmap-controls");
+    if (heatmapControls) {
+      heatmapControls.addEventListener("change", function (event) {
+        var input = event.target;
+        if (!input || input.type !== "checkbox") return;
         var menu = input.closest(".filter-menu");
         if (menu && menu.hasAttribute("data-single") && input.checked) {
           menu.querySelectorAll(":scope > label > input[type=checkbox]").forEach(function (other) {
@@ -1263,7 +1308,7 @@
         syncSummaries();
         if (loaded) paintHeatmap();
       });
-    });
+    }
 
     ["f-search", "f-minedits", "f-threshold"].forEach(function (id) {
       var input = document.getElementById(id);
