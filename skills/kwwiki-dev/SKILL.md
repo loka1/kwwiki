@@ -1,6 +1,6 @@
 ---
 name: kwwiki-dev
-description: Build, run, and test the kwwiki axum/Askama site; add code in the right module while keeping the one-route scope. Use when working on src/, Cargo.toml, or CI.
+description: Build, run, and test the kwwiki axum/Askama site; add code in the right module while keeping the documented route set. Use when working on src/, Cargo.toml, or CI.
 ---
 
 # kwwiki development
@@ -20,17 +20,18 @@ All three checks must pass before reporting done.
 
 ## Layout
 
-- `src/main.rs` — tracing, `PORT`/`BIND`, listener, Ctrl-C shutdown.
-- `src/lib.rs` — `pub mod web;` so the binary and tests share the router.
-- `src/web.rs` — `router()` (only `/`), `HomeTemplate`, `home`, smoke test.
-- `templates/base.html` — RTL shell + inlined CSS; `templates/home.html` extends it.
+- `src/main.rs` — tracing, SQLite + arwiki startup, `PORT`/`BIND`, listener, Ctrl-C shutdown.
+- `src/lib.rs` — exposes `arwiki`, `articles`, `content`, `db`, `web` to the binary and tests.
+- `src/web.rs` — `AppState`, `router(state)` with the documented routes, page handlers, tests.
+- `src/content.rs` / `src/articles.rs` — embedded demo JSON and article fixtures.
+- `templates/` — `base.html` shell plus `home.html`, `monitor.html`, `articles.html`, `stock.html`.
 - `static/app.css` — inlined via `include_str!`.
 
 ## Adding code
 
-1. Keep `/` as the only route unless the request explicitly adds a page.
+1. Keep the documented route set (`/`, `/monitor`, `/articles`, `/users`, `/indices`, `/healthz`; `/__dev/version` in debug) unless the request explicitly adds a page.
 2. A new page is three things: a `#[derive(Template, WebTemplate)]` struct with `#[template(path = "...")]`, a handler returning it, and a `.route(...)` in `router()`. Add a `oneshot` test in `src/web.rs` that asserts `200` and the page's Arabic text.
-3. Use `askama_web`'s `WebTemplate`; import `askama::Template` and `axum_web::WebTemplate`.
+3. Use `askama_web`'s `WebTemplate`; import `askama::Template` and `askama_web::WebTemplate`.
 4. Keep handlers free of business logic; put computation in a separate module with unit tests.
 5. Any new dependency needs a reason: the scaffold is deliberately small.
 

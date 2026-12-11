@@ -123,7 +123,7 @@ The script reads the first page of `usercontribs` (≤500 revisions). For a full
 | Symptom | Cause / fix |
 |---|---|
 | `address already in use` | another instance is running; change `PORT` |
-| HTML rendered without styles | `HomeTemplate` must pass `include_str!("../static/app.css")`; check the `css` field |
+| HTML rendered without styles | each page template must receive `include_str!("../static/app.css")`; check the `css` field |
 | `404` on any path other than `/`, `/monitor`, `/articles`, `/users`, `/indices`, or `/healthz` | expected outside debug; debug builds also serve `/__dev/version` |
 | page does not refresh after an edit | run through `./scripts/dev.sh`; a plain `cargo run` does not rebuild. Check `cargo-watch` is installed and the browser console shows the `/__dev/version` poll |
 | `probe.sh` prints zeros | wrong username, outside the window, or the API returned an error; inspect the raw response by adding `set -x` |

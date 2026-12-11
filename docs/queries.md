@@ -5,7 +5,7 @@ All queries target `https://ar.wikipedia.org/w/api.php`. This file is the canoni
 ## Common rules
 
 - Always send `format=json` and `formatversion=2`.
-- Send a descriptive `User-Agent`; the project uses `kwwiki/0.1 (competition analysis; contact: lokashafeek7755@gmail.com)`.
+- Send a descriptive `User-Agent`: the server client sends `kwwiki/<version> (https://github.com/loka1/kwwiki)`; `scripts/probe.sh` uses `kwwiki/0.1 (competition analysis; contact: lokashafeek7755@gmail.com)`.
 - Send `maxlag=5`; if the response contains `"maxlag"`, wait and retry.
 - Keep at least 150 ms between requests; a single ingest run is sequential.
 - Follow the `continue` object exactly (`continue`, plus query-specific keys such as `uccontinue`/`rccontinue`) until it is absent. `uclimit`/`rclimit` cap each page at 500 for users.
@@ -95,9 +95,8 @@ Verified semantics:
 ```text
 action=query
 prop=revisions
-rvprop=content
+rvprop=content|timestamp|user
 rvslots=main
-rvprop=timestamp|user
 titles=<title1>|<title2>|...
 formatversion=2
 ```

@@ -14,7 +14,8 @@
 | `--accent` | `#4f9cf9` | links, active pills, accents |
 | `--accent-soft` | `rgb(79 156 249 / 12%)` | active pill fill |
 | `--success` / `--danger` | `#2ecc71` / `#ff5c5c` | green/red changes |
-| `--radius` / `--radius-sm` | `14px` / `9px` | panels / inner cards |
+| `--radius` / `--radius-sm` | `14px` / `10px` | panels / inner cards |
+| `--shadow` | `0 12px 32px rgb(0 0 0 / 30%)` | panel elevation |
 
 `color-scheme: dark` is set in `:root` and in `<meta name="color-scheme">`.
 
@@ -66,7 +67,7 @@
 - **Arabic-only.** `<html lang="ar" dir="rtl">`; no language switch, no `?lang=` parameter, no LTR variant. The only English text is Latin project names/URLs.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
-- **CSS is inlined** by the templates; there is no asset route. External assets are the Cairo webfont (Google Fonts) and the chart libraries: ApexCharts 4 (home heatmap, participation) and Lightweight Charts 4.2 (stock pages), both from jsDelivr.
-- **Inline app JavaScript** in `templates/home.html` and `templates/stock.html` powers charts, filters, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
+- **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation) and Lightweight Charts 4.2 (stock pages), both from jsDelivr. Cairo is the only font.
+- **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, and `templates/stock.html` powers charts, filters, sorting, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).

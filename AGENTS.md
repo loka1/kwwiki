@@ -7,7 +7,7 @@ Operating manual for coding agents. Read this before touching code.
 A contribution-analysis site for the Arabic Wikipedia Grand Competition. Current scope:
 
 - **Five pages plus `/healthz` in release:** `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), and `/indices` (المؤشرات), sharing `templates/base.html`. Debug builds also serve `/__dev/version` for live reload.
-- **No analysis or ingestion code, no docs route, no asset route.** Pages render static demo data; inline app JavaScript exists only on `/` (heatmap, filters, rankings) and `/users`/`/indices` (chart controls). Debug builds add the reload poller described below.
+- **No analysis or ingestion code, no docs route, no asset route.** Pages render static demo data; inline app JavaScript exists only on `/` (heatmap, filters, rankings), `/monitor` (filters, search, sort, totals), and `/users`/`/indices` (chart controls). Debug builds add the reload poller described below.
 - **Public GitHub repo:** `loka1/kwwiki`. The Toolforge build service clones it anonymously, so it must stay public.
 - **SQLite and arwiki are connected at startup** (`web::AppState`): `src/db.rs` opens the NFS-backed store, `src/arwiki.rs` builds the Action API client. No page reads either yet; keep it that way until real ingestion is requested.
 
@@ -36,7 +36,7 @@ A change without its docs update is not done. A change that alters the route sur
 - **Arabic-only UI.** No `?lang=`, no English toggle, no LTR variant. English is allowed only for project names, URLs, and symbol names (usernames/indices).
 - **Do not add routes, handlers, pages, or state, or change the database schema, unless the request explicitly asks.** The release route set is the five pages plus `/healthz`; the only debug route is `/__dev/version` (`#[cfg(debug_assertions)]`) and its poller in `base.html` behind `{% if live_reload %}`, kept out of release behavior. After adding a requested route, update `docs/architecture.md` and the smoke test.
 - **Allowed external assets:** ApexCharts 4 on the overview page and Lightweight Charts 4.2 on the user/index pages, both from jsDelivr and pinned to a major/version (keep their offline fallback text); plus the Cairo webfont from Google Fonts (weights 400-700). Do not add other CDN assets.
-- **CSS lives in `static/app.css`** and is inlined by the templates through `include_str!`. Google Fonts Cairo is the only external stylesheet; do not add an asset route or any other stylesheet.
+- **CSS lives in `static/app.css`** and is inlined by the templates through `include_str!`. The only external stylesheets are Cairo (Google Fonts) and ApexCharts' jsDelivr stylesheet on `/`; do not add an asset route or any other stylesheet.
 - **Cairo is the only font.** All text inherits `--font-sans`; chart options set `fontFamily: "Cairo, sans-serif"`. Do not introduce another family.
 - **Logical CSS properties only** (`margin-inline`, `padding-inline`, `border-block`, `text-align: start`). `left`/`right` are bugs in RTL.
 - **Header metrics, daily cards, and index cards live in `data/home.json`.** Do not hardcode those numbers in templates. The overview panels below them (heatmap, groups, rankings) are rendered by the inline demo script.

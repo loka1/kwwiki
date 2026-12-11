@@ -17,7 +17,7 @@ Auto-reloading dev server — restarts on Rust/template/CSS changes and refreshe
 
 Requires `cargo-watch` (`cargo install cargo-watch`). Without it, plain `cargo run` serves the page but does not recompile or refresh.
 
-Home page text and numbers live in `data/home.json`: edit it and save; the dev server rebuilds and the open page refreshes.
+Header metrics, today's cards, and index cards live in `data/home.json`; page copy and demo panels live in `templates/home.html`. Edit and save; the dev server rebuilds and the open page refreshes.
 
 SQLite and the arwiki Action API client are wired at startup (connection only). Pages still render the static demo data from `data/home.json` and `src/articles.rs`.
 
@@ -41,7 +41,7 @@ cargo test
 
 ## What is here
 
-- `src/main.rs` — tracing, `PORT`/`BIND`, listener, graceful shutdown.
+- `src/main.rs` — tracing, SQLite + arwiki startup, `PORT`/`BIND`, listener, graceful shutdown.
 - `src/web.rs` — the router (five pages plus `/healthz`; `/__dev/version` in debug), the Askama templates, and the tests.
 - `data/home.json` — the editable header metrics, daily cards, and index cards (the panels below them are demo-rendered).
 - `src/content.rs` — parses that file once and hands it to the template.

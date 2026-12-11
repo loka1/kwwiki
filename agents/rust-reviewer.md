@@ -10,7 +10,7 @@ Review the current diff (`git diff`) in this repository. Do not edit files; repo
 
 ## Checklist
 
-1. **Scope**: the router must still expose exactly `/`. Any new route, state, database, or dependency is a finding unless the request explicitly added it.
+1. **Scope**: the release router must expose exactly `/`, `/monitor`, `/articles`, `/users`, `/indices`, and `/healthz` (plus `/__dev/version` in debug). Any new route, state, schema change, or dependency is a finding unless the request explicitly added it.
 2. **Correctness**: error handling (`Box<dyn Error>` in `main`, no `unwrap` on fallible I/O outside tests), `PORT`/`BIND` precedence, graceful shutdown.
 3. **Askama**: `HomeTemplate` derives `Template + WebTemplate`; template path resolves; `css` stays `&'static str` fed by `include_str!`.
 4. **Tests**: the smoke test asserts `200`, `lang="ar"`, `dir="rtl"`, the header stat labels/values, the tab links, «الحرارة المسابقة»/«نبض المجموعات»/«مشاركة المستخدمين», «أقسام الموقع», `apexcharts@4`, and the absence of `?lang=` and `heat-download`. New behavior without a test is a finding.

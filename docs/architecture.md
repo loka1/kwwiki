@@ -28,7 +28,7 @@ The `/users` and `/indices` pages are TradingView-style stock views: a right-han
 
 The `/monitor` page is a filterable, sortable table (18 columns, grouped header): edit and article counts over 1 h, 6 h, 24 h, 7 days, and since the start (30 days), average gap between edits and between articles, 7-day moving average, last edit, 24 h change, and share of 24 h edits. Filters reuse the checkbox-dropdown component (user scope + groups, size, change) plus a username search; every header sorts, the first column and header rows are sticky, and a totals row sums the visible rows. Same deterministic demo data; no server-side ingestion yet.
 
-**Live reload (debug only).** `scripts/dev.sh` runs `cargo-watch` over `src/`, `templates/`, `static/`, `data/`, `Cargo.toml`, and `rust-toolchain`; a change rebuilds and restarts `cargo run`. Debug builds expose `GET /__dev/version`, which returns the process start time, and inject a small poller into `base.html`: every 800 ms it fetches that route and calls `location.reload()` when the value changes (restart) or when the server comes back after being down. Release builds expose only `/` and inject no script.
+**Live reload (debug only).** `scripts/dev.sh` runs `cargo-watch` over `src/`, `templates/`, `static/`, `data/`, `Cargo.toml`, and `rust-toolchain`; a change rebuilds and restarts `cargo run`. Debug builds expose `GET /__dev/version`, which returns the process start time, and inject a small poller into `base.html`: every 800 ms it fetches that route and calls `location.reload()` when the value changes (restart) or when the server comes back after being down. Release builds expose `/`, `/monitor`, `/articles`, `/users`, `/indices`, and `/healthz`; only the `/__dev/version` poller is debug-only. Chart pages load their pinned CDN libraries in release too.
 
 ```mermaid
 flowchart LR
@@ -59,18 +59,17 @@ flowchart LR
 |---|---|
 | `src/main.rs` | `tracing` setup, `PORT`/`BIND`, SQLite + arwiki startup, `TcpListener`, `axum::serve`, Ctrl-C shutdown |
 | `src/lib.rs` | exposes `arwiki`, `articles`, `content`, `db`, and `web` so `main.rs` and tests share them |
-| `src/content.rs` | `HomeContent` + `home()`, parsed once from `data/home.json` at compile time |
+| `src/content.rs` | `HomeContent` + `home()`, embedded with `include_str!` and parsed once at startup via `LazyLock` |
 | `src/articles.rs` | 30-entry demo article list + page size |
-| `data/home.json` | editable home page title, lead, header stats, today stats, sections, note |
-| `src/web.rs` | `AppState` (SQLite + arwiki), `router(state)` (`/`, plus `/__dev/version` in debug), templates, handlers, tests |
+| `data/home.json` | editable `today_title`, header `stats`, `today_stats`, and `indices` cards |
+| `src/web.rs` | `AppState` (SQLite + arwiki), `router(state)` (five pages + `/healthz`; `/__dev/version` in debug), templates, handlers, tests |
 | `src/db.rs` | SQLite store: NFS-safe pragmas, `meta` schema, `schema_version`, `DB_PATH` resolution |
 | `src/arwiki.rs` | MediaWiki Action API client (`siteinfo` probe, User-Agent, timeouts) |
 | `templates/base.html` | document shell, Arabic RTL, header/footer, inlined CSS, debug reload poller |
-| `templates/home.html` | نظرة عامة page: title, lead, sections |
-| `templates/monitor.html` | مراقبة المسابقة page: title, lead, placeholder card |
+| `templates/home.html` | نظرة عامة: header/today/index cards, heatmap, pulse, participation, rankings, quick links |
+| `templates/monitor.html` | مراقبة المسابقة: filterable/sortable 18-column table with totals |
 | `templates/articles.html` | المقالات page: server-rendered table with pagination |
 | `templates/stock.html` | المستخدمون / المؤشرات pages: sidebar + candlestick chart |
-| `src/web.rs` | `router()`, all page handlers and template structs, tests |
 | `scripts/dev.sh` | `cargo-watch` dev loop (rebuild + restart on edit) |
 
 ## Planned flow (not implemented)
@@ -92,4 +91,4 @@ The query contract for the ingestion step is fixed in [`queries.md`](queries.md)
 - axum 0.8 + Askama 0.16 (`WebTemplate` from `askama_web`), same stack as [arwikistar](https://github.com/loka1/arwikistar).
 - Server-rendered HTML; JavaScript is limited to the chart pages (CDN libraries plus inline init), the reload poller in debug, and small UI interactions.
 - Arabic-only UI (`lang="ar"`, `dir="rtl"`), no language switch.
-- Exact route surface is a design constraint: `/`, `/monitor`, `/articles`, `/users`, and `/indices` (plus `/__dev/version` in debug). Unknown paths return axum's default 404.
+- Exact route surface is a design constraint: `/`, `/monitor`, `/articles`, `/users`, `/indices`, and `/healthz` (plus `/__dev/version` in debug). Unknown paths return axum's default 404.
