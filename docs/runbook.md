@@ -101,7 +101,10 @@ incomplete or older than six hours (`REFS_MAX_AGE_S`). Each ≤50-title batch as
 and `rvslots=main`, then stores the `<ref` count, infobox flag and the three
 list counts (all nullable). Pages the API returns with `pageid: null` (deleted
 between the replica pass and the metadata query) get a `missing_at` tombstone
-and their cached values cleared. `metadata_needed` skips a fresh tombstone for
+and their cached values cleared. The same refresh cycle also removes every
+page id the batch reported missing from the in-memory metadata map used to
+build the snapshot, so a tombstoned article cannot keep publishing old
+refs/langlinks/images/categories. `metadata_needed` skips a fresh tombstone for
 seven days (`MISSING_RETRY_S`), then retries it once: success clears it in
 `save_metadata`, while a page still missing is restamped. A failed batch
 keeps the previous cached values and does not fail the run.
@@ -168,15 +171,31 @@ Never commit `data/*.db*`.
   because the articles page has no zero/max metadata filter.
 - `/monitor` — filters and table markup are static; rows arrive from
   `/api/monitor` when the table is near the viewport. «الأعمدة» hides the
-  edits/articles/gaps/summary groups (persisted in `localStorage`), «تنزيل CSV»
-  writes the filtered rows with only visible groups, «تحديث» refetches, and the
-  three presets set common filters.
+  pace/edits/articles/gaps/summary groups (persisted in `localStorage`),
+  «العروض المحفوظة» restores a named search/preset/column combination from
+  `kwwiki.monitor.views.v1` (the default view applies on load), «تنزيل CSV»
+  writes the filtered and sorted rows with exactly the visible groups,
+  «تحديث» refetches, and the three presets set common filters. Keyboard: arrows
+  move between rows, Enter opens the user, `c` copies the focused row as TSV
+  (textarea fallback when the clipboard is blocked). «وتيرة» is derived from
+  last-hour edits / (24-hour edits ÷ 24): ≥1.5 صاعدة, ≤0.5 هادئة, else مستقرة.
 - `/users`, `/indices` — sidebar is server-rendered; `/api/series` is fetched
   for the selected user/index at the 5-minute default interval. `?i=` selects
-  an interval; `?r=1h|1d|3d|1w|1M|all` applies a range preset (closest interval
-  plus a bar cap), «ملاءمة» clears it, «نسخ رابط العرض» copies the canonical
+  1m/5m/10m/15m/1h/2h/1d/1w/1M; `?r=1h|1d|3d|1w|1M|all` applies a range preset
+  (1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with every
+  loaded bar), «ملاءمة» clears it, «نسخ رابط العرض» copies the canonical
   `u/i/r` URL, and `R` refetches. Bollinger(20, 2σ) is on by default; RSI 14
   and ATR 14 are optional and join the crosshair legend when enabled.
+- `/compare` — server-rendered shell plus two `/api/series` fetches. `mode=user|index`,
+  `a`/`b` are canonicalized (exact, then case-insensitive; unknown/blank uses
+  the first two accepted participants or the first two indices), `i` accepts
+  1m/5m/10m/15m/1h/1d/1w/1M (default 5m), and `m=articles|edits|bytes|net` is
+  user-only. Both sides are normalized to percent change from their own first
+  visible close by default; «قيمة مطلقة» switches to raw values, and a zero or
+  negative baseline forces absolute with a note. The «ب − أ» table shows first
+  value, current value, change %, high and low; user mode also lists articles,
+  edits, bytes, refs, average gap and last edit. Picker links keep the current
+  interval/metric; changing a side to the other side's symbol swaps the pair.
 - `/articles` — server-rendered snapshot rows; `per_page=25|50|100|200`
   (default 100, `articles::PAGE_SIZE`). Filters: `q` (title/creator substring),
   `creator`, `min_bytes`, `min_refs`, `min_images`, `min_categories`, the
@@ -189,7 +208,15 @@ Never commit `data/*.db*`.
   metadata filters and sorts treat `—` as unknown (`min_refs`/`min_images`/
   `min_categories` never match, metadata sorts keep it last). There is no
   zero/max metadata filter; use ascending refs/categories sorts for zero-count
-  review.
+  review. The filtered summary strip reports count, summed bytes, average known
+  refs and average known gap.
+- `/articles.csv` — same `select_articles` filters and sorts as `/articles`,
+  without paging. UTF-8 BOM + CRLF, 13 Arabic headers, timestamped attachment
+  filename, at most 10,000 rows; `X-Truncated` is `1` when clipped, and
+  `X-Total-Rows` is the full filtered count. Verify with
+  `curl -sS -D- 'https://quarry-documentation.toolforge.org/articles.csv?min_refs=1' -o /tmp/a.csv`
+  and check for `content-disposition`, `x-truncated`, `x-total-rows`; open the
+  first bytes to see the BOM (`EF BB BF`).
 - `/api/meta`, `/api/home`, `/api/monitor`, `/api/series`, `/api/user` — JSON
   only; read SQLite; no wiki calls. `/api/meta` is polled by the shell.
 - `/healthz` — plain `ok`; never touches the database.
@@ -270,6 +297,13 @@ until it returns 200.
 - Article metadata (refs, langlinks, images, categories, infobox) is cached for
   six hours; an article edited after that can show a stale value until the next
   refresh.
+- `/articles.csv` is capped at 10,000 rows per download. Only the matching
+  article table's filters/sorts decide which rows are included; narrow the
+  filters to export a larger set.
+- `/compare` needs a positive first close on both sides for percent mode. When
+  a series starts at zero (common for cumulative indices and new users), the
+  page shows absolute values and says so; compare deltas in that mode are raw
+  values, not percentage points.
 - Metadata list counts are capped at the API `max` limit because continuation
   is not followed; treat link/image/category counts as lower bounds.
 - A page the API reports as deleted is tombstoned by page id and not refetched

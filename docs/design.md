@@ -14,6 +14,7 @@
 | `--accent` | `#4f9cf9` | links, active pills, accents |
 | `--accent-soft` | `rgb(79 156 249 / 12%)` | active pill fill |
 | `--success` / `--danger` | `#2ecc71` / `#ff5c5c` | green/red changes |
+| `--c1` / `--c2` | `#4f9cf9` / `#f0883e` | compare chart side أ/ب lines and legend swatches |
 | `--flame` | `#f0883e` | streak flame and streak day count |
 | `--radius` / `--radius-sm` | `14px` / `10px` | panels / inner cards |
 | `--shadow` | `0 12px 32px rgb(0 0 0 / 30%)` | panel elevation |
@@ -38,7 +39,7 @@
 | `.progress-track` / `.progress-fill` | pill track and accent→success fill whose `inline-size` is the elapsed percentage; the track's `aria-valuenow` mirrors it |
 | `.progress-dates` | muted UTC window line under the progress bar |
 | `.progress.is-loading` / `.progress-track.is-loading` | skeleton shimmer for the progress values/track until `/api/home` resolves |
-| `.compare-wrap` / `.compare-table` | borderless today-vs-yesterday table (metric, today, yesterday, percent change); `.num` aligns values to the end |
+| `.compare-wrap` / `.compare-table` | borderless metric table shared by the home today-vs-yesterday panel and `/compare` (metric, side أ, side ب, «ب − أ» delta); `.num` aligns values to the end |
 | `.review-note` | muted caveat under the needs-attention list: review hint, not a verdict |
 | `.panel` / `.panel-head` / `.panel-note` | bordered card holding one secondary section |
 | `.rank-list` / `.rank-item` | ranking and needs-attention lists: position, link, count, and meta line |
@@ -48,21 +49,27 @@
 | `.panel-chart` | ApexCharts horizontal bar chart of the top 20 users by the selected metric |
 | `.metric-tabs` / `.metric-tab` | user chart series: edits, articles, added bytes, net bytes, edits per article |
 | `.chart-types` / `.chart-type-tab` | stock chart type: شموع / خط / مساحة (candles, line, area) |
+| `.compare-layout` / `.compare-mode` / `.compare-pickers` / `.compare-picker` | `/compare` frame, user/index mode tabs, and the two side pickers (head, search, scrollable list); stacks in narrow widths |
+| `.compare-chart` / `.compare-names` / `.compare-controls` / `.compare-note` | 340px two-line overlay chart, color/name legend line, metric/interval/scale controls and the absolute-view note (styles inline in `compare.html`) |
+| `.compare-list` / `.compare-filter` | scrollable picker options and their per-side client-side search |
+| `.swatch` / `.swatch-c2` | side أ/ب color chip from `--c1`/`--c2` used in legends and table headers |
 | `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ, on by default), RSI 14, ATR 14, volume and log-scale checkboxes (log disabled when the series has non-positive values) |
-| `.range-tabs` / `.range-tab` | display-range presets 1h/اليوم/3 أيام/الأسبوع/الشهر/الكل (styles inline in `stock.html`); written to `?r=` and mapped to the closest interval |
+| `.range-tabs` / `.range-tab` | display-range presets 1h/اليوم/3 أيام/الأسبوع/الشهر/الكل (styles inline in `stock.html`); written to `?r=`, each maps to a fixed interval and bar cap — 1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with all loaded bars |
 | `.copy-view` / `.copy-fallback` / `.copy-status` | «نسخ رابط العرض» button, readonly fallback input, and aria-live status text |
 | `.fit-button` | “ملاءمة” resets the time scale and clears the range preset |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
 | `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item; on `/users` it can be sorted by name or by edit counts from `/api/home`, on `/indices` it carries المحتوى/المجتمع/الجودة group labels |
 | `.stock-search` | inline filter above the symbol list |
 | `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, added/net bytes, today's edits, average gap, 7-day moving average, last edit) |
-| `.interval-tabs` / `.interval-tab` | 1m–1M period switch; the 5-minute tab is active by default and the choice is kept in `?i=` |
+| `.interval-tabs` / `.interval-tab` | period switch 1د/5د/10د/15د/1س/2س/يوم/أسبوع/شهر; the 5-minute tab is active by default and the choice is kept in `?i=`. `/compare` uses the same control without the 2h tab |
 | `.candle-chart` | 440px Lightweight Charts container for candles, line, or area plus volume and indicator overlays (520px at ≥1700px); bar spacing and price-scale margins adapt to the interval, viewport and enabled overlays; hosts the absolutely positioned legend |
 | `.load-bar` | fixed 3px top sweep while `/api/series` loads (disabled under reduced motion) |
 | `.chart-load-pill` | in-chart status pill «جارٍ تحميل البيانات…» |
 | `.chart-legend` / `.legend-hint` / `.legend-body` | crosshair legend frame, its «حرّك المؤشر على الشموع» hint, and the hidden value block |
 | `.legend-line` / `.legend-cell` / `.legend-key` / `.legend-val` / `.legend-time` | time + selected metric, OHLC and volume cells in LTR-tabular numbers; a second line holds Bollinger/RSI/ATR cells shown only when those toggles are on |
 | `.legend-range` | visible-range «أعلى قيمة»/«أدنى قيمة» row, filled from loaded candles before the first paint |
+| `.articles-summary` / `.summary-item` / `.summary-label` / `.summary-value` | filtered-result strip on `/articles`: count, total bytes, average known refs, average known previous-article gap (styles inline in `articles.html`) |
+| `.export-link` / `.export-note` | «تصدير CSV» pill beside `/articles` filters and its cap/encoding note |
 | `.articles-table` | article table: on `/articles` 12 columns (rank, title, creator, date, other wikis, images, categories, infobox, previous-article gap, bytes, edits, refs), on `/` the title/creator/date/bytes/refs recent form, and on `/users` title/bytes/refs; empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا مقالات مسجلة لهذا المستخدم بعد.» on `/users` |
 | `.triple-row` | auto-fitting ranking grid (creators, editors, today, bytes) |
 | `.quality-grid` / `.quality-card` | article-quality cards on the home page |
@@ -74,9 +81,12 @@
 | `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` with the active filters carried as hidden fields |
 | `.monitor-controls` / `.search-box` | filter row above the monitor table and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
-| `.monitor-table` | 18-column sortable table: sticky grouped header rows, sticky first column, totals footer; the first two columns (المستخدم/المجموعة) are fixed |
+| `.monitor-table` | 19-column sortable table: sticky grouped header rows, sticky first column, totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups |
 | `.monitor-columns` | «الأعمدة» tray in the action row (styles inline in `monitor.html`) |
-| `.hide-edits` / `.hide-articles` / `.hide-gaps` / `.hide-summary` | classes on `#monitor-table` hiding one column group (5/5/2/4 columns) |
+| `.monitor-views` / `.view-save` / `.view-list` / `.view-apply` / `.view-default` / `.view-del` / `.view-empty` | «العروض المحفوظة» tray: name input + save button, saved-view list with apply/delete and the «افتراضي» marker (styles inline in `monitor.html`) |
+| `.pace-badge` / `.pace-up` / `.pace-flat` / `.pace-quiet` | derived «وتيرة» pill: صاعدة (accent), مستقرة (surface), هادئة (muted outline) |
+| `.copy-area` | fixed textarea fallback for clipboard-blocked TSV/name copies; Escape or blur removes it |
+| `.hide-edits` / `.hide-articles` / `.hide-gaps` / `.hide-summary` / `.hide-pace` | classes on `#monitor-table` hiding one column group (5/5/2/4/1 columns) |
 | `.cols-hidden` | `min-inline-size: max-content` so a narrowed table does not stretch |
 | `.change-up` / `.change-down` | green/red values for 24-hour change |
 | `.heatmap` / `.heatmap-head` / `.heatmap-controls` | heatmap section with the inline filter tray (search input, filter pills, summary bar) |
@@ -97,8 +107,8 @@
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
 | `.site-footer` | bottom band with repo and arwikistar links |
-| `.lead` | muted page lead paragraph (articles, users, indices, monitor) |
-| `.note` | muted footnote (articles, users, indices, monitor) |
+| `.lead` | muted page lead paragraph (articles, users, indices, monitor, compare) |
+| `.note` | muted footnote (articles, users, indices, monitor, compare) |
 | `.stats` / `.stat` | compact header metric strip; `.stat-label`, `.stat-value`; separated by hairline borders |
 | `.quick-links` / `.quick-grid` / `.quick-card` | home page cards linking to /monitor, /articles, /users, /indices |
 | `.rank-name` | ranking username link to `/users?u=<encoded name>` (positions 1–5) or, in the needs-attention list, the article link to arwiki (positions 1–8) |
@@ -112,11 +122,19 @@
 - **Arabic-only.** `<html lang="ar" dir="rtl">`; no language switch, no `?lang=` parameter, no LTR variant. The only English text is Latin project names/URLs.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
-- **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation) and Lightweight Charts 4.2 (stock pages), both from jsDelivr. Cairo is the only font.
-- **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, and `templates/stock.html` powers charts, filters, sorting, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
+- **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation) and Lightweight Charts 4.2 (stock and compare pages), both from jsDelivr. Cairo is the only font.
+- **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, `templates/articles.html` (nothing app-specific beyond the export link), `templates/stock.html`, and `templates/compare.html` powers charts, filters, sorting, saved views, keyboard navigation, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
 
+## Accessibility
+
+- **Skip link + landmark.** `base.html` starts with `.skip-link` («تخطَّ إلى المحتوى») targeting `main#main-content`, which carries `tabindex="-1"` so focus moves there.
+- **Current page.** Every nav tab sets `aria-current="page"` when active; pagination does the same for the current page.
+- **Focus.** A global `:focus-visible` ring (2px `--accent`, 2px offset) covers links, buttons, tabs, filter summaries, stock links, pagination, pager buttons, monitor rows, and the saved-view controls; custom search/filter wrappers show a `:focus-within` ring.
+- **Reduced motion.** `prefers-reduced-motion: reduce` collapses all animation/transition durations to 0.01 ms, disables smooth scrolling and the skip-link transition, freezes skeletons, and turns the load bar into a static full-width fill.
+- **Print.** `@media print` switches to light tokens, hides the header, nav, footer, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.
+- **Keyboard.** Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; the saved-view name field saves on Enter and Escape dismisses the clipboard fallback.
 
 ## Live data states
 
@@ -128,9 +146,9 @@
   source, or «بانتظار أول تحديث»; the «بيانات قديمة» chip appears once the
   snapshot is older than 15 minutes. The shell derives "has snapshot" from a
   non-empty, non-`demo` source.
-- **Lazy sections:** progress, compare, needs-attention, heatmap, pulse,
-  participation, rankings, the two feature rows (streaks/records, arrivals/review
-  flags) and the monitor table show `.skeleton` or `.load-placeholder` blocks
+- **Lazy sections:** progress, the «خلاصة اليوم مقابل الأمس» panel,
+  needs-attention, heatmap, pulse, participation, rankings, the two feature rows
+  (streaks/records, arrivals/review flags) and the monitor table show `.skeleton` or `.load-placeholder` blocks
   until their `IntersectionObserver` fires; one `/api/home` fetch then fills
   every overview section. A failed fetch replaces each panel with one error
   message (`.empty-cell` on tables/lists, `.chart-status` on charts). Heatmap
@@ -138,8 +156,20 @@
   chart.
 - **Monitor:** while `/api/monitor` is in flight the «تحديث» button is disabled
   and the updated line appends «جارٍ التحديث…»; failure shows «تعذّر التحديث»
-  and keeps existing rows. Column toggles persist in `localStorage`;
-  «تنزيل CSV» warns «البيانات لم تُحمَّل بعد» before the first load.
+  and keeps existing rows. Column toggles persist in `localStorage`; saved
+  views and their default live under `kwwiki.monitor.views.v1` (local storage
+  unavailable or malformed JSON falls back to no views). «تنزيل CSV» warns
+  «البيانات لم تُحمَّل بعد» before the first load, and TSV copy falls back to a
+  selectable textarea when the clipboard is blocked.
+- **`/compare`:** the page starts loading both sides at once, shows the
+  `.load-bar`/`.chart-load-pill`, and hides the legend until data arrives. One
+  missing side shows that side's message and still draws the other; both
+  missing shows «لا توجد بيانات كافية للمقارنة في هذه الفترة.». When either
+  first close is ≤0, the percent tab is disabled, the view becomes absolute,
+  and `.compare-note` explains why.
+- **`/articles.csv`:** generated on request from the snapshot, so it reflects
+  the same data as the table; it never paginates, and the row cap is visible
+  only through `X-Truncated`/`X-Total-Rows`.
 - **Stock pages:** the top `.load-bar` and `.chart-load-pill` mark loading and
   the legend hides during the request; `#chart-status` reports «جارٍ تحميل
   البيانات…», an empty period, or a fetch failure, while the canvas stays

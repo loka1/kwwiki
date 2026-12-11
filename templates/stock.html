@@ -54,6 +54,13 @@
     color: var(--muted);
     font-size: 0.66rem;
   }
+  .compare-link {
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .compare-link[hidden] {
+    display: none;
+  }
   .legend-line[hidden],
   .legend-cell[hidden],
   .copy-fallback[hidden] {
@@ -122,6 +129,7 @@
           <button type="button" class="interval-tab" data-interval="1w">أسبوع</button>
           <button type="button" class="interval-tab" data-interval="1M">شهر</button>
         </div>
+        <a class="fit-button compare-link" id="compare-link" href="/compare?mode={{ mode }}&a={{ selected_key|urlencode }}" title="{% if mode == "user" %}قارن هذا المستخدم بمستخدم آخر{% else %}قارن هذا المؤشر بمؤشر آخر{% endif %}"{% if selected_key.is_empty() %} hidden{% endif %}>قارن</a>
         <span class="copy-view">
           <button type="button" id="copy-view" class="fit-button">نسخ رابط العرض</button>
           <input type="text" id="copy-fallback" class="copy-fallback" readonly hidden aria-label="رابط العرض">
@@ -456,6 +464,21 @@
       if (contributionsLink) contributionsLink.href = contributionsUrl(name);
     }
     setUserLinks(userName());
+
+    // Compare is plain server navigation, so its href must always carry the
+    // symbol currently shown (including one canonicalized from a stale ?u=).
+    var compareLink = document.getElementById("compare-link");
+    function setCompareLink(symbol) {
+      if (!compareLink) return;
+      if (!symbol) {
+        compareLink.hidden = true;
+        compareLink.removeAttribute("href");
+        return;
+      }
+      compareLink.hidden = false;
+      compareLink.href = "/compare?mode=" + encodeURIComponent(mode) + "&a=" + encodeURIComponent(symbol);
+    }
+    setCompareLink(currentSymbol);
 
     // One /api/home fetch feeds both the sort counts and the article panel.
     var sortKey = "";
@@ -1049,6 +1072,7 @@
       if (mode === "user") url.searchParams.set("m", currentMetric);
       else url.searchParams.delete("m");
       history.replaceState(null, "", url);
+      setCompareLink(currentSymbol);
     }
 
     function paintIntervalButtons() {
@@ -1299,6 +1323,7 @@
         if (mode === "index") currentMetric = currentSymbol;
         if (indexDesc) indexDesc.textContent = INDEX_DESCRIPTIONS[currentSymbol] || "";
         setUserLinks(userName());
+        setCompareLink(currentSymbol);
         renderUserArticles();
         if (mode === "user") loadHome();
         load();

@@ -170,7 +170,9 @@ records per-user windows (1 h, 6 h, 24 h, 7 d, since start), today/yesterday,
 gaps, moving average, daily edits/articles/editors/bytes, raw `wiki_groups` per
 user, wiki-group aggregates and creations with their metadata counts and
 previous-creation gap.
-`/api/series` buckets the stored revisions into 96 OHLC points per request.
+`/api/series` buckets the stored revisions into at most 96 OHLC points per
+request; intervals are 1m/5m/10m/15m/1h/2h/1d/1w/1M, with 1d/1w buckets aligned
+to fixed 86,400 s / 604,800 s boundaries and 2h buckets 7,200 s apart.
 
 ## 7. Article metadata cache
 

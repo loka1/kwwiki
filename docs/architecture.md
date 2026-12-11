@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   client[Browser] --> axum["axum router<br/>src/web.rs"]
-  axum --> pages["five SSR pages"]
+  axum --> pages["six SSR pages<br/>+ /articles.csv"]
   axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series,<br/>/api/user, /api/meta"]
   base["base.html shell<br/>1 s countdown"] --> api
   cache["SnapshotCache<br/>version check"] --> axum
@@ -14,7 +14,8 @@ flowchart LR
   api --> db
 ```
 
-One release binary. Each page renders from an immutable snapshot in
+One release binary. Each page (and the `/articles.csv` download) renders from
+an immutable snapshot in
 `web::SnapshotCache`. The cache reads `snapshot.version` on every request and
 deserializes the JSON only after the refresh job writes a new version. Heavy
 wiki queries never run in a request.
@@ -45,7 +46,9 @@ observed section (`.progress-panel`, `.heatmap`, `.dual-row`, `.help-row`,
 `.triple-row`) becomes visible first. `/users` and `/indices` fetch `/api/series`
 for the selected symbol/interval/metric; `/users` also fetches `/api/user` for
 the summary cards and `/api/home` once for the sidebar sort counts and the
-latest-articles table. All are cached in the page.
+latest-articles table. `/compare` fetches `/api/series` twice in parallel (one
+per side) and memoizes each response by mode/symbol/interval/metric while the
+page stays open. All are cached in the page.
 
 ## Pages
 
@@ -61,10 +64,11 @@ not an automated verdict. «نبض المجموعات» lists the real MediaWiki
 aggregated from each participant's `wiki_groups`.
 
 Two feature rows follow, also fed by `/api/home`: «سلاسل النشاط» ranks
-consecutive days with at least one created article (min two days; only streaks
-whose latest creation is in the last data day or the day before), «أرقام قياسية
-اليوم» shows the window's peak daily articles/edits/editors/bytes plus the
-longest article and highest ref count, «وافدون جدد» lists participants whose
+consecutive days with at least one created article (min two days; a streak
+counts as current only when its latest creation is on the snapshot's latest
+data day, not merely the day before), «أرقام قياسية اليوم» shows the window's
+peak daily articles/edits/editors/bytes plus the longest article and highest
+ref count, «وافدون جدد» lists participants whose
 first stored contribution falls on the last data day, and «مقالات تحتاج
 مراجعة» lists articles with a known zero ref or category count. Because the
 articles page has no zero/max metadata filter, that panel's links open
@@ -80,22 +84,34 @@ Every lazy panel ships a loading placeholder (`progress.is-loading` or
 `.skeleton` blocks) and `aria-busy="true"`, and a failed `/api/home` replaces
 each panel with one shared error message.
 
-**`/monitor`.** The 18-column table filters by user scope, contest group
+**`/monitor`.** The 19-column table filters by user scope, contest group
 (`accepted|new|admin|reviewer`), size bucket, 24-hour change and name, and sorts
-by any column. «الأعمدة» toggles four column groups — edits (5), articles (5),
-gaps (2), summary (4) — persisted in `localStorage` under
-`kwwiki.monitor.columns`; base columns المستخدم/المجموعة always stay. «تنزيل
-CSV» exports the currently filtered and sorted rows with only the visible
-column groups (UTF-8 BOM, CRLF, timestamped filename). «تحديث» force-refetches
-`/api/monitor`; the presets «الأكثر نشاطًا اليوم», «جدد» and «بلا نشاط اليوم»
-set scope/group/size filters in one click. The line above the table shows the
-last `generated_at` (server-rendered from the snapshot, then refreshed from the
-endpoint).
+by any column. Only المستخدم/المجموعة stay fixed; «الأعمدة» toggles five
+groups — «الوتيرة» (1), edits (5), articles (5), gaps (2) and summary (4) —
+persisted in `localStorage` under `kwwiki.monitor.columns`. The «وتيرة» cell
+is derived client-side: last-hour edits divided by the 24-hour hourly average,
+with ≥1.5 «صاعدة», ≤0.5 «هادئة», and the rest «مستقرة»; a zero 24-hour base
+shows «صاعدة» when the last hour has activity and «هادئة» otherwise.
+
+«العروض المحفوظة» stores named views (search text, active preset and the
+per-group column checkboxes) plus a default id in `localStorage` key `kwwiki.monitor.views.v1`; the default view is applied on page load, saving with an
+existing name overwrites it, and «×» deletes. «تنزيل CSV» exports the currently
+filtered and sorted rows with exactly the visible column groups (so «الوتيرة»
+appears only while its group is on), UTF-8 BOM, CRLF and a timestamped
+filename; «نسخ أسماء المعروضين» copies the filtered names. Rows are
+keyboard-navigable: arrow keys move focus,
+Enter follows the user link, and `c` copies the focused row as tab-separated
+text through the clipboard API with a selectable textarea fallback. «تحديث»
+force-refetches `/api/monitor`; the presets «الأكثر نشاطًا اليوم», «جدد» and
+«بلا نشاط اليوم» set scope/group/size filters in one click. The line above the
+table shows the last `generated_at` (server-rendered from the snapshot, then
+refreshed from the endpoint).
 
 **Stock pages (`/users`, `/indices`).** Both default to the 5-minute interval
-over `/api/series`; `?i=` selects another interval and the range tabs
-(`?r=1h|1d|3d|1w|1M|all`) pick the closest interval and cap the visible bars
-inside the 96-bucket response, while «ملاءمة» clears the range. Candles, line
+over `/api/series`; `?i=` selects 1m/5m/10m/15m/1h/2h/1d/1w/1M, and the range
+tabs (`?r=1h|1d|3d|1w|1M|all`) pick an interval and cap the visible bars inside
+the 96-bucket response: 1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30,
+all→1d with every loaded bar. «ملاءمة» clears the range. Candles, line
 and area are shared, with SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ) on by
 default, optional RSI(14)/ATR(14), volume and log-scale toggles. The chart box
 carries a crosshair legend (time, selected metric, open/high/low/close, volume,
@@ -122,6 +138,28 @@ sidebar is grouped into المحتوى (articles, edits, existing, bytes, net),
 creationShare, avgBytes); a group with no visible member is hidden. Search
 still filters the list.
 
+**`/compare`.** Overlays two participants (`mode=user`) or two indices
+(`mode=index`) on one line chart. `a`/`b` are canonicalized server-side: an
+exact key match, then a Unicode case-insensitive match; a blank or unknown side
+falls back to the default — the first two accepted participants (filled from
+the remaining users when fewer than two exist) or `articles` and `edits` for
+indices. If `b` resolves to `a`, the other default (then any other candidate)
+is used, so the two sides never show the same symbol. `m=articles|edits|bytes|net`
+selects the user metric (default `articles`, ignored for indices) and `i` accepts
+1m/5m/10m/15m/1h/1d/1w/1M (default 5m). The page issues two `/api/series`
+fetches in parallel and caches each response per mode/symbol/interval/metric.
+The default view normalizes each side to percent change from its own first
+visible close; «قيمة مطلقة» switches to raw values. If either baseline is zero
+or negative the percent view is disabled, the chart stays absolute, and a note
+explains why. The «ملخص السلسلة» table shows first value, current value,
+change %, high and low with a «ب − أ» delta column; user mode adds a server-
+rendered «ملخص المشاركين» table (articles, edits, added bytes, refs when
+collected, average gap, last edit). Picker links preserve the current interval
+and metric, changing a side to the other side's symbol swaps the two, and the
+canonical `mode/a/b/i/m` URL is written back with `history.replaceState`. The
+stock pages link here as `/compare?mode=…&a=<current symbol>`, and the shell
+carries a persistent «مقارنة» nav tab (`active_tab = "compare"`).
+
 **`/articles`.** Server-side filter of the snapshot before pagination: `q`
 (case-insensitive substring over title or creator), `creator` (substring),
 `min_bytes`, `min_refs`, `min_images`, `min_categories`, the flags
@@ -139,6 +177,19 @@ links plus the page-jump form carry the active filters (including the flags and
 from «لا مقالات بعد» (no articles at all). There is no zero/max metadata
 filter, which is why the home review panel links to ascending `refs` and
 `categories` sorts instead.
+
+The filtered summary strip shows the count, summed bytes, average known refs
+and average known previous-article gap (`—` when no row has the value). The
+«تصدير CSV» link points at `/articles.csv` with the same percent-encoded filter
+and sort suffix minus paging, so the download and the table always select and
+order identically. The CSV is UTF-8 with a BOM and CRLF line endings, has 13
+Arabic headers (العنوان، المنشئ، تاريخ الإنشاء، البايتات، التعديلات، المراجع،
+الويكيات الأخرى، الصور، التصنيفات، معلومات، الفاصل عن السابق (ثانية)، معرف
+الصفحة، الرابط), quotes only fields containing comma/quote/line break, leaves
+uncollected metadata blank rather than `0`, caps the body at 10,000 rows
+(`CSV_MAX_ROWS`), and reports `X-Truncated: 1|0` plus `X-Total-Rows` for the
+full filtered count. The attachment filename is `articles-YYYYMMDD-HHMM.csv` in
+UTC.
 
 Metadata columns — «ويكيات أخرى» (langlinks), «صور» (images), «تصنيفات»
 (categories), «معلومات» (infobox) and «الفاصل عن السابق» (the gap to the same
@@ -183,8 +234,11 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
    replica pass and the query) are tombstoned via `missing_at`: fresh
    tombstones are skipped, and one older than seven days is retried once,
    clearing the tombstone on success or restamping it if the page is still
-   missing. List continuation is **not** followed, so counts are capped at the
-   API list limit.
+   missing. In the same cycle, every page id the batch reported missing is
+   pruned from the metadata map the snapshot is built from (live pages and
+   ids absent from the cache are untouched), so a tombstoned page cannot
+   publish stale refs/langlinks/images/categories. List continuation is
+   **not** followed, so counts are capped at the API list limit.
 6. Build one `Snapshot` (per-user windows/gaps, today/yesterday, daily series,
    wiki-group aggregates, article rows with `prev_gap_s`) and write it to the
    `snapshot` table.
@@ -210,7 +264,9 @@ ADD COLUMN` per missing column before stamping `schema_version=4`. The migration
 is idempotent and runs in both `web` and `refresh` (each opens the DB through
 `Db::open`). `metadata_needed` skips tombstones younger than seven days
 (`MISSING_RETRY_S`) and retries an older one once; `save_metadata` clears the
-tombstone on success, while a still-missing page is restamped.
+tombstone on success, while a still-missing page is restamped. The refresh also
+prunes the ids reported missing from the metadata map before building that
+cycle's snapshot.
 
 The snapshot is the page contract; `revisions` powers the lazy candlestick
 endpoint. Old revision rows are kept: the window is short and a full re-query
@@ -240,8 +296,8 @@ would be more expensive than the storage.
 |---|---|
 | `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract |
 | `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, and article rows (with metadata + `prev_gap_s`) used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel |
-| `/api/monitor` | `generated_at`, `source` and the 18 monitor fields per participant (the table's «آخر تحديث» line) |
-| `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | OHLC candles + volume, computed from `revisions` on demand (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
+| `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
+| `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume, computed from `revisions` on demand; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |
 
 All five return JSON, never HTML, and read only SQLite (the snapshot or revision
@@ -262,10 +318,10 @@ symbol/interval/metric change.
 | `src/arwiki.rs` | Action API: participants, account metadata (`wiki_groups`), article metadata (refs, langlinks, images, categories, infobox) |
 | `src/series.rs` | lazy candlestick/volume aggregation |
 | `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, metadata cache/needs, run log |
-| `src/web.rs` | `AppState`, `SnapshotCache`, router, pages, JSON endpoints, tests |
+| `src/web.rs` | `AppState`, `SnapshotCache`, router, six pages, `/articles.csv`, JSON endpoints, tests |
 | `src/content.rs` | page labels + placeholder values (`data/home.json`) |
 | `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
-| `templates/` | base shell; home, monitor, articles, stock pages + lazy scripts |
+| `templates/` | base shell (skip link, nav, footer); home, monitor, articles, compare, stock pages + inline scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |
 
 ## Deployment
@@ -282,6 +338,7 @@ job references the published build image (`--image tools-harbor.wmcloud.org/tool
 - Server-rendered HTML; JavaScript is inline per page and progressive. No asset
   route: templates, CSS and the checked-in JSON are embedded with `include_str!`.
 - Cairo is the only font; chart options set the same family.
-- The release route surface is the five pages, `/healthz`, and the five
-  `/api/*` endpoints (`meta`, `home`, `monitor`, `series`, `user`); debug adds
-  `/__dev/version`.
+- The release route surface is the six pages (`/`, `/monitor`, `/articles`,
+  `/users`, `/indices`, `/compare`), the `/articles.csv` download, `/healthz`,
+  and the five `/api/*` endpoints (`meta`, `home`, `monitor`, `series`, `user`);
+  debug adds `/__dev/version`.
