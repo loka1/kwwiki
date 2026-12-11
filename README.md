@@ -4,6 +4,8 @@ Contribution analysis for the Arabic Wikipedia Grand Competition (Wikipedia:مس
 
 > **Status: static demo.** Release builds expose `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), `/indices` (المؤشرات), and `/healthz`, sharing one Arabic RTL layout and a compact metrics header. Debug builds add `/__dev/version` so the page reloads itself after every edit. Analysis ingestion is not implemented yet (see `docs/analysis-plan.md`). The site deploys to Toolforge on every merge to `main` (see [`docs/runbook.md`](docs/runbook.md)).
 
+Live: <https://quarry-documentation.toolforge.org>
+
 ## Quick start
 
 Auto-reloading dev server — restarts on Rust/template/CSS changes and refreshes the open page:
