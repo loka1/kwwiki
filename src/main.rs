@@ -5,6 +5,72 @@ use axum::response::Response;
 use tower_http::compression::CompressionLayer;
 use tracing_subscriber::EnvFilter;
 
+/// Bodies smaller than this are cheaper to send raw than to compress.
+const COMPRESSION_MIN_BYTES: u64 = 512;
+/// Pages and JSON embed the 5-minute snapshot; always revalidate them.
+const SNAPSHOT_CACHE_CONTROL: &str = "no-cache";
+
+/// Compress gzip/brotli responses that are large enough and safe to encode.
+#[derive(Clone, Copy)]
+struct Compressible;
+
+/// Marker for responses that must never be encoded, such as the health probe.
+#[derive(Clone, Copy)]
+struct NeverCompress;
+
+impl tower_http::compression::predicate::Predicate for Compressible {
+    fn should_compress<B>(&self, response: &Response<B>) -> bool
+    where
+        B: axum::body::HttpBody,
+    {
+        let headers = response.headers();
+        // Never re-encode an already encoded body, and honour path-level opt-outs.
+        if headers.contains_key(header::CONTENT_ENCODING)
+            || response.extensions().get::<NeverCompress>().is_some()
+        {
+            return false;
+        }
+        if let Some(content_type) = headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+        {
+            // Incrementally flushed streams and pre-compressed media stay untouched.
+            if content_type.starts_with("text/event-stream")
+                || content_type.starts_with("application/grpc")
+                || content_type.starts_with("image/")
+            {
+                return false;
+            }
+        }
+        if !response.status().is_success() {
+            return false;
+        }
+        // The handler body is still intact here (axum empties HEAD afterwards), so
+        // this sees the real size for both GET and HEAD.
+        match response.body().size_hint().exact() {
+            Some(bytes) => bytes >= COMPRESSION_MIN_BYTES,
+            None => true,
+        }
+    }
+}
+
+/// Snapshot pages and JSON must be revalidated; the health probe is left untouched.
+async fn cache_control(request: Request, next: Next) -> Response {
+    let path = request.uri().path().to_owned();
+    let mut response = next.run(request).await;
+    if path == "/healthz" {
+        response.extensions_mut().insert(NeverCompress);
+        return response;
+    }
+    if !response.headers().contains_key(header::CACHE_CONTROL) {
+        response.headers_mut().insert(
+            header::CACHE_CONTROL,
+            header::HeaderValue::from_static(SNAPSHOT_CACHE_CONTROL),
+        );
+    }
+    response
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     tracing_subscriber::fmt()

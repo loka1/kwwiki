@@ -1005,9 +1005,16 @@ mod tests {
         assert_eq!(group("event-organizer").name, "منظمو فعاليات");
         assert_eq!(group("autoconfirmed").members, 2);
 
-        // Unknown groups keep the API key as their label.
-        assert_eq!(group("somefutureright").name, "somefutureright");
-        assert_eq!(group("somefutureright").members, 1);
+        // Arabic-only UI: a group with no Arabic label is dropped, never
+        // emitted with its English API key.
+        assert!(snapshot
+            .groups
+            .iter()
+            .all(|group| group.key != "somefutureright"));
+        assert!(snapshot.groups.iter().all(|group| group
+            .name
+            .chars()
+            .any(|c| ('\u{0600}'..='\u{06ff}').contains(&c))));
 
         for contest in ["accepted", "new", "admin", "reviewer"] {
             assert!(!keys.contains(&contest));

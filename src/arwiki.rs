@@ -124,11 +124,8 @@ impl ArwikiClient {
     /// `maxlag=5` and the 150 ms pause match the rest of the client. A page
     /// without a revision (deleted, missing, redirect in another namespace)
     /// reports no refs and no infobox but still yields its list counts.
-    pub async fn article_metadata(
-        &self,
-        pages: &[(i64, String)],
-    ) -> ApiResult<HashMap<i64, ArticleMeta>> {
-        let mut out = HashMap::new();
+    pub async fn article_metadata(&self, pages: &[(i64, String)]) -> ApiResult<ArticleMetaBatch> {
+        let mut out = ArticleMetaBatch::default();
         for chunk in pages.chunks(50) {
             let titles = chunk
                 .iter()
@@ -446,6 +443,27 @@ mod tests {
         ids.sort_unstable();
         assert_eq!(ids, [11, 12]);
         assert_eq!(missing, ["جيم"]);
+    }
+
+    #[test]
+    fn maps_missing_titles_back_to_requested_page_ids() {
+        let chunk = vec![
+            (11, "ألف".to_string()),
+            (12, "باء".to_string()),
+            (13, "جيم".to_string()),
+        ];
+        assert_eq!(missing_ids(&chunk, &["جيم".to_string()]), [13]);
+        // Missing pages the caller did not ask for are ignored.
+        assert_eq!(missing_ids(&chunk, &["دال".to_string()]), Vec::<i64>::new());
+        // API title normalization (underscores) still resolves.
+        assert_eq!(
+            missing_ids(&chunk, &["باء جديدة".to_string()]),
+            Vec::<i64>::new()
+        );
+        let underscored = vec![(12, "باء_جديدة".to_string())];
+        assert_eq!(missing_ids(&underscored, &["باء جديدة".to_string()]), [12]);
+        assert!(missing_ids(&chunk, &[]).is_empty());
+        assert_eq!(title_key(" ألف_باء "), "ألف باء");
     }
 
     #[test]
