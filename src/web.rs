@@ -240,6 +240,45 @@ async fn monitor(State(state): State<AppState>) -> MonitorTemplate {
     }
 }
 
+/// Trimmed query-string value, treating blank as absent.
+fn query_value(raw: &Option<String>) -> Option<&str> {
+    raw.as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+}
+
+/// Positive integer minimum; anything else means "no filter".
+fn parse_minimum(raw: &Option<String>) -> Option<i64> {
+    query_value(raw)
+        .and_then(|value| value.parse::<i64>().ok())
+        .filter(|value| *value > 0)
+}
+
+/// Percent-encode a query-string value. Kept local so the page does not need
+/// another dependency; unreserved characters stay literal.
+fn encode_query_value(value: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(value.len());
+    for &byte in value.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(byte as char);
+            }
+            b' ' => out.push('+'),
+            _ => {
+                out.push('%');
+                out.push(HEX[(byte >> 4) as usize] as char);
+                out.push(HEX[(byte & 0x0f) as usize] as char);
+            }
+        }
+    }
+    out
+}
+
+fn contains_ignore_case(haystack: &str, needle_lower: &str) -> bool {
+    haystack.to_lowercase().contains(needle_lower)
+}
+
 async fn article_list(
     State(state): State<AppState>,
     Query(params): Query<PageQuery>,
@@ -272,17 +311,22 @@ async fn article_list(
     let mut filtered: Vec<&crate::model::ArticleRow> = snapshot
         .articles
         .iter()
-        .map(|article| RowView {
-            n: 0,
-            title: article.title.clone(),
-            creator: article.creator.clone(),
-            created: article.created.clone(),
-            bytes: article.bytes,
-            edits: article.edits,
-            refs: article
-                .refs
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "—".into()),
+        .filter(|article| {
+            let matches_q = match &q_lower {
+                Some(needle) => {
+                    contains_ignore_case(&article.title, needle)
+                        || contains_ignore_case(&article.creator, needle)
+                }
+                None => true,
+            };
+            let matches_creator = match &creator_lower {
+                Some(needle) => contains_ignore_case(&article.creator, needle),
+                None => true,
+            };
+            matches_q
+                && matches_creator
+                && min_bytes.is_none_or(|minimum| article.bytes >= minimum)
+                && min_refs.is_none_or(|minimum| article.refs.is_some_and(|refs| refs >= minimum))
         })
         .collect();
 
@@ -935,6 +979,130 @@ mod tests {
         let (status, bad) = get_with_state(state, "/articles?page=abc").await;
         assert_eq!(status, StatusCode::OK);
         assert!(bad.contains(&format!("عرض 1–{page_size} من {total} مقالة")));
+    }
+
+    #[tokio::test]
+    async fn articles_filters_search_creator_and_minima() {
+        let state = seeded_articles_state();
+
+        // Search is a case-insensitive substring over title and creator.
+        let (status, html) = get_with_state(state.clone(), "/articles?q=ALPHA").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("كتاب باءا"));
+        assert!(html.contains("قسم دالتا"));
+        assert!(!html.contains("مقدمة ألفا"));
+        assert!(!html.contains("صفحة جيما"));
+        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("value=\"ALPHA\""));
+
+        let (status, html) = get_with_state(state.clone(), "/articles?q=دالتا").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("قسم دالتا"));
+        assert!(!html.contains("كتاب باءا"));
+        assert!(html.contains("عرض 1–1 من 1 مقالة"));
+
+        let (status, html) = get_with_state(state.clone(), "/articles?creator=beta").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("صفحة جيما"));
+        assert!(!html.contains("مقدمة ألفا"));
+        assert!(!html.contains("كتاب باءا"));
+        assert!(!html.contains("قسم دالتا"));
+
+        let (status, html) = get_with_state(state.clone(), "/articles?min_bytes=600").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("كتاب باءا"));
+        assert!(html.contains("قسم دالتا"));
+        assert!(!html.contains("مقدمة ألفا"));
+        assert!(!html.contains("صفحة جيما"));
+        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+
+        // An unknown ref count (—) never satisfies a minimum.
+        let (status, html) = get_with_state(state.clone(), "/articles?min_refs=5").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("كتاب باءا"));
+        assert!(html.contains("قسم دالتا"));
+        assert!(!html.contains("صفحة جيما"));
+        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+
+        // Invalid minima are ignored and not echoed back.
+        let (status, html) = get_with_state(state, "/articles?min_bytes=abc&min_refs=-3").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("عرض 1–4 من 4 مقالة"));
+        assert!(html.contains("name=\"min_bytes\" min=\"1\" inputmode=\"numeric\" value=\"\""));
+    }
+
+    #[tokio::test]
+    async fn articles_sort_bytes_and_invalid_fallback() {
+        let state = seeded_articles_state();
+
+        let (status, html) = get_with_state(state.clone(), "/articles?sort=bytes&dir=desc").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(position(&html, "كتاب باءا") < position(&html, "قسم دالتا"));
+        assert!(position(&html, "قسم دالتا") < position(&html, "صفحة جيما"));
+        assert!(position(&html, "صفحة جيما") < position(&html, "مقدمة ألفا"));
+
+        let (status, html) = get_with_state(state.clone(), "/articles?sort=bytes&dir=asc").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(position(&html, "مقدمة ألفا") < position(&html, "صفحة جيما"));
+        assert!(position(&html, "صفحة جيما") < position(&html, "قسم دالتا"));
+        assert!(position(&html, "قسم دالتا") < position(&html, "كتاب باءا"));
+
+        // Unknown sort/direction fall back to creation date, newest first.
+        let (status, html) = get_with_state(state, "/articles?sort=weird&dir=sideways").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(position(&html, "قسم دالتا") < position(&html, "مقدمة ألفا"));
+        assert!(position(&html, "مقدمة ألفا") < position(&html, "صفحة جيما"));
+        assert!(position(&html, "صفحة جيما") < position(&html, "كتاب باءا"));
+        assert!(html.contains("<option value=\"created\" selected>"));
+        assert!(html.contains("<option value=\"desc\" selected>"));
+    }
+
+    #[tokio::test]
+    async fn articles_pager_links_keep_filters() {
+        let state = state_with_articles(150);
+        let suffix = "&q=Alpha&min_refs=3&sort=bytes&dir=asc";
+        let path = "/articles?q=Alpha&min_refs=3&sort=bytes&dir=asc";
+
+        let (status, first) = get_with_state(state.clone(), path).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(first.matches("مقالة رقم ").count(), articles::PAGE_SIZE);
+        assert!(first.contains("عرض 1–100 من 150 مقالة"));
+        assert!(first.contains(&format!("href=\"/articles?page=2{suffix}\" rel=\"next\"")));
+        assert!(!first.contains(&format!("href=\"/articles?page=1{suffix}\"")));
+        assert!(first.contains("<input type=\"hidden\" name=\"q\" value=\"Alpha\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"min_refs\" value=\"3\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"sort\" value=\"bytes\">"));
+        assert!(first.contains("<input type=\"hidden\" name=\"dir\" value=\"asc\">"));
+
+        let (status, second) = get_with_state(
+            state,
+            "/articles?page=2&q=Alpha&min_refs=3&sort=bytes&dir=asc",
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            second.matches("مقالة رقم ").count(),
+            150 - articles::PAGE_SIZE
+        );
+        assert!(second.contains("عرض 101–150 من 150 مقالة"));
+        assert!(second.contains(&format!("href=\"/articles?page=1{suffix}\"")));
+        assert!(!second.contains("href=\"/articles?page=3"));
+    }
+
+    #[tokio::test]
+    async fn articles_empty_state_and_empty_result_differ() {
+        let (status, empty) = get_html("/articles").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(empty.contains("لا مقالات بعد"));
+        assert!(!empty.contains("لا نتائج مطابقة للتصفية"));
+
+        let (status, none) = get_with_state(seeded_articles_state(), "/articles?q=zzz").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(none.contains("لا نتائج مطابقة للتصفية"));
+        assert!(!none.contains("لا مقالات بعد"));
+        assert!(none.contains("action=\"/articles\""));
+        assert!(!none.contains("class=\"pagination\""));
+        assert!(!none.contains("class=\"pager-jump\""));
     }
 
     #[tokio::test]
