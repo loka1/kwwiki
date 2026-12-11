@@ -247,18 +247,43 @@ impl Db {
             .unwrap_or(0)
     }
 
-    /// Pages without a metadata row, or with a row older than `max_age_s`.
+    /// Pages whose metadata row is missing, still has NULL metadata columns
+    /// (rows written before schema v3), or is older than `max_age_s`.
     pub fn metadata_needed(
         &self,
         pages: &[(i64, String)],
         now: i64,
     ) -> DbResult<Vec<(i64, String)>> {
+        type Row = (i64, Option<i64>, Option<i64>, Option<i64>, Option<i64>);
         let conn = self.conn();
-        let mut stmt = conn.prepare("SELECT updated_at FROM article_refs WHERE page_id = ?1")?;
+        let mut stmt = conn.prepare(
+            "SELECT updated_at, langlinks, images, categories, infobox
+             FROM article_refs WHERE page_id = ?1",
+        )?;
         let mut needed = Vec::new();
         for (page_id, title) in pages {
-            let updated: Option<i64> = stmt.query_row(params![page_id], |row| row.get(0)).ok();
-            if updated.is_none_or(|ts| now - ts > REFS_MAX_AGE_S) {
+            let row: Option<Row> = stmt
+                .query_row(params![page_id], |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                })
+                .ok();
+            let absent_or_incomplete = match row {
+                None => true,
+                Some((updated_at, langlinks, images, categories, infobox)) => {
+                    langlinks.is_none()
+                        || images.is_none()
+                        || categories.is_none()
+                        || infobox.is_none()
+                        || now - updated_at > REFS_MAX_AGE_S
+                }
+            };
+            if absent_or_incomplete {
                 needed.push((*page_id, title.clone()));
             }
         }
@@ -477,6 +502,49 @@ mod tests {
         let map = db.metadata_map().unwrap();
         assert_eq!(map.get(&7).unwrap().refs, Some(12));
         assert_eq!(map.get(&8), Some(&rich));
+    }
+
+    #[test]
+    fn metadata_needed_backfills_null_columns_after_v3() {
+        let db = Db::in_memory().unwrap();
+        let now = 10_000;
+        let full = ArticleMeta {
+            refs: Some(2),
+            langlinks: Some(1),
+            images: Some(0),
+            categories: Some(3),
+            infobox: Some(false),
+        };
+        db.save_metadata(1, &full, now).unwrap();
+        // A v2 row: fresh updated_at, metadata columns NULL.
+        db.conn()
+            .execute(
+                "INSERT INTO article_refs(page_id, refs, updated_at) VALUES(2, 5, ?1)",
+                params![now],
+            )
+            .unwrap();
+
+        let pages = vec![
+            (1, "Full".to_string()),
+            (2, "Legacy".to_string()),
+            (3, "Missing".to_string()),
+        ];
+        let needed: Vec<i64> = db
+            .metadata_needed(&pages, now)
+            .unwrap()
+            .into_iter()
+            .map(|(page_id, _)| page_id)
+            .collect();
+        assert_eq!(needed, [2, 3]);
+
+        // Populated rows still refresh once the TTL expires.
+        let all: Vec<i64> = db
+            .metadata_needed(&pages, now + REFS_MAX_AGE_S + 1)
+            .unwrap()
+            .into_iter()
+            .map(|(page_id, _)| page_id)
+            .collect();
+        assert_eq!(all, [1, 2, 3]);
     }
 
     #[test]
