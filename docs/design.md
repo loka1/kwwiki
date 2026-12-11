@@ -71,6 +71,8 @@
 | `.chart-legend` / `.legend-hint` / `.legend-body` | crosshair legend frame, its «حرّك المؤشر على الشموع» hint, and the hidden value block |
 | `.legend-line` / `.legend-cell` / `.legend-key` / `.legend-val` / `.legend-time` | time + selected metric, OHLC and volume cells in LTR-tabular numbers; a second line holds Bollinger/RSI/ATR cells shown only when those toggles are on |
 | `.legend-range` | visible-range «أعلى قيمة»/«أدنى قيمة» row, filled from loaded candles before the first paint |
+| `.filter-chips` / `.filter-chip` / `.chip-label` / `.chip-value` / `.chip-x` | active-filter chip row above `/articles`: wrapping flex list, accent-soft pill links whose × turns danger on hover/focus, label in `--muted` and value wrapping inside the pill (styles inline in `articles.html`) |
+| `.chip-action` / `.chip-clear` / `.chip-status` | «نسخ رابط التصفية» pill, «مسح الكل» pill with a danger hover border, and the aria-live copy status text; the blocked-clipboard fallback reuses `.copy-fallback` (styles inline in `articles.html`) |
 | `.articles-summary` / `.summary-item` / `.summary-label` / `.summary-value` | filtered-result strip on `/articles`: count, total bytes, average known refs, average known previous-article gap (styles inline in `articles.html`) |
 | `.export-link` / `.export-note` | «تصدير CSV» pill beside `/articles` filters and its cap/encoding note |
 | `.articles-table` | article table: on `/articles` 12 columns (rank, title, creator, date, other wikis, images, categories, infobox, previous-article gap, bytes, edits, refs), on `/` the title/creator/date/bytes/refs recent form, and on `/users` title/bytes/refs; empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا مقالات مسجلة لهذا المستخدم بعد.» on `/users` |
@@ -86,7 +88,7 @@
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
 | `.monitor-table` | 19-column sortable table: sticky grouped header rows, sticky first column, totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups |
 | `.monitor-columns` | «الأعمدة» tray in the action row (styles inline in `monitor.html`) |
-| `.monitor-views` / `.view-save` / `.view-list` / `.view-apply` / `.view-default` / `.view-del` / `.view-empty` | «العروض المحفوظة» tray: name input + save button, saved-view list with apply/delete and the «افتراضي» marker (styles inline in `monitor.html`) |
+| `.monitor-views` / `.view-save` / `.view-list` / `.view-apply` / `.view-default` / `.view-del` / `.view-empty` / `.view-io` / `.view-mode` / `.view-error` | «العروض المحفوظة» tray: name input + save button, saved-view list with apply/delete and the «افتراضي» marker, the export/import buttons with their hidden file input, the merge/replace radiogroup, and the `role="alert"` import-error line (styles inline in `monitor.html`) |
 | `.pace-badge` / `.pace-up` / `.pace-flat` / `.pace-quiet` | derived «وتيرة» pill: صاعدة (accent), مستقرة (surface), هادئة (muted outline) |
 | `.copy-area` | fixed textarea fallback for clipboard-blocked TSV/name copies; Escape or blur removes it |
 | `.hide-edits` / `.hide-articles` / `.hide-gaps` / `.hide-summary` / `.hide-pace` | classes on `#monitor-table` hiding one column group (5/5/2/4/1 columns) |
@@ -126,7 +128,7 @@
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
 - **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation, hourly activity) and Lightweight Charts 4.2 (stock and compare pages), both from jsDelivr. Cairo is the only font.
-- **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, `templates/articles.html` (nothing app-specific beyond the export link), `templates/stock.html`, and `templates/compare.html` powers charts, filters, sorting, saved views, keyboard navigation, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
+- **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, `templates/articles.html` (active-filter chips render server-side; the script only implements «نسخ رابط التصفية» and its readonly fallback), `templates/stock.html`, and `templates/compare.html` powers charts, filters, sorting, saved views, keyboard navigation, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
 
@@ -171,6 +173,11 @@
   rewritten as v3 on read; local storage unavailable or malformed JSON falls
   back to no views). The «قائمة المراقبة» scope is not offered because no
   watchlist exists; a `watch` scope stored by an older view loads as «الكل».
+  «تصدير العروض» downloads a pretty-printed `{version: 3, exported_at, views}`
+  document named `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (no default id), and
+  «استيراد العروض» merges such a file by view name or replaces the whole list;
+  an unsupported version, malformed structure or invalid view leaves the stored
+  views untouched and prints one message in `.view-error`.
   The group menu lists only distinct
   `wiki_groups` keys that have Arabic labels, never raw English keys; its
   «الكل»/«مسح» actions and active-count badge sit in the filter tray. «تنزيل

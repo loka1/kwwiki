@@ -188,7 +188,17 @@ Never commit `data/*.db*`.
   search/preset/column/filter combination (scope, contest groups, size, change,
   wiki groups, pace, minimum edits) from `kwwiki.monitor.views.v3` (the
   default view applies on load; v1/v2 views still load with missing filters
-  defaulted), «تنزيل CSV» writes the filtered and sorted rows with exactly the
+  defaulted). «تصدير العروض» downloads
+  `kwwiki-monitor-views-YYYYMMDD-HHMM.json` with `version: 3`, an `exported_at`
+  stamp and every view's id, name, search, preset, columns, scope/contest
+  groups, size/change buckets, wiki groups (`wikiGroups`), pace and `min1h` —
+  but no default id. «استيراد العروض» reads such a file as UTF-8, validates
+  every view before touching the list, then merges by name (default; same-name
+  view replaced in place, colliding ids reassigned) or replaces all; a default
+  id that no longer exists afterwards is cleared, and any failed check prints
+  «ملف JSON غير صالح…», «بنية الملف غير صحيحة…», «إصدار الملف غير مدعوم؛ المطلوب
+  الإصدار 3.» or «عرض غير صالح في الملف…» in the tray alert. «تنزيل CSV»
+  writes the filtered and sorted rows with exactly the
   visible groups, «تحديث» refetches, and the three presets set common filters
   while resetting the wiki group, pace and minimum-edit filters. Keyboard:
   arrows move between rows, Enter opens the user, `c` copies the focused row as
@@ -235,7 +245,14 @@ Never commit `data/*.db*`.
   sort falls back to creation date, newest first. Filtering and sorting run
   before pagination, `?page=` is clamped to the filtered result set, and
   pager/jump links preserve the active filters (including flags and
-  `per_page`). Metadata columns show `—` until the six-hour cache fills;
+  `per_page`). When any filter is non-default the page shows active-filter
+  chips above the table: each chip drops its own parameter, keeps the rest
+  (defaults omitted) and resets to `?page=1`; «نسخ رابط التصفية» copies
+  `/articles?page=<n>` plus that same canonical suffix (clipboard API when
+  available, otherwise a readonly fallback input and `execCommand("copy")`,
+  with the aria-live status reporting success or manual copying), and «مسح
+  الكل» links to plain `/articles`. Metadata columns show `—` until the
+  six-hour cache fills;
   metadata filters and sorts treat `—` as unknown (`min_refs`/`min_images`/
   `min_categories` never match, metadata sorts keep it last). There is no
   zero/max metadata filter; use ascending refs/categories sorts for zero-count
@@ -325,6 +342,9 @@ until it returns 200.
 | table/chart empty on mobile | scroll the section into view; sections load lazily |
 | article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
 | «تنزيل CSV» says «البيانات لم تُحمَّل بعد» | rows have not arrived from `/api/monitor`; wait for the table or press «تحديث» |
+| «استيراد العروض» rejects a file | only version-3 exports are accepted; the tray alert names the failed check (invalid JSON, wrong structure, unsupported version, invalid view); re-export from a current page |
+| Saved views or column toggles disappeared | they live in `localStorage` for that browser and origin; private windows, cleared site data or another device start empty — restore from an «تصدير العروض» file |
+| «نسخ رابط التصفية» shows a text field | the Clipboard API needs a secure context; the readonly input is selected for manual copy and the status says so |
 | «تنزيل CSV» is disabled on `/users`, `/indices` or `/compare` | the disclosure table has no rows: the series is still loading, the selected period is empty, or the fetch failed; check the chart status and press `R` to retry |
 | 404 on `/api/...` | old deployment; merge and wait for the build |
 | `address already in use` | another server; change `PORT`/`BIND` |
@@ -351,6 +371,11 @@ until it returns 200.
   it shifts continuously and the newest bucket is the current partial UTC hour.
   The query is capped at 168 hours server-side even if a caller asks for more;
   it reads stored revisions, so it inherits the replica's lag.
+- Monitor saved views and the «الأعمدة» column toggles are browser-local
+  (`localStorage`), not server state, so they do not follow an organizer across
+  devices or browsers. Move them with «تصدير العروض»/«استيراد العروض»; the
+  import accepts version-3 files only, and the export carries no default-view
+  marker (the default is chosen per browser).
 - `/compare` needs a positive first close on both sides for percent mode. When
   a series starts at zero (common for cumulative indices and new users), the
   page shows absolute values and says so; compare deltas in that mode are raw

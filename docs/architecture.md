@@ -131,7 +131,29 @@ a default id in `localStorage` key `kwwiki.monitor.views.v3`; views saved under
 back to the preset; missing group/pace/minimum-edit filters default to off) and
 are migrated on read. The default view is applied on page load, saving with an
 existing name overwrites it, and «×» deletes. A stored scope of `watch` (no
-longer offered) loads as «الكل». «تنزيل CSV» exports the currently
+longer offered) loads as «الكل». «تصدير العروض» downloads the whole list as
+pretty-printed JSON named `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (local
+time): `{version: 3, exported_at: <ISO timestamp>, views: [...]}` where each
+view carries `id`, `name`, `search`, `preset`, `columns`, `scope`,
+`scopeGroups`, `size`, `change`, the wiki groups under `wikiGroups`, `pace` and
+`min1h`. The default id is not part of the payload. «استيراد العروض» reads a
+picked `.json` file as UTF-8 and requires `version` to be exactly `3` and
+`views` to be an array; every entry must be an object with a non-blank `name`
+and correctly typed optional fields (`id`, `search`, `scope`, `change`,
+`preset` strings or `null`; `columns` an object whose values are all booleans;
+`scopeGroups` and `size` string arrays or `null`; `wikiGroups` and `groups`
+string arrays; `pace` one of `all|up|flat|quiet`; `min1h` a finite number ≥ 0).
+A malformed or unsupported file changes nothing and shows one Arabic message in
+the tray's `role="alert"` line («ملف JSON غير صالح…», «بنية الملف غير صحيحة…»,
+«إصدار الملف غير مدعوم؛ المطلوب الإصدار 3.» or «عرض غير صالح في الملف…»).
+`wikiGroups` is the exported name for the internal `groups` field and wins when
+both are present; other unknown fields are dropped and each view is normalized
+exactly like a stored one. «دمج بالأسماء» (default) replaces an existing view
+with the same name in place (keeping its id), reassigns an incoming id that
+collides with a different view, and appends the rest; «استبدال الكل» swaps the
+whole list, reassigning duplicate incoming ids. Import never selects a default
+view: the current default id survives only if that view still exists afterwards,
+otherwise it is cleared. «تنزيل CSV» exports the currently
 filtered and sorted rows with exactly the visible column groups (so «الوتيرة»
 appears only while its group is on), UTF-8 BOM, CRLF, Arabic headers and raw
 cells (counts without thousands separators, `moving_7d` to one decimal, last
@@ -247,6 +269,22 @@ links plus the page-jump form carry the active filters (including the flags and
 from «لا مقالات بعد» (no articles at all). There is no zero/max metadata
 filter, which is why the home review panel links to ascending `refs` and
 `categories` sorts instead.
+
+When the canonical filter suffix is non-empty, `/articles` renders an
+active-filter chip row (`role="group"`, «التصفية النشطة») above the table: one
+chip per non-default parameter in the order `q`, `creator`, `min_bytes`,
+`min_refs`, `has_langlinks`, `has_infobox`, `min_images`, `min_categories`,
+`has_refs`, `sort`, `dir`, `per_page`, each showing an Arabic label, the value
+and «×». A chip is a link that removes only its own parameter while keeping
+every other value (defaults omitted) and always returns to `?page=1`; the sort
+chip shows the Arabic sort name, the direction chip appears only when it
+differs from that sort's natural direction, and the `per_page` chip only when
+it is not 100. «نسخ رابط التصفية» copies the absolute URL of the current page
+(`/articles?page=<n>` plus the same suffix) through the clipboard API on a
+secure context; otherwise it reveals a readonly input, focuses and selects it,
+and tries `document.execCommand("copy")`. The aria-live status reads
+« · نُسخ الرابط» on success and « · انسخ الرابط يدويًا» when the user must copy
+by hand. «مسح الكل» links to plain `/articles`.
 
 The filtered summary strip shows the count, summed bytes, average known refs
 and average known previous-article gap (`—` when no row has the value). The

@@ -1093,7 +1093,8 @@
       viewsBadge.textContent = String(views.length);
     }
     function availableScope(value) {
-      return document.querySelector('input[name="m-scope"][value="' + value + '"]') ? value : "all";
+      // Allow-list only: stored values must never reach a selector string.
+      return ["all", "rules", "observer", "top", "low"].indexOf(value) !== -1 ? value : "all";
     }
     function applySavedView(view) {
       columnInputs.forEach(function (input) {
