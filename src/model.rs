@@ -334,10 +334,12 @@ impl Snapshot {
             if let Some(card) = content.indices.get_mut(index) {
                 card.value = time::format_num(value);
                 card.change = change_text(change);
-                card.dir = if change < 0 {
+                card.dir = if change > 0 {
+                    "up".into()
+                } else if change < 0 {
                     "down".into()
                 } else {
-                    "up".into()
+                    "flat".into()
                 };
                 card.spark = spark;
             }
@@ -1029,6 +1031,32 @@ mod tests {
             .unwrap();
         assert_eq!(alpha.group, "admin");
         assert!(alpha.wiki_groups.iter().any(|group| group == "sysop"));
+    }
+
+    #[test]
+    fn unchanged_index_cards_are_flat() {
+        let now = COMPETITION_START + 86_400 + 3_600;
+        let participants = vec![Participant {
+            name: "Alpha".into(),
+            status: "مقبول".into(),
+        }];
+        let events = vec![
+            event(1, "Alpha", COMPETITION_START + 43_200, 10, true),
+            event(2, "Alpha", now - 1_800, 11, true),
+        ];
+        let snapshot = build_snapshot(
+            now,
+            &participants,
+            &HashMap::new(),
+            &events,
+            &HashMap::new(),
+        );
+        let content = snapshot.home_content();
+        assert_eq!(content.indices.len(), 4);
+        for card in &content.indices {
+            assert_eq!(card.change, "0%");
+            assert_eq!(card.dir, "flat");
+        }
     }
 
     #[test]

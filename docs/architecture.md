@@ -102,14 +102,19 @@ still filters the list.
 
 **`/articles`.** Server-side filter of the snapshot before pagination: `q`
 (case-insensitive substring over title or creator), `creator` (substring),
-`min_bytes`, `min_refs`, `sort` (`created|title|bytes|edits|refs`) and `dir`
-(`asc|desc`). Unknown values fall back to creation date and the sort's natural
-direction (newest first, titles A→Z); an unknown ref count (`—`) never satisfies
-`min_refs`. `per_page` accepts 25/50/100/200 (default 100); `?page=` is clamped
-after filtering, and the pager links plus the page-jump form carry the active
-filters as a percent-encoded suffix. An empty result distinguishes «لا نتائج
-مطابقة للتصفية» (the snapshot has articles, the filters matched none) from «لا
-مقالات بعد» (no articles at all).
+`min_bytes`, `min_refs`, `min_images`, `min_categories`, the flags
+`has_langlinks`/`has_infobox`/`has_refs` (active only when sent as `1`; the
+first and third require a known count > 0, the second a known infobox), `sort`
+(`created|title|bytes|edits|refs|langlinks|images|categories`) and `dir`
+(`asc|desc`). Unknown sort values fall back to creation date and an unknown
+direction to the sort's natural default (newest first, titles A→Z). `min_refs`,
+`min_images` and `min_categories` never match an uncollected (`—`) count.
+Metadata sorts keep `—` last in both directions. `per_page` accepts
+25/50/100/200 (default 100); `?page=` is clamped after filtering, and the pager
+links plus the page-jump form carry the active filters (including the flags and
+`per_page`) as a percent-encoded suffix. An empty result distinguishes «لا
+نتائج مطابقة للتصفية» (the snapshot has articles, the filters matched none)
+from «لا مقالات بعد» (no articles at all).
 
 Metadata columns — «ويكيات أخرى» (langlinks), «صور» (images), «تصنيفات»
 (categories), «معلومات» (infobox) and «الفاصل عن السابق» (the gap to the same

@@ -151,12 +151,15 @@ Never commit `data/*.db*`.
   for the selected user/index at the 5-minute default interval (1m–1M tabs).
 - `/articles` — server-rendered snapshot rows; `per_page=25|50|100|200`
   (default 100, `articles::PAGE_SIZE`). Filters: `q` (title/creator substring),
-  `creator`, `min_bytes`, `min_refs`, `sort=created|title|bytes|edits|refs`,
-  `dir=asc|desc`; invalid values fall back to creation date, newest first.
-  Filtering and sorting run before pagination, `?page=` is clamped to the
-  filtered result set, and pager/jump links preserve the active filters
-  (including `per_page`). Metadata columns show `—` until the six-hour cache
-  fills; `min_refs` only matches collected ref counts.
+  `creator`, `min_bytes`, `min_refs`, `min_images`, `min_categories`, the
+  `has_langlinks`/`has_infobox`/`has_refs` flags (`1`), `dir=asc|desc`, and
+  `sort=created|title|bytes|edits|refs|langlinks|images|categories`; unknown
+  sort falls back to creation date, newest first. Filtering and sorting run
+  before pagination, `?page=` is clamped to the filtered result set, and
+  pager/jump links preserve the active filters (including flags and
+  `per_page`). Metadata columns show `—` until the six-hour cache fills;
+  metadata filters and sorts treat `—` as unknown (`min_refs`/`min_images`/
+  `min_categories` never match, metadata sorts keep it last).
 - `/api/meta`, `/api/home`, `/api/monitor`, `/api/series`, `/api/user` — JSON
   only; read SQLite; no wiki calls. `/api/meta` is polled by the shell.
 - `/healthz` — plain `ok`; never touches the database.

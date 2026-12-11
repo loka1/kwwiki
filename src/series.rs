@@ -50,7 +50,17 @@ pub fn compute(
     interval: &str,
     metric: &str,
 ) -> DbResult<SeriesResponse> {
-    let now = time::now();
+    compute_at(db, mode, symbol, interval, metric, time::now())
+}
+
+fn compute_at(
+    db: &Db,
+    mode: &str,
+    symbol: &str,
+    interval: &str,
+    metric: &str,
+    now: i64,
+) -> DbResult<SeriesResponse> {
     let step = interval_seconds(interval);
     let count: i64 = 96;
     let user = (mode == "user").then_some(symbol);
@@ -76,7 +86,13 @@ pub fn compute(
     // One bucket past the last event, never beyond now and never at or
     // before that event, so a chart stops where the data stops instead of
     // trailing empty buckets out to the present.
-    let end = now.max(last + 1).min(last + step);
+    let mut end = now.max(last + 1).min(last + step);
+    // Daily and weekly candles must start on calendar boundaries, so round
+    // the exclusive end up to the next multiple of the step. Intraday
+    // intervals keep their rolling alignment.
+    if step >= 86_400 {
+        end = end.div_euclid(step) * step + step;
+    }
     // Use the full window when the stored history is long enough; otherwise
     // shrink to the buckets the history actually fills so there is no blank
     // leading half.
@@ -370,5 +386,37 @@ mod tests {
         assert_eq!(series.candles.last().map(|c| c.close), Some(3.0));
         let activity: f64 = series.volume.iter().map(|point| point.value).sum();
         assert_eq!(activity, 2.0);
+    }
+
+    #[test]
+    fn daily_buckets_align_to_calendar_boundaries() {
+        let db = Db::in_memory().unwrap();
+        // Synthetic noon two days into the competition, so the test does not
+        // depend on the wall clock or on midnight.
+        let now = COMPETITION_START + 2 * 86_400 + 12 * 3_600;
+        db.upsert_events(&[
+            event(1, "A", now - 72_000, false),
+            event(2, "B", now - 7_200, false),
+        ])
+        .unwrap();
+
+        let daily = compute_at(&db, "index", "", "1d", "edits", now).unwrap();
+        let shifted = compute_at(&db, "index", "", "1d", "edits", now + 3_600).unwrap();
+        assert!(!daily.candles.is_empty());
+        for candle in &daily.candles {
+            assert_eq!(candle.time % 86_400, 0);
+        }
+        let times: Vec<i64> = daily.candles.iter().map(|c| c.time).collect();
+        let shifted_times: Vec<i64> = shifted.candles.iter().map(|c| c.time).collect();
+        assert_eq!(times, shifted_times, "same day, same buckets");
+        // The final bucket is the day holding the last event.
+        assert_eq!(daily.candles.last().map(|c| c.close), Some(2.0));
+
+        let weekly = compute_at(&db, "index", "", "1w", "edits", now).unwrap();
+        assert!(!weekly.candles.is_empty());
+        for candle in &weekly.candles {
+            assert_eq!(candle.time % 604_800, 0);
+        }
+        assert_eq!(weekly.candles.last().map(|c| c.close), Some(2.0));
     }
 }

@@ -847,7 +847,7 @@
         row.className = "pulse-item";
         var label = document.createElement("span");
         label.className = "pulse-name";
-        label.textContent = group.name + " · " + fmt(group.members) + " عضوًا";
+        label.textContent = group.name + " · " + memberText(group.members);
         var value = document.createElement("span");
         var up = group.pct > 0;
         var down = group.pct < 0;
@@ -861,11 +861,21 @@
       if (!groups.length) list.textContent = "لا بيانات بعد.";
     }
 
-    function intervalText(actions, spanMinutes) {
-      if (actions < 2 || !spanMinutes) return "—";
-      var minutes = Math.round(spanMinutes / (actions - 1));
+    function gapText(seconds) {
+      if (seconds == null || !isFinite(seconds)) return "—";
+      var value = Math.round(Number(seconds));
+      if (value <= 0) return "—";
+      if (value < 60) return value + " ث";
+      var minutes = Math.round(value / 60);
       if (minutes < 60) return minutes + " د";
       return Math.floor(minutes / 60) + " س " + (minutes % 60) + " د";
+    }
+    function memberText(count) {
+      var value = Number(count) || 0;
+      if (value === 1) return "عضو واحد";
+      if (value === 2) return "عضوان";
+      if (value <= 10) return fmt(value) + " أعضاء";
+      return fmt(value) + " عضوًا";
     }
     function changeInfo(today, yesterday) {
       var value = pct(today, yesterday);
@@ -881,8 +891,8 @@
       list.innerHTML = "";
       var totalEditsToday = users.reduce(function (sum, user) { return sum + user.edits_today; }, 0);
       var totalBytesToday = users.reduce(function (sum, user) { return sum + user.bytes_today; }, 0);
+      var totalArticlesToday = users.reduce(function (sum, user) { return sum + user.articles_today; }, 0);
       var rows = users.map(function (user) {
-        var span = user.first_ts && user.last_ts ? (user.last_ts - user.first_ts) / 60 : 0;
         return {
           user: user,
           articles: user.articles_total,
@@ -892,7 +902,8 @@
           bytes: user.bytes_total,
           bytesToday: user.bytes_today,
           change: changeInfo(user.edits_today, user.edits_yesterday),
-          span: span,
+          gap: user.avg_gap_s,
+          articleGap: user.avg_article_gap_s,
         };
       });
       if (kind === "articles") {
@@ -911,11 +922,11 @@
         if (kind === "articles") {
           count = fmt(row.articles) + " مقالة";
           today = row.articlesToday;
-          interval = intervalText(row.articlesToday, row.span);
+          interval = gapText(row.articleGap);
         } else if (kind === "edits") {
           count = fmt(row.edits) + " تعديل";
           today = row.editsToday;
-          interval = intervalText(row.editsToday, row.span);
+          interval = gapText(row.gap);
         } else if (kind === "bytes") {
           count = fmt(row.bytes) + " بايت";
           today = row.bytesToday;
@@ -923,11 +934,16 @@
         } else {
           count = fmt(row.editsToday) + " تعديل";
           today = row.editsToday;
-          interval = intervalText(row.editsToday, row.span);
+          interval = gapText(row.gap);
         }
-        var share = kind === "bytes"
-          ? (totalBytesToday ? Math.round((row.bytesToday / totalBytesToday) * 100) : 0)
-          : (totalEditsToday ? Math.round((row.editsToday / totalEditsToday) * 100) : 0);
+        var share;
+        if (kind === "bytes") {
+          share = totalBytesToday ? Math.round((row.bytesToday / totalBytesToday) * 100) : 0;
+        } else if (kind === "articles") {
+          share = totalArticlesToday ? Math.round((row.articlesToday / totalArticlesToday) * 100) : 0;
+        } else {
+          share = totalEditsToday ? Math.round((row.editsToday / totalEditsToday) * 100) : 0;
+        }
 
         var item = document.createElement("li");
         item.className = "rank-item";
@@ -1142,7 +1158,7 @@
         : 0;
       var cards = [
         ["المقالات", fmt(articles.length)],
-        ["مراجع معروفة", fmt(withRefs.length)],
+        ["مقالات بمراجع معروفة", fmt(withRefs.length)],
         ["متوسط المراجع", avgRefs ? avgRefs.toFixed(1) : "—"],
         ["متوسط الحجم", fmt(avgBytes) + " بايت"],
       ];

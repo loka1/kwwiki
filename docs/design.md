@@ -63,7 +63,7 @@
 | `.panel-link` | small panel-head/link-row link: «كل المقالات», `/users` user page and contributions links, and «إزالة التصفية» |
 | `.pagination` | الأولى/السابقة/التالية/الأخيرة controls plus a windowed page-number list (first, last, and pages within ±2), with active/disabled states; every link keeps the active `/articles` filters |
 | `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` with the active filters carried as hidden fields |
-| `.monitor-controls` / `.search-box` | filter row above the monitor table and the `/articles` filter form (search, creator, minimum size/refs, sort, direction) |
+| `.monitor-controls` / `.search-box` | filter row above the monitor table and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
 | `.monitor-table` | 18-column sortable table: sticky grouped header rows, sticky first column, totals footer; the first two columns (المستخدم/المجموعة) are fixed |
 | `.monitor-columns` | «الأعمدة» tray in the action row (styles inline in `monitor.html`) |

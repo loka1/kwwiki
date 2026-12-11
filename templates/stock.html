@@ -63,7 +63,7 @@
       {% for stat in stats %}
       <article class="stock-stat">
         <span>{{ stat.label }}</span>
-        <strong>{{ stat.value }}</strong>
+        <strong{% if stat.label == "آخر تعديل" %} dir="ltr" style="white-space:normal;text-align:end"{% endif %}>{{ stat.value }}</strong>
       </article>
       {% endfor %}
     </div>
@@ -185,14 +185,25 @@
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
     function keyOf(link) { return link.getAttribute("data-key") || link.getAttribute("data-symbol"); }
     function nameOf(link) { return link.getAttribute("data-name") || link.textContent.trim(); }
-    var initial =
-      new URLSearchParams(location.search).get("u") ||
-      root.getAttribute("data-selected") ||
-      (links[0] && keyOf(links[0])) || "";
+    var requested = new URLSearchParams(location.search).get("u") || "";
+    var serverSelected = root.getAttribute("data-selected") || "";
     var initialLink = links.find(function (item) {
-      return keyOf(item) === initial || nameOf(item) === initial;
+      return keyOf(item) === requested || nameOf(item) === requested;
     });
-    var currentSymbol = initialLink ? keyOf(initialLink) : initial;
+    if (!initialLink) {
+      initialLink = links.find(function (item) {
+        return keyOf(item) === serverSelected || nameOf(item) === serverSelected;
+      }) || links[0];
+    }
+    var currentSymbol = initialLink ? keyOf(initialLink) : serverSelected;
+    if (requested !== currentSymbol) {
+      // An unknown ?u= must never be kept: heading, active item, chart and URL
+      // all describe the same fallback symbol.
+      var canonical = new URL(location.href);
+      if (currentSymbol) canonical.searchParams.set("u", currentSymbol);
+      else canonical.searchParams.delete("u");
+      history.replaceState(null, "", canonical);
+    }
     var currentInterval = "5m";
     var metricButtons = Array.prototype.slice.call(document.querySelectorAll(".metric-tab"));
     var chartTypeButtons = Array.prototype.slice.call(document.querySelectorAll(".chart-type-tab"));
@@ -222,6 +233,12 @@
       name.textContent = label;
       var strong = document.createElement("strong");
       strong.textContent = value;
+      // The full "YYYY-MM-DD HH:MM UTC" timestamp is wider than a 7rem card.
+      if (label === "آخر تعديل") {
+        strong.dir = "ltr";
+        strong.style.whiteSpace = "normal";
+        strong.style.textAlign = "end";
+      }
       box.appendChild(name);
       box.appendChild(strong);
       return box;
@@ -242,7 +259,7 @@
             ? (user.avg_gap_s < 3600 ? Math.max(1, Math.floor(user.avg_gap_s / 60)) + " د" : Math.floor(user.avg_gap_s / 3600) + " س")
             : "—";
           var last = user.last_ts
-            ? new Date(user.last_ts * 1000).toISOString().slice(5, 16).replace("T", " ")
+            ? new Date(user.last_ts * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC"
             : "—";
           var stats = [
             ["التعديلات", fmt(user.edits_total)],

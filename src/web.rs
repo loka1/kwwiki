@@ -727,7 +727,10 @@ fn user_stats(user: &UserRow) -> Vec<StockMetric> {
             label: "آخر تعديل".into(),
             value: user
                 .last_ts
-                .map(|ts| crate::time::format_iso(ts)[5..16].replace('T', " "))
+                .map(|ts| {
+                    let iso = crate::time::format_iso(ts);
+                    format!("{} UTC", iso[..16].replace('T', " "))
+                })
                 .unwrap_or_else(|| "—".into()),
         },
     ]

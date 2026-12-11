@@ -141,16 +141,24 @@ impl ArwikiClient {
                 ("maxlag", "5"),
             ];
             let response: RevisionsResponse = self.json(&params).await?;
-            for page in response.query.pages {
-                if page.pageid <= 0 {
-                    continue;
-                }
-                out.insert(page.pageid, page_meta(page));
-            }
+            out.extend(collect_meta(response));
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
         Ok(out)
     }
+}
+
+/// Keep only pages that have a real, positive page id. A page deleted between
+/// the replica pass and this query is returned with `pageid: null`; one such
+/// page must not drop the metadata of the whole batch.
+fn collect_meta(response: RevisionsResponse) -> HashMap<i64, ArticleMeta> {
+    let mut out = HashMap::new();
+    for page in response.query.pages {
+        if let Some(page_id) = page.pageid.filter(|page_id| *page_id > 0) {
+            out.insert(page_id, page_meta(page));
+        }
+    }
+    out
 }
 
 /// Turn one `prop=revisions|langlinks|images|categories` page into metadata.
@@ -299,8 +307,9 @@ struct RevisionsQuery {
 
 #[derive(Debug, Deserialize)]
 struct ApiPage {
+    /// Deleted/missing pages come back without a page id (`pageid: null`).
     #[serde(default)]
-    pageid: i64,
+    pageid: Option<i64>,
     #[serde(default)]
     revisions: Option<Vec<ApiRevision>>,
     /// List props are counted only; their item shape is not modelled.
@@ -360,7 +369,7 @@ mod tests {
                 "categories": [{"ns": 14, "title": "تصنيف:د"}],
                 "revisions": [{"revid": 6, "slots": {"main": {"content": "{{Infobox writer}}\nبدون مراجع"}}}]
             },
-            {"pageid": 13, "title": "جيم", "missing": true}
+            {"pageid": null, "title": "جيم", "missing": true}
         ]}
     }"#;
 
@@ -386,6 +395,15 @@ mod tests {
         assert_eq!(missing.refs, None);
         assert_eq!(missing.infobox, None);
         assert_eq!(missing.langlinks, Some(0));
+    }
+
+    #[test]
+    fn deleted_pages_are_skipped_not_fatal() {
+        let response: RevisionsResponse = serde_json::from_str(METADATA).unwrap();
+        assert_eq!(response.query.pages.len(), 3);
+        let mut ids: Vec<i64> = collect_meta(response).keys().copied().collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [11, 12]);
     }
 
     #[test]
