@@ -6,7 +6,7 @@
 flowchart LR
   client[Browser] --> axum["axum router<br/>src/web.rs"]
   axum --> pages["five SSR pages"]
-  axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series"]
+  axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series, /api/user"]
   cache["SnapshotCache<br/>version check"] --> axum
   db[(SQLite<br/>snapshot + revisions)] --> cache
   pages --> base["Askama + base.html<br/>inlined CSS"]
@@ -18,8 +18,9 @@ One release binary. Each page renders from an immutable snapshot in
 deserializes the JSON only after the refresh job writes a new version. Heavy
 wiki queries never run in a request.
 
-The overview's secondary sections (heatmap, groups, participation, rankings)
-and the monitor table are **lazy**: the HTML ships headings and controls, then
+The overview's secondary sections (heatmap, groups, participation, four
+rankings, daily activity, article quality, recent articles) and the monitor
+table are **lazy**: the HTML ships headings and controls, then
 an `IntersectionObserver` fetches `/api/home` or `/api/monitor` with
 `rootMargin: 200px`. The stock pages fetch `/api/series` for the selected
 symbol/interval/metric and cache results in the page.
@@ -77,12 +78,12 @@ would be more expensive than the storage.
 
 | Route | Returns |
 |---|---|
-| `/api/home` | snapshot timestamp/source and the user/group arrays used by heatmap, pulse, participation and rankings |
+| `/api/home` | snapshot timestamp/source, users/groups, daily rows, and article rows used by the heatmap, pulse, participation, rankings, daily chart, quality panel, and recent-articles table |
 | `/api/monitor` | the 18 monitor fields per participant |
-| `/api/series?mode=user|index&symbol=…&interval=…&metric=…` | OHLC candles + volume, computed from `revisions` on demand |
+| `/api/series?mode=user|index&symbol=…&interval=…&metric=…` | OHLC candles + volume, computed from `revisions` on demand (edits, articles, bytes, net, ratios) |
+| `/api/user?u=…` | one participant row for the stock-page summary cards |
 
-All three return JSON, never HTML, and read only SQLite. `Cache-Control` is not
-set; the browser fetches on visibility and again after a symbol/interval change.
+All four return JSON, never HTML, and read only SQLite (the snapshot or revision rows). `Cache-Control` is not set; the browser fetches on visibility and again after a symbol/interval change.
 
 ## Module map
 
@@ -97,8 +98,8 @@ set; the browser fetches on visibility and again after a symbol/interval change.
 | `src/series.rs` | lazy candlestick/volume aggregation |
 | `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, refs, run log |
 | `src/web.rs` | `AppState`, `SnapshotCache`, router, pages, JSON endpoints, tests |
-| `src/content.rs` | page labels + checked-in fallback metrics (`data/home.json`) |
-| `src/articles.rs` | fallback demo articles when no snapshot exists |
+| `src/content.rs` | page labels + placeholder values (`data/home.json`) |
+| `src/articles.rs` | articles page size only; rows come from the snapshot |
 | `templates/` | base shell; home, monitor, articles, stock pages + lazy scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |
 
@@ -116,5 +117,5 @@ job references the published build image (`--image tools-harbor.wmcloud.org/tool
 - Server-rendered HTML; JavaScript is inline per page and progressive. No asset
   route: templates, CSS and the checked-in JSON are embedded with `include_str!`.
 - Cairo is the only font; chart options set the same family.
-- The release route surface is the five pages, `/healthz`, and the three
-  `/api/*` endpoints; debug adds `/__dev/version`.
+- The release route surface is the five pages, `/healthz`, and the four
+  `/api/*` endpoints (`home`, `monitor`, `series`, `user`); debug adds `/__dev/version`.

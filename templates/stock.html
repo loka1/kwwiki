@@ -10,10 +10,14 @@
 
 <div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}">
   <aside class="stock-sidebar" aria-label="القائمة">
-    <ul>
+    <label class="stock-search">
+      <span>{% if mode == "user" %}بحث{% else %}تصفية{% endif %}</span>
+      <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}ابحث عن مستخدم{% else %}ابحث عن مؤشر{% endif %}" aria-label="{% if mode == "user" %}بحث في المستخدمين{% else %}بحث في المؤشرات{% endif %}">
+    </label>
+    <ul id="stock-list">
       {% for item in items %}
       <li>
-        <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-symbol="{{ item.name }}">{{ item.name }}</button>
+        <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-key="{{ item.key }}" data-name="{{ item.name }}" data-symbol="{{ item.key }}">{{ item.name }}</button>
       </li>
       {% endfor %}
     </ul>
@@ -34,6 +38,17 @@
       </div>
     </div>
 
+    {% if !stats.is_empty() %}
+    <div class="stock-stats" id="stock-stats" aria-label="ملخص المستخدم">
+      {% for stat in stats %}
+      <article class="stock-stat">
+        <span>{{ stat.label }}</span>
+        <strong>{{ stat.value }}</strong>
+      </article>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <div id="candle-chart" class="candle-chart"></div>
     <p class="chart-status" id="chart-status">جارٍ تحميل البيانات…</p>
 
@@ -42,6 +57,8 @@
       <div class="metric-tabs" id="metric-tabs">
         <button type="button" class="metric-tab active" data-metric="edits">التعديلات</button>
         <button type="button" class="metric-tab" data-metric="articles">المقالات</button>
+        <button type="button" class="metric-tab" data-metric="bytes">البايتات المضافة</button>
+        <button type="button" class="metric-tab" data-metric="net">صافي البايتات</button>
         <button type="button" class="metric-tab" data-metric="perArticle">تعديلات/مقالة</button>
       </div>
       {% endif %}
@@ -53,7 +70,7 @@
       <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
     </div>
 
-    <p class="stock-note">شموع يابانية مبنية على التعديلات الحقيقية المخزنة كل خمس دقائق. البنية جاهزة لإضافة مؤشرات لاحقًا فوق السلسلة.</p>
+    <p class="stock-note">شموع يابانية مبنية على التعديلات المخزنة كل خمس دقائق، مع متوسطات متحركة ومؤشرات إضافية فوق السلسلة.</p>
   </section>
 </div>
 {% endblock %}
@@ -70,22 +87,75 @@
     var status = document.getElementById("chart-status");
 
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
-    var currentSymbol =
+    function keyOf(link) { return link.getAttribute("data-key") || link.getAttribute("data-symbol"); }
+    function nameOf(link) { return link.getAttribute("data-name") || link.textContent.trim(); }
+    var initial =
       new URLSearchParams(location.search).get("u") ||
       root.getAttribute("data-selected") ||
-      (links[0] && links[0].getAttribute("data-symbol")) || "";
+      (links[0] && keyOf(links[0])) || "";
+    var initialLink = links.find(function (item) {
+      return keyOf(item) === initial || nameOf(item) === initial;
+    });
+    var currentSymbol = initialLink ? keyOf(initialLink) : initial;
     var currentInterval = "1m";
     var metricButtons = Array.prototype.slice.call(document.querySelectorAll(".metric-tab"));
     var sma9Toggle = document.getElementById("ind-sma9");
     var sma21Toggle = document.getElementById("ind-sma21");
     var volumeToggle = document.getElementById("ind-volume");
-    var currentMetric = "edits";
+    var currentMetric = mode === "index" ? currentSymbol : "edits";
     var cache = new Map();
     var requestSeq = 0;
     var latest = null;
 
     function round2(value) {
       return Math.round(value * 100) / 100;
+    }
+    function fmt(value) {
+      return Number(value || 0).toLocaleString("en-US");
+    }
+    function statValue(label, value) {
+      var box = document.createElement("article");
+      box.className = "stock-stat";
+      var name = document.createElement("span");
+      name.textContent = label;
+      var strong = document.createElement("strong");
+      strong.textContent = value;
+      box.appendChild(name);
+      box.appendChild(strong);
+      return box;
+    }
+    var statsBox = document.getElementById("stock-stats");
+    var statsSeq = 0;
+    function loadUserStats(symbol) {
+      if (mode !== "user" || !statsBox) return;
+      var seq = ++statsSeq;
+      fetch("/api/user?u=" + encodeURIComponent(symbol), { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("http " + response.status);
+          return response.json();
+        })
+        .then(function (user) {
+          if (seq !== statsSeq || symbol !== currentSymbol) return;
+          var gap = user.avg_gap_s
+            ? (user.avg_gap_s < 3600 ? Math.max(1, Math.floor(user.avg_gap_s / 60)) + " د" : Math.floor(user.avg_gap_s / 3600) + " س")
+            : "—";
+          var last = user.last_ts
+            ? new Date(user.last_ts * 1000).toISOString().slice(5, 16).replace("T", " ")
+            : "—";
+          var stats = [
+            ["التعديلات", fmt(user.edits_total)],
+            ["المقالات", fmt(user.articles_total)],
+            ["البايتات المضافة", fmt(user.bytes_total)],
+            ["صافي البايتات", fmt(user.net_total)],
+            ["تعديلات اليوم", fmt(user.edits_today)],
+            ["متوسط الفاصل", gap],
+            ["المتوسط المتحرك", Number(user.moving_7d || 0).toFixed(1)],
+            ["آخر تعديل", last],
+          ];
+          statsBox.innerHTML = "";
+          stats.forEach(function (row) { statsBox.appendChild(statValue(row[0], row[1])); });
+        })
+        .catch(function () {});
     }
     function whenVisible(el, fn) {
       if (!el || !("IntersectionObserver" in window)) { fn(); return; }
@@ -185,10 +255,10 @@
         status.hidden = false;
         status.textContent = "لا توجد بيانات كافية لهذه الفترة بعد.";
       }
-      var link = links.find(function (item) { return item.getAttribute("data-symbol") === currentSymbol; });
-      if (link) heading.textContent = link.textContent.trim();
+      var link = links.find(function (item) { return keyOf(item) === currentSymbol; });
+      if (link) heading.textContent = nameOf(link);
       links.forEach(function (item) {
-        item.classList.toggle("active", item.getAttribute("data-symbol") === currentSymbol);
+        item.classList.toggle("active", keyOf(item) === currentSymbol);
       });
       var url = new URL(location.href);
       url.searchParams.set("u", currentSymbol);
@@ -208,7 +278,7 @@
         mode: mode,
         symbol: currentSymbol,
         interval: currentInterval,
-        metric: currentMetric,
+        metric: mode === "index" ? currentSymbol : currentMetric,
       });
       fetch("/api/series?" + params.toString(), { cache: "no-store" })
         .then(function (response) {
@@ -229,10 +299,23 @@
 
     links.forEach(function (link) {
       link.addEventListener("click", function () {
-        currentSymbol = link.getAttribute("data-symbol");
+        currentSymbol = keyOf(link);
+        if (mode === "index") currentMetric = currentSymbol;
         load();
+        loadUserStats(currentSymbol);
       });
     });
+
+    var filter = document.getElementById("stock-filter");
+    if (filter) {
+      filter.addEventListener("input", function () {
+        var query = filter.value.trim().toLowerCase();
+        links.forEach(function (link) {
+          var match = nameOf(link).toLowerCase().indexOf(query) !== -1;
+          link.parentElement.hidden = query !== "" && !match;
+        });
+      });
+    }
     intervalButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         currentInterval = button.getAttribute("data-interval");
@@ -259,6 +342,7 @@
     });
 
     whenVisible(document.querySelector(".stock-main"), load);
+    loadUserStats(currentSymbol);
   })();
 </script>
 {% endblock %}

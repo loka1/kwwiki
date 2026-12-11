@@ -58,5 +58,9 @@
 </nav>
 
 <p class="pagination-info">عرض {{ start_index }}–{{ end_index }} من {{ total }} مقالة</p>
+{% if content.updated_at != "" %}
 <p class="note">تُحدَّث القائمة من قاعدة بيانات المسابقة كل خمس دقائق. تشير «—» إلى عدد مراجع لم يُجمَع بعد.</p>
+{% else %}
+<p class="note">لا توجد مقالات بعد. ستظهر القائمة بعد أول تحديث للمسابقة.</p>
+{% endif %}
 {% endblock %}

@@ -42,7 +42,7 @@
 {% if content.updated_at != "" %}
 <p class="note">تُحدَّث الأرقام كل خمس دقائق من قاعدة بيانات المسابقة وواجهة ويكيبيديا. الأقسام الثقيلة تُحمَّل عند ظهورها.</p>
 {% else %}
-<p class="note">بيانات تجريبية: الأرقام والرسوم لتوضيح الواجهة فقط، وليست إحصاءات حقيقية.</p>
+<p class="note">لا توجد بيانات بعد. تُحدَّث الأرقام تلقائيًا كل خمس دقائق من مصادر المسابقة.</p>
 {% endif %}
 
 <hr class="section-divider">
@@ -148,7 +148,54 @@
     </div>
     <ol class="rank-list" id="rank-active"></ol>
   </section>
+
+  <section class="panel" aria-label="الأكثر إضافة للبايتات">
+    <div class="panel-head">
+      <h2>الأكثر إضافة للبايتات</h2>
+      <span class="panel-note">البايتات المضافة، اليوم، الحصة</span>
+    </div>
+    <ol class="rank-list" id="rank-bytes"></ol>
+  </section>
 </div>
+
+<div class="dual-row">
+  <section class="panel" aria-label="نشاط المسابقة اليومي">
+    <div class="panel-head">
+      <h2>نشاط المسابقة اليومي</h2>
+      <span class="panel-note">التعديلات والمقالات حسب اليوم (UTC)</span>
+    </div>
+    <div id="daily-chart" class="panel-chart"></div>
+  </section>
+
+  <section class="panel" aria-label="جودة المقالات">
+    <div class="panel-head">
+      <h2>جودة المقالات</h2>
+      <span class="panel-note">من بيانات المراجع المخزنة</span>
+    </div>
+    <div class="quality-grid" id="quality-grid"></div>
+  </section>
+</div>
+
+<section class="panel recent-panel" aria-label="أحدث المقالات المنشأة">
+  <div class="panel-head">
+    <h2>أحدث المقالات المنشأة</h2>
+    <a class="panel-link" href="/articles">كل المقالات</a>
+  </div>
+  <div class="table-wrap">
+    <table class="articles-table recent-table">
+      <thead>
+        <tr>
+          <th>العنوان</th>
+          <th>المنشئ</th>
+          <th>التاريخ</th>
+          <th class="num">الحجم</th>
+          <th class="num">المراجع</th>
+        </tr>
+      </thead>
+      <tbody id="recent-body"></tbody>
+    </table>
+  </div>
+</section>
 
 <section class="quick-links" aria-label="أقسام الموقع">
   <h2 class="today-title">أقسام الموقع</h2>
@@ -179,10 +226,14 @@
   (function () {
     var users = [];
     var groups = [];
+    var daily = [];
+    var articles = [];
     var loaded = false;
     var loading = null;
     var heatmapChart = null;
     var partChart = null;
+    var dailyChart = null;
+    var chartsReady = typeof ApexCharts !== "undefined";
 
     function checkedValues(name) {
       return Array.prototype.map.call(
@@ -234,6 +285,8 @@
         .then(function (data) {
           users = data.users || [];
           groups = data.groups || [];
+          daily = data.daily || [];
+          articles = data.articles || [];
           loaded = true;
           renderAll();
         })
@@ -385,6 +438,7 @@
       if (!list) return;
       list.innerHTML = "";
       var totalEditsToday = users.reduce(function (sum, user) { return sum + user.edits_today; }, 0);
+      var totalBytesToday = users.reduce(function (sum, user) { return sum + user.bytes_today; }, 0);
       var rows = users.map(function (user) {
         var span = user.first_ts && user.last_ts ? (user.last_ts - user.first_ts) / 60 : 0;
         return {
@@ -393,6 +447,8 @@
           edits: user.edits_total,
           articlesToday: user.articles_today,
           editsToday: user.edits_today,
+          bytes: user.bytes_total,
+          bytesToday: user.bytes_today,
           change: changeInfo(user.edits_today, user.edits_yesterday),
           span: span,
         };
@@ -401,6 +457,8 @@
         rows.sort(function (a, b) { return b.articles - a.articles || b.articlesToday - a.articlesToday; });
       } else if (kind === "edits") {
         rows.sort(function (a, b) { return b.edits - a.edits || b.editsToday - a.editsToday; });
+      } else if (kind === "bytes") {
+        rows.sort(function (a, b) { return b.bytes - a.bytes || b.bytesToday - a.bytesToday; });
       } else {
         rows.sort(function (a, b) { return b.editsToday - a.editsToday; });
       }
@@ -416,12 +474,18 @@
           count = fmt(row.edits) + " تعديل";
           today = row.editsToday;
           interval = intervalText(row.editsToday, row.span);
+        } else if (kind === "bytes") {
+          count = fmt(row.bytes) + " بايت";
+          today = row.bytesToday;
+          interval = "—";
         } else {
           count = fmt(row.editsToday) + " تعديل";
           today = row.editsToday;
           interval = intervalText(row.editsToday, row.span);
         }
-        var share = totalEditsToday ? Math.round((row.editsToday / totalEditsToday) * 100) : 0;
+        var share = kind === "bytes"
+          ? (totalBytesToday ? Math.round((row.bytesToday / totalBytesToday) * 100) : 0)
+          : (totalEditsToday ? Math.round((row.editsToday / totalEditsToday) * 100) : 0);
 
         var item = document.createElement("li");
         item.className = "rank-item";
@@ -443,8 +507,9 @@
 
         var meta = document.createElement("div");
         meta.className = "rank-meta";
-        var parts = ["الفاصل: " + interval];
-        if (kind !== "active") parts.push("اليوم: " + fmt(today));
+        var parts = [];
+        if (kind !== "bytes") parts.push("الفاصل: " + interval);
+        if (kind !== "active") parts.push("اليوم: " + fmt(today) + (kind === "bytes" ? " بايت" : ""));
         parts.push("الحصة: " + share + "%");
         parts.forEach(function (text) {
           var span = document.createElement("span");
@@ -543,11 +608,115 @@
       }
     }
 
+    function renderDaily() {
+      var target = document.getElementById("daily-chart");
+      if (!target) return;
+      if (!chartsReady) { target.textContent = "تعذّر تحميل مكتبة الرسم البياني."; return; }
+      if (!daily.length) { target.textContent = "لا بيانات يومية بعد."; return; }
+      var days = daily.slice(-14);
+      var options = {
+        chart: {
+          type: "line", height: 280, background: "transparent",
+          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          toolbar: { show: false }, animations: { enabled: false },
+        },
+        series: [
+          { name: "التعديلات", data: days.map(function (d) { return d.edits; }) },
+          { name: "المقالات", data: days.map(function (d) { return d.articles; }) },
+        ],
+        stroke: { curve: "smooth", width: 2 },
+        colors: ["#58a6ff", "#2ecc71"],
+        markers: { size: 0 },
+        xaxis: {
+          categories: days.map(function (d) { return d.day.slice(5); }),
+          labels: { style: { fontSize: "10px" } },
+        },
+        yaxis: [
+          { title: { text: "تعديلات", style: { fontSize: "10px" } }, labels: { style: { fontSize: "10px" } } },
+          { opposite: true, title: { text: "مقالات", style: { fontSize: "10px" } }, labels: { style: { fontSize: "10px" } } },
+        ],
+        grid: { borderColor: "#30363d" },
+        legend: { labels: { colors: "#9aa7b4" } },
+        tooltip: { theme: "dark" },
+        theme: { mode: "dark" },
+      };
+      if (!dailyChart) {
+        dailyChart = new ApexCharts(target, options);
+        dailyChart.render();
+      } else {
+        dailyChart.updateOptions(options, false, false);
+      }
+    }
+
+    function renderRecent() {
+      var body = document.getElementById("recent-body");
+      if (!body) return;
+      body.innerHTML = "";
+      if (!articles.length) {
+        body.innerHTML = "<tr><td colspan=\"5\" class=\"empty-cell\">لا مقالات بعد.</td></tr>";
+        return;
+      }
+      articles.slice().sort(function (a, b) { return b.created_ts - a.created_ts; })
+        .slice(0, 8)
+        .forEach(function (article) {
+          var tr = document.createElement("tr");
+          var title = document.createElement("td");
+          var link = document.createElement("a");
+          link.href = "https://ar.wikipedia.org/wiki/" + encodeURIComponent(article.title.replace(/ /g, "_"));
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = article.title;
+          title.appendChild(link);
+          tr.appendChild(title);
+          [article.creator, article.created, fmt(article.bytes), article.refs == null ? "—" : fmt(article.refs)]
+            .forEach(function (value, index) {
+              var td = document.createElement("td");
+              if (index >= 3) td.className = "num";
+              td.textContent = value;
+              tr.appendChild(td);
+            });
+          body.appendChild(tr);
+        });
+    }
+
+    function renderQuality() {
+      var target = document.getElementById("quality-grid");
+      if (!target) return;
+      target.innerHTML = "";
+      var withRefs = articles.filter(function (a) { return a.refs != null; });
+      var totalRefs = withRefs.reduce(function (sum, a) { return sum + a.refs; }, 0);
+      var avgRefs = withRefs.length ? (totalRefs / withRefs.length) : 0;
+      var avgBytes = articles.length
+        ? Math.round(articles.reduce(function (sum, a) { return sum + a.bytes; }, 0) / articles.length)
+        : 0;
+      var cards = [
+        ["المقالات", fmt(articles.length)],
+        ["مراجع معروفة", fmt(withRefs.length)],
+        ["متوسط المراجع", avgRefs ? avgRefs.toFixed(1) : "—"],
+        ["متوسط الحجم", fmt(avgBytes) + " بايت"],
+      ];
+      cards.forEach(function (card) {
+        var box = document.createElement("div");
+        box.className = "quality-card";
+        var label = document.createElement("span");
+        label.textContent = card[0];
+        var value = document.createElement("strong");
+        value.textContent = card[1];
+        box.appendChild(label);
+        box.appendChild(value);
+        target.appendChild(box);
+      });
+    }
+
     function renderAll() {
       renderPulse();
       renderRankList("rank-creators", "articles");
       renderRankList("rank-editors", "edits");
       renderRankList("rank-active", "active");
+      renderRankList("rank-bytes", "bytes");
+      renderDaily();
+      renderRecent();
+      renderQuality();
       paintHeatmap();
       renderParticipation(document.querySelector(".mini-tab.active")?.getAttribute("data-mode") || "articles");
     }

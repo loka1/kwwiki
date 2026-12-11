@@ -144,6 +144,8 @@ struct SeriesState {
     edits: f64,
     articles: f64,
     existing: f64,
+    bytes: f64,
+    net: f64,
     editors: HashSet<String>,
 }
 
@@ -155,18 +157,22 @@ impl SeriesState {
             edits: 0.0,
             articles: 0.0,
             existing: 0.0,
+            bytes: 0.0,
+            net: 0.0,
             editors: HashSet::new(),
         }
     }
 
     fn apply(&mut self, event: &Event) {
         self.edits += 1.0;
+        self.bytes += event.delta.max(0) as f64;
+        self.net += event.delta as f64;
         if event.creation {
             self.articles += 1.0;
         } else {
             self.existing += 1.0;
         }
-        if self.mode == "index" && self.metric == "editors" {
+        if self.mode == "index" {
             self.editors.insert(event.user.clone());
         }
     }
@@ -177,11 +183,30 @@ impl SeriesState {
                 "articles" => self.articles,
                 "existing" => self.existing,
                 "editors" => self.editors.len() as f64,
+                "bytes" => self.bytes,
+                "net" => self.net,
+                "perArticle" => {
+                    if self.articles <= 0.0 {
+                        0.0
+                    } else {
+                        (self.edits / self.articles * 100.0).round() / 100.0
+                    }
+                }
+                "articlesPerEditor" => {
+                    let editors = self.editors.len() as f64;
+                    if editors <= 0.0 {
+                        0.0
+                    } else {
+                        (self.articles / editors * 100.0).round() / 100.0
+                    }
+                }
                 _ => self.edits,
             }
         } else {
             match self.metric.as_str() {
                 "articles" => self.articles,
+                "bytes" => self.bytes,
+                "net" => self.net,
                 "perArticle" => {
                     if self.articles <= 0.0 {
                         0.0
@@ -221,6 +246,20 @@ mod tests {
         assert_eq!(interval_seconds("1h"), 3_600);
         assert_eq!(interval_seconds("1d"), 86_400);
         assert_eq!(interval_seconds("nope"), 60);
+    }
+
+    #[test]
+    fn bytes_and_net_metrics() {
+        let mut state = SeriesState::new("index", "bytes");
+        let mut first = event(1, "A", 100, true);
+        first.delta = 500;
+        let mut second = event(2, "A", 101, false);
+        second.delta = -200;
+        state.apply(&first);
+        state.apply(&second);
+        assert_eq!(state.value(), 500.0);
+        state.metric = "net".into();
+        assert_eq!(state.value(), 300.0);
     }
 
     #[test]

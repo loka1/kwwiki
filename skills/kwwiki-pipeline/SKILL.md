@@ -15,8 +15,7 @@ description: Operate and debug kwwiki's five-minute data pipeline: refresh job, 
 4. Build one snapshot in `src/model.rs`, write `snapshot` (version + JSON).
 5. Web handlers read `SnapshotCache`; `/api/*` reads snapshot/revisions.
 
-No snapshot? Pages fall back to `data/home.json` and demo articles; footer says
-«بيانات تجريبية».
+No snapshot? Pages show placeholders («—») and empty states; nothing is faked.
 
 ## Diagnose
 
@@ -37,7 +36,7 @@ become <tool> toolforge jobs logs kwwiki-refresh
 
 | Symptom | Check |
 |---|---|
-| footer demo | no snapshot row; run refresh once |
+| placeholder values | no snapshot row; run refresh once |
 | refresh fails | credentials (`TOOL_REPLICA_*`/`~replica.my.cnf`), replica host/DNS, 120 s SQL timeout |
 | stale footer | job not scheduled / failing; `refresh_runs.status` |
 | `/api/*` 404 | deployment predates the route |

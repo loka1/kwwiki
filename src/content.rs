@@ -1,4 +1,4 @@
-//! Home page labels and the fallback demo metrics, loaded from `data/home.json`.
+//! Home page labels and placeholder values, loaded from `data/home.json`.
 
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -25,7 +25,7 @@ pub struct HomeContent {
     pub stats: Vec<Stat>,
     pub today_stats: Vec<Stat>,
     pub indices: Vec<IndexCard>,
-    /// Set for a live snapshot; empty for the checked-in demo content.
+    /// Set for a live snapshot; empty for the placeholder content.
     #[serde(default)]
     pub updated_at: String,
     #[serde(default)]

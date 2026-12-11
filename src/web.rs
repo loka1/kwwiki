@@ -71,6 +71,11 @@ pub struct StockItem {
     pub active: bool,
 }
 
+pub struct StockMetric {
+    pub label: String,
+    pub value: String,
+}
+
 #[derive(Template, WebTemplate)]
 #[template(path = "stock.html")]
 pub struct StockTemplate {
@@ -84,11 +89,12 @@ pub struct StockTemplate {
     pub items: Vec<StockItem>,
     pub selected: String,
     pub selected_key: String,
+    pub stats: Vec<StockMetric>,
 }
 
 #[derive(Deserialize)]
 pub struct PageQuery {
-    page: Option<usize>,
+    page: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -160,6 +166,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/home", get(api_home))
         .route("/api/monitor", get(api_monitor))
         .route("/api/series", get(api_series))
+        .route("/api/user", get(api_user))
         .route("/healthz", get(healthz));
     #[cfg(debug_assertions)]
     let router = router.route("/__dev/version", get(dev_version));
@@ -168,9 +175,7 @@ pub fn router(state: AppState) -> Router {
 
 fn page_content(snapshot: &Snapshot) -> HomeContent {
     if snapshot.is_live() {
-        snapshot.home_content()
-    } else {
-        content::home()
+        return snapshot.home_content();
     }
 }
 
@@ -203,43 +208,33 @@ async fn article_list(
     Query(params): Query<PageQuery>,
 ) -> ArticlesTemplate {
     let snapshot = state.cache.get();
-    let mut all: Vec<RowView> = if snapshot.is_live() {
-        snapshot
-            .articles
-            .iter()
-            .map(|article| RowView {
-                n: 0,
-                title: article.title.clone(),
-                creator: article.creator.clone(),
-                created: article.created.clone(),
-                bytes: article.bytes,
-                edits: article.edits,
-                refs: article
-                    .refs
-                    .map(|value| value.to_string())
-                    .unwrap_or_else(|| "—".into()),
-            })
-            .collect()
-    } else {
-        articles::all()
-            .iter()
-            .map(|article| RowView {
-                n: 0,
-                title: article.title.into(),
-                creator: article.creator.into(),
-                created: article.created.into(),
-                bytes: article.bytes,
-                edits: article.edits,
-                refs: article.refs.to_string(),
-            })
-            .collect()
-    };
+    let mut all: Vec<RowView> = snapshot
+        .articles
+        .iter()
+        .map(|article| RowView {
+            n: 0,
+            title: article.title.clone(),
+            creator: article.creator.clone(),
+            created: article.created.clone(),
+            bytes: article.bytes,
+            edits: article.edits,
+            refs: article
+                .refs
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "—".into()),
+        })
+        .collect();
     for (index, row) in all.iter_mut().enumerate() {
         row.n = index + 1;
     }
     let total = all.len();
     let total_pages = total.div_ceil(articles::PAGE_SIZE).max(1);
-    let page = params.page.unwrap_or(1).clamp(1, total_pages);
+    let page = params
+        .page
+        .as_deref()
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(1)
+        .clamp(1, total_pages);
     let start = (page - 1) * articles::PAGE_SIZE;
     let end = (start + articles::PAGE_SIZE).min(total);
     let rows = all.drain(start..end).collect();
@@ -269,26 +264,15 @@ async fn users_page(
     Query(query): Query<SymbolQuery>,
 ) -> StockTemplate {
     let snapshot = state.cache.get();
-    let mut items: Vec<StockItem> = if snapshot.is_live() {
-        snapshot
-            .users
-            .iter()
-            .map(|user| StockItem {
-                key: user.name.clone(),
-                name: user.name.clone(),
-                active: false,
-            })
-            .collect()
-    } else {
-        articles::creators()
-            .iter()
-            .map(|name| StockItem {
-                key: (*name).into(),
-                name: (*name).into(),
-                active: false,
-            })
-            .collect()
-    };
+    let mut items: Vec<StockItem> = snapshot
+        .users
+        .iter()
+        .map(|user| StockItem {
+            key: user.name.clone(),
+            name: user.name.clone(),
+            active: false,
+        })
+        .collect();
     if let Some(index) = query
         .u
         .as_deref()
@@ -298,6 +282,12 @@ async fn users_page(
         items[index].active = true;
     }
     let selected_item = items.iter().find(|item| item.active);
+    let selected_name = selected_item.map(|item| item.name.clone());
+    let stats = selected_name
+        .as_deref()
+        .and_then(|name| snapshot.users.iter().find(|user| user.name == name))
+        .map(user_stats)
+        .unwrap_or_default();
     StockTemplate {
         css: include_str!("../static/app.css"),
         live_reload: cfg!(debug_assertions),
@@ -313,10 +303,61 @@ async fn users_page(
             .map(|item| item.key.clone())
             .unwrap_or_default(),
         items,
+        stats,
     }
 }
 
-const INDEXES: [(&str, &str, &str); 4] = [
+fn user_stats(user: &UserRow) -> Vec<StockMetric> {
+    let gap = user
+        .avg_gap_s
+        .map(|seconds| {
+            if seconds < 3600 {
+                format!("{} د", (seconds / 60).max(1))
+            } else {
+                format!("{} س", seconds / 3600)
+            }
+        })
+        .unwrap_or_else(|| "—".into());
+    vec![
+        StockMetric {
+            label: "التعديلات".into(),
+            value: crate::time::format_num(user.edits_total),
+        },
+        StockMetric {
+            label: "المقالات".into(),
+            value: crate::time::format_num(user.articles_total),
+        },
+        StockMetric {
+            label: "البايتات المضافة".into(),
+            value: crate::time::format_num(user.bytes_total),
+        },
+        StockMetric {
+            label: "صافي البايتات".into(),
+            value: crate::time::format_num(user.net_total),
+        },
+        StockMetric {
+            label: "تعديلات اليوم".into(),
+            value: crate::time::format_num(user.edits_today),
+        },
+        StockMetric {
+            label: "متوسط الفاصل".into(),
+            value: gap,
+        },
+        StockMetric {
+            label: "المتوسط المتحرك".into(),
+            value: format!("{:.1}", user.moving_7d),
+        },
+        StockMetric {
+            label: "آخر تعديل".into(),
+            value: user
+                .last_ts
+                .map(|ts| crate::time::format_iso(ts)[5..16].replace('T', " "))
+                .unwrap_or_else(|| "—".into()),
+        },
+    ]
+}
+
+const INDEXES: [(&str, &str, &str); 8] = [
     ("articles", "إنشاء المقالات", "عدد المقالات المنشأة تراكميًا"),
     ("edits", "التعديلات", "مجموع التعديلات تراكميًا"),
     (
@@ -328,6 +369,18 @@ const INDEXES: [(&str, &str, &str); 4] = [
         "editors",
         "مساهمو التعديلات",
         "عدد المساهمين الفريدين تراكميًا",
+    ),
+    ("bytes", "حجم الإضافات", "مجموع البايتات المضافة تراكميًا"),
+    ("net", "صافي البايتات", "صافي فرق الحجم تراكميًا"),
+    (
+        "perArticle",
+        "تعديلات لكل مقالة",
+        "متوسط التعديلات لكل مقالة منشأة",
+    ),
+    (
+        "articlesPerEditor",
+        "مقالات لكل مساهم",
+        "متوسط المقالات لكل مساهم فريد",
     ),
 ];
 
@@ -368,6 +421,7 @@ async fn indices_page(
             .map(|item| item.key.clone())
             .unwrap_or_default(),
         items,
+        stats: Vec::new(),
     }
 }
 
@@ -381,6 +435,8 @@ async fn api_home(State(state): State<AppState>) -> Json<serde_json::Value> {
         "participants_total": snapshot.participants_total,
         "users": snapshot.users,
         "groups": snapshot.groups,
+        "daily": snapshot.daily,
+        "articles": snapshot.articles,
     }))
 }
 
@@ -392,6 +448,21 @@ async fn api_monitor(State(state): State<AppState>) -> Json<serde_json::Value> {
         "source": snapshot.source,
         "rows": rows,
     }))
+}
+
+async fn api_user(
+    State(state): State<AppState>,
+    Query(query): Query<SymbolQuery>,
+) -> Result<Json<UserRow>, StatusCode> {
+    let snapshot = state.cache.get();
+    let name = query.u.unwrap_or_default();
+    snapshot
+        .users
+        .iter()
+        .find(|user| user.name == name)
+        .cloned()
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
 }
 
 async fn api_series(
@@ -481,6 +552,43 @@ mod tests {
         }
     }
 
+    fn live_state() -> AppState {
+        let state = test_state();
+        let articles = (0..12)
+            .map(|i| crate::model::ArticleRow {
+                page_id: 100 + i,
+                title: format!("مقالة رقم {i}"),
+                creator: "Alpha".into(),
+                created_ts: 1_000 - i,
+                created: "2026-12-11".into(),
+                bytes: 4_000 + i,
+                edits: 1,
+                refs: Some(3),
+            })
+            .collect();
+        let snapshot = Snapshot {
+            generated_at: 1_000,
+            source: "replica+api".into(),
+            window_start: 0,
+            window_end: 2_000,
+            participants_total: 1,
+            accepted_total: 1,
+            new_total: 0,
+            users: vec![test_user("Alpha")],
+            articles,
+            daily: vec![crate::model::DailyRow {
+                day: "2026-12-11".into(),
+                edits: 3,
+                articles: 1,
+                editors: 1,
+                bytes: 300,
+            }],
+            groups: Vec::new(),
+        };
+        state.db.save_snapshot(&snapshot).unwrap();
+        state
+    }
+
     async fn get_html(path: &str) -> (StatusCode, String) {
         let res = router(test_state())
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
@@ -507,24 +615,19 @@ mod tests {
 
     #[tokio::test]
     async fn home_renders_content_and_tabs() {
-        let (status, html) = get_html("/").await;
+        let (status, html) = get_with_state(live_state(), "/").await;
         assert_eq!(status, StatusCode::OK);
 
-        let content = crate::content::home();
         assert!(html.contains("lang=\"ar\""));
         assert!(html.contains("dir=\"rtl\""));
-        for stat in &content.stats {
-            assert!(html.contains(stat.label.as_str()));
-            assert!(html.contains(stat.value.as_str()));
-        }
-        for stat in &content.today_stats {
-            assert!(html.contains(stat.label.as_str()));
-            assert!(html.contains(stat.value.as_str()));
-        }
-        for index in &content.indices {
-            assert!(html.contains(index.name.as_str()));
-            assert!(html.contains(index.value.as_str()));
-        }
+        assert!(html.contains("Alpha"));
+        assert!(html.contains("3 تعديلًا"));
+        assert!(html.contains("تُحدَّث الأرقام كل خمس دقائق"));
+        assert!(html.contains("نشاط المسابقة اليومي"));
+        assert!(html.contains("جودة المقالات"));
+        assert!(html.contains("أحدث المقالات المنشأة"));
+        assert!(html.contains("الأكثر إضافة للبايتات"));
+        assert!(html.contains("rank-bytes"));
 
         assert!(html.contains("نظرة عامة"));
         assert!(html.contains("href=\"/monitor\""));
@@ -550,6 +653,15 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn home_without_snapshot_shows_placeholders() {
+        let (status, html) = get_html("/").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("بانتظار أول تحديث"));
+        assert!(html.contains("—"));
+        assert!(!html.contains("8,540"));
+    }
+
+    #[tokio::test]
     async fn healthz_is_ok() {
         let (status, body) = get_html("/healthz").await;
         assert_eq!(status, StatusCode::OK);
@@ -571,43 +683,51 @@ mod tests {
 
     #[tokio::test]
     async fn articles_page_paginates() {
-        let (status, first) = get_html("/articles").await;
+        let (status, first) = get_with_state(live_state(), "/articles").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(first.contains("الذكاء الاصطناعي التوليدي"));
+        assert!(first.contains("مقالة رقم 0"));
         assert!(first.contains("عرض 1"));
 
-        let (status, second) = get_html("/articles?page=2").await;
+        let (status, second) = get_with_state(live_state(), "/articles?page=2").await;
         assert_eq!(status, StatusCode::OK);
         assert!(second.contains(&format!("عرض {}", articles::PAGE_SIZE + 1)));
 
-        let total = articles::all().len();
+        let total: usize = 12;
         let last_page = total.div_ceil(articles::PAGE_SIZE);
         let last_start = (last_page - 1) * articles::PAGE_SIZE + 1;
-        let (status, over) = get_html("/articles?page=999").await;
+        let (status, over) = get_with_state(live_state(), "/articles?page=999").await;
         assert_eq!(status, StatusCode::OK);
         assert!(over.contains(&format!("عرض {last_start}")));
 
-        let (status, zero) = get_html("/articles?page=0").await;
+        let (status, zero) = get_with_state(live_state(), "/articles?page=0").await;
         assert_eq!(status, StatusCode::OK);
         assert!(zero.contains("عرض 1"));
+
+        let (status, bad) = get_with_state(live_state(), "/articles?page=abc").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(bad.contains("عرض 1"));
     }
 
     #[tokio::test]
     async fn stock_pages_render() {
-        let (status, users) = get_html("/users").await;
+        let (status, users) = get_with_state(live_state(), "/users").await;
         assert_eq!(status, StatusCode::OK);
         assert!(users.contains("data-mode=\"user\""));
-        assert!(users.contains("Mr. Ibrahem"));
+        assert!(users.contains("Alpha"));
         assert!(users.contains("lightweight-charts@4.2.0"));
         assert!(users.contains("id=\"candle-chart\""));
         assert!(users.contains("SMA 9"));
         assert!(users.contains("تعديلات/مقالة"));
+        assert!(users.contains("البايتات المضافة"));
+        assert!(users.contains("id=\"stock-filter\""));
 
-        let (status, indices) = get_html("/indices").await;
+        let (status, indices) = get_with_state(live_state(), "/indices").await;
         assert_eq!(status, StatusCode::OK);
         assert!(indices.contains("data-mode=\"index\""));
         assert!(indices.contains("إنشاء المقالات"));
-        assert!(!indices.contains("تعديلات/مقالة"));
+        assert!(indices.contains("حجم الإضافات"));
+        assert!(indices.contains("مقالات لكل مساهم"));
+        assert!(indices.contains("data-key=\"bytes\""));
     }
 
     #[tokio::test]
@@ -626,6 +746,17 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert!(body.contains("\"Alpha\""));
         assert!(body.contains("replica+api"));
+    }
+
+    #[tokio::test]
+    async fn api_user_returns_one_row() {
+        let state = live_state();
+        let (status, body) = get_with_state(state.clone(), "/api/user?u=Alpha").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(body.contains("\"Alpha\""));
+        assert!(body.contains("\"bytes_total\":300"));
+        let (status, _) = get_with_state(state, "/api/user?u=Nope").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
