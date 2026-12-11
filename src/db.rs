@@ -539,6 +539,7 @@ mod tests {
         db.mark_missing(&[7], now).unwrap();
 
         // Fresh tombstones are not refetched, so the five-minute refresh is quiet.
+        assert_eq!(needed_ids(&db, &pages, now + 3_600), Vec::<i64>::new());
         assert_eq!(
             needed_ids(&db, &pages, now + MISSING_RETRY_S - 1),
             Vec::<i64>::new()
