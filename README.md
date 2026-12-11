@@ -62,7 +62,3 @@ cargo test
 - [`docs/analysis-plan.md`](docs/analysis-plan.md)
 - [`docs/design.md`](docs/design.md)
 - [`docs/runbook.md`](docs/runbook.md)
-
-## Related project
-
-[`arwikistar`](https://github.com/loka1/arwikistar) — the sibling axum/Askama site whose layout conventions (single binary, templates, docs, agent guide) this scaffold follows.
