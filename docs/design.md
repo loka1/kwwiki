@@ -66,7 +66,7 @@
 - **Arabic-only.** `<html lang="ar" dir="rtl">`; no language switch, no `?lang=` parameter, no LTR variant. The only English text is Latin project names/URLs.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
-- **CSS is inlined** by the templates; there is no asset route and no font download. Chart libraries are the only external assets: ApexCharts 4 (home heatmap, participation, index sparklines are inline SVG) and Lightweight Charts 4.2 (stock pages), both from jsDelivr.
+- **CSS is inlined** by the templates; there is no asset route. External assets are the Cairo webfont (Google Fonts) and the chart libraries: ApexCharts 4 (home heatmap, participation) and Lightweight Charts 4.2 (stock pages), both from jsDelivr.
 - **Inline app JavaScript** in `templates/home.html` and `templates/stock.html` powers charts, filters, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
