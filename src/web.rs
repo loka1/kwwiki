@@ -89,10 +89,15 @@ pub fn router() -> Router {
         .route("/monitor", get(monitor))
         .route("/articles", get(article_list))
         .route("/users", get(users_page))
-        .route("/indices", get(indices_page));
+        .route("/indices", get(indices_page))
+        .route("/healthz", get(healthz));
     #[cfg(debug_assertions)]
     let router = router.route("/__dev/version", get(dev_version));
     router
+}
+
+async fn healthz() -> &'static str {
+    "ok"
 }
 
 async fn home() -> HomeTemplate {
@@ -285,6 +290,13 @@ mod tests {
 
         #[cfg(debug_assertions)]
         assert!(html.contains("/__dev/version"));
+    }
+
+    #[tokio::test]
+    async fn healthz_is_ok() {
+        let (status, body) = get_html("/healthz").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, "ok");
     }
 
     #[tokio::test]

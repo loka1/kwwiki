@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://gitlab.wikimedia.org/repos/cloud/toolforge/components-api/-/raw/main/tool-config-schema.json
+source_url: https://raw.githubusercontent.com/loka1/kwwiki/main/toolforge.yaml
+config_version: v1beta1
+components:
+  web:
+    component_type: webservice
+    build:
+      repository: https://github.com/loka1/kwwiki
+      ref: main
+    run:
+      command: web
+      port: 8000
+      mount: none
+      health_check_http: /healthz

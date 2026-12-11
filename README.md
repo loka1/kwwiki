@@ -2,7 +2,7 @@
 
 Contribution analysis for the Arabic Wikipedia Grand Competition (Wikipedia:مسابقة ويكيبيديا العربية الكبرى) — built for the organizing and judging committees.
 
-> **Status: scaffold.** Release builds expose `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), and `/indices` (المؤشرات), sharing one Arabic RTL layout and a compact metrics header. Debug builds add `/__dev/version` so the page reloads itself after every edit. Analysis ingestion is not implemented yet (see `docs/analysis-plan.md`).
+> **Status: static demo.** Release builds expose `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), `/indices` (المؤشرات), and `/healthz`, sharing one Arabic RTL layout and a compact metrics header. Debug builds add `/__dev/version` so the page reloads itself after every edit. Analysis ingestion is not implemented yet (see `docs/analysis-plan.md`). The site deploys to Toolforge on every merge to `main` (see [`docs/runbook.md`](docs/runbook.md)).
 
 ## Quick start
 
@@ -22,7 +22,7 @@ Environment:
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `8000` | Port used when `BIND` is unset |
-| `BIND` | `127.0.0.1:$PORT` | Full listen address, e.g. `0.0.0.0:8000` |
+| `BIND` | `0.0.0.0:$PORT` | Full listen address, e.g. `127.0.0.1:8000` |
 | `RUST_LOG` | `info` | `tracing` filter |
 
 Checks:
@@ -36,7 +36,7 @@ cargo test
 ## What is here
 
 - `src/main.rs` — tracing, `PORT`/`BIND`, listener, graceful shutdown.
-- `src/web.rs` — the router (only `/` in release; plus `/__dev/version` in debug), the Askama template, and the tests.
+- `src/web.rs` — the router (five pages plus `/healthz`; `/__dev/version` in debug), the Askama templates, and the tests.
 - `data/home.json` — the editable header metrics, daily cards, and index cards (the panels below them are demo-rendered).
 - `src/content.rs` — parses that file once and hands it to the template.
 - `templates/base.html`, `templates/home.html`, `templates/monitor.html`, `templates/articles.html`, `templates/stock.html` — Arabic-only RTL layout, tabs, and the pages.
@@ -47,6 +47,7 @@ cargo test
 - `AGENTS.md`, `agents/`, `skills/` — operating instructions for coding agents.
 
 `ARABIC_WIKIPEDIA_GRAND_PLAN.md` at the repo root is the research snapshot of the competition page (content, committees, participants, rules). It is input data, not generated documentation; do not edit it.
+
 
 ## Docs
 

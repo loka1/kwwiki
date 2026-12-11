@@ -14,5 +14,5 @@ exec cargo watch \
   --watch static \
   --watch data \
   --watch Cargo.toml \
-  --watch rust-toolchain.toml \
+  --watch rust-toolchain \
   --exec run

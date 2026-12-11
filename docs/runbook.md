@@ -21,7 +21,7 @@ PORT=8080 cargo run
 ./scripts/dev.sh
 ```
 
-`cargo-watch` watches `src/`, `templates/`, `static/`, `Cargo.toml`, and `rust-toolchain.toml`, rebuilds with `cargo run`, and restarts on every change. The open page polls `/__dev/version` (debug builds only) and reloads itself when the process restarts, so template and CSS edits appear without a manual refresh.
+`cargo-watch` watches `src/`, `templates/`, `static/`, `data/`, `Cargo.toml`, and `rust-toolchain`, rebuilds with `cargo run`, and restarts on every change. The open page polls `/__dev/version` (debug builds only) and reloads itself when the process restarts, so template and CSS edits appear without a manual refresh.
 
 - Requires `cargo-watch` on `PATH`.
 - Editing `data/home.json` triggers a rebuild (`--watch data`) and the page refresh; the JSON is embedded with `include_str!` and parsed at startup, so malformed JSON stops the server at boot with the file path and serde's line/column.
@@ -42,6 +42,40 @@ cargo test
 ```
 
 CI runs the same three commands on every push and pull request to `main`.
+
+## Deploy (Toolforge)
+
+Live at <https://quarry-documentation.toolforge.org> (same tool account as the retired arwikistar deployment).
+
+Every push to `main` runs `.github/workflows/deploy.yml`: tests, clippy, release build, then a POST to the Toolforge components API. A missing `TOOLS_DEPLOY_TOKEN` secret skips the deploy step with a notice; the build still gates bad code.
+
+Prerequisite: the GitHub repository must be **public** — the build service clones `build.repository` without credentials and reads `source_url` anonymously.
+
+One-time setup (the build service needs a published component config and a deploy token):
+
+```bash
+ssh -i ~/.ssh/lokasBot_id -o IdentitiesOnly=yes lokas7755@login.toolforge.org
+become quarry-documentation toolforge webservice stop || true     # only one component may publish
+become quarry-documentation toolforge config create < <(curl -fsSL https://raw.githubusercontent.com/loka1/kwwiki/main/toolforge.yaml)
+become quarry-documentation toolforge config show                  # component web, port 8000, /healthz
+become quarry-documentation toolforge deploy create --description "kwwiki static dashboard"
+become quarry-documentation toolforge deploy show                  # wait for successful
+become quarry-documentation toolforge deploy token create          # copy the uuid
+```
+
+```bash
+gh secret set TOOLS_DEPLOY_TOKEN --repo loka1/kwwiki --body '<uuid>'
+gh workflow run deploy.yml --repo loka1/kwwiki                     # prove the CI path
+```
+
+After a merge, confirm the deployed build and the health check:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' https://quarry-documentation.toolforge.org/healthz   # 200
+gh run list --repo loka1/kwwiki --workflow deploy.yml --limit 3
+```
+
+The Rust buildpack copies only executables and does not run from the repo, so every asset must stay embedded: Askama templates at compile time, `static/app.css` via `include_str!`, and `data/home.json` via `include_str!`. `rust-toolchain` is a plain `stable` file (the buildpack `cat`s it; TOML breaks it).
 
 ## Query probe
 
