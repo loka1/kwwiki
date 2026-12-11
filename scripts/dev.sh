@@ -15,4 +15,5 @@ exec cargo watch \
   --watch data \
   --watch Cargo.toml \
   --watch rust-toolchain \
+  --ignore 'data/*.db*' \
   --exec run

@@ -24,7 +24,7 @@ PORT=8080 cargo run
 `cargo-watch` watches `src/`, `templates/`, `static/`, `data/`, `Cargo.toml`, and `rust-toolchain`, rebuilds with `cargo run`, and restarts on every change. The open page polls `/__dev/version` (debug builds only) and reloads itself when the process restarts, so template and CSS edits appear without a manual refresh.
 
 - Requires `cargo-watch` on `PATH`.
-- Editing `data/home.json` triggers a rebuild (`--watch data`) and the page refresh; the JSON is embedded with `include_str!` and parsed at startup, so malformed JSON stops the server at boot with the file path and serde's line/column.
+- Editing `data/home.json` triggers a rebuild (`--watch data`) and the page refresh; SQLite files under `data/` are excluded (`--ignore 'data/*.db*'`), so opening the database does not restart the loop; the JSON is embedded with `include_str!` and parsed at startup, so malformed JSON stops the server at boot with the file path and serde's line/column.
 - While a rebuild fails, the server is down; the page reloads as soon as a new build starts successfully.
 - Release builds (`cargo run --release`) have no `/__dev/version` route and no reload script.
 - The overview heatmap loads ApexCharts 4 from jsDelivr; the user/index pages load Lightweight Charts 4.2 from jsDelivr. Without network each shows `تعذّر تحميل مكتبة الرسم البياني.` in its chart box.
@@ -56,7 +56,16 @@ ARWIKI_PROBE=1 RUST_LOG=info cargo run
 ```
 
 - Both live in `AppState` (`web::AppState`) so future pages can use them without changing the router signature.
-- Persistence proof on Toolforge: confirm `$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3` exists after a deploy, push another merge, then confirm the file and `meta.schema_version` survived the redeploy.
+- Persistence proof on Toolforge: insert a unique sentinel, redeploy, read it back. `schema_version=1` is recreated on a fresh database, so it proves nothing:
+
+```bash
+# as the tool, against $TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3
+python3 -c "import sqlite3; c=sqlite3.connect('/data/project/quarry-documentation/kwwiki/kwwiki.sqlite3'); c.execute(\"INSERT OR REPLACE INTO meta(key,value) VALUES('persistence_probe','probe-20261211T093950Z')\"); c.commit()"
+become quarry-documentation toolforge deploy create --force-run --description "persistence check"
+# then read meta.persistence_probe back and compare the exact value
+```
+
+The deployed process logs `sqlite ready path=/data/project/quarry-documentation/kwwiki/kwwiki.sqlite3`, which is the actual path it opened.
 
 `toolforge.yaml` uses `mount: all`; the build service defaults to `mount: none`, and the container home is not the tool data dir.
 
