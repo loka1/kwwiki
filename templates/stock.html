@@ -69,6 +69,74 @@
   .indicator-toggles {
     max-inline-size: 100%;
   }
+  .chart-data {
+    margin-block: 0.6rem 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .chart-data > summary {
+    padding-block: 0.25rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+  .chart-data > summary:hover {
+    color: var(--fg);
+  }
+  .chart-data > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .chart-data[open] > summary {
+    color: var(--fg);
+  }
+  .chart-data-count {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-data-scroll {
+    margin-block-start: 0.35rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+  }
+  .chart-data-table {
+    inline-size: 100%;
+    min-inline-size: 36rem;
+    border-collapse: collapse;
+    font-size: 0.7rem;
+  }
+  .chart-data-table caption {
+    padding: 0.45rem 0.6rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+    text-align: start;
+  }
+  .chart-data-table th,
+  .chart-data-table td {
+    padding: 0.3rem 0.55rem;
+    border-block-start: 1px solid var(--border-soft);
+    text-align: start;
+    white-space: nowrap;
+  }
+  .chart-data-table thead th {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .chart-data-table .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-data-table .chart-data-empty {
+    padding-block: 0.9rem;
+    text-align: center;
+    white-space: normal;
+  }
   @media (max-width: 420px) {
     .indicator-toggles label {
       padding-inline: 0.4rem;
@@ -161,7 +229,7 @@
     </div>
     {% endif %}
 
-    <div id="candle-chart" class="candle-chart">
+    <div id="candle-chart" class="candle-chart" role="img" aria-label="مخطط شموع للبيانات المحمّلة">
       <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
       <div class="chart-legend" id="chart-legend">
         <p class="legend-hint" id="legend-hint">حرّك المؤشر على الشموع</p>
@@ -191,6 +259,28 @@
         </div>
       </div>
     </div>
+    <details class="chart-data" id="chart-data">
+      <summary>عرض البيانات كجدول <span class="chart-data-count" id="chart-data-count"></span></summary>
+      <div class="chart-data-scroll">
+        <table class="chart-data-table">
+          <caption class="chart-data-caption" id="chart-data-caption">بيانات الشموع المحمّلة بتوقيت UTC.</caption>
+          <thead>
+            <tr>
+              <th scope="col">الوقت (UTC)</th>
+              <th scope="col" class="num">افتتاح</th>
+              <th scope="col" class="num">أعلى</th>
+              <th scope="col" class="num">أدنى</th>
+              <th scope="col" class="num">إغلاق</th>
+              <th scope="col" class="num" id="chart-data-metric-head">القيمة</th>
+              <th scope="col" class="num">الحجم</th>
+            </tr>
+          </thead>
+          <tbody id="chart-data-body">
+            <tr><td colspan="7" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
     <p class="chart-status" id="chart-status">جارٍ تحميل البيانات…</p>
 
     <div class="chart-controls">
@@ -288,6 +378,10 @@
     var legendBbLow = document.getElementById("legend-bb-low");
     var legendRsi = document.getElementById("legend-rsi");
     var legendAtr = document.getElementById("legend-atr");
+    var dataTableBody = document.getElementById("chart-data-body");
+    var dataTableCaption = document.getElementById("chart-data-caption");
+    var dataTableCount = document.getElementById("chart-data-count");
+    var dataTableMetricHead = document.getElementById("chart-data-metric-head");
 
     function setLoading(active) {
       if (loadBar) loadBar.hidden = !active;
@@ -727,6 +821,10 @@
 
     if (typeof LightweightCharts === "undefined") {
       container.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+      dataTableMessage(
+        "تعذّر تحميل مكتبة الرسم البياني، فلا توجد بيانات لعرضها.",
+        "تعذّر تحميل مكتبة الرسم البياني"
+      );
       document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, .indicator-toggles input").forEach(function (el) {
         el.disabled = true;
       });
@@ -1166,6 +1264,84 @@
       return active ? active.textContent.trim() : "القيمة";
     }
 
+    // ---------- accessible data table (mirrors the crosshair row) ----------
+    var INTERVAL_LABELS = {
+      "1m": "دقيقة واحدة", "5m": "5 دقائق", "10m": "10 دقائق", "15m": "15 دقيقة",
+      "1h": "ساعة", "2h": "ساعتين", "1d": "يوم", "1w": "أسبوع", "1M": "شهر",
+    };
+    function seriesName() {
+      var link = links.find(function (item) { return keyOf(item) === currentSymbol; });
+      return link ? nameOf(link) : (root.getAttribute("data-selected") || currentSymbol || "");
+    }
+    function metricColumnLabel() {
+      if (mode === "index") return seriesName() || "القيمة";
+      var active = metricButtons.find(function (button) { return button.classList.contains("active"); });
+      return active ? active.textContent.trim() : "القيمة";
+    }
+    function dataTableMessage(text, chartLabel) {
+      if (dataTableCaption) dataTableCaption.textContent = text;
+      if (dataTableCount) dataTableCount.textContent = "";
+      if (dataTableBody) {
+        dataTableBody.innerHTML = "";
+        var row = document.createElement("tr");
+        var cell = document.createElement("td");
+        cell.colSpan = 7;
+        cell.className = "chart-data-empty";
+        cell.textContent = text;
+        row.appendChild(cell);
+        dataTableBody.appendChild(row);
+      }
+      if (chartLabel) container.setAttribute("aria-label", chartLabel);
+    }
+    function dataCell(row, text, numeric) {
+      var cell = document.createElement("td");
+      if (numeric) cell.className = "num";
+      cell.dir = "ltr";
+      cell.textContent = text;
+      row.appendChild(cell);
+    }
+    function renderDataTable() {
+      var name = seriesName();
+      var metricLabel = metricColumnLabel();
+      var intervalLabel = INTERVAL_LABELS[currentInterval] || currentInterval;
+      if (dataTableMetricHead) dataTableMetricHead.textContent = metricLabel;
+      var candles = (latest && latest.candles) || [];
+      if (!candles.length) {
+        dataTableMessage(
+          "لا توجد نقاط محمّلة لـ «" + name + "» في هذه الفترة.",
+          "مخطط شموع لـ " + name + " — لا توجد نقاط في هذه الفترة."
+        );
+        return;
+      }
+      var first = legendStamp(candles[0].time);
+      var last = legendStamp(candles[candles.length - 1].time);
+      var metricText = metricLabel === name ? "" : metricLabel;
+      if (dataTableCaption) {
+        dataTableCaption.textContent =
+          name + (metricText ? " — " + metricText : "") + "، تبويب " + intervalLabel + "، " +
+          candles.length + " نقطة بتوقيت UTC (" +
+          (metricText ? "عمود «" + metricLabel + "» يعرض قيمة الإغلاق)." : "عمود «إغلاق» هو قيمة المؤشر).");
+      }
+      if (dataTableCount) dataTableCount.textContent = "(" + candles.length + ")";
+      dataTableBody.innerHTML = "";
+      candles.forEach(function (candle) {
+        var row = document.createElement("tr");
+        dataCell(row, legendStamp(candle.time), false);
+        dataCell(row, fmtLegend(candle.open), true);
+        dataCell(row, fmtLegend(candle.high), true);
+        dataCell(row, fmtLegend(candle.low), true);
+        dataCell(row, fmtLegend(candle.close), true);
+        dataCell(row, fmtLegend(candle.close), true);
+        dataCell(row, volumeByTime.has(candle.time) ? fmtLegend(volumeByTime.get(candle.time)) : "—", true);
+        dataTableBody.appendChild(row);
+      });
+      container.setAttribute(
+        "aria-label",
+        "مخطط شموع لـ " + name + (metricText ? " — " + metricText : "") + "، " + candles.length +
+          " نقطة من " + first + " إلى " + last + " (UTC)"
+      );
+    }
+
     function resetLegend() {
       hoverTime = null;
       legendBody.hidden = true;
@@ -1276,6 +1452,7 @@
       links.forEach(function (item) {
         item.classList.toggle("active", keyOf(item) === currentSymbol);
       });
+      renderDataTable();
       syncUrl();
     }
 
@@ -1289,6 +1466,11 @@
       setLoading(true);
       status.hidden = false;
       status.textContent = "جارٍ تحميل البيانات…";
+      var loadingName = seriesName();
+      dataTableMessage(
+        "جارٍ تحميل بيانات «" + loadingName + "»…",
+        "مخطط شموع لـ " + loadingName + "، جارٍ التحميل"
+      );
       var params = new URLSearchParams({
         mode: mode,
         symbol: currentSymbol,
@@ -1314,6 +1496,10 @@
           if (!latest) legend.hidden = true;
           status.hidden = false;
           status.textContent = "تعذّر تحميل السلسلة. أعد المحاولة بعد التحديث التالي.";
+          dataTableMessage(
+            "تعذّر تحميل بيانات «" + loadingName + "».",
+            "تعذّر تحميل مخطط «" + loadingName + "»"
+          );
         });
     }
 

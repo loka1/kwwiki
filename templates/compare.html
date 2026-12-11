@@ -127,6 +127,80 @@
   .compare-table td.down {
     color: var(--danger);
   }
+  .chart-data {
+    margin-block: 0.6rem 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .chart-data > summary {
+    padding-block: 0.25rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+  .chart-data > summary:hover {
+    color: var(--fg);
+  }
+  .chart-data > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .chart-data[open] > summary {
+    color: var(--fg);
+  }
+  .chart-data-count {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-data-scroll {
+    margin-block-start: 0.35rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+  }
+  .chart-data-table {
+    inline-size: 100%;
+    min-inline-size: 32rem;
+    border-collapse: collapse;
+    font-size: 0.7rem;
+  }
+  .chart-data-table caption {
+    padding: 0.45rem 0.6rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+    text-align: start;
+  }
+  .chart-data-table th,
+  .chart-data-table td {
+    padding: 0.3rem 0.55rem;
+    border-block-start: 1px solid var(--border-soft);
+    text-align: start;
+    white-space: nowrap;
+  }
+  .chart-data-table thead th {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .chart-data-table .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-data-table td.up {
+    color: var(--success);
+  }
+  .chart-data-table td.down {
+    color: var(--danger);
+  }
+  .chart-data-table .chart-data-empty {
+    padding-block: 0.9rem;
+    text-align: center;
+    white-space: normal;
+  }
   @media (max-width: 700px) {
     .compare-pickers {
       grid-template-columns: 1fr;
@@ -211,7 +285,7 @@
     <span><i class="swatch swatch-c2" aria-hidden="true"></i><strong>{{ selected_b }}</strong></span>
   </div>
 
-  <div class="compare-chart" id="compare-chart">
+  <div class="compare-chart" id="compare-chart" role="img" aria-label="مخطط مقارنة بين {{ selected_a }} و{{ selected_b }}">
     <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
     <div class="chart-legend compare-legend" id="compare-legend">
       <p class="legend-hint" id="legend-hint">حرّك المؤشر على الرسم</p>
@@ -229,6 +303,25 @@
       </div>
     </div>
   </div>
+  <details class="chart-data" id="compare-data">
+    <summary>عرض البيانات كجدول <span class="chart-data-count" id="compare-data-count"></span></summary>
+    <div class="chart-data-scroll">
+      <table class="chart-data-table">
+        <caption class="chart-data-caption" id="compare-data-caption">بيانات المقارنة المحمّلة بتوقيت UTC.</caption>
+        <thead>
+          <tr>
+            <th scope="col">الوقت (UTC)</th>
+            <th scope="col" class="num" id="compare-data-head-a">الطرف أ</th>
+            <th scope="col" class="num" id="compare-data-head-b">الطرف ب</th>
+            <th scope="col" class="num">الفرق (ب − أ)</th>
+          </tr>
+        </thead>
+        <tbody id="compare-data-body">
+          <tr><td colspan="4" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
   <p class="chart-status" id="compare-status">جارٍ تحميل البيانات…</p>
 
   <div class="compare-controls">
@@ -337,6 +430,11 @@
     var legendKeyB = document.getElementById("legend-key-b");
     var note = document.getElementById("compare-note");
     var summaryBody = document.getElementById("series-summary");
+    var dataTableBody = document.getElementById("compare-data-body");
+    var dataTableCaption = document.getElementById("compare-data-caption");
+    var dataTableCount = document.getElementById("compare-data-count");
+    var dataTableHeadA = document.getElementById("compare-data-head-a");
+    var dataTableHeadB = document.getElementById("compare-data-head-b");
     var metricButtons = Array.prototype.slice.call(document.querySelectorAll(".metric-tab"));
     var intervalButtons = Array.prototype.slice.call(document.querySelectorAll(".interval-tab"));
     var scaleButtons = Array.prototype.slice.call(document.querySelectorAll("#scale-tabs .mini-tab"));
@@ -345,6 +443,8 @@
 
     legendKeyA.textContent = nameA;
     legendKeyB.textContent = nameB;
+    if (dataTableHeadA) dataTableHeadA.textContent = "الطرف أ (" + nameA + ")";
+    if (dataTableHeadB) dataTableHeadB.textContent = "الطرف ب (" + nameB + ")";
 
     var METRICS = ["articles", "edits", "bytes", "net"];
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
@@ -729,6 +829,92 @@
       return "";
     }
 
+    // ---------- accessible data table (mirrors the crosshair row) ----------
+    var METRIC_LABELS = {
+      articles: "المقالات", edits: "التعديلات",
+      bytes: "البايتات المضافة", net: "صافي البايتات",
+    };
+    var INTERVAL_LABELS = {
+      "1m": "دقيقة واحدة", "5m": "5 دقائق", "10m": "10 دقائق", "15m": "15 دقيقة",
+      "1h": "ساعة", "2h": "ساعتين", "1d": "يوم", "1w": "أسبوع", "1M": "شهر",
+    };
+    function scaleLabel() {
+      return scale === "relative" ? "نسبة مئوية من أول نقطة ظاهرة" : "قيم مطلقة";
+    }
+    function dataStamp(ts) {
+      return new Date(ts * 1000).toISOString().slice(0, 16).replace("T", " ") + "Z";
+    }
+    function dataTableMessage(text, chartLabel) {
+      if (dataTableCaption) dataTableCaption.textContent = text;
+      if (dataTableCount) dataTableCount.textContent = "";
+      if (dataTableBody) {
+        dataTableBody.innerHTML = "";
+        var row = document.createElement("tr");
+        var empty = document.createElement("td");
+        empty.colSpan = 4;
+        empty.className = "chart-data-empty";
+        empty.textContent = text;
+        row.appendChild(empty);
+        dataTableBody.appendChild(row);
+      }
+      if (chartLabel) chartBox.setAttribute("aria-label", chartLabel);
+    }
+    function dataCell(row, text, className) {
+      var cell = document.createElement("td");
+      cell.className = "num" + (className ? " " + className : "");
+      cell.dir = "ltr";
+      cell.textContent = text;
+      row.appendChild(cell);
+    }
+    function renderDataTable() {
+      if (!dataTableBody) return;
+      var relative = scale === "relative";
+      var lookupA2 = makeLookup(normalize(dataA, relative));
+      var lookupB2 = makeLookup(normalize(dataB, relative));
+      var timeSet = new Set();
+      lookupA2.times.forEach(function (time) { timeSet.add(time); });
+      lookupB2.times.forEach(function (time) { timeSet.add(time); });
+      var times = Array.from(timeSet).sort(function (a, b) { return a - b; });
+      if (!times.length) {
+        var message = emptyMessage() || "لا توجد بيانات كافية للمقارنة في هذه الفترة.";
+        dataTableMessage(message, "مخطط مقارنة بين " + nameA + " و" + nameB + " — " + message);
+        return;
+      }
+      var intervalLabel = INTERVAL_LABELS[currentInterval] || currentInterval;
+      var metricText = mode === "index" ? "قيم تراكمية لكل مؤشر" : (METRIC_LABELS[currentMetric] || currentMetric);
+      var missing = times.length ? emptyMessage() : "";
+      if (dataTableCaption) {
+        dataTableCaption.textContent =
+          nameA + " مقابل " + nameB + " — " + metricText + "، " + scaleLabel() +
+          "، تبويب " + intervalLabel + "، " + times.length +
+          " صفًا بتوقيت UTC (قيمة كل طرف عند أقرب نقطة سابقة)." +
+          (missing ? " " + missing : "");
+      }
+      if (dataTableCount) dataTableCount.textContent = "(" + times.length + ")";
+      dataTableBody.innerHTML = "";
+      times.forEach(function (time) {
+        var valueA = valueAt(lookupA2, time);
+        var valueB = valueAt(lookupB2, time);
+        var row = document.createElement("tr");
+        dataCell(row, dataStamp(time), "");
+        dataCell(row, valueA === null ? "—" : (relative ? fmtPercent(valueA) : fmt(valueA)), "");
+        dataCell(row, valueB === null ? "—" : (relative ? fmtPercent(valueB) : fmt(valueB)), "");
+        if (valueA === null || valueB === null) {
+          dataCell(row, "—", "");
+        } else {
+          var delta = valueB - valueA;
+          dataCell(row, fmtDelta(delta, relative ? " نقطة" : ""), deltaClassClass(delta));
+        }
+        dataTableBody.appendChild(row);
+      });
+      chartBox.setAttribute(
+        "aria-label",
+        "مخطط مقارنة بين " + nameA + " و" + nameB + " — " + scaleLabel() + "، " + times.length +
+          " نقطة من " + dataStamp(times[0]) + " إلى " + dataStamp(times[times.length - 1]) + " (UTC)" +
+          (missing ? " — " + missing : "")
+      );
+    }
+
     function apply() {
       var hasA = available(dataA);
       var hasB = available(dataB);
@@ -777,6 +963,7 @@
         resetLegend();
       }
       renderSummary();
+      renderDataTable();
       syncUrl();
       updatePickerLinks();
     }
@@ -800,6 +987,10 @@
       setLoading(true);
       status.hidden = false;
       status.textContent = "جارٍ تحميل البيانات…";
+      dataTableMessage(
+        "جارٍ تحميل بيانات المقارنة…",
+        "مخطط مقارنة بين " + nameA + " و" + nameB + "، جارٍ التحميل"
+      );
       Promise.all([fetchSeries(keyA, currentMetric), fetchSeries(keyB, currentMetric)])
         .then(function (responses) {
           if (seq !== requestSeq) return;
@@ -814,6 +1005,10 @@
           status.hidden = false;
           status.textContent = "تعذّر تحميل السلاسل. أعد المحاولة بعد التحديث التالي.";
           if (legend) legend.hidden = true;
+          dataTableMessage(
+            "تعذّر تحميل بيانات المقارنة.",
+            "تعذّر تحميل مخطط مقارنة بين " + nameA + " و" + nameB
+          );
         });
     }
 
@@ -861,6 +1056,10 @@
     if (insufficient || !keyA || !keyB) {
       status.textContent = "لا يوجد طرفان صالحان للمقارنة في البيانات المحمّلة بعد.";
       if (legend) legend.hidden = true;
+      dataTableMessage(
+        "لا يوجد طرفان صالحان للمقارنة في البيانات المحمّلة بعد.",
+        "مخطط مقارنة بين " + nameA + " و" + nameB + " — لا بيانات صالحة للمقارنة"
+      );
       metricButtons.concat(intervalButtons, scaleButtons).forEach(function (button) {
         button.disabled = true;
       });
