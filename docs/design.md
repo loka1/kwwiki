@@ -16,6 +16,7 @@
 | `--success` / `--danger` | `#2ecc71` / `#ff5c5c` | green/red changes |
 | `--radius` / `--radius-sm` | `14px` / `10px` | panels / inner cards |
 | `--shadow` | `0 12px 32px rgb(0 0 0 / 30%)` | panel elevation |
+| `--font-sans` | `Cairo, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif` | all text and chart fonts |
 
 `color-scheme: dark` is set in `:root` and in `<meta name="color-scheme">`.
 

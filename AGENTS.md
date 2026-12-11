@@ -87,6 +87,7 @@ A change without its docs update is not done. A change that alters the route sur
 |---|---|
 | `agents/rust-reviewer.md` | reviewing Rust diffs: correctness, scope, clippy, tests |
 | `agents/ui-reviewer.md` | reviewing the page: RTL, tokens, overflow, Arabic-only |
+| `agents/data-pipeline-reviewer.md` | reviewing refresh/SQLite/snapshot/lazy-endpoint changes |
 
 ## Style
 

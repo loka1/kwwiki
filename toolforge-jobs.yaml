@@ -1,0 +1,8 @@
+# Scheduled refresh job for the kwwiki Toolforge tool.
+# Load with: become <tool> toolforge jobs load toolforge-jobs.yaml
+- name: kwwiki-refresh
+  command: /workspace/target/release/kwwiki refresh
+  image: tool-quarry-documentation/web:latest
+  schedule: "*/5 * * * *"
+  mount: all
+  timeout: 240

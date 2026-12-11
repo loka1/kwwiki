@@ -82,6 +82,9 @@ become quarry-documentation toolforge jobs run kwwiki-refresh-once \
 
 become quarry-documentation toolforge jobs list
 become quarry-documentation toolforge jobs logs kwwiki-refresh
+
+# reproducible definition (optional): loads only the named job
+become quarry-documentation toolforge jobs load toolforge-jobs.yaml
 ```
 
 `--mount all` is required: the job must see `$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3`.
