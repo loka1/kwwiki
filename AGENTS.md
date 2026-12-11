@@ -1,0 +1,79 @@
+# Agent guide — kwwiki
+
+Operating manual for coding agents. Read this before touching code.
+
+## What this repo is
+
+Scaffold of a contribution-analysis site for the Arabic Wikipedia Grand Competition. Current scope is intentionally tiny:
+
+- **One route:** `/` (Arabic RTL home page showing `مرحبًا بالعالم` and `Hello world`).
+- **No database, no analysis code, no docs route, no asset route, no JavaScript.**
+- Private GitHub repo: `loka1/kwwiki`.
+
+## Read order
+
+1. `AGENTS.md` (this file)
+2. `README.md`
+3. `docs/architecture.md`
+4. The matching skill in `skills/` (index below)
+5. The doc for the area you are changing
+
+## Gates (definition of done)
+
+Every change must pass all three, from the repo root:
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+A change without its docs update is not done. A change that alters the route surface, styling, or query contract updates `docs/architecture.md`, `docs/design.md`, or `docs/queries.md` in the same commit.
+
+## Hard rules
+
+- **Arabic-only UI.** No `?lang=`, no English toggle, no LTR variant. The only English UI string allowed is the literal `Hello world` on the home page (plus project names and URLs).
+- **Do not add routes, handlers, pages, state, or a database unless the request explicitly asks for them.** After adding one, update `docs/architecture.md` and the smoke test.
+- **CSS lives in `static/app.css`** and is inlined by `HomeTemplate` through `include_str!`. Do not add an asset route or an external stylesheet.
+- **Logical CSS properties only** (`margin-inline`, `padding-inline`, `border-block`, `text-align: start`). `left`/`right` are bugs in RTL.
+- **Use tokens from `:root`**; do not invent colors outside the token table.
+- **API query parameters come from `docs/queries.md`.** Do not redesign a query inline.
+- **Analysis thresholds come from `docs/analysis-plan.md`.** Do not tune them without updating that doc and its calibration caveat.
+- **`ARABIC_WIKIPEDIA_GRAND_PLAN.md` is research input.** Never edit it; it is committed as-is.
+- **No secrets in the repo.** No tokens, cookies, or personal data in fixtures.
+- Tests belong next to the code they cover (unit tests in `src/web.rs` for the router).
+
+## Module map
+
+| Path | Responsibility |
+|---|---|
+| `src/main.rs` | runtime setup, `PORT`/`BIND`, listener, shutdown |
+| `src/lib.rs` | `pub mod web` |
+| `src/web.rs` | router, `HomeTemplate`, home handler, smoke test |
+| `templates/base.html` | RTL shell, header/footer, inlined CSS |
+| `templates/home.html` | the only page |
+| `static/app.css` | dark tokens + layout |
+| `docs/` | architecture, queries, analysis design, design, runbook |
+| `scripts/probe.sh` | one `usercontribs` query, prints counts and tags |
+| `data/ai_phrases.txt` | seed phrase list for the planned analysis |
+
+## Skills index
+
+| Skill | Use for |
+|---|---|
+| `skills/kwwiki-dev` | build, run, test, module layout, where code goes |
+| `skills/kwwiki-ui` | Arabic RTL skin, templates, tokens, browser verification |
+| `skills/kwwiki-queries` | calling the MediaWiki Action API politely, probe script |
+
+## Agents
+
+| Agent | Use for |
+|---|---|
+| `agents/rust-reviewer.md` | reviewing Rust diffs: correctness, scope, clippy, tests |
+| `agents/ui-reviewer.md` | reviewing the page: RTL, tokens, overflow, Arabic-only |
+
+## Style
+
+- Boring, explicit Rust; no clever abstractions for one call site.
+- Templates stay logic-free; computation belongs in Rust.
+- Prefer deleting code over adding layers.
