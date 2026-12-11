@@ -167,6 +167,27 @@
   #monitor-table .user-ext:hover {
     color: var(--fg);
   }
+  #m-wgroup .filter-menu {
+    min-inline-size: min(18rem, calc(100vw - 3rem));
+  }
+  #m-wgroup-options {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+    gap: 0.1rem 0.4rem;
+  }
+  #m-wgroup-options label {
+    white-space: normal;
+  }
+  #m-wgroup .filter-actions {
+    grid-column: 1 / -1;
+  }
+  #m-wgroup-empty[hidden] {
+    display: none;
+  }
+  .filter-value.is-active {
+    color: var(--accent);
+  }
 </style>
 {% endblock %}
 
@@ -211,6 +232,39 @@
       <label><input type="checkbox" name="m-change" value="all" checked> الكل</label>
       <label><input type="checkbox" name="m-change" value="up"> ارتفاع</label>
       <label><input type="checkbox" name="m-change" value="down"> انخفاض</label>
+    </div>
+  </details>
+
+  <details class="filter" id="m-wgroup">
+    <summary><span class="filter-label">المجموعة</span> <span class="filter-value" id="mv-wgroup">الكل</span></summary>
+    <div class="filter-menu" id="m-wgroup-menu">
+      <div class="filter-actions">
+        <button type="button" class="filter-action" data-wgroup-action="all">الكل</button>
+        <button type="button" class="filter-action" data-wgroup-action="clear" disabled>مسح</button>
+      </div>
+      <p class="filter-hint" id="m-wgroup-empty" hidden>لا مجموعات متاحة في هذه البيانات.</p>
+      <div id="m-wgroup-options"></div>
+      <p class="filter-hint">اختر مجموعة أو أكثر؛ بلا اختيار تظهر كل الصفوف.</p>
+    </div>
+  </details>
+
+  <details class="filter" id="m-pacef">
+    <summary><span class="filter-label">الوتيرة</span> <span class="filter-value" id="mv-pacef">الكل</span></summary>
+    <div class="filter-menu" data-single>
+      <label><input type="checkbox" name="m-pace" value="all" checked> الكل</label>
+      <label><input type="checkbox" name="m-pace" value="up"> صاعدة</label>
+      <label><input type="checkbox" name="m-pace" value="flat"> مستقرة</label>
+      <label><input type="checkbox" name="m-pace" value="quiet"> هادئة</label>
+    </div>
+  </details>
+
+  <details class="filter" id="m-min1h">
+    <summary><span class="filter-label">أدنى تعديلات/ساعة</span> <span class="filter-value" id="mv-min1h">بدون</span></summary>
+    <div class="filter-menu">
+      <label class="filter-field">الحد الأدنى
+        <input type="number" id="m-min-1h" min="0" step="1" inputmode="numeric" value="0" class="filter-number" aria-label="أدنى عدد تعديلات في الساعة الأخيرة">
+      </label>
+      <p class="filter-hint">0 = بدون حد. يُطبَّق على تعديلات الساعة الأخيرة.</p>
     </div>
   </details>
 
@@ -308,6 +362,35 @@
     var activePreset = null;
     var groupNames = { accepted: "مقبول", new: "جديد", admin: "إداريون", reviewer: "مراجعون" };
     var sizeNames = { big: "كبير", small: "صغير", idle: "بلا نشاط اليوم" };
+    // Arabic labels for raw `wiki_groups` keys, in display precedence order.
+    // Keys without a label are dropped: the UI never shows English group names.
+    var wikiGroupLabels = {
+      sysop: "إداريون",
+      bureaucrat: "بيروقراطيون",
+      "interface-admin": "إداريو واجهة",
+      checkuser: "مدققو حسابات",
+      oversighter: "مخفون",
+      "temporary-account-viewer": "مستخدمو حسابات مؤقتة",
+      abusefilter: "محررو مرشحات الإساءة",
+      reviewer: "مراجعون",
+      patroller: "خفراء",
+      autoreview: "مراجعون تلقائيون",
+      rollbacker: "مسترجعون",
+      filemover: "ناقلو ملفات",
+      extendedmover: "ناقلو صفحات",
+      uploader: "رافعو ملفات",
+      templateeditor: "محررو قوالب",
+      translationadmin: "إداريو ترجمة",
+      extendedconfirmed: "مؤكدون موسعون",
+      autoconfirmed: "مؤكدون تلقائيًا",
+      confirmed: "مؤكدون",
+      "event-organizer": "منظمو فعاليات",
+      "massmessage-sender": "مرسلوا رسائل جماعية",
+      "ipblock-exempt": "معفون من حجب IP",
+      bot: "بوتات",
+      editor: "محررون",
+    };
+    var selectedWikiGroups = [];
 
     function values(name) {
       return Array.prototype.map.call(
@@ -318,6 +401,56 @@
     function one(name, fallback) {
       var list = values(name);
       return list.length ? list[0] : fallback;
+    }
+    function availableWikiGroups() {
+      var present = {};
+      rows.forEach(function (row) {
+        (row.wiki_groups || []).forEach(function (key) {
+          if (wikiGroupLabels[key]) present[key] = true;
+        });
+      });
+      return Object.keys(wikiGroupLabels).filter(function (key) {
+        return present[key] === true;
+      });
+    }
+    // Empty selection means "no group filter"; selecting every available group
+    // is treated the same so the «الكل» action always shows all rows.
+    function activeWikiGroups() {
+      if (!selectedWikiGroups.length) return [];
+      var available = availableWikiGroups();
+      if (!available.length) return selectedWikiGroups.slice();
+      var matching = selectedWikiGroups.filter(function (key) {
+        return available.indexOf(key) !== -1;
+      });
+      if (matching.length && matching.length === available.length) return [];
+      return matching;
+    }
+    function currentPace() {
+      var mode = one("m-pace", "all");
+      return mode === "up" || mode === "flat" || mode === "quiet" ? mode : "all";
+    }
+    function currentMin1h() {
+      var input = document.getElementById("m-min-1h");
+      var value = input ? Math.floor(Number(input.value)) : 0;
+      return isFinite(value) && value > 0 ? value : 0;
+    }
+    function setWikiGroups(list) {
+      selectedWikiGroups = Array.isArray(list) ? list.filter(function (key) {
+        return typeof key === "string" && key !== "";
+      }) : [];
+      renderGroupMenu();
+    }
+    function renderGroupMenu() {
+      var menu = document.getElementById("m-wgroup-options");
+      var empty = document.getElementById("m-wgroup-empty");
+      if (!menu) return;
+      var available = availableWikiGroups();
+      menu.innerHTML = available.map(function (key) {
+        var checked = selectedWikiGroups.indexOf(key) !== -1 ? " checked" : "";
+        return "<label><input type=\"checkbox\" name=\"m-wgroup\" value=\"" + esc(key) + "\"" + checked + "> " +
+          esc(wikiGroupLabels[key]) + "</label>";
+      }).join("");
+      if (empty) empty.hidden = available.length > 0;
     }
     function fmt(value) {
       return Number(value || 0).toLocaleString("en-US");
@@ -408,6 +541,8 @@
           loaded = true;
           setUpdated(data.generated_at);
           updatedNote.textContent = "";
+          renderGroupMenu();
+          syncSummaries();
           render();
         })
         .catch(function () {
@@ -463,6 +598,23 @@
       }
       if (changeMode === "up") list = list.filter(function (row) { return row.change_24h > 0; });
       if (changeMode === "down") list = list.filter(function (row) { return row.change_24h < 0; });
+      var wikiGroups = activeWikiGroups();
+      if (wikiGroups.length) {
+        list = list.filter(function (row) {
+          return (row.wiki_groups || []).some(function (key) {
+            return wikiGroups.indexOf(key) !== -1;
+          });
+        });
+      }
+      var pace = currentPace();
+      if (pace !== "all") {
+        var paceClass = "pace-" + pace;
+        list = list.filter(function (row) { return paceInfo(row).cls === paceClass; });
+      }
+      var min1h = currentMin1h();
+      if (min1h > 0) {
+        list = list.filter(function (row) { return Number(row.edits_1h || 0) >= min1h; });
+      }
       if (query) list = list.filter(function (row) { return row.name.toLowerCase().indexOf(query) !== -1; });
 
       if (scope === "top") {
@@ -534,7 +686,7 @@
       var pct = prev === 0 ? (e24 > 0 ? 100 : 0) : Math.round(((e24 - prev) / prev) * 100);
       var cls = pct > 0 ? "change-up" : pct < 0 ? "change-down" : "muted";
       return [
-        "<th>الإجمالي</th>",
+        "<th>الإجمالي (" + fmt(list.length) + ")</th>",
         "<th>—</th>",
         "<th class=\"col-pace\">—</th>",
         num(total("edits_1h"), "edits"), num(total("edits_6h"), "edits"), num(e24, "edits"), num(total("edits_7d"), "edits"), num(total("edits_total"), "edits"),
@@ -800,6 +952,10 @@
         setChecked("m-size", ["idle"]);
         setChecked("m-change", ["all"]);
       }
+      // Presets restart from the neutral new filters so the view is predictable.
+      setWikiGroups([]);
+      setChecked("m-pace", ["all"]);
+      document.getElementById("m-min-1h").value = "0";
       activePreset = preset;
       presetButtons.forEach(function (button) {
         var active = button.getAttribute("data-preset") === preset;
@@ -815,15 +971,23 @@
       });
     });
 
-    var viewsKey = "kwwiki.monitor.views.v1";
+    var viewsKey = "kwwiki.monitor.views.v2";
+    var legacyViewsKey = "kwwiki.monitor.views.v1";
     var views = [];
     var defaultViewId = null;
-    function loadViews() {
-      var saved = null;
+    function readStoredViews(key) {
       try {
-        saved = JSON.parse(localStorage.getItem(viewsKey) || "null");
+        return JSON.parse(localStorage.getItem(key) || "null");
       } catch (error) {
-        saved = null;
+        return null;
+      }
+    }
+    function loadViews() {
+      var saved = readStoredViews(viewsKey);
+      var migrate = false;
+      if (!saved || !Array.isArray(saved.views)) {
+        saved = readStoredViews(legacyViewsKey);
+        migrate = !!(saved && Array.isArray(saved.views));
       }
       views = [];
       defaultViewId = null;
@@ -831,19 +995,26 @@
       views = saved.views.filter(function (view) {
         return view && typeof view.name === "string" && view.name !== "";
       }).map(function (view) {
+        // v1 views only carried search/preset/columns; the new filters default off.
+        var pace = view.pace === "up" || view.pace === "flat" || view.pace === "quiet" ? view.pace : "all";
+        var min1h = Number(view.min1h);
         return {
           id: typeof view.id === "string" && view.id ? view.id : "v" + Math.random().toString(36).slice(2, 9),
           name: view.name,
           search: typeof view.search === "string" ? view.search : "",
           preset: typeof view.preset === "string" ? view.preset : null,
           columns: view.columns && typeof view.columns === "object" ? view.columns : {},
+          groups: Array.isArray(view.groups) ? view.groups.filter(function (key) { return typeof key === "string"; }) : [],
+          pace: pace,
+          min1h: isFinite(min1h) && min1h > 0 ? Math.floor(min1h) : 0,
         };
       });
       defaultViewId = typeof saved.defaultId === "string" ? saved.defaultId : null;
+      if (migrate) storeViews();
     }
     function storeViews() {
       try {
-        localStorage.setItem(viewsKey, JSON.stringify({ version: 1, views: views, defaultId: defaultViewId }));
+        localStorage.setItem(viewsKey, JSON.stringify({ version: 2, views: views, defaultId: defaultViewId }));
       } catch (error) {
         /* التخزين المحلي غير متاح */
       }
@@ -882,9 +1053,22 @@
         applyPreset(view.preset);
       } else {
         clearPresets();
-        syncSummaries();
-        render();
       }
+      // Restore the v2 filters after any preset reset so they survive the round-trip.
+      setWikiGroups(view.groups || []);
+      setChecked("m-pace", [view.pace === "up" || view.pace === "flat" || view.pace === "quiet" ? view.pace : "all"]);
+      var minInput = document.getElementById("m-min-1h");
+      var minValue = Number(view.min1h);
+      minInput.value = isFinite(minValue) && minValue > 0 ? String(Math.floor(minValue)) : "0";
+      syncSummaries();
+      render();
+    }
+    function currentFilters() {
+      return {
+        groups: selectedWikiGroups.slice(),
+        pace: currentPace(),
+        min1h: currentMin1h(),
+      };
     }
     function saveCurrentView() {
       var name = viewNameInput.value.trim();
@@ -892,10 +1076,14 @@
       var existing = null;
       views.forEach(function (view) { if (!existing && view.name === name) existing = view; });
       var id = existing ? existing.id : "v" + Date.now();
+      var filters = currentFilters();
       if (existing) {
         existing.columns = currentColumns();
         existing.search = searchInput.value;
         existing.preset = activePreset;
+        existing.groups = filters.groups;
+        existing.pace = filters.pace;
+        existing.min1h = filters.min1h;
       } else {
         views.push({
           id: id,
@@ -903,6 +1091,9 @@
           search: searchInput.value,
           preset: activePreset,
           columns: currentColumns(),
+          groups: filters.groups,
+          pace: filters.pace,
+          min1h: filters.min1h,
         });
       }
       defaultViewId = id;
@@ -1009,9 +1200,10 @@
         ? active.getAttribute("data-user")
         : null;
       var list = filteredRows();
+      var emptyText = rows.length ? "لا نتائج مطابقة للفلاتر الحالية." : "لا بيانات";
       body.innerHTML = list.length
         ? list.map(rowHtml).join("")
-        : "<tr><td colspan=\"" + columnSpan() + "\" class=\"empty-cell\">لا بيانات</td></tr>";
+        : "<tr><td colspan=\"" + columnSpan() + "\" class=\"empty-cell\">" + emptyText + "</td></tr>";
       foot.innerHTML = footHtml(list);
       var items = rowsInBody();
       var keep = null;
@@ -1044,6 +1236,29 @@
       document.getElementById("mv-change").textContent = changeMode === "up"
         ? "ارتفاع" : changeMode === "down" ? "انخفاض" : "الكل";
       document.getElementById("m-groups").hidden = scope !== "rules";
+
+      var activeGroups = activeWikiGroups();
+      var groupBadge = document.getElementById("mv-wgroup");
+      if (groupBadge) {
+        groupBadge.textContent = activeGroups.length ? fmt(activeGroups.length) + " مجموعة" : "الكل";
+        groupBadge.classList.toggle("is-active", activeGroups.length > 0);
+      }
+      var pace = currentPace();
+      var paceBadge = document.getElementById("mv-pacef");
+      if (paceBadge) {
+        paceBadge.textContent = { all: "الكل", up: "صاعدة", flat: "مستقرة", quiet: "هادئة" }[pace];
+        paceBadge.classList.toggle("is-active", pace !== "all");
+      }
+      var min1h = currentMin1h();
+      var minBadge = document.getElementById("mv-min1h");
+      if (minBadge) {
+        minBadge.textContent = min1h > 0 ? "≥ " + fmt(min1h) : "بدون";
+        minBadge.classList.toggle("is-active", min1h > 0);
+      }
+      var allAction = document.querySelector('[data-wgroup-action="all"]');
+      if (allAction) allAction.disabled = availableWikiGroups().length === 0;
+      var clearAction = document.querySelector('[data-wgroup-action="clear"]');
+      if (clearAction) clearAction.disabled = selectedWikiGroups.length === 0;
     }
 
     var filters = Array.prototype.slice.call(document.querySelectorAll("details.filter"));
@@ -1074,6 +1289,39 @@
         syncSummaries();
         render();
       });
+    });
+
+    (function () {
+      var menu = document.getElementById("m-wgroup-menu");
+      if (!menu) return;
+      menu.addEventListener("click", function (event) {
+        var button = event.target && event.target.closest ? event.target.closest("[data-wgroup-action]") : null;
+        if (!button || button.disabled) return;
+        if (button.getAttribute("data-wgroup-action") === "all") {
+          setWikiGroups(availableWikiGroups());
+        } else {
+          setWikiGroups([]);
+        }
+        clearPresets();
+        syncSummaries();
+        render();
+      });
+      menu.addEventListener("change", function (event) {
+        var input = event.target;
+        if (!input || input.name !== "m-wgroup") return;
+        selectedWikiGroups = Array.prototype.slice.call(
+          menu.querySelectorAll('input[name="m-wgroup"]:checked'),
+        ).map(function (item) { return item.value; });
+        clearPresets();
+        syncSummaries();
+        render();
+      });
+    })();
+
+    document.getElementById("m-min-1h").addEventListener("input", function () {
+      clearPresets();
+      syncSummaries();
+      render();
     });
 
     document.getElementById("m-search").addEventListener("input", function () {

@@ -47,6 +47,8 @@
 | `.pulse-list` / `.pulse-item` / `.pulse-pct` | wiki-group rows («نبض المجموعات») with red/green percent change (`pulse-up`, `pulse-down`, `pulse-flat`) |
 | `.mini-tabs` / `.mini-tab` | two-tab switch inside the participation panel; also the `/users` sidebar sort toggles (الاسم / التعديلات / اليوم), which append ↑/↓ to the active label |
 | `.panel-chart` | ApexCharts horizontal bar chart of the top 20 users by the selected metric |
+| `.activity-scroll` / `.activity-legend` / `#activity-chart` | «نشاط الساعة» frame (horizontal scroll on phones), edits/articles swatches, and the 300px two-series hourly bar chart (640px wide under 560px; styles inline in `home.html`) |
+| `.chart-data` / `.chart-data-count` / `.chart-data-scroll` / `.chart-data-table` / `.chart-data-caption` / `.chart-data-empty` | «عرض البيانات كجدول» disclosure under the hourly and compare charts: optional count, scrollable table, caption with the UTC window, tabular numeric cells, and the empty/loading row (styles inline in `home.html` and `compare.html`) |
 | `.metric-tabs` / `.metric-tab` | user chart series: edits, articles, added bytes, net bytes, edits per article |
 | `.chart-types` / `.chart-type-tab` | stock chart type: شموع / خط / مساحة (candles, line, area) |
 | `.compare-layout` / `.compare-mode` / `.compare-pickers` / `.compare-picker` | `/compare` frame, user/index mode tabs, and the two side pickers (head, search, scrollable list); stacks in narrow widths |
@@ -122,7 +124,7 @@
 - **Arabic-only.** `<html lang="ar" dir="rtl">`; no language switch, no `?lang=` parameter, no LTR variant. The only English text is Latin project names/URLs.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
-- **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation) and Lightweight Charts 4.2 (stock and compare pages), both from jsDelivr. Cairo is the only font.
+- **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation, hourly activity) and Lightweight Charts 4.2 (stock and compare pages), both from jsDelivr. Cairo is the only font.
 - **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, `templates/articles.html` (nothing app-specific beyond the export link), `templates/stock.html`, and `templates/compare.html` powers charts, filters, sorting, saved views, keyboard navigation, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
@@ -134,7 +136,7 @@
 - **Focus.** A global `:focus-visible` ring (2px `--accent`, 2px offset) covers links, buttons, tabs, filter summaries, stock links, pagination, pager buttons, monitor rows, and the saved-view controls; custom search/filter wrappers show a `:focus-within` ring.
 - **Reduced motion.** `prefers-reduced-motion: reduce` collapses all animation/transition durations to 0.01 ms, disables smooth scrolling and the skip-link transition, freezes skeletons, and turns the load bar into a static full-width fill.
 - **Print.** `@media print` switches to light tokens, hides the header, nav, footer, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.
-- **Keyboard.** Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; the saved-view name field saves on Enter and Escape dismisses the clipboard fallback.
+- **Keyboard.** Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; the saved-view name field saves on Enter and Escape dismisses the clipboard fallback. Heatmap tiles use a roving tabindex — one tile is the tab stop, arrow keys move to the nearest tile in that direction, and Home/End jump to the first/last tile. The hourly chart box and the group-pulse summary are focusable `role="group"` regions whose `aria-label` carries the same summary as their visible data.
 
 ## Live data states
 
@@ -147,20 +149,26 @@
   snapshot is older than 15 minutes. The shell derives "has snapshot" from a
   non-empty, non-`demo` source.
 - **Lazy sections:** progress, the «خلاصة اليوم مقابل الأمس» panel,
-  needs-attention, heatmap, pulse, participation, rankings, the two feature rows
-  (streaks/records, arrivals/review flags) and the monitor table show `.skeleton` or `.load-placeholder` blocks
-  until their `IntersectionObserver` fires; one `/api/home` fetch then fills
-  every overview section. A failed fetch replaces each panel with one error
-  message (`.empty-cell` on tables/lists, `.chart-status` on charts). Heatmap
-  filters repaint locally and show «لا نتائج مطابقة للفلاتر» instead of an empty
-  chart.
+  needs-attention, heatmap, pulse, participation, rankings, hourly activity, the
+  two feature rows (streaks/records, arrivals/review flags) and the monitor
+  table show `.skeleton` or `.load-placeholder` blocks until their
+  `IntersectionObserver` fires; one `/api/home` fetch then fills every overview
+  section. A failed fetch replaces each panel with one error message
+  (`.empty-cell` on tables/lists, `.chart-status` on charts). Heatmap filters
+  repaint locally and show «لا نتائج مطابقة للفلاتر» instead of an empty chart.
+  The hourly box starts with the skeleton and a loading `aria-label`, then
+  either draws the 48 bars or shows «لا نشاط مسجل في آخر 48 ساعة.» in the box
+  and its table; error text replaces both.
 - **Monitor:** while `/api/monitor` is in flight the «تحديث» button is disabled
   and the updated line appends «جارٍ التحديث…»; failure shows «تعذّر التحديث»
   and keeps existing rows. Column toggles persist in `localStorage`; saved
-  views and their default live under `kwwiki.monitor.views.v1` (local storage
-  unavailable or malformed JSON falls back to no views). «تنزيل CSV» warns
-  «البيانات لم تُحمَّل بعد» before the first load, and TSV copy falls back to a
-  selectable textarea when the clipboard is blocked.
+  views and their default live under `kwwiki.monitor.views.v2` (v1 views load
+  with the new group/pace/minimum-edit filters off; local storage unavailable or
+  malformed JSON falls back to no views). The group menu lists only distinct
+  `wiki_groups` keys that have Arabic labels, never raw English keys; its
+  «الكل»/«مسح» actions and active-count badge sit in the filter tray. «تنزيل
+  CSV» warns «البيانات لم تُحمَّل بعد» before the first load, and TSV copy falls
+  back to a selectable textarea when the clipboard is blocked.
 - **`/compare`:** the page starts loading both sides at once, shows the
   `.load-bar`/`.chart-load-pill`, and hides the legend until data arrives. One
   missing side shows that side's message and still draws the other; both
@@ -169,7 +177,8 @@
   and `.compare-note` explains why.
 - **`/articles.csv`:** generated on request from the snapshot, so it reflects
   the same data as the table; it never paginates, and the row cap is visible
-  only through `X-Truncated`/`X-Total-Rows`.
+  only through `X-Truncated`/`X-Total-Rows`. Formula-like text (`=`, `+`, `-`,
+  `@`, tab, CR at the start) is prefixed with `'` inside its quoted field.
 - **Stock pages:** the top `.load-bar` and `.chart-load-pill` mark loading and
   the legend hides during the request; `#chart-status` reports «جارٍ تحميل
   البيانات…», an empty period, or a fetch failure, while the canvas stays

@@ -168,14 +168,27 @@ Never commit `data/*.db*`.
   minimum today's edits, change threshold, scope/size/metric/color and
   wiki-group filters repaint client-side without a refetch. «مقالات تحتاج
   مراجعة» links to `/articles?sort=refs&dir=asc` and `?sort=categories&dir=asc`
-  because the articles page has no zero/max metadata filter.
+  because the articles page has no zero/max metadata filter. «نشاط الساعة»
+  draws the 48 ascending UTC buckets from `hours` as edits/articles bars plus a
+  «عرض البيانات كجدول» disclosure (newest first: الساعة UTC/تعديلات/مقالات/
+  محررون); `edits` includes creations, `articles` is the creation subset, and
+  `editors` is distinct. An all-zero window reads «لا نشاط مسجل في آخر 48
+  ساعة». The chart is focusable and its `aria-label` carries the window totals,
+  peak hour and current hour; the heatmap tiles use one roving tab stop
+  (arrows move, Home/End jump).
 - `/monitor` — filters and table markup are static; rows arrive from
   `/api/monitor` when the table is near the viewport. «الأعمدة» hides the
   pace/edits/articles/gaps/summary groups (persisted in `localStorage`),
-  «العروض المحفوظة» restores a named search/preset/column combination from
-  `kwwiki.monitor.views.v1` (the default view applies on load), «تنزيل CSV»
-  writes the filtered and sorted rows with exactly the visible groups,
-  «تحديث» refetches, and the three presets set common filters. Keyboard: arrows
+  «المجموعة» multi-selects distinct `wiki_groups` keys (Arabic labels only,
+  «الكل»/«مسح» plus a count badge), «الوتيرة» filters صاعدة/مستقرة/هادئة,
+  «أدنى تعديلات/ساعة» thresholds `edits_1h` (0 = off), and all of them compose
+  with search, the presets and each other; footer totals/count and CSV export
+  follow the filtered rows. «العروض المحفوظة» restores a named
+  search/preset/column/filter combination from `kwwiki.monitor.views.v2` (the
+  default view applies on load; v1 views still load with the new filters off),
+  «تنزيل CSV» writes the filtered and sorted rows with exactly the visible
+  groups, «تحديث» refetches, and the three presets set common filters while
+  resetting the wiki group, pace and minimum-edit filters. Keyboard: arrows
   move between rows, Enter opens the user, `c` copies the focused row as TSV
   (textarea fallback when the clipboard is blocked). «وتيرة» is derived from
   last-hour edits / (24-hour edits ÷ 24): ≥1.5 صاعدة, ≤0.5 هادئة, else مستقرة.
@@ -197,6 +210,9 @@ Never commit `data/*.db*`.
   value, current value, change %, high and low; user mode also lists articles,
   edits, bytes, refs, average gap and last edit. Picker links keep the current
   interval/metric; changing a side to the other side's symbol swaps the pair.
+  Each picker search matches the English key and the Arabic label, and the
+  canonical URL plus both picker hrefs are synced before the two series
+  requests, so the address bar survives a failed fetch.
 - `/articles` — server-rendered snapshot rows; `per_page=25|50|100|200`
   (default 100, `articles::PAGE_SIZE`). Filters: `q` (title/creator substring),
   `creator`, `min_bytes`, `min_refs`, `min_images`, `min_categories`, the
@@ -214,12 +230,18 @@ Never commit `data/*.db*`.
 - `/articles.csv` — same `select_articles` filters and sorts as `/articles`,
   without paging. UTF-8 BOM + CRLF, 13 Arabic headers, timestamped attachment
   filename, at most 10,000 rows; `X-Truncated` is `1` when clipped, and
-  `X-Total-Rows` is the full filtered count. Verify with
+  `X-Total-Rows` is the full filtered count. A text field starting with `=`,
+  `+`, `-`, `@`, tab or CR is quoted and prefixed with `'` so a spreadsheet
+  treats it as text, not a formula. Verify with
   `curl -sS -D- 'https://quarry-documentation.toolforge.org/articles.csv?min_refs=1' -o /tmp/a.csv`
   and check for `content-disposition`, `x-truncated`, `x-total-rows`; open the
   first bytes to see the BOM (`EF BB BF`).
 - `/api/meta`, `/api/home`, `/api/monitor`, `/api/series`, `/api/user` — JSON
-  only; read SQLite; no wiki calls. `/api/meta` is polled by the shell.
+  only; read SQLite; no wiki calls. `/api/home` includes `hours` (48 ascending
+  UTC buckets with `t`, `edits`, `articles`, `editors`), the only `/api/home`
+  field computed from `revisions` per request instead of read from the
+  snapshot; `/api/series` likewise queries `revisions` on demand.
+  `/api/meta` is polled by the shell.
 - `/healthz` — plain `ok`; never touches the database.
 
 ## Live development
@@ -267,6 +289,7 @@ Verify:
 curl -sS -o /dev/null -w '%{http_code}\n' https://quarry-documentation.toolforge.org/healthz
 curl -sS https://quarry-documentation.toolforge.org/api/meta
 curl -sS https://quarry-documentation.toolforge.org/api/home | head -c 200
+curl -sS https://quarry-documentation.toolforge.org/api/home | jq '.hours | length'  # 48
 gh run list --repo loka1/kwwiki --workflow deploy.yml --limit 3
 ```
 
@@ -281,6 +304,7 @@ until it returns 200.
 | Footer shows «بيانات قديمة» | snapshot older than 15 min; check that the scheduled job still runs (`toolforge jobs list`, logs) |
 | Header countdown sits at «جارٍ التحديث…» | refresh is overdue or has been failing; check `refresh_runs` and the job logs |
 | `/api/home` returns empty users | no snapshot; or every participant query failed |
+| «نشاط الساعة» is empty or all zero | no stored revisions in the trailing 48 hours; check that `refresh` is running and `/api/home` returns 48 `hours` buckets |
 | `refresh` fails with “no replica credentials” | set `TOOL_REPLICA_USER`/`TOOL_REPLICA_PASSWORD` or run with `~/replica.my.cnf` |
 | `refresh` times out | replicate: `SET max_statement_time` is 120s; check the job timeout (240s) and the replica load |
 | 503 after deploy | rollout gap; wait for the pod, then check `kubectl logs`/job logs |
@@ -301,6 +325,10 @@ until it returns 200.
 - `/articles.csv` is capped at 10,000 rows per download. Only the matching
   article table's filters/sorts decide which rows are included; narrow the
   filters to export a larger set.
+- «نشاط الساعة» always covers the trailing 48 hours ending at request time, so
+  it shifts continuously and the newest bucket is the current partial UTC hour.
+  The query is capped at 168 hours server-side even if a caller asks for more;
+  it reads stored revisions, so it inherits the replica's lag.
 - `/compare` needs a positive first close on both sides for percent mode. When
   a series starts at zero (common for cumulative indices and new users), the
   page shows absolute values and says so; compare deltas in that mode are raw

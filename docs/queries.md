@@ -174,6 +174,17 @@ previous-creation gap.
 request; intervals are 1m/5m/10m/15m/1h/2h/1d/1w/1M, with 1d/1w buckets aligned
 to fixed 86,400 s / 604,800 s boundaries and 2h buckets 7,200 s apart.
 
+`/api/home` also returns `hours`, computed directly from `revisions` rather than
+the snapshot. The window is the trailing 48 UTC hours: `start = floor(now /
+3600) * 3600 - 47 * 3600`, rows are selected with `ts >= start AND ts <= now`
+(the `revisions_ts` index serves the range), and each bucket is
+`ts - ts % 3600`. Per bucket, `edits` is `COUNT(*)` (creations included),
+`articles` is `SUM(CASE WHEN creation = 1 THEN 1 ELSE 0 END)`, and `editors` is
+`COUNT(DISTINCT user)`. The query returns only hours that have rows, so the
+server zero-fills the 48-bucket grid in memory and returns it ascending by `t`;
+the last bucket is the current partial hour. The window is clamped to 168 hours
+(one week) regardless of the requested length.
+
 ## 7. Article metadata cache
 
 Only creations with a missing `article_refs` row, incomplete metadata or a row

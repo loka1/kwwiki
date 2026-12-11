@@ -80,21 +80,52 @@ An inline filter tray sits above the heatmap: user-name search, scope
 the area metric, change-vs-size coloring, a minimum today's-edit count and an
 up/down change threshold. It also shows the active-filter count with «مسح الكل»
 and «إغلاق». Filtering repaints the treemap client-side; it never refetches.
+Treemap tiles share one roving tab stop: after each repaint exactly one tile
+carries `tabindex="0"` and every other tile `-1`; focusing a tile makes it the
+stop, arrow keys move to the nearest tile in that physical direction inside the
+current row/column band, and Home/End jump to the first/last tile. The stop is
+recomputed after a resize or repaint.
+
+The «نشاط الساعة» panel after the quality cards reads the `hours` array from the
+same `/api/home` payload: 48 ascending UTC buckets (`t` = hour start in Unix
+seconds), ending with the current partial hour. `edits` counts every stored
+revision for that hour and therefore includes creations, `articles` counts only
+rows with `creation = 1`, and `editors` counts distinct users. The ApexCharts
+bar chart draws edits and articles over the 48 categories, labels every third
+hour (date at UTC midnight), annotates the newest bucket «الآن», and sits in a
+horizontal `.activity-scroll`; below 560px the chart keeps a 640px inline size
+so bars stay wider than a sliver. A «عرض البيانات كجدول» disclosure mirrors the
+chart with the newest hour first (columns الساعة UTC/تعديلات/مقالات/محررون).
+The chart box is focusable (`role="group"`, `tabindex="0"`) and its
+`aria-label` reports the window totals, peak hour and current hour; it starts
+with «جارٍ تحميل البيانات», shows «لا نشاط مسجل في آخر 48 ساعة.» with an empty
+table row when every bucket is zero, and shares the single `/api/home` error
+message on failure. A failing hourly SQL query is logged and yields an empty
+`hours` array, which renders that same empty state instead of failing the whole
+payload.
+
 Every lazy panel ships a loading placeholder (`progress.is-loading` or
 `.skeleton` blocks) and `aria-busy="true"`, and a failed `/api/home` replaces
 each panel with one shared error message.
 
 **`/monitor`.** The 19-column table filters by user scope, contest group
-(`accepted|new|admin|reviewer`), size bucket, 24-hour change and name, and sorts
-by any column. Only المستخدم/المجموعة stay fixed; «الأعمدة» toggles five
-groups — «الوتيرة» (1), edits (5), articles (5), gaps (2) and summary (4) —
-persisted in `localStorage` under `kwwiki.monitor.columns`. The «وتيرة» cell
+(`accepted|new|admin|reviewer`), wiki group (distinct `wiki_groups` keys across
+loaded rows, labelled in Arabic), pace bucket (صاعدة/مستقرة/هادئة), a minimum
+last-hour edit count (`edits_1h`, 0 = off), size bucket, 24-hour change and
+name, and sorts by any column. Filters compose; the footer totals and count
+reflect the filtered set. Only المستخدم/المجموعة stay fixed; «الأعمدة» toggles
+five groups — «الوتيرة» (1), edits (5), articles (5), gaps (2) and summary (4)
+— persisted in `localStorage` under `kwwiki.monitor.columns`. The «وتيرة» cell
 is derived client-side: last-hour edits divided by the 24-hour hourly average,
 with ≥1.5 «صاعدة», ≤0.5 «هادئة», and the rest «مستقرة»; a zero 24-hour base
 shows «صاعدة» when the last hour has activity and «هادئة» otherwise.
 
-«العروض المحفوظة» stores named views (search text, active preset and the
-per-group column checkboxes) plus a default id in `localStorage` key `kwwiki.monitor.views.v1`; the default view is applied on page load, saving with an
+«العروض المحفوظة» stores named views (search text, active preset, the per-group
+column checkboxes, the selected wiki groups, the pace bucket and the minimum
+last-hour edits) plus a default id in `localStorage` key
+`kwwiki.monitor.views.v2`; views saved under the old `kwwiki.monitor.views.v1`
+key still load (new fields default to off) and are migrated on read. The
+default view is applied on page load, saving with an
 existing name overwrites it, and «×» deletes. «تنزيل CSV» exports the currently
 filtered and sorted rows with exactly the visible column groups (so «الوتيرة»
 appears only while its group is on), UTF-8 BOM, CRLF and a timestamped
@@ -103,7 +134,8 @@ keyboard-navigable: arrow keys move focus,
 Enter follows the user link, and `c` copies the focused row as tab-separated
 text through the clipboard API with a selectable textarea fallback. «تحديث»
 force-refetches `/api/monitor`; the presets «الأكثر نشاطًا اليوم», «جدد» and
-«بلا نشاط اليوم» set scope/group/size filters in one click. The line above the
+«بلا نشاط اليوم» set scope/group/size filters in one click and reset the wiki
+group, pace and minimum-edit filters to their neutral values. The line above the
 table shows the last `generated_at` (server-rendered from the snapshot, then
 refreshed from the endpoint).
 
@@ -158,8 +190,14 @@ change %, high and low with a «ب − أ» delta column; user mode adds a serve
 rendered «ملخص المشاركين» table (articles, edits, added bytes, refs when
 collected, average gap, last edit). Picker links preserve the current interval
 and metric, changing a side to the other side's symbol swaps the two, and the
-canonical `mode/a/b/i/m` URL is written back with `history.replaceState`. The
-stock pages link here as `/compare?mode=…&a=<current symbol>`, and the shell
+canonical `mode/a/b/i/m` URL is written back with `history.replaceState`. Each
+picker search is a case-insensitive substring over both the English key
+(`data-key`, e.g. `articles`) and the visible Arabic label, so typing «مقالات»
+finds an index even though its key is Latin. Whenever the interval or metric
+changes — and on the initial load — the page syncs the canonical URL and every
+picker `href` *before* issuing the two `/api/series` fetches, so the address bar
+and the side links keep the current view even if a request fails. The stock
+pages link here as `/compare?mode=…&a=<current symbol>`, and the shell
 carries a persistent «مقارنة» nav tab (`active_tab = "compare"`).
 
 **`/articles`.** Server-side filter of the snapshot before pagination: `q`
@@ -187,7 +225,9 @@ and sort suffix minus paging, so the download and the table always select and
 order identically. The CSV is UTF-8 with a BOM and CRLF line endings, has 13
 Arabic headers (العنوان، المنشئ، تاريخ الإنشاء، البايتات، التعديلات، المراجع،
 الويكيات الأخرى، الصور، التصنيفات، معلومات، الفاصل عن السابق (ثانية)، معرف
-الصفحة، الرابط), quotes only fields containing comma/quote/line break, leaves
+الصفحة، الرابط), quotes fields containing comma/quote/line break, prefixes a
+field that starts with `=`, `+`, `-`, `@`, tab or CR with `'` (inside the
+quotes) so spreadsheet software cannot evaluate a title as a formula, leaves
 uncollected metadata blank rather than `0`, caps the body at 10,000 rows
 (`CSV_MAX_ROWS`), and reports `X-Truncated: 1|0` plus `X-Total-Rows` for the
 full filtered count. The attachment filename is `articles-YYYYMMDD-HHMM.csv` in
@@ -253,7 +293,7 @@ values. The footer shows the snapshot timestamp and source.
 
 | Table | Contents |
 |---|---|
-| `revisions` | `rev_id`, user, unix timestamp, page id/title, parent id, size, previous size, delta, creation/minor flags; indexes on `(user, ts)`, `ts`, `page_id` |
+| `revisions` | `rev_id`, user, unix timestamp, page id/title, parent id, size, previous size, delta, creation/minor flags; indexes `revisions_user_ts (user, ts)`, `revisions_ts (ts)` for the hourly range scan, `revisions_page (page_id)` |
 | `article_refs` | page id, nullable `<ref` count, `langlinks`, `images`, `categories`, `infobox`, nullable `missing_at` tombstone, `updated_at`; refreshed after six hours |
 | `snapshot` | one row: monotonically increasing `version`, `generated_at`, `source`, JSON payload |
 | `refresh_runs` | start/finish, status, source, detail for the cron log |
@@ -271,8 +311,12 @@ prunes the ids reported missing from the metadata map before building that
 cycle's snapshot.
 
 The snapshot is the page contract; `revisions` powers the lazy candlestick
-endpoint. Old revision rows are kept: the window is short and a full re-query
-would be more expensive than the storage.
+endpoint and the hourly activity panel. Old revision rows are kept: the window
+is short and a full re-query would be more expensive than the storage.
+`Db::hourly_activity` does not read the snapshot: it runs one range scan over
+`revisions_ts` for the requested window, groups rows by `ts - ts % 3600`,
+counts edits/creations/distinct users, zero-fills missing hours in memory and
+caps the window at 168 hours; `/api/home` asks for the last 48.
 
 ## Snapshot model
 
@@ -297,7 +341,7 @@ would be more expensive than the storage.
 | Route | Returns |
 |---|---|
 | `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract |
-| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, and article rows (with metadata + `prev_gap_s`) used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel |
+| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
 | `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume, computed from `revisions` on demand; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |
