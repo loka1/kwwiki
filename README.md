@@ -19,6 +19,8 @@ Requires `cargo-watch` (`cargo install cargo-watch`). Without it, plain `cargo r
 
 Home page text and numbers live in `data/home.json`: edit it and save; the dev server rebuilds and the open page refreshes.
 
+SQLite and the arwiki Action API client are wired at startup (connection only). Pages still render the static demo data from `data/home.json` and `src/articles.rs`.
+
 Environment:
 
 | Variable | Default | Meaning |
@@ -26,6 +28,8 @@ Environment:
 | `PORT` | `8000` | Port used when `BIND` is unset |
 | `BIND` | `0.0.0.0:$PORT` | Full listen address, e.g. `127.0.0.1:8000` |
 | `RUST_LOG` | `info` | `tracing` filter |
+| `DB_PATH` | `data/kwwiki.db` locally, `$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3` on Toolforge | SQLite file |
+| `ARWIKI_PROBE` | unset | `1` logs one arwiki `siteinfo` round trip at startup |
 
 Checks:
 

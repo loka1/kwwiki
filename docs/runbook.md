@@ -43,6 +43,23 @@ cargo test
 
 CI runs the same three commands on every push and pull request to `main`.
 
+## Data connections
+
+SQLite and the arwiki Action API client are initialized at startup; no page reads them yet.
+
+- **SQLite** opens `DB_PATH` (locally `data/kwwiki.db`; on Toolforge `$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3`) with `journal_mode=TRUNCATE`, `synchronous=FULL`, `busy_timeout=5000`, and `foreign_keys=ON` for NFS safety. It creates the `meta` table and stores `schema_version=1`. Startup retries five times, then fails; `/healthz` never touches the database.
+- **arwiki** builds a `reqwest` client with a descriptive User-Agent and 10s connect / 15s request timeouts. Set `ARWIKI_PROBE=1` to log one `siteinfo` round trip at boot:
+
+```bash
+ARWIKI_PROBE=1 RUST_LOG=info cargo run
+# INFO kwwiki: arwiki connected site=ويكيبيديا generator=MediaWiki ...
+```
+
+- Both live in `AppState` (`web::AppState`) so future pages can use them without changing the router signature.
+- Persistence proof on Toolforge: confirm `$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3` exists after a deploy, push another merge, then confirm the file and `meta.schema_version` survived the redeploy.
+
+`toolforge.yaml` uses `mount: all`; the build service defaults to `mount: none`, and the container home is not the tool data dir.
+
 ## Deploy (Toolforge)
 
 Live at <https://quarry-documentation.toolforge.org> (same tool account as the retired arwikistar deployment).
@@ -104,6 +121,6 @@ The script reads the first page of `usercontribs` (≤500 revisions). For a full
 
 ## Known limitations
 
-- Static demo data, no persistence, no authentication.
+- Static demo data; SQLite and arwiki connections exist but are not read by pages yet.
 - Binds `0.0.0.0:$PORT` by default for the Toolforge proxy; set `BIND=127.0.0.1:$PORT` for loopback-only local runs.
 - Deployed to Toolforge by `.github/workflows/deploy.yml` (see Deploy above); the build service needs the GitHub repository to stay public.

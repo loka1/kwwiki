@@ -10,5 +10,5 @@ components:
     run:
       command: web
       port: 8000
-      mount: none
+      mount: all
       health_check_http: /healthz
