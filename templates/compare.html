@@ -76,6 +76,18 @@
   .compare-note[hidden] {
     display: none;
   }
+  .csv-button {
+    white-space: nowrap;
+  }
+  .csv-button:disabled {
+    color: var(--muted);
+    border-color: var(--border);
+    cursor: not-allowed;
+  }
+  .csv-button:disabled:hover {
+    background: transparent;
+    border-color: var(--border);
+  }
   .compare-legend[hidden] {
     display: none;
   }
@@ -348,6 +360,7 @@
       <button type="button" class="mini-tab" data-scale="absolute" aria-pressed="false">قيمة مطلقة</button>
     </div>
     <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
+    <button type="button" id="compare-csv" class="fit-button csv-button" disabled title="تنزيل جدول المقارنة كملف CSV">تنزيل CSV</button>
   </div>
   <p class="compare-note" id="compare-note" hidden></p>
 
@@ -440,6 +453,8 @@
     var scaleButtons = Array.prototype.slice.call(document.querySelectorAll("#scale-tabs .mini-tab"));
     var filters = Array.prototype.slice.call(document.querySelectorAll(".compare-filter"));
     var pickerLinks = Array.prototype.slice.call(document.querySelectorAll(".compare-list a"));
+    var compareCsv = document.getElementById("compare-csv");
+    var csvRows = [];
 
     legendKeyA.textContent = nameA;
     legendKeyB.textContent = nameB;
@@ -844,9 +859,56 @@
     function dataStamp(ts) {
       return new Date(ts * 1000).toISOString().slice(0, 16).replace("T", " ") + "Z";
     }
+    // ---------- CSV export of the comparison table (same rows and values) ----------
+    var ARABIC_LETTERS = {
+      "آ": "a", "أ": "a", "إ": "i", "ا": "a", "ٱ": "a", "ب": "b", "ت": "t", "ث": "th",
+      "ج": "j", "ح": "h", "خ": "kh", "د": "d", "ذ": "dh", "ر": "r", "ز": "z", "س": "s",
+      "ش": "sh", "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "a", "غ": "gh", "ف": "f",
+      "ق": "q", "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "و": "w", "ي": "y",
+      "ى": "a", "ة": "h", "ء": "", "ئ": "y", "ؤ": "w",
+      "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+    };
+    function filePart(value, fallback) {
+      var text = String(value === null || value === undefined ? "" : value);
+      text = text.replace(/[\u0600-\u06ff]/g, function (ch) {
+        return Object.prototype.hasOwnProperty.call(ARABIC_LETTERS, ch) ? ARABIC_LETTERS[ch] : "";
+      });
+      text = text.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      return text ? text.slice(0, 40) : fallback;
+    }
+    function fileStamp() {
+      var iso = new Date().toISOString();
+      return iso.slice(0, 4) + iso.slice(5, 7) + iso.slice(8, 10) + "-" + iso.slice(11, 13) + iso.slice(14, 16);
+    }
+    function csvField(value) {
+      var text = value === null || value === undefined ? "" : String(value);
+      return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    }
+    function csvValue(value, relative) {
+      var number = Number(value);
+      if (!isFinite(number)) return "";
+      // Relative rows keep the table's one decimal; absolute rows match the
+      // table's locale formatting (default three fraction digits), signed.
+      return relative ? number.toFixed(1) : String(Math.round(number * 1000) / 1000);
+    }
+    function downloadCsv(filename, rows) {
+      var text = rows.map(function (row) { return row.map(csvField).join(","); }).join("\r\n");
+      var blob = new Blob(["\ufeff" + text + "\r\n"], { type: "text/csv;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    }
     function dataTableMessage(text, chartLabel) {
       if (dataTableCaption) dataTableCaption.textContent = text;
       if (dataTableCount) dataTableCount.textContent = "";
+      csvRows = [];
+      if (compareCsv) compareCsv.disabled = true;
       if (dataTableBody) {
         dataTableBody.innerHTML = "";
         var row = document.createElement("tr");
@@ -892,6 +954,7 @@
       }
       if (dataTableCount) dataTableCount.textContent = "(" + times.length + ")";
       dataTableBody.innerHTML = "";
+      csvRows = [];
       times.forEach(function (time) {
         var valueA = valueAt(lookupA2, time);
         var valueB = valueAt(lookupB2, time);
@@ -899,14 +962,21 @@
         dataCell(row, dataStamp(time), "");
         dataCell(row, valueA === null ? "—" : (relative ? fmtPercent(valueA) : fmt(valueA)), "");
         dataCell(row, valueB === null ? "—" : (relative ? fmtPercent(valueB) : fmt(valueB)), "");
-        if (valueA === null || valueB === null) {
+        var delta = valueA === null || valueB === null ? null : valueB - valueA;
+        if (delta === null) {
           dataCell(row, "—", "");
         } else {
-          var delta = valueB - valueA;
           dataCell(row, fmtDelta(delta, relative ? " نقطة" : ""), deltaClassClass(delta));
         }
+        csvRows.push([
+          dataStamp(time),
+          valueA === null ? "" : csvValue(valueA, relative),
+          valueB === null ? "" : csvValue(valueB, relative),
+          delta === null ? "" : csvValue(delta, relative),
+        ]);
         dataTableBody.appendChild(row);
       });
+      if (compareCsv) compareCsv.disabled = csvRows.length === 0;
       chartBox.setAttribute(
         "aria-label",
         "مخطط مقارنة بين " + nameA + " و" + nameB + " — " + scaleLabel() + "، " + times.length +
@@ -1046,6 +1116,18 @@
     document.getElementById("fit-chart").addEventListener("click", function () {
       if (chart) chart.timeScale().fitContent();
     });
+    if (compareCsv) {
+      compareCsv.addEventListener("click", function () {
+        if (!csvRows.length) return;
+        var header = ["الوقت UTC", "الطرف أ", "الطرف ب", "الفرق"];
+        downloadCsv(
+          "kwwiki-compare-" + filePart(nameA, "a") + "-" + filePart(nameB, "b") +
+            "-" + filePart(currentMetric, "metric") + "-" + filePart(scale, "scale") +
+            "-" + filePart(currentInterval, "interval") + "-" + fileStamp() + ".csv",
+          [header].concat(csvRows)
+        );
+      });
+    }
     filters.forEach(function (input) {
       input.addEventListener("input", function () {
         var query = input.value.trim().toLowerCase();

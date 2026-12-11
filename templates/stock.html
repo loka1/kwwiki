@@ -61,6 +61,18 @@
   .compare-link[hidden] {
     display: none;
   }
+  .csv-button {
+    white-space: nowrap;
+  }
+  .csv-button:disabled {
+    color: var(--muted);
+    border-color: var(--border);
+    cursor: not-allowed;
+  }
+  .csv-button:disabled:hover {
+    background: transparent;
+    border-color: var(--border);
+  }
   .legend-line[hidden],
   .legend-cell[hidden],
   .copy-fallback[hidden] {
@@ -198,6 +210,7 @@
           <button type="button" class="interval-tab" data-interval="1M">شهر</button>
         </div>
         <a class="fit-button compare-link" id="compare-link" href="/compare?mode={{ mode }}&a={{ selected_key|urlencode }}" title="{% if mode == "user" %}قارن هذا المستخدم بمستخدم آخر{% else %}قارن هذا المؤشر بمؤشر آخر{% endif %}"{% if selected_key.is_empty() %} hidden{% endif %}>قارن</a>
+        <button type="button" id="download-csv" class="fit-button csv-button" disabled title="تنزيل الشموع المحمّلة كملف CSV">تنزيل CSV</button>
         <span class="copy-view">
           <button type="button" id="copy-view" class="fit-button">نسخ رابط العرض</button>
           <input type="text" id="copy-fallback" class="copy-fallback" readonly hidden aria-label="رابط العرض">
@@ -452,6 +465,8 @@
     var copyButton = document.getElementById("copy-view");
     var copyFallback = document.getElementById("copy-fallback");
     var copyStatus = document.getElementById("copy-status");
+    var csvButton = document.getElementById("download-csv");
+    var csvRows = [];
     paintIntervalButtons();
     paintRangeButtons();
     var currentChartType = "candles";
@@ -818,6 +833,62 @@
       showCopyFallback(url);
     }
     if (copyButton) copyButton.addEventListener("click", copyViewLink);
+
+    // ---------- CSV export of the loaded candles (mirrors the data table) ----------
+    var ARABIC_LETTERS = {
+      "آ": "a", "أ": "a", "إ": "i", "ا": "a", "ٱ": "a", "ب": "b", "ت": "t", "ث": "th",
+      "ج": "j", "ح": "h", "خ": "kh", "د": "d", "ذ": "dh", "ر": "r", "ز": "z", "س": "s",
+      "ش": "sh", "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "a", "غ": "gh", "ف": "f",
+      "ق": "q", "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "و": "w", "ي": "y",
+      "ى": "a", "ة": "h", "ء": "", "ئ": "y", "ؤ": "w",
+      "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+    };
+    function filePart(value, fallback) {
+      var text = String(value === null || value === undefined ? "" : value);
+      text = text.replace(/[\u0600-\u06ff]/g, function (ch) {
+        return Object.prototype.hasOwnProperty.call(ARABIC_LETTERS, ch) ? ARABIC_LETTERS[ch] : "";
+      });
+      text = text.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      return text ? text.slice(0, 40) : fallback;
+    }
+    function fileStamp() {
+      var iso = new Date().toISOString();
+      return iso.slice(0, 4) + iso.slice(5, 7) + iso.slice(8, 10) + "-" + iso.slice(11, 13) + iso.slice(14, 16);
+    }
+    function csvField(value) {
+      var text = value === null || value === undefined ? "" : String(value);
+      return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    }
+    function csvNumber(value, digits) {
+      var number = Number(value);
+      if (!isFinite(number)) return "";
+      var scale = Math.pow(10, digits);
+      return String(Math.round(number * scale) / scale);
+    }
+    function downloadCsv(filename, rows) {
+      var text = rows.map(function (row) { return row.map(csvField).join(","); }).join("\r\n");
+      var blob = new Blob(["\ufeff" + text + "\r\n"], { type: "text/csv;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    }
+    if (csvButton) {
+      csvButton.addEventListener("click", function () {
+        if (!csvRows.length) return;
+        var header = ["الوقت UTC", "افتتاح", "أعلى", "أدنى", "إغلاق", metricColumnLabel(), "الحجم"];
+        downloadCsv(
+          "kwwiki-" + filePart(currentSymbol, "symbol") + "-" + filePart(currentInterval, "interval") +
+            "-" + filePart(currentMetric, "metric") + "-" + fileStamp() + ".csv",
+          [header].concat(csvRows)
+        );
+      });
+    }
 
     if (typeof LightweightCharts === "undefined") {
       container.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
@@ -1281,6 +1352,8 @@
     function dataTableMessage(text, chartLabel) {
       if (dataTableCaption) dataTableCaption.textContent = text;
       if (dataTableCount) dataTableCount.textContent = "";
+      csvRows = [];
+      if (csvButton) csvButton.disabled = true;
       if (dataTableBody) {
         dataTableBody.innerHTML = "";
         var row = document.createElement("tr");
@@ -1324,6 +1397,7 @@
       }
       if (dataTableCount) dataTableCount.textContent = "(" + candles.length + ")";
       dataTableBody.innerHTML = "";
+      csvRows = [];
       candles.forEach(function (candle) {
         var row = document.createElement("tr");
         dataCell(row, legendStamp(candle.time), false);
@@ -1333,8 +1407,18 @@
         dataCell(row, fmtLegend(candle.close), true);
         dataCell(row, fmtLegend(candle.close), true);
         dataCell(row, volumeByTime.has(candle.time) ? fmtLegend(volumeByTime.get(candle.time)) : "—", true);
+        csvRows.push([
+          legendStamp(candle.time),
+          csvNumber(candle.open, 2),
+          csvNumber(candle.high, 2),
+          csvNumber(candle.low, 2),
+          csvNumber(candle.close, 2),
+          csvNumber(candle.close, 2),
+          volumeByTime.has(candle.time) ? csvNumber(volumeByTime.get(candle.time), 2) : "",
+        ]);
         dataTableBody.appendChild(row);
       });
+      if (csvButton) csvButton.disabled = csvRows.length === 0;
       container.setAttribute(
         "aria-label",
         "مخطط شموع لـ " + name + (metricText ? " — " + metricText : "") + "، " + candles.length +
