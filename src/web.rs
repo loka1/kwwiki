@@ -2762,6 +2762,61 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn api_home_reports_hourly_activity() {
+        let state = test_state();
+        let now = crate::time::now();
+        let current = now.div_euclid(3_600) * 3_600;
+        let event = |rev_id: i64, user: &str, ts: i64, creation: bool| crate::model::Event {
+            rev_id,
+            user: user.into(),
+            ts,
+            page_id: 7,
+            title: "t".into(),
+            parent_id: 0,
+            size: 1_000,
+            prev_size: 0,
+            delta: 1_000,
+            creation,
+            minor: false,
+        };
+        state
+            .db
+            .upsert_events(&[
+                event(21, "Alpha", now, true),
+                event(22, "Beta", now, false),
+                event(23, "Alpha", current, true),
+            ])
+            .unwrap();
+
+        let (status, body) = get_with_state(state, "/api/home").await;
+        assert_eq!(status, StatusCode::OK);
+        let value: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let hours = value["hours"].as_array().expect("hours array");
+        assert_eq!(hours.len(), 48);
+        assert!(hours.windows(2).all(|pair| {
+            pair[1]["t"].as_i64().unwrap() - pair[0]["t"].as_i64().unwrap() == 3_600
+        }));
+
+        let sum =
+            |field: &str| -> i64 { hours.iter().map(|row| row[field].as_i64().unwrap()).sum() };
+        assert_eq!(sum("edits"), 3);
+        assert_eq!(sum("articles"), 2);
+
+        // The bucket holding the captured `now` holds all three revisions:
+        // one new page by Alpha, one plain edit by Beta, one creation by Alpha.
+        let bucket = hours
+            .iter()
+            .find(|row| {
+                let t = row["t"].as_i64().unwrap();
+                t <= now && now < t + 3_600
+            })
+            .expect("bucket containing now");
+        assert_eq!(bucket["edits"].as_i64(), Some(3));
+        assert_eq!(bucket["articles"].as_i64(), Some(2));
+        assert_eq!(bucket["editors"].as_i64(), Some(2));
+    }
+
+    #[tokio::test]
     async fn api_series_reads_stored_events() {
         let state = test_state();
         let now = crate::time::now();

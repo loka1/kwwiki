@@ -789,6 +789,58 @@ mod tests {
     }
 
     #[test]
+    fn hourly_activity_fills_every_bucket_in_the_window() {
+        let db = Db::in_memory().unwrap();
+        let now = 1_800_000_100; // 100 s into a UTC hour
+        let current = now / 3_600 * 3_600;
+        db.upsert_events(&[
+            plain_event(1, "Alpha", current + 10),
+            event(2, "Beta", current + 20), // creation
+            plain_event(3, "Alpha", current - 3_600 + 5),
+            event(4, "Alpha", current - 3_600 + 6), // creation, same hour and user
+            plain_event(5, "Beta", current - 3 * 3_600),
+            plain_event(6, "Gamma", current - 50 * 3_600), // outside the 48 h window
+        ])
+        .unwrap();
+
+        let hours = db.hourly_activity(now, 48).unwrap();
+        assert_eq!(hours.len(), 48);
+        assert_eq!(hours[0].t, current - 47 * 3_600);
+        assert_eq!(hours[47].t, current);
+        assert!(hours.windows(2).all(|pair| pair[1].t - pair[0].t == 3_600));
+
+        let bucket = |t: i64| hours.iter().find(|row| row.t == t).unwrap();
+        assert_eq!(
+            bucket(current),
+            &HourRow {
+                t: current,
+                edits: 2,
+                articles: 1,
+                editors: 2,
+            }
+        );
+        assert_eq!(
+            bucket(current - 3_600),
+            &HourRow {
+                t: current - 3_600,
+                edits: 2,
+                articles: 1,
+                editors: 1,
+            }
+        );
+        assert_eq!(bucket(current - 3 * 3_600).edits, 1);
+        assert_eq!(bucket(current - 3 * 3_600).articles, 0);
+        assert_eq!(bucket(current - 47 * 3_600).edits, 0);
+
+        let total: i64 = hours.iter().map(|row| row.edits).sum();
+        assert_eq!(total, 5); // the 50-hour-old row is excluded
+        assert_eq!(hours.iter().map(|row| row.articles).sum::<i64>(), 2);
+
+        // The window length is capped so one request cannot ask for a year.
+        assert_eq!(db.hourly_activity(now, 100_000).unwrap().len(), 168);
+    }
+
+    #[test]
     fn snapshot_round_trips() {
         let db = Db::in_memory().unwrap();
         let snapshot = Snapshot {
