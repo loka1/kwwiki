@@ -29,6 +29,6 @@
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
 - **No external assets.** CSS is inlined by `HomeTemplate`; there is no asset route, no external stylesheet, no font download.
-- **No JavaScript** in the scaffold.
+- **JavaScript only for dev reload.** Release pages ship none; debug builds include the poller for `/__dev/version` shown above. Do not add application JavaScript without an explicit request.
 - **Dark only**; no light theme and no toggle.
 - Verify at 360 px width: no horizontal scrollbar, heading and footer fully visible.

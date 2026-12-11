@@ -19,5 +19,29 @@
   <footer class="site-footer">
     <p>مشروع خاص · <a href="https://github.com/loka1/kwwiki">المستودع</a> · <a href="https://github.com/loka1/arwikistar">arwikistar</a></p>
   </footer>
+
+  {% if live_reload %}
+  <script>
+    (function () {
+      var version = null;
+      var down = false;
+      async function probe() {
+        try {
+          var res = await fetch("/__dev/version", { cache: "no-store" });
+          var next = await res.text();
+          if (version === null) {
+            version = next;
+          } else if (next !== version || down) {
+            location.reload();
+          }
+        } catch (e) {
+          down = true;
+        }
+      }
+      setInterval(probe, 800);
+      probe();
+    })();
+  </script>
+  {% endif %}
 </body>
 </html>

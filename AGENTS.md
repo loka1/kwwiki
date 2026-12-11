@@ -6,8 +6,8 @@ Operating manual for coding agents. Read this before touching code.
 
 Scaffold of a contribution-analysis site for the Arabic Wikipedia Grand Competition. Current scope is intentionally tiny:
 
-- **One route:** `/` (Arabic RTL home page showing `مرحبًا بالعالم` and `Hello world`).
-- **No database, no analysis code, no docs route, no asset route, no JavaScript.**
+- **One route in release:** `/` (Arabic RTL home page showing `مرحبًا بالعالم` and `Hello world`). Debug builds also serve `/__dev/version` for live reload.
+- **No database, no analysis code, no docs route, no asset route.** Release builds ship no JavaScript; debug builds inject the reload poller described below.
 - Private GitHub repo: `loka1/kwwiki`.
 
 ## Read order
@@ -33,7 +33,7 @@ A change without its docs update is not done. A change that alters the route sur
 ## Hard rules
 
 - **Arabic-only UI.** No `?lang=`, no English toggle, no LTR variant. The only English UI string allowed is the literal `Hello world` on the home page (plus project names and URLs).
-- **Do not add routes, handlers, pages, state, or a database unless the request explicitly asks for them.** After adding one, update `docs/architecture.md` and the smoke test.
+- **Do not add routes, handlers, pages, state, or a database unless the request explicitly asks for them.** The only allowed extra route is the debug-gated `/__dev/version` (`#[cfg(debug_assertions)]`) and its poller in `base.html` behind `{% if live_reload %}`; keep both out of release behavior. After adding a requested route, update `docs/architecture.md` and the smoke test.
 - **CSS lives in `static/app.css`** and is inlined by `HomeTemplate` through `include_str!`. Do not add an asset route or an external stylesheet.
 - **Logical CSS properties only** (`margin-inline`, `padding-inline`, `border-block`, `text-align: start`). `left`/`right` are bugs in RTL.
 - **Use tokens from `:root`**; do not invent colors outside the token table.

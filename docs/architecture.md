@@ -13,7 +13,20 @@ flowchart LR
   base --> html[HTML response]
 ```
 
-One binary. No database, no JavaScript, no client-side fetching, no asset route: the stylesheet is compiled into the binary with `include_str!` and inlined into the page inside `<style>`.
+One binary. No database, no client-side fetching, no asset route: the stylesheet is compiled into the binary with `include_str!` and inlined into the page inside `<style>`.
+
+**Live reload (debug only).** `scripts/dev.sh` runs `watchexec` over `src/`, `templates/`, `static/`, `Cargo.toml`, and `rust-toolchain.toml`; a change rebuilds and restarts `cargo run`. Debug builds expose `GET /__dev/version`, which returns the process start time, and inject a small poller into `base.html`: every 800 ms it fetches that route and calls `location.reload()` when the value changes (restart) or when the server comes back after being down. Release builds expose only `/` and inject no script.
+
+```mermaid
+flowchart LR
+  edit[file edit] --> watch["scripts/dev.sh<br/>watchexec"]
+  watch --> build["cargo run"]
+  build --> server[axum]
+  page[browser page] --> poll["reload poller<br/>debug only"]
+  poll --> version["/__dev/version"]
+  version --> server
+  poll --> reload[location.reload]
+```
 
 ## Module map
 
@@ -21,10 +34,11 @@ One binary. No database, no JavaScript, no client-side fetching, no asset route:
 |---|---|
 | `src/main.rs` | `tracing` setup, `PORT`/`BIND`, `TcpListener`, `axum::serve`, Ctrl-C shutdown |
 | `src/lib.rs` | exposes `web` so `main.rs` and tests share the router |
-| `src/web.rs` | `router()` (only `/`), `HomeTemplate`, `home` handler, smoke test |
-| `templates/base.html` | document shell, Arabic RTL, header/footer, inlined CSS |
+| `src/web.rs` | `router()` (`/`, plus `/__dev/version` in debug), `HomeTemplate`, `home`, `dev_version`, tests |
+| `templates/base.html` | document shell, Arabic RTL, header/footer, inlined CSS, debug reload poller |
 | `templates/home.html` | the only page: `مرحبًا بالعالم` + `Hello world` |
 | `static/app.css` | dark tokens and layout, logical properties only |
+| `scripts/dev.sh` | `watchexec` dev loop (rebuild + restart on edit) |
 
 ## Planned flow (not implemented)
 

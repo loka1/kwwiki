@@ -2,14 +2,18 @@
 
 Contribution analysis for the Arabic Wikipedia Grand Competition (Wikipedia:مسابقة ويكيبيديا العربية الكبرى) — built for the organizing and judging committees.
 
-> **Status: scaffold.** The site currently has one route (`/`) with an Arabic RTL page and the text `Hello world`. Analysis routes, storage, and ingestion are not implemented yet (see `docs/analysis-plan.md`).
+> **Status: scaffold.** Release builds expose one route (`/`) with an Arabic RTL page and the text `Hello world`. Debug builds add `/__dev/version` so the page reloads itself after every edit. Analysis routes, storage, and ingestion are not implemented yet (see `docs/analysis-plan.md`).
 
 ## Quick start
 
+Auto-reloading dev server — restarts on Rust/template/CSS changes and refreshes the open page:
+
 ```bash
-cargo run
-# open http://127.0.0.1:8000
+./scripts/dev.sh
+# http://127.0.0.1:8000
 ```
+
+Requires `watchexec`. Without it, plain `cargo run` serves the page but does not recompile or refresh.
 
 Environment:
 
@@ -30,11 +34,12 @@ cargo test
 ## What is here
 
 - `src/main.rs` — tracing, `PORT`/`BIND`, listener, graceful shutdown.
-- `src/web.rs` — the router (only `/`), the Askama template, and the smoke test.
+- `src/web.rs` — the router (only `/` in release; plus `/__dev/version` in debug), the Askama template, and the tests.
 - `templates/base.html`, `templates/home.html` — Arabic-only RTL layout.
 - `static/app.css` — dark theme tokens, inlined at render time (no asset route).
 - `docs/` — architecture, MediaWiki API queries, planned analysis design, UI rules, runbook.
 - `scripts/probe.sh` — run one contribution query and print counts/tags.
+- `scripts/dev.sh` — `watchexec` dev loop: rebuild, restart, browser refresh.
 - `AGENTS.md`, `agents/`, `skills/` — operating instructions for coding agents.
 
 `ARABIC_WIKIPEDIA_GRAND_PLAN.md` at the repo root is the research snapshot of the competition page (content, committees, participants, rules). It is input data, not generated documentation; do not edit it.
