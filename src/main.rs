@@ -12,6 +12,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or(8000);
     let bind = std::env::var("BIND").unwrap_or_else(|_| format!("127.0.0.1:{port}"));
 
+    // Fail fast on a malformed data/home.json instead of panicking per request.
+    let _ = kwwiki::content::home();
+
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!("listening on {bind}");
 

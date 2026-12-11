@@ -1,0 +1,362 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>مراقبة المسابقة</h1>
+<p class="lead">جدول متابعة نشاط المشاركين عبر نوافذ زمنية متعددة، مع الفرز والتصفية.</p>
+
+<div class="monitor-controls">
+  <details class="filter" id="m-users">
+    <summary><span class="filter-label">كل المستخدمين</span> <span class="filter-value" id="mv-users">الكل</span></summary>
+    <div class="filter-menu" data-single>
+      <label><input type="checkbox" name="m-scope" value="all" checked> الكل</label>
+      <label><input type="checkbox" name="m-scope" value="rules"> حسب القواعد</label>
+      <label><input type="checkbox" name="m-scope" value="watch"> قائمة المراقبة</label>
+      <label><input type="checkbox" name="m-scope" value="observer"> راصد المسابقة</label>
+      <label><input type="checkbox" name="m-scope" value="top"> الأكثر نشاطًا</label>
+      <label><input type="checkbox" name="m-scope" value="low"> الأقل نشاطًا</label>
+      <details class="subfilter" id="m-groups" hidden>
+        <summary>المجموعات <span class="filter-value" id="mv-groups">الكل</span></summary>
+        <div class="filter-menu">
+          <label><input type="checkbox" name="m-group" value="accepted"> مقبول</label>
+          <label><input type="checkbox" name="m-group" value="new"> جديد</label>
+          <label><input type="checkbox" name="m-group" value="admin"> إداريون</label>
+          <label><input type="checkbox" name="m-group" value="reviewer"> مراجعون</label>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details class="filter" id="m-size">
+    <summary><span class="filter-label">الحجم</span> <span class="filter-value" id="mv-size">الكل</span></summary>
+    <div class="filter-menu">
+      <label><input type="checkbox" name="m-size" value="big"> كبير</label>
+      <label><input type="checkbox" name="m-size" value="small"> صغير</label>
+    </div>
+  </details>
+
+  <details class="filter" id="m-change">
+    <summary><span class="filter-label">التغير</span> <span class="filter-value" id="mv-change">الكل</span></summary>
+    <div class="filter-menu" data-single>
+      <label><input type="checkbox" name="m-change" value="all" checked> الكل</label>
+      <label><input type="checkbox" name="m-change" value="up"> ارتفاع</label>
+      <label><input type="checkbox" name="m-change" value="down"> انخفاض</label>
+    </div>
+  </details>
+
+  <label class="search-box">
+    <span>بحث</span>
+    <input type="search" id="m-search" placeholder="اسم المستخدم">
+  </label>
+</div>
+
+<p class="scroll-hint monitor-hint">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
+
+<div class="table-wrap">
+  <table class="monitor-table" id="monitor-table">
+    <thead>
+      <tr>
+        <th rowspan="2" data-key="name">المستخدم</th>
+        <th rowspan="2" data-key="group">المجموعة</th>
+        <th colspan="5">التعديلات</th>
+        <th colspan="5">المقالات</th>
+        <th rowspan="2" data-key="editGap">متوسط الفاصل (تعديل)</th>
+        <th rowspan="2" data-key="articleGap">متوسط الفاصل (مقالة)</th>
+        <th rowspan="2" data-key="moving" class="num">المتوسط المتحرك (7أيام)</th>
+        <th rowspan="2" data-key="lastEdit" class="num">آخر تعديل</th>
+        <th rowspan="2" data-key="change" class="num">التغير 24س</th>
+        <th rowspan="2" data-key="share" class="num">الحصة</th>
+      </tr>
+      <tr>
+        <th data-key="e1" class="num">1س</th>
+        <th data-key="e6" class="num">6س</th>
+        <th data-key="e24" class="num">24س</th>
+        <th data-key="e7" class="num">7أيام</th>
+        <th data-key="e30" class="num">منذ البداية</th>
+        <th data-key="a1" class="num">1س</th>
+        <th data-key="a6" class="num">6س</th>
+        <th data-key="a24" class="num">24س</th>
+        <th data-key="a7" class="num">7أيام</th>
+        <th data-key="a30" class="num">منذ البداية</th>
+      </tr>
+    </thead>
+    <tbody id="monitor-body"></tbody>
+    <tfoot>
+      <tr id="monitor-foot"></tr>
+    </tfoot>
+  </table>
+</div>
+
+<p class="note">أرقام تجريبية: النوافذ 1س و6س مشتقة من نشاط اليوم، والأعمدة «منذ البداية» تغطي 30 يومًا.</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var users = [
+      "Mr. Ibrahem",
+      "DERDAKI ILIAS",
+      "Basyony",
+      "Essaidib2",
+      "Rawan",
+      "Tut20",
+      "Saleh-897",
+      "Huthayfah Halabiyeh",
+      "Sabros514",
+      "Ghada Badawi",
+    ];
+    var groupOf = {
+      "Mr. Ibrahem": "accepted",
+      "DERDAKI ILIAS": "accepted",
+      "Basyony": "reviewer",
+      "Essaidib2": "admin",
+      "Rawan": "new",
+      "Tut20": "new",
+      "Saleh-897": "accepted",
+      "Huthayfah Halabiyeh": "accepted",
+      "Sabros514": "accepted",
+      "Ghada Badawi": "accepted",
+    };
+    var groupNames = { accepted: "مقبول", new: "جديد", admin: "إداريون", reviewer: "مراجعون" };
+
+    function baseCount(u, d) {
+      return (u * 7 + d * 5 + ((u + 1) * (d + 3)) % 9) % 16;
+    }
+    function dailyEdits(u, back) {
+      return baseCount(u, 13 - back);
+    }
+    function dailyArticles(u, back) {
+      return Math.floor(dailyEdits(u, back) / 5);
+    }
+    function sumBack(fn, u, days) {
+      var sum = 0;
+      for (var i = 0; i < days; i++) sum += fn(u, i);
+      return sum;
+    }
+    function gapText(minutes) {
+      if (minutes === null) return "—";
+      minutes = Math.round(minutes);
+      if (minutes < 60) return minutes + " د";
+      return Math.floor(minutes / 60) + " س " + (minutes % 60) + " د";
+    }
+    function num(value) {
+      return "<td class=\"num\">" + value.toLocaleString("en-US") + "</td>";
+    }
+
+    var rows = users.map(function (name, u) {
+      var e24 = dailyEdits(u, 0);
+      var e24prev = dailyEdits(u, 1);
+      var a24 = dailyArticles(u, 0);
+      var span = (6 + (u % 8)) * 60;
+      var pct = e24prev === 0 ? (e24 > 0 ? 100 : 0) : Math.round(((e24 - e24prev) / e24prev) * 100);
+      return {
+        name: name,
+        group: groupOf[name],
+        e1: Math.round(e24 / 8),
+        e6: Math.round(e24 * 0.6),
+        e24: e24,
+        e7: sumBack(dailyEdits, u, 7),
+        e30: sumBack(dailyEdits, u, 30),
+        a1: Math.round(a24 / 8),
+        a6: Math.round(a24 * 0.6),
+        a24: a24,
+        a7: sumBack(dailyArticles, u, 7),
+        a30: sumBack(dailyArticles, u, 30),
+        editGap: e24 > 1 ? span / (e24 - 1) : null,
+        articleGap: a24 > 1 ? span / (a24 - 1) : null,
+        moving: sumBack(dailyEdits, u, 7) / 7,
+        lastEdit: 4 + u * 3,
+        change: pct,
+      };
+    });
+
+    var totalE24 = rows.reduce(function (sum, row) { return sum + row.e24; }, 0);
+    rows.forEach(function (row) {
+      row.share = totalE24 === 0 ? 0 : Math.round((row.e24 / totalE24) * 100);
+    });
+
+    var state = { key: "e24", dir: -1 };
+
+    function values(name) {
+      return Array.prototype.map.call(
+        document.querySelectorAll('input[name="' + name + '"]:checked'),
+        function (input) { return input.value; },
+      );
+    }
+    function one(name, fallback) {
+      var list = values(name);
+      return list.length ? list[0] : fallback;
+    }
+
+    function filteredRows() {
+      var scope = one("m-scope", "all");
+      var groups = values("m-group");
+      var sizes = values("m-size");
+      var changeMode = one("m-change", "all");
+      var query = document.getElementById("m-search").value.trim().toLowerCase();
+
+      if (scope === "watch") return [];
+
+      var list = rows.slice();
+      if (scope === "rules" && groups.length) {
+        list = list.filter(function (row) { return groups.indexOf(row.group) !== -1; });
+      }
+      if (sizes.length === 1) {
+        var sorted = rows.map(function (row) { return row.e24; }).sort(function (a, b) { return a - b; });
+        var median = sorted[Math.floor(sorted.length / 2)];
+        list = list.filter(function (row) {
+          return sizes[0] === "big" ? row.e24 >= median : row.e24 < median;
+        });
+      }
+      if (changeMode === "up") list = list.filter(function (row) { return row.change > 0; });
+      if (changeMode === "down") list = list.filter(function (row) { return row.change < 0; });
+      if (query) list = list.filter(function (row) { return row.name.toLowerCase().indexOf(query) !== -1; });
+
+      if (scope === "top") {
+        list = list.slice().sort(function (a, b) { return b.e24 - a.e24; }).slice(0, 5);
+      } else if (scope === "low") {
+        list = list.slice().sort(function (a, b) { return a.e24 - b.e24; }).slice(0, 5);
+      } else if (scope === "observer") {
+        list = list.slice().sort(function (a, b) {
+          return Math.abs(b.change) - Math.abs(a.change);
+        }).slice(0, 5);
+      }
+
+      return list.sort(function (a, b) {
+        var left = a[state.key];
+        var right = b[state.key];
+        if (typeof left === "string" || typeof right === "string") {
+          return state.dir * String(left).localeCompare(String(right), "ar");
+        }
+        if (left === null) return 1;
+        if (right === null) return -1;
+        return state.dir * (left - right);
+      });
+    }
+
+    function rowHtml(row) {
+      var changeClass = row.change > 0 ? "change-up" : row.change < 0 ? "change-down" : "muted";
+      var sign = row.change > 0 ? "+" : "";
+      return [
+        "<tr>",
+        "<td>" + row.name + "</td>",
+        "<td>" + (groupNames[row.group] || "—") + "</td>",
+        num(row.e1), num(row.e6), num(row.e24), num(row.e7), num(row.e30),
+        num(row.a1), num(row.a6), num(row.a24), num(row.a7), num(row.a30),
+        "<td>" + gapText(row.editGap) + "</td>",
+        "<td>" + gapText(row.articleGap) + "</td>",
+        "<td class=\"num\">" + row.moving.toFixed(1) + "</td>",
+        "<td class=\"num\">" + (row.lastEdit <= 2 ? "الآن" : "منذ " + row.lastEdit + " د") + "</td>",
+        "<td class=\"num " + changeClass + "\" dir=\"ltr\">" + sign + row.change + "%</td>",
+        "<td class=\"num\">" + row.share + "%</td>",
+        "</tr>",
+      ].join("");
+    }
+
+    function footHtml(rows) {
+      function total(key) {
+        return rows.reduce(function (sum, row) { return sum + row[key]; }, 0);
+      }
+      var prevTotal = rows.reduce(function (sum, row) {
+        return sum + dailyEdits(users.indexOf(row.name), 1);
+      }, 0);
+      var e24 = total("e24");
+      var pct = prevTotal === 0 ? (e24 > 0 ? 100 : 0) : Math.round(((e24 - prevTotal) / prevTotal) * 100);
+      var cls = pct > 0 ? "change-up" : pct < 0 ? "change-down" : "muted";
+      return [
+        "<th>الإجمالي</th>",
+        "<th>—</th>",
+        num(total("e1")), num(total("e6")), num(e24), num(total("e7")), num(total("e30")),
+        num(total("a1")), num(total("a6")), num(total("a24")), num(total("a7")), num(total("a30")),
+        "<td>—</td>",
+        "<td>—</td>",
+        "<td class=\"num\">" + (total("e7") / 7).toFixed(1) + "</td>",
+        "<td class=\"num\">—</td>",
+        "<td class=\"num " + cls + "\" dir=\"ltr\">" + (pct > 0 ? "+" : "") + pct + "%</td>",
+        "<td class=\"num\">100%</td>",
+      ].join("");
+    }
+
+    var body = document.getElementById("monitor-body");
+    var foot = document.getElementById("monitor-foot");
+
+    function render() {
+      var list = filteredRows();
+      body.innerHTML = list.length
+        ? list.map(rowHtml).join("")
+        : "<tr><td colspan=\"18\" class=\"empty-cell\">لا بيانات</td></tr>";
+      foot.innerHTML = footHtml(list);
+    }
+
+    function syncSummaries() {
+      var scope = one("m-scope", "all");
+      var groups = values("m-group");
+      var sizes = values("m-size");
+      var changeMode = one("m-change", "all");
+      var scopeNames = {
+        all: "الكل", rules: "حسب القواعد", watch: "قائمة المراقبة",
+        observer: "راصد المسابقة", top: "الأكثر نشاطًا", low: "الأقل نشاطًا",
+      };
+      document.getElementById("mv-users").textContent = scopeNames[scope] || "الكل";
+      document.getElementById("mv-groups").textContent = groups.length ? groups.length + " مجموعة" : "الكل";
+      document.getElementById("mv-size").textContent = sizes.length === 1
+        ? (sizes[0] === "big" ? "كبير" : "صغير") : "الكل";
+      document.getElementById("mv-change").textContent = changeMode === "up"
+        ? "ارتفاع" : changeMode === "down" ? "انخفاض" : "الكل";
+      document.getElementById("m-groups").hidden = scope !== "rules";
+    }
+
+    var filters = Array.prototype.slice.call(document.querySelectorAll("details.filter"));
+    filters.forEach(function (item) {
+      item.addEventListener("toggle", function () {
+        if (!item.open) return;
+        filters.forEach(function (other) {
+          if (other !== item) other.removeAttribute("open");
+        });
+      });
+    });
+    document.addEventListener("click", function (event) {
+      filters.forEach(function (item) {
+        if (item.open && !item.contains(event.target)) item.removeAttribute("open");
+      });
+    });
+
+    document.querySelectorAll(".monitor-controls input[type=checkbox]").forEach(function (input) {
+      input.addEventListener("change", function () {
+        var menu = input.closest(".filter-menu");
+        if (menu && menu.hasAttribute("data-single") && input.checked) {
+          menu.querySelectorAll(":scope > label > input[type=checkbox]").forEach(function (other) {
+            if (other !== input) other.checked = false;
+          });
+        }
+        syncSummaries();
+        render();
+      });
+    });
+
+    document.getElementById("m-search").addEventListener("input", render);
+
+    document.querySelectorAll("#monitor-table thead th[data-key]").forEach(function (th) {
+      th.addEventListener("click", function () {
+        var key = th.getAttribute("data-key");
+        if (state.key === key) {
+          state.dir = -state.dir;
+        } else {
+          state.key = key;
+          state.dir = key === "name" || key === "group" ? 1 : -1;
+        }
+        document.querySelectorAll("#monitor-table thead th").forEach(function (other) {
+          other.classList.remove("sort-asc", "sort-desc");
+        });
+        th.classList.add(state.dir === 1 ? "sort-asc" : "sort-desc");
+        render();
+      });
+    });
+
+    var initial = document.querySelector('#monitor-table thead th[data-key="e24"]');
+    initial.classList.add("sort-desc");
+
+    syncSummaries();
+    render();
+  })();
+</script>
+{% endblock %}

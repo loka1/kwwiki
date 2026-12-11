@@ -2,7 +2,7 @@
 
 Contribution analysis for the Arabic Wikipedia Grand Competition (Wikipedia:مسابقة ويكيبيديا العربية الكبرى) — built for the organizing and judging committees.
 
-> **Status: scaffold.** Release builds expose one route (`/`) with an Arabic RTL page and the text `Hello world`. Debug builds add `/__dev/version` so the page reloads itself after every edit. Analysis routes, storage, and ingestion are not implemented yet (see `docs/analysis-plan.md`).
+> **Status: scaffold.** Release builds expose `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), and `/indices` (المؤشرات), sharing one Arabic RTL layout and a compact metrics header. Debug builds add `/__dev/version` so the page reloads itself after every edit. Analysis ingestion is not implemented yet (see `docs/analysis-plan.md`).
 
 ## Quick start
 
@@ -14,6 +14,8 @@ Auto-reloading dev server — restarts on Rust/template/CSS changes and refreshe
 ```
 
 Requires `cargo-watch` (`cargo install cargo-watch`). Without it, plain `cargo run` serves the page but does not recompile or refresh.
+
+Home page text and numbers live in `data/home.json`: edit it and save; the dev server rebuilds and the open page refreshes.
 
 Environment:
 
@@ -35,7 +37,9 @@ cargo test
 
 - `src/main.rs` — tracing, `PORT`/`BIND`, listener, graceful shutdown.
 - `src/web.rs` — the router (only `/` in release; plus `/__dev/version` in debug), the Askama template, and the tests.
-- `templates/base.html`, `templates/home.html` — Arabic-only RTL layout.
+- `data/home.json` — the editable header metrics, daily cards, and index cards (the panels below them are demo-rendered).
+- `src/content.rs` — parses that file once and hands it to the template.
+- `templates/base.html`, `templates/home.html`, `templates/monitor.html`, `templates/articles.html`, `templates/stock.html` — Arabic-only RTL layout, tabs, and the pages.
 - `static/app.css` — dark theme tokens, inlined at render time (no asset route).
 - `docs/` — architecture, MediaWiki API queries, planned analysis design, UI rules, runbook.
 - `scripts/probe.sh` — run one contribution query and print counts/tags.

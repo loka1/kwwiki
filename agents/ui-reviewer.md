@@ -10,7 +10,7 @@ Review `templates/` and `static/app.css`. Do not edit files; report findings.
 
 ## Checklist
 
-1. **Arabic-only**: `<html lang="ar" dir="rtl">`; no `?lang=`, no LTR branch, no English UI strings except the literal `Hello world` and project names/URLs.
+1. **Arabic-only**: `<html lang="ar" dir="rtl">`; no `?lang=`, no LTR branch, no English UI text except Latin project names/URLs.
 2. **Logical properties**: no `left`, `right`, `margin-left`, `margin-right`, `padding-left`, `padding-right`, `text-align: left/right`, `border-left/right`.
 3. **Tokens**: every color comes from a `:root` variable; no stray hex values outside `:root`.
 4. **No asset route / external CSS**: `base.html` must inline `{{ css|safe }}`; no `<link rel="stylesheet">`.

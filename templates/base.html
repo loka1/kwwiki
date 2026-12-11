@@ -4,13 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>kwwiki — تحليل مساهمات المسابقة</title>
+  <title>تحليل مساهمات المسابقة</title>
   <style>{{ css|safe }}</style>
+  {% block head %}{% endblock %}
 </head>
 <body>
   <header class="site-header">
-    <span class="brand">kwwiki</span>
+    <div class="header-inner">
+      <section class="stats" aria-label="ملخص المسابقة">
+        {% for stat in content.stats %}
+        <div class="stat" title="{{ stat.note }}">
+          <span class="stat-label">{{ stat.label }}</span>
+          <strong class="stat-value">{{ stat.value }}</strong>
+        </div>
+        {% endfor %}
+      </section>
+    </div>
   </header>
+
+  <nav class="tabs" aria-label="أقسام الموقع">
+    <a class="tab{% if active_tab == "overview" %} active{% endif %}" href="/">نظرة عامة</a>
+    <a class="tab{% if active_tab == "monitor" %} active{% endif %}" href="/monitor">مراقبة المسابقة</a>
+    <a class="tab{% if active_tab == "articles" %} active{% endif %}" href="/articles">المقالات</a>
+    <a class="tab{% if active_tab == "users" %} active{% endif %}" href="/users">المستخدمون</a>
+    <a class="tab{% if active_tab == "indices" %} active{% endif %}" href="/indices">المؤشرات</a>
+  </nav>
 
   <main class="wrap">
     {% block content %}{% endblock %}
@@ -43,5 +61,7 @@
     })();
   </script>
   {% endif %}
+
+  {% block scripts %}{% endblock %}
 </body>
 </html>

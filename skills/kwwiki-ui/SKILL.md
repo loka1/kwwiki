@@ -16,7 +16,7 @@ description: Restyle or extend the kwwiki page while keeping the Arabic-only RTL
 ## Golden rules
 
 - `<html lang="ar" dir="rtl">`; no language toggle, no LTR variant, no `?lang=`.
-- Arabic UI strings only; the literal `Hello world` on the home page is the sole English UI text.
+- Arabic UI strings only; Latin project names/URLs are the only English text.
 - Logical properties only: `margin-inline`, `padding-inline`, `border-block`, `text-align: start`.
 - Colors and spacing come from `:root` tokens in `static/app.css`.
 - CSS is inlined with `{{ css|safe }}`; never add an asset route or external stylesheet.
