@@ -13,7 +13,7 @@ Auto-reloading dev server — restarts on Rust/template/CSS changes and refreshe
 # http://127.0.0.1:8000
 ```
 
-Requires `watchexec`. Without it, plain `cargo run` serves the page but does not recompile or refresh.
+Requires `cargo-watch` (`cargo install cargo-watch`). Without it, plain `cargo run` serves the page but does not recompile or refresh.
 
 Environment:
 
@@ -39,7 +39,7 @@ cargo test
 - `static/app.css` — dark theme tokens, inlined at render time (no asset route).
 - `docs/` — architecture, MediaWiki API queries, planned analysis design, UI rules, runbook.
 - `scripts/probe.sh` — run one contribution query and print counts/tags.
-- `scripts/dev.sh` — `watchexec` dev loop: rebuild, restart, browser refresh.
+- `scripts/dev.sh` — `cargo-watch` dev loop: rebuild, restart, browser refresh.
 - `AGENTS.md`, `agents/`, `skills/` — operating instructions for coding agents.
 
 `ARABIC_WIKIPEDIA_GRAND_PLAN.md` at the repo root is the research snapshot of the competition page (content, committees, participants, rules). It is input data, not generated documentation; do not edit it.

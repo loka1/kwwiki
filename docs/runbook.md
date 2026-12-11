@@ -21,9 +21,9 @@ PORT=8080 cargo run
 ./scripts/dev.sh
 ```
 
-`watchexec` watches `src/`, `templates/`, `static/`, `Cargo.toml`, and `rust-toolchain.toml`, rebuilds with `cargo run`, and restarts on every change. The open page polls `/__dev/version` (debug builds only) and reloads itself when the process restarts, so template and CSS edits appear without a manual refresh.
+`cargo-watch` watches `src/`, `templates/`, `static/`, `Cargo.toml`, and `rust-toolchain.toml`, rebuilds with `cargo run`, and restarts on every change. The open page polls `/__dev/version` (debug builds only) and reloads itself when the process restarts, so template and CSS edits appear without a manual refresh.
 
-- Requires `watchexec` on `PATH`.
+- Requires `cargo-watch` on `PATH`.
 - While a rebuild fails, the server is down; the page reloads as soon as a new build starts successfully.
 - Release builds (`cargo run --release`) have no `/__dev/version` route and no reload script.
 
@@ -63,7 +63,7 @@ The script reads the first page of `usercontribs` (≤500 revisions). For a full
 | `address already in use` | another instance is running; change `PORT` |
 | HTML rendered without styles | `HomeTemplate` must pass `include_str!("../static/app.css")`; check the `css` field |
 | `404` on any path other than `/` | expected outside debug: only `/` is routed; debug builds also serve `/__dev/version` |
-| page does not refresh after an edit | run through `./scripts/dev.sh`; a plain `cargo run` does not rebuild. Check `watchexec` is installed and the browser console shows the `/__dev/version` poll |
+| page does not refresh after an edit | run through `./scripts/dev.sh`; a plain `cargo run` does not rebuild. Check `cargo-watch` is installed and the browser console shows the `/__dev/version` poll |
 | `probe.sh` prints zeros | wrong username, outside the window, or the API returned an error; inspect the raw response by adding `set -x` |
 
 ## Known limitations

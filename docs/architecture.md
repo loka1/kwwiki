@@ -15,11 +15,11 @@ flowchart LR
 
 One binary. No database, no client-side fetching, no asset route: the stylesheet is compiled into the binary with `include_str!` and inlined into the page inside `<style>`.
 
-**Live reload (debug only).** `scripts/dev.sh` runs `watchexec` over `src/`, `templates/`, `static/`, `Cargo.toml`, and `rust-toolchain.toml`; a change rebuilds and restarts `cargo run`. Debug builds expose `GET /__dev/version`, which returns the process start time, and inject a small poller into `base.html`: every 800 ms it fetches that route and calls `location.reload()` when the value changes (restart) or when the server comes back after being down. Release builds expose only `/` and inject no script.
+**Live reload (debug only).** `scripts/dev.sh` runs `cargo-watch` over `src/`, `templates/`, `static/`, `Cargo.toml`, and `rust-toolchain.toml`; a change rebuilds and restarts `cargo run`. Debug builds expose `GET /__dev/version`, which returns the process start time, and inject a small poller into `base.html`: every 800 ms it fetches that route and calls `location.reload()` when the value changes (restart) or when the server comes back after being down. Release builds expose only `/` and inject no script.
 
 ```mermaid
 flowchart LR
-  edit[file edit] --> watch["scripts/dev.sh<br/>watchexec"]
+  edit[file edit] --> watch["scripts/dev.sh<br/>cargo-watch"]
   watch --> build["cargo run"]
   build --> server[axum]
   page[browser page] --> poll["reload poller<br/>debug only"]
@@ -38,7 +38,7 @@ flowchart LR
 | `templates/base.html` | document shell, Arabic RTL, header/footer, inlined CSS, debug reload poller |
 | `templates/home.html` | the only page: `مرحبًا بالعالم` + `Hello world` |
 | `static/app.css` | dark tokens and layout, logical properties only |
-| `scripts/dev.sh` | `watchexec` dev loop (rebuild + restart on edit) |
+| `scripts/dev.sh` | `cargo-watch` dev loop (rebuild + restart on edit) |
 
 ## Planned flow (not implemented)
 
