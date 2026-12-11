@@ -177,6 +177,25 @@ fn page_content(snapshot: &Snapshot) -> HomeContent {
     if snapshot.is_live() {
         return snapshot.home_content();
     }
+    // Without a snapshot, keep the editable labels but never show demo numbers.
+    let mut content = content::home();
+    content.updated_at.clear();
+    content.source.clear();
+    for stat in content
+        .stats
+        .iter_mut()
+        .chain(content.today_stats.iter_mut())
+    {
+        stat.value = "—".into();
+        stat.note = "بانتظار أول تحديث".into();
+    }
+    for index in content.indices.iter_mut() {
+        index.value = "—".into();
+        index.change = "—".into();
+        index.dir = "flat".into();
+        index.spark = "0,14 100,14".into();
+    }
+    content
 }
 
 async fn healthz() -> &'static str {
