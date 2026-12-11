@@ -275,6 +275,65 @@
       observer.observe(el);
     }
 
+    var HEAT_LABEL_MIN = 10;
+    var HEAT_LABEL_MAX = 26;
+    var HEAT_TILE_MIN_W = 52;
+    var HEAT_TILE_MIN_H = 30;
+    var heatLabelTimer = null;
+
+    function scheduleHeatLabels(delay) {
+      window.clearTimeout(heatLabelTimer);
+      heatLabelTimer = window.setTimeout(function () {
+        window.requestAnimationFrame(applyHeatLabels);
+      }, delay || 60);
+    }
+
+    function applyHeatLabels() {
+      var target = document.getElementById("heatmap");
+      var svg = target && target.querySelector("svg");
+      if (!svg) return;
+      var rects = Array.prototype.map.call(
+        svg.querySelectorAll(".apexcharts-treemap-series rect"),
+        function (rect) {
+          var x = parseFloat(rect.getAttribute("x")) || 0;
+          var y = parseFloat(rect.getAttribute("y")) || 0;
+          var w = parseFloat(rect.getAttribute("width")) || 0;
+          var h = parseFloat(rect.getAttribute("height")) || 0;
+          return { cx: x + w / 2, cy: y + h / 2, w: w, h: h };
+        },
+      );
+      if (!rects.length) return;
+
+      Array.prototype.forEach.call(svg.querySelectorAll("text.apexcharts-datalabel"), function (label) {
+        var lx = parseFloat(label.getAttribute("x")) || 0;
+        var ly = parseFloat(label.getAttribute("y")) || 0;
+        var tile = null;
+        var nearest = Infinity;
+        rects.forEach(function (rect) {
+          var distance = Math.abs(rect.cx - lx) + Math.abs(rect.cy - ly);
+          if (distance < nearest) { nearest = distance; tile = rect; }
+        });
+        if (!tile) return;
+        if (tile.w < HEAT_TILE_MIN_W || tile.h < HEAT_TILE_MIN_H) {
+          label.style.display = "none";
+          return;
+        }
+        label.style.display = "";
+        var room = tile.w - 8;
+        var size = Math.min(HEAT_LABEL_MAX, Math.max(HEAT_LABEL_MIN, Math.sqrt(tile.w * tile.h) / 7));
+        var width = 0;
+        for (;;) {
+          label.setAttribute("font-size", size.toFixed(1));
+          label.style.fontSize = size.toFixed(1) + "px";
+          label.setAttribute("font-weight", size >= 16 ? "600" : "500");
+          width = label.getComputedTextLength();
+          if (width <= room || size <= HEAT_LABEL_MIN) break;
+          size = Math.max(HEAT_LABEL_MIN, size - 1);
+        }
+        if (width > tile.w) label.style.display = "none";
+      });
+    }
+
     function loadData() {
       if (loading) return loading;
       loading = fetch("/api/home", { cache: "no-store" })
@@ -563,8 +622,10 @@
           plotOptions: { treemap: { distributed: true, enableShades: false, colorScale: { ranges: [] } } },
         });
         heatmapChart.render();
+        scheduleHeatLabels(80);
       } else {
         heatmapChart.updateOptions({ colors: colors, series: series }, false, false);
+        scheduleHeatLabels(80);
       }
     }
 
@@ -577,10 +638,10 @@
           name: user.name,
           value: mode === "edits" ? user.edits_today : user.articles_today,
         };
-      }).sort(function (a, b) { return b.value - a.value; }).slice(0, 10);
+      }).sort(function (a, b) { return b.value - a.value; }).slice(0, 20);
       var options = {
         chart: {
-          type: "bar", height: 300, background: "transparent",
+          type: "bar", height: 520, background: "transparent",
           fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
           toolbar: { show: false }, animations: { enabled: false },
         },
@@ -764,6 +825,15 @@
     whenVisible(document.querySelector(".heatmap"), loadData);
     whenVisible(document.querySelector(".dual-row"), loadData);
     whenVisible(document.querySelector(".triple-row"), loadData);
+    window.addEventListener("resize", function () {
+      window.clearTimeout(heatLabelTimer);
+      heatLabelTimer = window.setTimeout(function () {
+        window.requestAnimationFrame(applyHeatLabels);
+      }, 200);
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { scheduleHeatLabels(80); });
+    }
   })();
 </script>
 {% endblock %}

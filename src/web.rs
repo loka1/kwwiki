@@ -376,7 +376,7 @@ fn user_stats(user: &UserRow) -> Vec<StockMetric> {
     ]
 }
 
-const INDEXES: [(&str, &str, &str); 8] = [
+const INDEXES: [(&str, &str, &str); 11] = [
     ("articles", "إنشاء المقالات", "عدد المقالات المنشأة تراكميًا"),
     ("edits", "التعديلات", "مجموع التعديلات تراكميًا"),
     (
@@ -400,6 +400,21 @@ const INDEXES: [(&str, &str, &str); 8] = [
         "articlesPerEditor",
         "مقالات لكل مساهم",
         "متوسط المقالات لكل مساهم فريد",
+    ),
+    (
+        "newEditors",
+        "مساهمون جدد",
+        "عدد المحررين الفريدين الجدد تراكميًا",
+    ),
+    (
+        "creationShare",
+        "نسبة إنشاء المقالات",
+        "نسبة المقالات المنشأة إلى التعديلات",
+    ),
+    (
+        "avgBytes",
+        "متوسط البايتات لكل تعديل",
+        "متوسط البايتات المضافة في كل تعديل",
     ),
 ];
 
@@ -572,8 +587,12 @@ mod tests {
     }
 
     fn live_state() -> AppState {
+        state_with_articles(12)
+    }
+
+    fn state_with_articles(count: usize) -> AppState {
         let state = test_state();
-        let articles = (0..12)
+        let articles = (0..count as i64)
             .map(|i| crate::model::ArticleRow {
                 page_id: 100 + i,
                 title: format!("مقالة رقم {i}"),
@@ -702,29 +721,55 @@ mod tests {
 
     #[tokio::test]
     async fn articles_page_paginates() {
-        let (status, first) = get_with_state(live_state(), "/articles").await;
+        let total = 344;
+        let state = state_with_articles(total);
+        let page_size = articles::PAGE_SIZE;
+        let total_pages = total.div_ceil(page_size);
+        assert_eq!(total_pages, 4);
+
+        let (status, first) = get_with_state(state.clone(), "/articles").await;
         assert_eq!(status, StatusCode::OK);
+        assert_eq!(first.matches("مقالة رقم ").count(), page_size);
         assert!(first.contains("مقالة رقم 0"));
-        assert!(first.contains("عرض 1"));
+        assert!(first.contains(&format!("مقالة رقم {}", page_size - 1)));
+        assert!(!first.contains(&format!("مقالة رقم {page_size}")));
+        assert!(first.contains(&format!("عرض 1–{page_size} من {total} مقالة")));
 
-        let (status, second) = get_with_state(live_state(), "/articles?page=2").await;
+        // Page 2 starts with the 101st article when 100 rows fit on a page.
+        let (status, second) = get_with_state(state.clone(), "/articles?page=2").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(second.contains(&format!("عرض {}", articles::PAGE_SIZE + 1)));
+        assert_eq!(second.matches("مقالة رقم ").count(), page_size);
+        assert!(second.contains(&format!(
+            "عرض {}–{} من {total} مقالة",
+            page_size + 1,
+            2 * page_size
+        )));
+        assert!(second.contains(&format!("<td class=\"num\">{}</td>", page_size + 1)));
+        assert!(second.contains(&format!("مقالة رقم {page_size}")));
+        assert!(!second.contains(&format!("مقالة رقم {}", 2 * page_size)));
+        assert!(!second.contains(&format!("page={}", total_pages + 1)));
 
-        let total: usize = 12;
-        let last_page = total.div_ceil(articles::PAGE_SIZE);
-        let last_start = (last_page - 1) * articles::PAGE_SIZE + 1;
-        let (status, over) = get_with_state(live_state(), "/articles?page=999").await;
+        // The last page holds only the remainder.
+        let (status, last) = get_with_state(state.clone(), "/articles?page=4").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(over.contains(&format!("عرض {last_start}")));
+        assert_eq!(last.matches("مقالة رقم ").count(), total - 3 * page_size);
+        assert!(last.contains(&format!(
+            "عرض {}–{total} من {total} مقالة",
+            3 * page_size + 1
+        )));
 
-        let (status, zero) = get_with_state(live_state(), "/articles?page=0").await;
+        // Out-of-range and non-numeric pages clamp to a real page.
+        let (status, over) = get_with_state(state.clone(), "/articles?page=999").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(zero.contains("عرض 1"));
+        assert!(over.contains(&format!("عرض {}–{total}", 3 * page_size + 1)));
 
-        let (status, bad) = get_with_state(live_state(), "/articles?page=abc").await;
+        let (status, zero) = get_with_state(state.clone(), "/articles?page=0").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(bad.contains("عرض 1"));
+        assert!(zero.contains(&format!("عرض 1–{page_size} من {total} مقالة")));
+
+        let (status, bad) = get_with_state(state, "/articles?page=abc").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(bad.contains(&format!("عرض 1–{page_size} من {total} مقالة")));
     }
 
     #[tokio::test]
@@ -747,6 +792,8 @@ mod tests {
         assert!(indices.contains("حجم الإضافات"));
         assert!(indices.contains("مقالات لكل مساهم"));
         assert!(indices.contains("data-key=\"bytes\""));
+        assert!(indices.contains("مساهمون جدد"));
+        assert!(indices.contains("data-key=\"newEditors\""));
     }
 
     #[tokio::test]

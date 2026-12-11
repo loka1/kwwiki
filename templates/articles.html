@@ -20,6 +20,11 @@
       </tr>
     </thead>
     <tbody>
+      {% if rows.is_empty() %}
+      <tr>
+        <td class="empty-cell" colspan="7">لا مقالات بعد</td>
+      </tr>
+      {% else %}
       {% for row in rows %}
       <tr>
         <td class="num">{{ row.n }}</td>
@@ -31,33 +36,53 @@
         <td class="num">{{ row.refs }}</td>
       </tr>
       {% endfor %}
+      {% endif %}
     </tbody>
   </table>
 </div>
 
+{% if total > 0 %}
+{% if total_pages > 1 %}
 <nav class="pagination" aria-label="ترقيم الصفحات">
   {% if page > 1 %}
-  <a href="/articles?page={{ page - 1 }}">السابق</a>
+  <a href="/articles?page=1">الأولى</a>
+  <a href="/articles?page={{ page - 1 }}" rel="prev">السابقة</a>
   {% else %}
-  <span class="disabled">السابق</span>
+  <span class="disabled">الأولى</span>
+  <span class="disabled">السابقة</span>
   {% endif %}
 
   {% for link in pages %}
+  {% if link.num == 1 || link.num == total_pages || (link.num + 2 >= page && link.num <= page + 2) %}
   {% if link.active %}
   <span class="active" aria-current="page">{{ link.num }}</span>
   {% else %}
   <a href="/articles?page={{ link.num }}">{{ link.num }}</a>
   {% endif %}
+  {% endif %}
   {% endfor %}
 
   {% if page < total_pages %}
-  <a href="/articles?page={{ page + 1 }}">التالي</a>
+  <a href="/articles?page={{ page + 1 }}" rel="next">التالية</a>
+  <a href="/articles?page={{ total_pages }}">الأخيرة</a>
   {% else %}
-  <span class="disabled">التالي</span>
+  <span class="disabled">التالية</span>
+  <span class="disabled">الأخيرة</span>
   {% endif %}
 </nav>
+{% endif %}
 
-<p class="pagination-info">عرض {{ start_index }}–{{ end_index }} من {{ total }} مقالة</p>
+<div class="pager-meta">
+  <p class="pagination-info">عرض {{ start_index }}–{{ end_index }} من {{ total }} مقالة</p>
+  <p class="pagination-info">الصفحة {{ page }} من {{ total_pages }}</p>
+  <form class="pager-jump" method="get" action="/articles">
+    <label class="sr-only" for="page-jump">رقم الصفحة</label>
+    <input id="page-jump" type="number" name="page" min="1" max="{{ total_pages }}" value="{{ page }}" inputmode="numeric" required>
+    <button type="submit">انتقال</button>
+  </form>
+</div>
+{% endif %}
+
 {% if content.updated_at != "" %}
 <p class="note">تُحدَّث القائمة من قاعدة بيانات المسابقة كل خمس دقائق. تشير «—» إلى عدد مراجع لم يُجمَع بعد.</p>
 {% else %}

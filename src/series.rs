@@ -72,19 +72,30 @@ pub fn compute(
     }
 
     let first = events.first().map(|event| event.ts).unwrap_or(now);
-    let range_start = (now - (count - 1) * step).max(first);
-    let bucket_count = ((now - range_start) / step + 1).max(1) as usize;
+    let last = events.last().map(|event| event.ts).unwrap_or(now);
+    // One bucket past the last event, never beyond now and never at or
+    // before that event, so a chart stops where the data stops instead of
+    // trailing empty buckets out to the present.
+    let end = now.max(last + 1).min(last + step);
+    // Use the full window when the stored history is long enough; otherwise
+    // shrink to the buckets the history actually fills so there is no blank
+    // leading half.
+    let needed = (end - first + step - 1) / step;
+    let bucket_count = needed.clamp(1, count) as usize;
+    let range_start = end - bucket_count as i64 * step;
 
     let mut state = SeriesState::new(mode, metric);
     // Seed with activity before the visible range so cumulative charts start
-    // at their real value rather than zero.
-    for event in events.iter().filter(|event| event.ts < range_start) {
+    // at their real value rather than zero. Those events must not be applied
+    // again by the bucket loop below.
+    let seeded = events.partition_point(|event| event.ts < range_start);
+    for event in &events[..seeded] {
         state.apply(event);
     }
 
     let mut candles = Vec::with_capacity(bucket_count);
     let mut volume = Vec::with_capacity(bucket_count);
-    let mut index = 0;
+    let mut index = seeded;
     for bucket in 0..bucket_count {
         let start = range_start + bucket as i64 * step;
         let end = start + step;
@@ -138,6 +149,15 @@ fn interval_seconds(interval: &str) -> i64 {
     }
 }
 
+/// Rounded two-decimal quotient, or zero when the denominator is empty.
+fn ratio(numerator: f64, denominator: f64) -> f64 {
+    if denominator <= 0.0 {
+        0.0
+    } else {
+        (numerator / denominator * 100.0).round() / 100.0
+    }
+}
+
 struct SeriesState {
     mode: String,
     metric: String,
@@ -147,6 +167,8 @@ struct SeriesState {
     bytes: f64,
     net: f64,
     editors: HashSet<String>,
+    /// Distinct editors counted as they first appear.
+    new_editors: f64,
 }
 
 impl SeriesState {
@@ -160,6 +182,7 @@ impl SeriesState {
             bytes: 0.0,
             net: 0.0,
             editors: HashSet::new(),
+            new_editors: 0.0,
         }
     }
 
@@ -172,34 +195,25 @@ impl SeriesState {
         } else {
             self.existing += 1.0;
         }
-        if self.mode == "index" {
-            self.editors.insert(event.user.clone());
+        if self.mode == "index" && self.editors.insert(event.user.clone()) {
+            self.new_editors += 1.0;
         }
     }
 
     fn value(&self) -> f64 {
+        let editors = self.editors.len() as f64;
         if self.mode == "index" {
             match self.metric.as_str() {
                 "articles" => self.articles,
                 "existing" => self.existing,
-                "editors" => self.editors.len() as f64,
+                "editors" => editors,
+                "newEditors" => self.new_editors,
                 "bytes" => self.bytes,
                 "net" => self.net,
-                "perArticle" => {
-                    if self.articles <= 0.0 {
-                        0.0
-                    } else {
-                        (self.edits / self.articles * 100.0).round() / 100.0
-                    }
-                }
-                "articlesPerEditor" => {
-                    let editors = self.editors.len() as f64;
-                    if editors <= 0.0 {
-                        0.0
-                    } else {
-                        (self.articles / editors * 100.0).round() / 100.0
-                    }
-                }
+                "creationShare" => ratio(self.articles * 100.0, self.edits),
+                "avgBytes" => ratio(self.bytes, self.edits),
+                "perArticle" => ratio(self.edits, self.articles),
+                "articlesPerEditor" => ratio(self.articles, editors),
                 _ => self.edits,
             }
         } else {
@@ -207,13 +221,9 @@ impl SeriesState {
                 "articles" => self.articles,
                 "bytes" => self.bytes,
                 "net" => self.net,
-                "perArticle" => {
-                    if self.articles <= 0.0 {
-                        0.0
-                    } else {
-                        (self.edits / self.articles * 100.0).round() / 100.0
-                    }
-                }
+                "creationShare" => ratio(self.articles * 100.0, self.edits),
+                "avgBytes" => ratio(self.bytes, self.edits),
+                "perArticle" => ratio(self.edits, self.articles),
                 _ => self.edits,
             }
         }
@@ -224,6 +234,7 @@ impl SeriesState {
 mod tests {
     use super::*;
     use crate::model::Event;
+    use crate::time;
 
     fn event(rev_id: i64, user: &str, ts: i64, creation: bool) -> Event {
         Event {
@@ -269,5 +280,95 @@ mod tests {
         state.apply(&event(2, "A", 101, false));
         assert_eq!(state.value(), 2.0);
         assert_eq!(state.articles, 1.0);
+    }
+
+    #[test]
+    fn new_editors_counts_first_seen_only() {
+        let mut state = SeriesState::new("index", "newEditors");
+        state.apply(&event(1, "A", 100, false));
+        state.apply(&event(2, "A", 101, false));
+        state.apply(&event(3, "B", 102, true));
+        assert_eq!(state.value(), 2.0);
+        assert_eq!(state.new_editors, 2.0);
+        state.metric = "editors".into();
+        assert_eq!(state.value(), 2.0);
+    }
+
+    #[test]
+    fn creation_share_and_average_bytes() {
+        let mut state = SeriesState::new("index", "avgBytes");
+        let mut creation = event(1, "A", 100, true);
+        creation.delta = 1_500;
+        let mut follow_up = event(2, "B", 101, false);
+        follow_up.delta = -500;
+        state.apply(&creation);
+        state.apply(&follow_up);
+        assert_eq!(state.value(), 750.0);
+        state.metric = "creationShare".into();
+        assert_eq!(state.value(), 50.0);
+        state.metric = "perArticle".into();
+        assert_eq!(state.value(), 2.0);
+        state.metric = "articlesPerEditor".into();
+        assert_eq!(state.value(), 0.5);
+        state.metric = "articles".into();
+        assert_eq!(state.value(), 1.0);
+        state.metric = "existing".into();
+        assert_eq!(state.value(), 1.0);
+    }
+
+    #[test]
+    fn sparse_tail_stops_at_last_event() {
+        let db = Db::in_memory().unwrap();
+        let now = time::now();
+        let old = now - 72_000;
+        let last = now - 36_000;
+        db.upsert_events(&[event(1, "A", old, false), event(2, "A", last, false)])
+            .unwrap();
+
+        let series = compute(&db, "index", "", "1m", "edits").unwrap();
+        assert_eq!(series.candles.len(), 96);
+        assert_eq!(series.candles.last().map(|c| c.time), Some(last));
+        assert_eq!(series.candles.last().map(|c| c.close), Some(2.0));
+        // The only in-window event is the last one; the earlier one opened it.
+        assert_eq!(series.candles.first().map(|c| c.open), Some(1.0));
+    }
+
+    #[test]
+    fn short_history_uses_only_available_buckets() {
+        let db = Db::in_memory().unwrap();
+        let now = time::now();
+        let last = now - 36_000;
+        let first = last - 1_500;
+        let events: Vec<Event> = (0..6)
+            .map(|i| event(i, "A", first + i * 300, false))
+            .collect();
+        db.upsert_events(&events).unwrap();
+
+        let series = compute(&db, "index", "", "1m", "edits").unwrap();
+        assert_eq!(series.candles.len(), 26);
+        assert_eq!(series.candles.first().map(|c| c.time), Some(first));
+        assert_eq!(series.candles.first().map(|c| c.close), Some(1.0));
+        assert_eq!(series.candles.last().map(|c| c.time), Some(last));
+        assert_eq!(series.candles.last().map(|c| c.close), Some(6.0));
+    }
+
+    #[test]
+    fn seeds_cumulative_state_once_before_window() {
+        let db = Db::in_memory().unwrap();
+        let now = time::now();
+        db.upsert_events(&[
+            event(1, "A", now - 10_000, false),
+            event(2, "B", now - 200, false),
+            event(3, "C", now - 100, true),
+        ])
+        .unwrap();
+
+        let series = compute(&db, "index", "", "1m", "edits").unwrap();
+        assert_eq!(series.candles.len(), 96);
+        assert_eq!(series.candles.first().map(|c| c.open), Some(1.0));
+        assert_eq!(series.candles.first().map(|c| c.close), Some(1.0));
+        assert_eq!(series.candles.last().map(|c| c.close), Some(3.0));
+        let activity: f64 = series.volume.iter().map(|point| point.value).sum();
+        assert_eq!(activity, 2.0);
     }
 }

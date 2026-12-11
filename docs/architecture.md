@@ -99,7 +99,7 @@ All four return JSON, never HTML, and read only SQLite (the snapshot or revision
 | `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, refs, run log |
 | `src/web.rs` | `AppState`, `SnapshotCache`, router, pages, JSON endpoints, tests |
 | `src/content.rs` | page labels + placeholder values (`data/home.json`) |
-| `src/articles.rs` | articles page size only; rows come from the snapshot |
+| `src/articles.rs` | articles page size (100 rows per page); rows come from the snapshot |
 | `templates/` | base shell; home, monitor, articles, stock pages + lazy scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |
 
