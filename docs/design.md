@@ -14,6 +14,7 @@
 | `--accent` | `#4f9cf9` | links, active pills, accents |
 | `--accent-soft` | `rgb(79 156 249 / 12%)` | active pill fill |
 | `--success` / `--danger` | `#2ecc71` / `#ff5c5c` | green/red changes |
+| `--flame` | `#f0883e` | streak flame and streak day count |
 | `--radius` / `--radius-sm` | `14px` / `10px` | panels / inner cards |
 | `--shadow` | `0 12px 32px rgb(0 0 0 / 30%)` | panel elevation |
 | `--font-sans` | `Cairo, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif` | all text and chart fonts |
@@ -26,6 +27,12 @@
 |---|---|
 | `.dual-row` | two-column grid holding «نبض المجموعات»/«مشاركة المستخدمين» and the daily/quality pair; stacks under 900px |
 | `.help-row` | two-column grid holding «خلاصة اليوم مقابل الأمس»/«تحتاج اهتمامًا»; stacks under 900px |
+| `.feature-row` | two-column grid for «سلاسل النشاط»/«أرقام قياسية اليوم» and «وافدون جدد»/«مقالات تحتاج مراجعة»; stacks under 700px |
+| `.panel-icon` | small accent SVG beside a feature-panel heading |
+| `.panel-links` | row of several panel links (the review panel's refs/categories shortcuts) |
+| `.streak-days` / `.streak-flame` | flame + day-count badge in a streak row (`--flame`) |
+| `.arrival-time` / `.record-sub` | tabular clock in an arrival row; muted or linked sub-line under a record card |
+| `.record-card` | compact record card inside `.quality-grid.record-grid` |
 | `.progress-panel` / `.progress-figures` | competition-progress panel: three figures (day, elapsed, remaining) above the bar |
 | `.progress-figure` / `.progress-value` | one progress figure card with a tabular value |
 | `.progress-track` / `.progress-fill` | pill track and accent→success fill whose `inline-size` is the elapsed percentage; the track's `aria-valuenow` mirrors it |
@@ -41,18 +48,20 @@
 | `.panel-chart` | ApexCharts horizontal bar chart of the top 20 users by the selected metric |
 | `.metric-tabs` / `.metric-tab` | user chart series: edits, articles, added bytes, net bytes, edits per article |
 | `.chart-types` / `.chart-type-tab` | stock chart type: شموع / خط / مساحة (candles, line, area) |
-| `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, volume and log-scale checkboxes (log disabled when the series has non-positive values) |
-| `.fit-button` | “ملاءمة” resets the time scale |
+| `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ, on by default), RSI 14, ATR 14, volume and log-scale checkboxes (log disabled when the series has non-positive values) |
+| `.range-tabs` / `.range-tab` | display-range presets 1h/اليوم/3 أيام/الأسبوع/الشهر/الكل (styles inline in `stock.html`); written to `?r=` and mapped to the closest interval |
+| `.copy-view` / `.copy-fallback` / `.copy-status` | «نسخ رابط العرض» button, readonly fallback input, and aria-live status text |
+| `.fit-button` | “ملاءمة” resets the time scale and clears the range preset |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
 | `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item; on `/users` it can be sorted by name or by edit counts from `/api/home`, on `/indices` it carries المحتوى/المجتمع/الجودة group labels |
 | `.stock-search` | inline filter above the symbol list |
 | `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, added/net bytes, today's edits, average gap, 7-day moving average, last edit) |
-| `.interval-tabs` / `.interval-tab` | 1m–1M period switch; the 5-minute tab is active by default on both stock pages |
+| `.interval-tabs` / `.interval-tab` | 1m–1M period switch; the 5-minute tab is active by default and the choice is kept in `?i=` |
 | `.candle-chart` | 440px Lightweight Charts container for candles, line, or area plus volume and indicator overlays (520px at ≥1700px); bar spacing and price-scale margins adapt to the interval, viewport and enabled overlays; hosts the absolutely positioned legend |
 | `.load-bar` | fixed 3px top sweep while `/api/series` loads (disabled under reduced motion) |
 | `.chart-load-pill` | in-chart status pill «جارٍ تحميل البيانات…» |
 | `.chart-legend` / `.legend-hint` / `.legend-body` | crosshair legend frame, its «حرّك المؤشر على الشموع» hint, and the hidden value block |
-| `.legend-line` / `.legend-cell` / `.legend-key` / `.legend-val` / `.legend-time` | time + selected metric, OHLC and volume cells in LTR-tabular numbers |
+| `.legend-line` / `.legend-cell` / `.legend-key` / `.legend-val` / `.legend-time` | time + selected metric, OHLC and volume cells in LTR-tabular numbers; a second line holds Bollinger/RSI/ATR cells shown only when those toggles are on |
 | `.legend-range` | visible-range «أعلى قيمة»/«أدنى قيمة» row, filled from loaded candles before the first paint |
 | `.articles-table` | article table: on `/articles` 12 columns (rank, title, creator, date, other wikis, images, categories, infobox, previous-article gap, bytes, edits, refs), on `/` the title/creator/date/bytes/refs recent form, and on `/users` title/bytes/refs; empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا مقالات مسجلة لهذا المستخدم بعد.» on `/users` |
 | `.triple-row` | auto-fitting ranking grid (creators, editors, today, bytes) |
@@ -120,12 +129,13 @@
   snapshot is older than 15 minutes. The shell derives "has snapshot" from a
   non-empty, non-`demo` source.
 - **Lazy sections:** progress, compare, needs-attention, heatmap, pulse,
-  participation, rankings and the monitor table show `.skeleton` or
-  `.load-placeholder` blocks until their `IntersectionObserver` fires; one
-  `/api/home` fetch then fills every overview section. A failed fetch replaces
-  each panel with one error message (`.empty-cell` on tables/lists,
-  `.chart-status` on charts). Heatmap filters repaint locally and show
-  «لا نتائج مطابقة للفلاتر» instead of an empty chart.
+  participation, rankings, the two feature rows (streaks/records, arrivals/review
+  flags) and the monitor table show `.skeleton` or `.load-placeholder` blocks
+  until their `IntersectionObserver` fires; one `/api/home` fetch then fills
+  every overview section. A failed fetch replaces each panel with one error
+  message (`.empty-cell` on tables/lists, `.chart-status` on charts). Heatmap
+  filters repaint locally and show «لا نتائج مطابقة للفلاتر» instead of an empty
+  chart.
 - **Monitor:** while `/api/monitor` is in flight the «تحديث» button is disabled
   and the updated line appends «جارٍ التحديث…»; failure shows «تعذّر التحديث»
   and keeps existing rows. Column toggles persist in `localStorage`;
@@ -133,7 +143,10 @@
 - **Stock pages:** the top `.load-bar` and `.chart-load-pill` mark loading and
   the legend hides during the request; `#chart-status` reports «جارٍ تحميل
   البيانات…», an empty period, or a fetch failure, while the canvas stays
-  mounted so controls keep working. The `/users` sidebar sort counts and
+  mounted so controls keep working. Range presets switch to the preset interval
+  and reuse the in-page cache when available (otherwise refetch); the copied
+  view link includes `u`/`i`/`r`; `R` clears the cache and refetches unless
+  focus is in an input. The `/users` sidebar sort counts and
   latest-articles panel stay empty until `/api/home` resolves, and an unknown
   user shows the panel's empty row.
 - Real rows can contain `—` for a metadata value that has not been collected

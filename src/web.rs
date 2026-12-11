@@ -879,7 +879,7 @@ async fn api_series(
     let mode = query.mode.unwrap_or_else(|| "user".into());
     let symbol = query.symbol.unwrap_or_default();
     let interval = query.interval.unwrap_or_else(|| "1m".into());
-    let metric = query.metric.unwrap_or_else(|| "edits".into());
+    let metric = query.metric.unwrap_or_else(|| "articles".into());
     crate::series::compute(&state.db, &mode, &symbol, &interval, &metric)
         .map(Json)
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
@@ -1830,13 +1830,19 @@ mod tests {
             }])
             .unwrap();
         let (status, body) = get_with_state(
-            state,
+            state.clone(),
             "/api/series?mode=user&symbol=Alpha&interval=1h&metric=edits",
         )
         .await;
         assert_eq!(status, StatusCode::OK);
         assert!(body.contains("\"candles\""));
         assert!(body.contains("\"meta\""));
+
+        // No metric parameter: the server default is created-article candles.
+        let (status, body) =
+            get_with_state(state, "/api/series?mode=user&symbol=Alpha&interval=1h").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(body.contains("\"metric\":\"articles\""));
     }
 
     #[cfg(debug_assertions)]

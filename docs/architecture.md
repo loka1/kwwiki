@@ -19,6 +19,13 @@ One release binary. Each page renders from an immutable snapshot in
 deserializes the JSON only after the refresh job writes a new version. Heavy
 wiki queries never run in a request.
 
+Two tower-http layers wrap the router in `src/main.rs`: a `CompressionLayer`
+(gzip + brotli) for bodies ≥512 bytes that skips already-encoded responses,
+images, event streams, non-2xx statuses and `/healthz`, and a `cache_control`
+middleware that stamps `Cache-Control: no-cache` on every response except
+`/healthz`. HTML and JSON bodies measure roughly 80% smaller on the wire; both
+headers apply to the snapshot pages and all `/api/*` endpoints.
+
 The shell (`templates/base.html`) server-renders the header countdown and the
 footer update line, then the inline script ticks the countdown every second and
 re-polls `/api/meta` every 60 s; a failed poll retries after 10 s while a
@@ -53,6 +60,16 @@ known ref count, fewest refs first then smallest size, as a human-review hint,
 not an automated verdict. «نبض المجموعات» lists the real MediaWiki groups
 aggregated from each participant's `wiki_groups`.
 
+Two feature rows follow, also fed by `/api/home`: «سلاسل النشاط» ranks
+consecutive days with at least one created article (min two days; only streaks
+whose latest creation is in the last data day or the day before), «أرقام قياسية
+اليوم» shows the window's peak daily articles/edits/editors/bytes plus the
+longest article and highest ref count, «وافدون جدد» lists participants whose
+first stored contribution falls on the last data day, and «مقالات تحتاج
+مراجعة» lists articles with a known zero ref or category count. Because the
+articles page has no zero/max metadata filter, that panel's links open
+`/articles?sort=refs&dir=asc` and `/articles?sort=categories&dir=asc`.
+
 An inline filter tray sits above the heatmap: user-name search, scope
 (all/rules/watch/observer/top/low), a wiki-group subfilter shown for «حسب
 القواعد» and built from the `groups` payload, size big/small against the median,
@@ -76,13 +93,18 @@ last `generated_at` (server-rendered from the snapshot, then refreshed from the
 endpoint).
 
 **Stock pages (`/users`, `/indices`).** Both default to the 5-minute interval
-(the first tab, also `currentInterval` in the script) over `/api/series`.
-Candles/line/area plus SMA 9/21, EMA 9/21, VWAP, volume and log-scale toggles
-are shared; the chart box carries a crosshair legend (time, selected metric,
-open/high/low/close, volume) and a visible-range high/low row. A failed fetch
-hides the legend and leaves `#chart-status` with the error, while a thin top
-`#load-bar` and the in-chart pill mark loading and the legend is hidden during
-the request.
+over `/api/series`; `?i=` selects another interval and the range tabs
+(`?r=1h|1d|3d|1w|1M|all`) pick the closest interval and cap the visible bars
+inside the 96-bucket response, while «ملاءمة» clears the range. Candles, line
+and area are shared, with SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ) on by
+default, optional RSI(14)/ATR(14), volume and log-scale toggles. The chart box
+carries a crosshair legend (time, selected metric, open/high/low/close, volume,
+plus Bollinger/RSI/ATR cells that appear only when enabled) and a
+visible-range high/low row. «نسخ رابط العرض» copies the canonical
+`?u/&i/&r` URL (with a readonly fallback input) and `R` refetches the current
+series unless a field is focused. A failed fetch hides the legend and leaves
+`#chart-status` with the error, while a thin top `#load-bar` and the in-chart
+pill mark loading and the legend is hidden during the request.
 
 **`/users`.** A stock-style page over the participant list: searchable sidebar
 plus three sort toggles — name (Arabic collation), total edits, today's edits —
@@ -114,7 +136,9 @@ Metadata sorts keep `—` last in both directions. `per_page` accepts
 links plus the page-jump form carry the active filters (including the flags and
 `per_page`) as a percent-encoded suffix. An empty result distinguishes «لا
 نتائج مطابقة للتصفية» (the snapshot has articles, the filters matched none)
-from «لا مقالات بعد» (no articles at all).
+from «لا مقالات بعد» (no articles at all). There is no zero/max metadata
+filter, which is why the home review panel links to ascending `refs` and
+`categories` sorts instead.
 
 Metadata columns — «ويكيات أخرى» (langlinks), «صور» (images), «تصنيفات»
 (categories), «معلومات» (infobox) and «الفاصل عن السابق» (the gap to the same
@@ -150,12 +174,17 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
    list, so the scan is small.
 4. Upsert revisions into SQLite (`rev_id` primary key; deletions are not
    reconciled, which is acceptable for this competition window).
-5. Fetch article metadata for creations whose `article_refs` row is missing or
-   older than six hours: one `prop=revisions|langlinks|images|categories`
-   request per ≤50 titles with `lllimit/imlimit/cllimit=max`, `rvslots=main`
-   and the usual `maxlag=5` + 150 ms spacing. It yields `<ref` count, infobox
-   detection and the three list counts. List continuation is **not** followed,
-   so counts are capped at the API list limit.
+5. Fetch article metadata for creations whose `article_refs` row is missing,
+   incomplete, or older than six hours: one
+   `prop=revisions|langlinks|images|categories` request per ≤50 titles with
+   `lllimit/imlimit/cllimit=max`, `rvslots=main` and the usual `maxlag=5` +
+   150 ms spacing. It yields `<ref` count, infobox detection and the three list
+   counts. Pages the API reports with `pageid: null` (deleted between the
+   replica pass and the query) are tombstoned via `missing_at`: fresh
+   tombstones are skipped, and one older than seven days is retried once,
+   clearing the tombstone on success or restamping it if the page is still
+   missing. List continuation is **not** followed, so counts are capped at the
+   API list limit.
 6. Build one `Snapshot` (per-user windows/gaps, today/yesterday, daily series,
    wiki-group aggregates, article rows with `prev_gap_s`) and write it to the
    `snapshot` table.
@@ -164,21 +193,24 @@ If the replica or participant fetch fails, the job exits non-zero and the old
 snapshot stays live. A failed metadata batch only keeps the previous cached
 values. The footer shows the snapshot timestamp and source.
 
-## SQLite schema (version 3)
+## SQLite schema (version 4)
 
 | Table | Contents |
 |---|---|
 | `revisions` | `rev_id`, user, unix timestamp, page id/title, parent id, size, previous size, delta, creation/minor flags; indexes on `(user, ts)`, `ts`, `page_id` |
-| `article_refs` | page id, nullable `<ref` count, `langlinks`, `images`, `categories`, `infobox`, `updated_at`; refreshed after six hours |
+| `article_refs` | page id, nullable `<ref` count, `langlinks`, `images`, `categories`, `infobox`, nullable `missing_at` tombstone, `updated_at`; refreshed after six hours |
 | `snapshot` | one row: monotonically increasing `version`, `generated_at`, `source`, JSON payload |
 | `refresh_runs` | start/finish, status, source, detail for the cron log |
 | `meta` | `schema_version` and small key/value state |
 
-Version 3 widens `article_refs` in place: `CREATE TABLE IF NOT EXISTS` cannot add
-columns, so startup checks `PRAGMA table_info` and runs one nullable `ALTER TABLE
-... ADD COLUMN` per missing metadata column before stamping `schema_version=3`.
-The migration is idempotent and runs in both `web` and `refresh` (each opens the
-DB through `Db::open`).
+Version 3 added the nullable metadata columns; version 4 adds the nullable
+`missing_at` tombstone. `CREATE TABLE IF NOT EXISTS` cannot add columns, so
+startup checks `PRAGMA table_info(article_refs)` and runs one `ALTER TABLE ...
+ADD COLUMN` per missing column before stamping `schema_version=4`. The migration
+is idempotent and runs in both `web` and `refresh` (each opens the DB through
+`Db::open`). `metadata_needed` skips tombstones younger than seven days
+(`MISSING_RETRY_S`) and retries an older one once; `save_metadata` clears the
+tombstone on success, while a still-missing page is restamped.
 
 The snapshot is the page contract; `revisions` powers the lazy candlestick
 endpoint. Old revision rows are kept: the window is short and a full re-query
@@ -207,21 +239,22 @@ would be more expensive than the storage.
 | Route | Returns |
 |---|---|
 | `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract |
-| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, and article rows (with metadata + `prev_gap_s`) used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, quality panel, recent-articles table, user sidebar sort and user latest-articles panel |
+| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, and article rows (with metadata + `prev_gap_s`) used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel |
 | `/api/monitor` | `generated_at`, `source` and the 18 monitor fields per participant (the table's «آخر تحديث» line) |
 | `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | OHLC candles + volume, computed from `revisions` on demand (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |
 
 All five return JSON, never HTML, and read only SQLite (the snapshot or revision
-rows). `Cache-Control` is not set. `/api/meta` is polled by the shell every
-60 s; page sections fetch on visibility, and `/api/series` again after a
+rows). They carry `Cache-Control: no-cache` and are gzip/brotli compressed when
+the client accepts it. `/api/meta` is polled by the shell every 60 s; page
+sections fetch on visibility, and `/api/series` again after a
 symbol/interval/metric change.
 
 ## Module map
 
 | File | Responsibility |
 |---|---|
-| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, listener, shutdown |
+| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` middleware, listener, shutdown |
 | `src/lib.rs` | modules: `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
 | `src/model.rs` | shared snapshot/event/row types; per-user aggregation, wiki-group aggregates, daily series, `HomeContent` builder |
 | `src/refresh.rs` | the five-minute pipeline (API + replica → SQLite → snapshot) |

@@ -33,6 +33,22 @@ curl -sS https://quarry-documentation.toolforge.org/api/meta
 #  "articles_total":…,"stale":false}
 ```
 
+## Compression and caching
+
+The app wraps the router with `CompressionLayer` (gzip + brotli) and a
+`Cache-Control: no-cache` middleware (`src/main.rs`). Bodies under 512 bytes,
+images, event streams, non-2xx responses and `/healthz` are never encoded;
+every response except `/healthz` is marked `no-cache` so browsers revalidate
+snapshot pages and `/api/*`. HTML/JSON typically shrink ~80% on the wire.
+Verify:
+
+```bash
+curl -sS -D- -o /dev/null -H 'Accept-Encoding: br, gzip' \
+  https://quarry-documentation.toolforge.org/ | grep -i 'content-encoding\|cache-control'
+curl -sS -D- -o /dev/null https://quarry-documentation.toolforge.org/healthz | grep -i 'cache-control'
+# expect content-encoding on / and none on /healthz
+```
+
 ## Refresh the data
 
 `refresh` is the heavy command that cron runs every five minutes:
@@ -79,20 +95,25 @@ sqlite3 data/kwwiki.db 'select started_at,status,detail from refresh_runs order 
 
 ### Article metadata and the schema
 
-The same refresh step fills `article_refs` for creations whose row is missing
-or older than six hours (`REFS_MAX_AGE_S`). Each ≤50-title batch asks
+The same refresh step fills `article_refs` for creations whose row is missing,
+incomplete or older than six hours (`REFS_MAX_AGE_S`). Each ≤50-title batch asks
 `prop=revisions|langlinks|images|categories` with `lllimit/imlimit/cllimit=max`
 and `rvslots=main`, then stores the `<ref` count, infobox flag and the three
-list counts (all nullable). A failed batch keeps the previous cached values and
-does not fail the run.
+list counts (all nullable). Pages the API returns with `pageid: null` (deleted
+between the replica pass and the metadata query) get a `missing_at` tombstone
+and their cached values cleared. `metadata_needed` skips a fresh tombstone for
+seven days (`MISSING_RETRY_S`), then retries it once: success clears it in
+`save_metadata`, while a page still missing is restamped. A failed batch
+keeps the previous cached values and does not fail the run.
 
-These columns arrived in schema version 3. Opening the DB (`web` or `refresh`)
-checks `PRAGMA table_info(article_refs)` and adds any missing nullable column
-with `ALTER TABLE … ADD COLUMN`, then stamps `schema_version=3`; the migration
-is idempotent, needs no manual command, and old rows simply read `NULL` until
-the next metadata refresh fills them. Because list continuation is not
-followed, counts are capped at the API list limit (`max`); this is a documented
-lower bound, not an exact total for link/image/category-heavy articles.
+Schema version 3 added the nullable metadata columns; version 4 adds the
+nullable `missing_at` tombstone. Opening the DB (`web` or `refresh`) checks
+`PRAGMA table_info(article_refs)` and adds any missing column with `ALTER TABLE
+… ADD COLUMN`, then stamps `schema_version=4`; the migration is idempotent,
+needs no manual command, and old rows simply read `NULL` until the next
+metadata refresh fills them. Because list continuation is not followed, counts
+are capped at the API list limit (`max`); this is a documented lower bound, not
+an exact total for link/image/category-heavy articles.
 
 ### Cron on Toolforge
 
@@ -138,17 +159,24 @@ Never commit `data/*.db*`.
 
 - `/` — header/today/indices are server-rendered from the snapshot; progress,
   the today-vs-yesterday table, needs-attention, heatmap (with its inline
-  filter tray), pulse, participation, rankings, daily chart, quality and recent
-  articles fetch `/api/home` when they approach the viewport. The tray's
-  search, minimum today's edits, change threshold, scope/size/metric/color and
-  wiki-group filters repaint client-side without a refetch.
+  filter tray), pulse, participation, rankings, daily chart, quality, best/new,
+  recent articles and the feature rows (streaks, records, arrivals, review
+  flags) fetch `/api/home` when they approach the viewport. The tray's search,
+  minimum today's edits, change threshold, scope/size/metric/color and
+  wiki-group filters repaint client-side without a refetch. «مقالات تحتاج
+  مراجعة» links to `/articles?sort=refs&dir=asc` and `?sort=categories&dir=asc`
+  because the articles page has no zero/max metadata filter.
 - `/monitor` — filters and table markup are static; rows arrive from
   `/api/monitor` when the table is near the viewport. «الأعمدة» hides the
   edits/articles/gaps/summary groups (persisted in `localStorage`), «تنزيل CSV»
   writes the filtered rows with only visible groups, «تحديث» refetches, and the
   three presets set common filters.
 - `/users`, `/indices` — sidebar is server-rendered; `/api/series` is fetched
-  for the selected user/index at the 5-minute default interval (1m–1M tabs).
+  for the selected user/index at the 5-minute default interval. `?i=` selects
+  an interval; `?r=1h|1d|3d|1w|1M|all` applies a range preset (closest interval
+  plus a bar cap), «ملاءمة» clears it, «نسخ رابط العرض» copies the canonical
+  `u/i/r` URL, and `R` refetches. Bollinger(20, 2σ) is on by default; RSI 14
+  and ATR 14 are optional and join the crosshair legend when enabled.
 - `/articles` — server-rendered snapshot rows; `per_page=25|50|100|200`
   (default 100, `articles::PAGE_SIZE`). Filters: `q` (title/creator substring),
   `creator`, `min_bytes`, `min_refs`, `min_images`, `min_categories`, the
@@ -159,7 +187,9 @@ Never commit `data/*.db*`.
   pager/jump links preserve the active filters (including flags and
   `per_page`). Metadata columns show `—` until the six-hour cache fills;
   metadata filters and sorts treat `—` as unknown (`min_refs`/`min_images`/
-  `min_categories` never match, metadata sorts keep it last).
+  `min_categories` never match, metadata sorts keep it last). There is no
+  zero/max metadata filter; use ascending refs/categories sorts for zero-count
+  review.
 - `/api/meta`, `/api/home`, `/api/monitor`, `/api/series`, `/api/user` — JSON
   only; read SQLite; no wiki calls. `/api/meta` is polled by the shell.
 - `/healthz` — plain `ok`; never touches the database.
@@ -227,7 +257,7 @@ until it returns 200.
 | `refresh` times out | replicate: `SET max_statement_time` is 120s; check the job timeout (240s) and the replica load |
 | 503 after deploy | rollout gap; wait for the pod, then check `kubectl logs`/job logs |
 | table/chart empty on mobile | scroll the section into view; sections load lazily |
-| article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3; run `refresh` and check the log line |
+| article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
 | «تنزيل CSV» says «البيانات لم تُحمَّل بعد» | rows have not arrived from `/api/monitor`; wait for the table or press «تحديث» |
 | 404 on `/api/...` | old deployment; merge and wait for the build |
 | `address already in use` | another server; change `PORT`/`BIND` |
@@ -242,6 +272,10 @@ until it returns 200.
   refresh.
 - Metadata list counts are capped at the API `max` limit because continuation
   is not followed; treat link/image/category counts as lower bounds.
+- A page the API reports as deleted is tombstoned by page id and not refetched
+  for seven days, then retried once (success clears the tombstone; still
+  missing restamps it). If it is recreated with the same title it normally gets
+  a new page id, which is fetched and cached normally.
 - `stale` is computed from server time and `generated_at` (15-minute window);
   the client countdown ticks against the browser clock, so a skewed client can
   show an offset countdown without affecting the chip.

@@ -15,6 +15,9 @@ pub type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 pub const SCHEMA_VERSION: &str = "4";
 pub const REFS_MAX_AGE_S: i64 = 6 * 3_600;
+/// A tombstone older than this is retried once: the page may have been
+/// restored, or the API may have reported it missing transiently.
+pub const MISSING_RETRY_S: i64 = 7 * 24 * 3_600;
 
 /// Shared handle to the SQLite connection. Clone is cheap; all clones use the
 /// same connection, so callers must not hold the guard across an `.await`.
@@ -252,7 +255,8 @@ impl Db {
     /// (rows written before schema v3), or is older than `max_age_s`.
     ///
     /// Rows with `missing_at` set are tombstones for pages the API reported as
-    /// deleted; they are never refetched until `save_metadata` clears them.
+    /// deleted; they are skipped until `missing_at` is older than
+    /// `MISSING_RETRY_S`, at which point one retry may clear them.
     pub fn metadata_needed(
         &self,
         pages: &[(i64, String)],
@@ -288,12 +292,16 @@ impl Db {
             let absent_or_incomplete = match row {
                 None => true,
                 Some((updated_at, langlinks, images, categories, infobox, missing_at)) => {
-                    missing_at.is_none()
-                        && (langlinks.is_none()
-                            || images.is_none()
-                            || categories.is_none()
-                            || infobox.is_none()
-                            || now - updated_at > REFS_MAX_AGE_S)
+                    match missing_at {
+                        Some(missing_at) => now - missing_at > MISSING_RETRY_S,
+                        None => {
+                            langlinks.is_none()
+                                || images.is_none()
+                                || categories.is_none()
+                                || infobox.is_none()
+                                || now - updated_at > REFS_MAX_AGE_S
+                        }
+                    }
                 }
             };
             if absent_or_incomplete {
@@ -521,6 +529,28 @@ mod tests {
         db.save_metadata(2, &meta, now).unwrap();
         assert_eq!(needed_ids(&db, &pages, now + REFS_MAX_AGE_S + 1), [1, 2]);
         assert_eq!(db.metadata_map().unwrap().get(&2), Some(&meta));
+    }
+
+    #[test]
+    fn tombstones_retry_after_the_window() {
+        let db = Db::in_memory().unwrap();
+        let now = 10_000;
+        let pages = vec![(7, "Gone".to_string())];
+        db.mark_missing(&[7], now).unwrap();
+
+        // Fresh tombstones are not refetched, so the five-minute refresh is quiet.
+        assert_eq!(
+            needed_ids(&db, &pages, now + MISSING_RETRY_S - 1),
+            Vec::<i64>::new()
+        );
+        // Eight days later the page is retried once.
+        let retry_at = now + 8 * 86_400;
+        assert_eq!(needed_ids(&db, &pages, retry_at), [7]);
+
+        // A page that came back is saved and stops being needed.
+        db.save_metadata(7, &full_meta(), retry_at).unwrap();
+        assert_eq!(needed_ids(&db, &pages, retry_at), Vec::<i64>::new());
+        assert_eq!(db.metadata_map().unwrap().get(&7), Some(&full_meta()));
     }
 
     #[test]

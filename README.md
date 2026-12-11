@@ -10,16 +10,17 @@ Live: <https://quarry-documentation.toolforge.org>
 
 | Route | Contents |
 |---|---|
-| `/` | header/today/indices from the snapshot; «تقدم المسابقة», «خلاصة اليوم مقابل الأمس», «تحتاج اهتمامًا» (fewest known refs, then smallest size), heatmap with its inline filter tray (search, scope, wiki groups, size, metric, color, minimum today's edits, change threshold), «نبض المجموعات» from real wiki groups, participation, four rankings, daily activity, quality and recent articles lazy-load from a single `/api/home` payload with skeleton placeholders |
+| `/` | header/today/indices from the snapshot; «تقدم المسابقة», «خلاصة اليوم مقابل الأمس», «تحتاج اهتمامًا» (fewest known refs, then smallest size), heatmap with its inline filter tray (search, scope, wiki groups, size, metric, color, minimum today's edits, change threshold), «نبض المجموعات» from real wiki groups, participation, four rankings, daily activity, quality, best/new, recent articles and the feature rows «سلاسل النشاط» / «أرقام قياسية اليوم» / «وافدون جدد» / «مقالات تحتاج مراجعة» lazy-load from a single `/api/home` payload with skeleton placeholders; the review panel links to ascending refs/categories sorts since no zero filter exists |
 | `/monitor` | filterable/sortable 18-column table from `/api/monitor`; «الأعمدة» hides the edits/articles/gaps/summary groups (remembered in `localStorage`), «تنزيل CSV» exports visible columns of the filtered rows, «تحديث» refetches, three presets set scope/group/size, and a line shows the snapshot time |
 | `/articles` | server-side filters (`q` over title/creator, `creator`, `min_bytes`, `min_refs`, `min_images`, `min_categories`, `has_langlinks`/`has_infobox`/`has_refs` flags, `sort=created/title/bytes/edits/refs/langlinks/images/categories`, `dir`) over creations in pages of 25/50/100/200, with filter-preserving الأولى/السابقة/التالية/الأخيرة and page-jump controls, «عرض x–y من n» position lines, metadata columns (other wikis, images, categories, infobox, previous-article gap) where `—` means not collected yet, and distinct no-results and empty states |
-| `/users` | searchable sidebar sortable by name, total edits or today's edits (counts from `/api/home`), arwiki user-page and contributions links, summary cards from `/api/user`, a latest-articles panel filtered client-side from `/api/home`, and 5-minute-default stock charts (candles/line/area with SMA, EMA 9/21, VWAP, volume and log-scale toggles) from `/api/series` |
-| `/indices` | eleven cumulative competition indices with a one-line description each and a sidebar grouped into المحتوى/المجتمع/الجودة, as 5-minute-default stock charts |
+| `/users` | searchable sidebar sortable by name, total edits or today's edits (counts from `/api/home`), arwiki user-page and contributions links, summary cards from `/api/user`, a latest-articles panel filtered client-side from `/api/home`, and 5-minute-default stock charts from `/api/series` with SMA, EMA 9/21, VWAP, Bollinger(20, 2σ), RSI(14), ATR(14), volume and log toggles, range presets (`?r=`) and copied view links |
+| `/indices` | eleven cumulative competition indices with a one-line description each and a sidebar grouped into المحتوى/المجتمع/الجودة, as 5-minute-default stock charts sharing the same indicators, range presets and copy-view control |
 | `/healthz` | plain health check |
 
 Every page server-renders the header countdown and footer last-update/source,
 then polls `/api/meta` every 60 s; a snapshot older than 15 minutes shows the
-«بيانات قديمة» chip.
+«بيانات قديمة» chip. HTML and JSON are gzip/brotli compressed (~80% smaller)
+and carry `Cache-Control: no-cache`; `/healthz` gets neither.
 
 ## Quick start
 
@@ -76,7 +77,7 @@ cargo test
 
 ## What is here
 
-- `src/main.rs` — `web` and `refresh` subcommands, SQLite open, listener.
+- `src/main.rs` — `web` and `refresh` subcommands, SQLite open, gzip/brotli + `Cache-Control` middleware, listener.
 - `src/web.rs` — router, pages, `/api/*` lazy endpoints (including `/api/meta` and `/api/user`), snapshot cache, tests.
 - `src/refresh.rs`, `src/replica.rs`, `src/arwiki.rs` — the refresh pipeline.
 - `src/model.rs`, `src/series.rs`, `src/db.rs` — snapshot aggregation, OHLC

@@ -174,10 +174,15 @@ previous-creation gap.
 
 ## 7. Article metadata cache
 
-Only creations with a missing `article_refs` row, or one older than six hours
-(`REFS_MAX_AGE_S`), are re-fetched with recipe 5 in batches of ≤50 titles.
-Store per page: the `<ref` count, `langlinks`, `images`, `categories` and the
-infobox flag — all nullable — keyed by `pageid`; a missing revision stores
-`NULL` refs/infobox while the list counts stay `0`. The columns were added in
-schema version 3 (nullable `ALTER TABLE` migration). A failed batch keeps the
-previous cache and does not fail the whole refresh.
+Only creations with a missing `article_refs` row, incomplete metadata or a row
+older than six hours (`REFS_MAX_AGE_S`) are re-fetched with recipe 5 in batches
+of ≤50 titles. Store per page: the `<ref` count, `langlinks`, `images`,
+`categories` and the infobox flag — all nullable — keyed by `pageid`; a page
+with content unavailable stores `NULL` refs/infobox while the list counts are
+kept. Pages the API returns with `pageid: null` get a `missing_at` tombstone
+(cached values cleared) and are skipped by `metadata_needed` for seven days
+(`MISSING_RETRY_S`), then retried once; success clears the tombstone, while a
+still-missing page is restamped. The metadata columns arrived in schema
+version 3; version 4 adds `missing_at` (both via nullable `ALTER TABLE`
+migrations). A failed batch keeps the previous cache and does not fail the
+whole refresh.

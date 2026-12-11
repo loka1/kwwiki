@@ -187,8 +187,8 @@
     <div class="chart-controls">
       {% if mode == "user" %}
       <div class="metric-tabs" id="metric-tabs">
-        <button type="button" class="metric-tab active" data-metric="edits">التعديلات</button>
-        <button type="button" class="metric-tab" data-metric="articles">المقالات</button>
+        <button type="button" class="metric-tab" data-metric="edits">التعديلات</button>
+        <button type="button" class="metric-tab active" data-metric="articles">المقالات</button>
         <button type="button" class="metric-tab" data-metric="bytes">البايتات المضافة</button>
         <button type="button" class="metric-tab" data-metric="net">صافي البايتات</button>
         <button type="button" class="metric-tab" data-metric="perArticle">تعديلات/مقالة</button>
@@ -287,6 +287,7 @@
     }
 
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
+    var METRICS = ["edits", "articles", "bytes", "net", "perArticle"];
     // The series endpoint returns at most 96 buckets per interval, so each
     // range preset picks the closest existing interval and caps the bars that
     // stay visible inside that 96-bucket window (0 = show them all).
@@ -304,6 +305,7 @@
     var requested = urlParams.get("u") || "";
     var requestedInterval = urlParams.get("i") || "";
     var requestedRange = urlParams.get("r") || "";
+    var requestedMetric = urlParams.get("m") || "";
     var serverSelected = root.getAttribute("data-selected") || "";
     var initialLink = links.find(function (item) {
       return keyOf(item) === requested || nameOf(item) === requested;
@@ -349,7 +351,10 @@
     paintIntervalButtons();
     paintRangeButtons();
     var currentChartType = "candles";
-    var currentMetric = mode === "index" ? currentSymbol : "edits";
+    var currentMetric = mode === "index"
+      ? currentSymbol
+      : (METRICS.indexOf(requestedMetric) !== -1 ? requestedMetric : "articles");
+    paintMetricButtons();
     var cache = new Map();
     var requestSeq = 0;
     var latest = null;
@@ -1039,6 +1044,8 @@
       url.searchParams.set("i", currentInterval);
       if (currentRange) url.searchParams.set("r", currentRange);
       else url.searchParams.delete("r");
+      if (mode === "user") url.searchParams.set("m", currentMetric);
+      else url.searchParams.delete("m");
       history.replaceState(null, "", url);
     }
 
@@ -1053,6 +1060,12 @@
         var active = button.getAttribute("data-range") === currentRange;
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+
+    function paintMetricButtons() {
+      metricButtons.forEach(function (button) {
+        button.classList.toggle("active", button.getAttribute("data-metric") === currentMetric);
       });
     }
 
@@ -1328,9 +1341,8 @@
     metricButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         currentMetric = button.getAttribute("data-metric");
-        metricButtons.forEach(function (other) {
-          other.classList.toggle("active", other === button);
-        });
+        paintMetricButtons();
+        syncUrl();
         load();
       });
     });

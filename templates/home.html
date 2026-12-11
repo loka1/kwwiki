@@ -110,12 +110,12 @@
       </details>
 
       <details class="filter" id="f-metric">
-        <summary><span class="filter-label">التغير</span> <span class="filter-value" id="v-metric">عدد التعديلات</span></summary>
+        <summary><span class="filter-label">التغير</span> <span class="filter-value" id="v-metric">عدد المقالات</span></summary>
         <div class="filter-menu" data-single>
-          <label><input type="checkbox" name="metric" value="edits" checked> عدد التعديلات</label>
+          <label><input type="checkbox" name="metric" value="edits"> عدد التعديلات</label>
           <label><input type="checkbox" name="metric" value="bytes"> حجم الإضافات</label>
           <label><input type="checkbox" name="metric" value="net"> صافي البايتات</label>
-          <label><input type="checkbox" name="metric" value="articles"> عدد المقالات</label>
+          <label><input type="checkbox" name="metric" value="articles" checked> عدد المقالات</label>
         </div>
       </details>
 
@@ -560,7 +560,7 @@
       if (scope !== "all") count++;
       if (scope === "rules" && checkedValues("group").length) count++;
       if (checkedValues("size").length) count++;
-      if (oneValue("metric", "edits") !== "edits") count++;
+      if (oneValue("metric", "articles") !== "articles") count++;
       if (oneValue("color", "change") !== "change") count++;
       if (searchValue()) count++;
       if (Math.max(0, numberValue("f-minedits")) > 0) count++;
@@ -583,7 +583,7 @@
       });
     }
     function resetFilters() {
-      var defaults = { scope: "all", metric: "edits", color: "change", change: "all" };
+      var defaults = { scope: "all", metric: "articles", color: "change", change: "all" };
       document.querySelectorAll('.heatmap-controls input[type="checkbox"]').forEach(function (input) {
         input.checked = defaults[input.name] !== undefined && input.value === defaults[input.name];
       });
@@ -757,7 +757,7 @@
       var scope = oneValue("scope", "all");
       var selectedGroups = checkedValues("group");
       var sizes = checkedValues("size");
-      var metric = oneValue("metric", "edits");
+      var metric = oneValue("metric", "articles");
       if (scope === "watch") {
         return [{ name: "قائمة المراقبة فارغة", total: 1, pct: 0, empty: true }];
       }
@@ -851,7 +851,7 @@
       document.getElementById("v-size").textContent = sizes.length === 1
         ? (sizes[0] === "big" ? "كبير" : "صغير") : "الكل";
       document.getElementById("v-metric").textContent =
-        metricNames[oneValue("metric", "edits")] || "عدد التعديلات";
+        metricNames[oneValue("metric", "articles")] || "عدد المقالات";
       document.getElementById("v-color").textContent =
         oneValue("color", "change") === "size" ? "حجم نسبي" : "حسب التغير";
       document.getElementById("v-edits").textContent =
@@ -1060,7 +1060,7 @@
         return;
       }
       if (!users.length) { target.textContent = "لا بيانات بعد."; return; }
-      var metric = oneValue("metric", "edits");
+      var metric = oneValue("metric", "articles");
       var colorMode = oneValue("color", "change");
       var tiles = buildTiles();
       var colors = tiles.map(function (tile) {
