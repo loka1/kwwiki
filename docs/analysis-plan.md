@@ -1,6 +1,11 @@
-# Analysis design (planned, not implemented)
+# Analysis design
 
-Goal: help organizers review how a participant produced their competition articles — patterns consistent with manual human editing, with automation, or with AI-assisted generation. Nothing on this page is implemented in code yet.
+Goal: help organizers review how a participant produced their competition articles — patterns consistent with manual human editing, with automation, or with AI-assisted generation.
+
+> **Status:** the per-participant aggregates (edits, bytes, creations, active
+> days, gaps, windows, moving average) are implemented in `src/model.rs` and
+> refreshed every five minutes. Article wikitext metrics, shingles, AI markers
+> and the 0–100 score below are still planned; no page shows a score yet.
 
 > **Evidence rule:** every number below is a signal, not proof. Any page that shows a score must also show the underlying counts, the thresholds, and the confidence, and must state that a high score does not establish misconduct.
 

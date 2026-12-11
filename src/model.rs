@@ -1,0 +1,745 @@
+//! Shared data model for the refresh worker and the web server.
+//!
+//! The refresh worker turns replica/API data into one immutable `Snapshot`.
+//! Pages and JSON endpoints read that snapshot, so a request never runs the
+//! expensive wiki queries.
+
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use crate::content::{self, HomeContent, Stat};
+use crate::time;
+
+pub const COMPETITION_START: i64 = 1_796_860_800; // 2026-12-10T00:00:00Z
+pub const COMPETITION_END: i64 = 1_801_353_599; // 2027-01-30T23:59:59Z
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Participant {
+    pub name: String,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct UserMeta {
+    pub registered: String,
+    pub editcount: i64,
+    pub groups: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Event {
+    pub rev_id: i64,
+    pub user: String,
+    pub ts: i64,
+    pub page_id: i64,
+    pub title: String,
+    pub parent_id: i64,
+    pub size: i64,
+    pub prev_size: i64,
+    pub delta: i64,
+    pub creation: bool,
+    pub minor: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct UserRow {
+    pub name: String,
+    pub status: String,
+    pub group: String,
+    pub registered: String,
+    pub editcount: i64,
+    pub bot: bool,
+    pub admin: bool,
+    pub reviewer: bool,
+
+    pub edits_total: i64,
+    pub articles_total: i64,
+    pub bytes_total: i64,
+    pub net_total: i64,
+
+    pub edits_today: i64,
+    pub articles_today: i64,
+    pub bytes_today: i64,
+    pub net_today: i64,
+    pub edits_yesterday: i64,
+    pub articles_yesterday: i64,
+    pub bytes_yesterday: i64,
+    pub net_yesterday: i64,
+
+    pub edits_1h: i64,
+    pub edits_6h: i64,
+    pub edits_24h: i64,
+    pub edits_7d: i64,
+    pub edits_prev_24h: i64,
+    pub articles_1h: i64,
+    pub articles_6h: i64,
+    pub articles_24h: i64,
+    pub articles_7d: i64,
+
+    pub first_ts: Option<i64>,
+    pub last_ts: Option<i64>,
+    pub avg_gap_s: Option<i64>,
+    pub avg_article_gap_s: Option<i64>,
+    pub moving_7d: f64,
+    pub change_24h: i64,
+    pub share_24h: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ArticleRow {
+    pub page_id: i64,
+    pub title: String,
+    pub creator: String,
+    pub created_ts: i64,
+    pub created: String,
+    pub bytes: i64,
+    pub edits: i64,
+    pub refs: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DailyRow {
+    pub day: String,
+    pub edits: i64,
+    pub articles: i64,
+    pub editors: i64,
+    pub bytes: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GroupRow {
+    pub key: String,
+    pub name: String,
+    pub today: i64,
+    pub yesterday: i64,
+    pub pct: i64,
+    pub articles_today: i64,
+    pub members: i64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Snapshot {
+    pub generated_at: i64,
+    pub source: String,
+    pub window_start: i64,
+    pub window_end: i64,
+    pub participants_total: usize,
+    pub accepted_total: usize,
+    pub new_total: usize,
+    pub users: Vec<UserRow>,
+    pub articles: Vec<ArticleRow>,
+    pub daily: Vec<DailyRow>,
+    pub groups: Vec<GroupRow>,
+}
+
+impl Snapshot {
+    pub fn is_live(&self) -> bool {
+        !self.source.is_empty() && self.source != "demo"
+    }
+
+    pub fn top(&self, by: impl Fn(&UserRow) -> i64) -> Option<&UserRow> {
+        self.users.iter().max_by_key(|row| by(row))
+    }
+
+    pub fn home_content(&self) -> HomeContent {
+        let mut content = content::home();
+        if self.users.is_empty() {
+            return content;
+        }
+        content.updated_at = time::format_iso(self.generated_at);
+        content.source = self.source.clone();
+
+        let total_edits: i64 = self.users.iter().map(|u| u.edits_total).sum();
+        let total_articles: i64 = self.users.iter().map(|u| u.articles_total).sum();
+        let today_edits: i64 = self.users.iter().map(|u| u.edits_today).sum();
+        let today_articles: i64 = self.users.iter().map(|u| u.articles_today).sum();
+        let yesterday_edits: i64 = self.users.iter().map(|u| u.edits_yesterday).sum();
+        let yesterday_articles: i64 = self.users.iter().map(|u| u.articles_yesterday).sum();
+        let active_today = self.users.iter().filter(|u| u.edits_today > 0).count();
+        let active_yesterday = self.users.iter().filter(|u| u.edits_yesterday > 0).count();
+        let top_editor = self.top(|u| u.edits_total);
+        let top_creator = self.top(|u| u.articles_total);
+        let top_editor_today = self.top(|u| u.edits_today);
+        let top_creator_today = self.top(|u| u.articles_today);
+        let least = self.users.iter().min_by_key(|u| u.edits_total);
+        let least_today = self
+            .users
+            .iter()
+            .filter(|u| u.edits_today > 0)
+            .min_by_key(|u| u.edits_today);
+        let remaining_days = ((COMPETITION_END - self.generated_at).max(0) + 86_399) / 86_400;
+
+        let set_stat = |stats: &mut Vec<Stat>, index: usize, value: String, note: String| {
+            if let Some(stat) = stats.get_mut(index) {
+                stat.value = value;
+                stat.note = note;
+            }
+        };
+
+        set_stat(
+            &mut content.stats,
+            0,
+            time::format_num(self.participants_total as i64),
+            format!("{} مقبولًا + {} جديد", self.accepted_total, self.new_total),
+        );
+        set_stat(
+            &mut content.stats,
+            1,
+            time::format_num(total_articles),
+            "خلال فترة المسابقة".into(),
+        );
+        set_stat(
+            &mut content.stats,
+            2,
+            time::format_num(total_edits),
+            "مجموع تعديلات المشاركين".into(),
+        );
+        set_stat(
+            &mut content.stats,
+            3,
+            time::format_num(today_articles),
+            "منذ بداية اليوم (UTC)".into(),
+        );
+        set_stat(
+            &mut content.stats,
+            4,
+            name_or(top_editor),
+            top_editor
+                .map(|u| format!("{} تعديلًا", time::format_num(u.edits_total)))
+                .unwrap_or_else(|| "لا تعديلات".into()),
+        );
+        set_stat(
+            &mut content.stats,
+            5,
+            name_or(top_creator),
+            top_creator
+                .map(|u| format!("{} مقالة", time::format_num(u.articles_total)))
+                .unwrap_or_else(|| "لا مقالات".into()),
+        );
+        set_stat(
+            &mut content.stats,
+            6,
+            name_or(least),
+            least.map(least_note).unwrap_or_else(|| "لا مشاركين".into()),
+        );
+        set_stat(
+            &mut content.stats,
+            7,
+            format!("{remaining_days} يومًا"),
+            "حتى 30 يناير 2027".into(),
+        );
+
+        set_stat(
+            &mut content.today_stats,
+            0,
+            time::format_num(active_today as i64),
+            format!("من أصل {} مشاركًا", self.participants_total),
+        );
+        set_stat(
+            &mut content.today_stats,
+            1,
+            time::format_num(today_articles),
+            "منذ بداية اليوم (UTC)".into(),
+        );
+        set_stat(
+            &mut content.today_stats,
+            2,
+            time::format_num(today_edits),
+            "مجموع تعديلات المشاركين".into(),
+        );
+        set_stat(
+            &mut content.today_stats,
+            3,
+            name_or(top_editor_today),
+            top_editor_today
+                .map(|u| format!("{} تعديلًا", time::format_num(u.edits_today)))
+                .unwrap_or_else(|| "لا تعديلات".into()),
+        );
+        set_stat(
+            &mut content.today_stats,
+            4,
+            name_or(top_creator_today),
+            top_creator_today
+                .map(|u| format!("{} مقالة", time::format_num(u.articles_today)))
+                .unwrap_or_else(|| "لا مقالات".into()),
+        );
+        set_stat(
+            &mut content.today_stats,
+            5,
+            name_or(least_today),
+            least_today
+                .map(|u| format!("{} تعديل", time::format_num(u.edits_today)))
+                .unwrap_or_else(|| "لا نشاط اليوم".into()),
+        );
+        set_stat(
+            &mut content.today_stats,
+            6,
+            format!("{remaining_days} يومًا"),
+            "حتى 30 يناير 2027".into(),
+        );
+
+        let edits_change = pct(today_edits, yesterday_edits);
+        let articles_change = pct(today_articles, yesterday_articles);
+        let existing_today = (today_edits - today_articles).max(0);
+        let existing_yesterday = (yesterday_edits - yesterday_articles).max(0);
+        let existing_change = pct(existing_today, existing_yesterday);
+        let editors_change = pct(active_today as i64, active_yesterday as i64);
+
+        let cards = [
+            (
+                today_articles,
+                articles_change,
+                spark_values(&self.daily, |d| d.articles),
+            ),
+            (
+                today_edits,
+                edits_change,
+                spark_values(&self.daily, |d| d.edits),
+            ),
+            (
+                existing_today,
+                existing_change,
+                spark_values(&self.daily, |d| (d.edits - d.articles).max(0)),
+            ),
+            (
+                active_today as i64,
+                editors_change,
+                spark_values(&self.daily, |d| d.editors),
+            ),
+        ];
+        for (index, (value, change, spark)) in cards.into_iter().enumerate() {
+            if let Some(card) = content.indices.get_mut(index) {
+                card.value = time::format_num(value);
+                card.change = change_text(change);
+                card.dir = if change < 0 {
+                    "down".into()
+                } else {
+                    "up".into()
+                };
+                card.spark = spark;
+            }
+        }
+        content
+    }
+}
+
+fn name_or(row: Option<&UserRow>) -> String {
+    row.map(|u| u.name.clone()).unwrap_or_else(|| "—".into())
+}
+
+fn least_note(row: &UserRow) -> String {
+    if row.edits_total == 0 {
+        "لا تعديلات".into()
+    } else {
+        format!("{} تعديل", time::format_num(row.edits_total))
+    }
+}
+
+fn pct(today: i64, yesterday: i64) -> i64 {
+    if yesterday == 0 {
+        if today > 0 {
+            100
+        } else {
+            0
+        }
+    } else {
+        (((today - yesterday) as f64 / yesterday as f64) * 100.0).round() as i64
+    }
+}
+
+fn change_text(change: i64) -> String {
+    if change > 0 {
+        format!("+{change}%")
+    } else {
+        format!("{change}%")
+    }
+}
+
+fn spark_values(daily: &[DailyRow], pick: impl Fn(&DailyRow) -> i64) -> String {
+    let mut values: Vec<i64> = daily.iter().rev().take(7).map(pick).collect();
+    values.reverse();
+    if values.len() < 2 {
+        return "0,14 100,14".into();
+    }
+    let min = *values.iter().min().unwrap_or(&0);
+    let max = *values.iter().max().unwrap_or(&0);
+    let span = (values.len() - 1) as f64;
+    values
+        .iter()
+        .enumerate()
+        .map(|(i, value)| {
+            let x = (i as f64 / span * 100.0).round() as i64;
+            let y = if max == min {
+                14
+            } else {
+                (24.0 - ((value - min) as f64 / (max - min) as f64) * 20.0).round() as i64
+            };
+            format!("{x},{y}")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub fn ui_group(status: &str, groups: &[String]) -> &'static str {
+    if groups.iter().any(|g| g == "sysop") {
+        "admin"
+    } else if groups.iter().any(|g| {
+        matches!(
+            g.as_str(),
+            "editor" | "reviewer" | "rollbacker" | "patroller"
+        )
+    }) {
+        "reviewer"
+    } else if status == "new" {
+        "new"
+    } else {
+        "accepted"
+    }
+}
+
+struct DayAccum {
+    edits: i64,
+    articles: i64,
+    bytes: i64,
+    editors: HashSet<String>,
+}
+
+pub fn build_snapshot(
+    now: i64,
+    participants: &[Participant],
+    meta: &HashMap<String, UserMeta>,
+    events: &[Event],
+    refs: &HashMap<i64, Option<i64>>,
+) -> Snapshot {
+    let start = COMPETITION_START;
+    let end = now.min(COMPETITION_END);
+    let today = time::midnight(now);
+    let yesterday = today - 86_400;
+    let mut by_user: HashMap<&str, Vec<&Event>> = HashMap::new();
+    let mut by_page: HashMap<i64, Vec<&Event>> = HashMap::new();
+    let mut days: BTreeMap<String, DayAccum> = BTreeMap::new();
+
+    for event in events.iter().filter(|e| e.ts >= start && e.ts <= end) {
+        by_user.entry(event.user.as_str()).or_default().push(event);
+        by_page.entry(event.page_id).or_default().push(event);
+        let entry = days.entry(time::day(event.ts)).or_insert_with(|| DayAccum {
+            edits: 0,
+            articles: 0,
+            bytes: 0,
+            editors: HashSet::new(),
+        });
+        entry.edits += 1;
+        if event.creation {
+            entry.articles += 1;
+        }
+        entry.bytes += event.delta.max(0);
+        entry.editors.insert(event.user.clone());
+    }
+
+    let mut users = Vec::with_capacity(participants.len());
+    for participant in participants {
+        let user_events = by_user
+            .get(participant.name.as_str())
+            .cloned()
+            .unwrap_or_default();
+        let info = meta.get(&participant.name).cloned().unwrap_or_default();
+        let group = ui_group(&participant.status, &info.groups).to_string();
+        let bot = info.groups.iter().any(|g| g == "bot");
+        let admin = info.groups.iter().any(|g| g == "sysop");
+        let reviewer = group == "reviewer";
+
+        let mut edits_total = 0;
+        let mut articles_total = 0;
+        let mut bytes_total = 0;
+        let mut net_total = 0;
+        let mut edits_today = 0;
+        let mut articles_today = 0;
+        let mut bytes_today = 0;
+        let mut net_today = 0;
+        let mut edits_yesterday = 0;
+        let mut articles_yesterday = 0;
+        let mut bytes_yesterday = 0;
+        let mut net_yesterday = 0;
+        let mut edits_1h = 0;
+        let mut edits_6h = 0;
+        let mut edits_24h = 0;
+        let mut edits_7d = 0;
+        let mut edits_prev_24h = 0;
+        let mut articles_1h = 0;
+        let mut articles_6h = 0;
+        let mut articles_24h = 0;
+        let mut articles_7d = 0;
+        let mut timestamps = Vec::with_capacity(user_events.len());
+        let mut creation_ts = Vec::new();
+
+        for event in &user_events {
+            let articles = i64::from(event.creation);
+            let positive = event.delta.max(0);
+            edits_total += 1;
+            articles_total += articles;
+            net_total += event.delta;
+            bytes_total += positive;
+            timestamps.push(event.ts);
+            if event.creation {
+                creation_ts.push(event.ts);
+            }
+            if event.ts >= today {
+                edits_today += 1;
+                articles_today += articles;
+                net_today += event.delta;
+                bytes_today += positive;
+            } else if event.ts >= yesterday {
+                edits_yesterday += 1;
+                articles_yesterday += articles;
+                net_yesterday += event.delta;
+                bytes_yesterday += positive;
+            }
+            if event.ts >= now - 3_600 {
+                edits_1h += 1;
+                articles_1h += articles;
+            }
+            if event.ts >= now - 6 * 3_600 {
+                edits_6h += 1;
+                articles_6h += articles;
+            }
+            if event.ts >= now - 86_400 {
+                edits_24h += 1;
+                articles_24h += articles;
+            } else if event.ts >= now - 2 * 86_400 {
+                edits_prev_24h += 1;
+            }
+            if event.ts >= now - 7 * 86_400 {
+                edits_7d += 1;
+                articles_7d += articles;
+            }
+        }
+
+        timestamps.sort_unstable();
+        creation_ts.sort_unstable();
+        let change_24h = pct(edits_24h, edits_prev_24h);
+        users.push(UserRow {
+            name: participant.name.clone(),
+            status: participant.status.clone(),
+            group,
+            registered: info.registered,
+            editcount: info.editcount,
+            bot,
+            admin,
+            reviewer,
+            edits_total,
+            articles_total,
+            bytes_total,
+            net_total,
+            edits_today,
+            articles_today,
+            bytes_today,
+            net_today,
+            edits_yesterday,
+            articles_yesterday,
+            bytes_yesterday,
+            net_yesterday,
+            edits_1h,
+            edits_6h,
+            edits_24h,
+            edits_7d,
+            edits_prev_24h,
+            articles_1h,
+            articles_6h,
+            articles_24h,
+            articles_7d,
+            first_ts: timestamps.first().copied(),
+            last_ts: timestamps.last().copied(),
+            avg_gap_s: average_gap(&timestamps),
+            avg_article_gap_s: average_gap(&creation_ts),
+            moving_7d: edits_7d as f64 / 7.0,
+            change_24h,
+            share_24h: 0,
+        });
+    }
+
+    let total_24h: i64 = users.iter().map(|user| user.edits_24h).sum();
+    for user in &mut users {
+        user.share_24h = if total_24h > 0 {
+            (user.edits_24h * 100 + total_24h / 2) / total_24h
+        } else {
+            0
+        };
+    }
+
+    users.sort_by(|a, b| {
+        b.edits_total
+            .cmp(&a.edits_total)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+
+    let mut articles: Vec<ArticleRow> = events
+        .iter()
+        .filter(|event| event.creation && event.ts >= start && event.ts <= end)
+        .map(|event| ArticleRow {
+            page_id: event.page_id,
+            title: event.title.clone(),
+            creator: event.user.clone(),
+            created_ts: event.ts,
+            created: time::day(event.ts),
+            bytes: event.size.max(0),
+            edits: by_page
+                .get(&event.page_id)
+                .map(|list| list.len() as i64)
+                .unwrap_or(1),
+            refs: refs.get(&event.page_id).copied().flatten(),
+        })
+        .collect();
+    articles.sort_by(|a, b| {
+        b.created_ts
+            .cmp(&a.created_ts)
+            .then_with(|| a.title.cmp(&b.title))
+    });
+
+    let mut daily: Vec<DailyRow> = Vec::new();
+    let first_day = time::days_from_civil(2026, 12, 10);
+    let last_day = now.div_euclid(86_400);
+    for offset in first_day..=last_day {
+        let day = time::day(offset * 86_400);
+        let entry = days.remove(&day);
+        daily.push(DailyRow {
+            day,
+            edits: entry.as_ref().map(|d| d.edits).unwrap_or(0),
+            articles: entry.as_ref().map(|d| d.articles).unwrap_or(0),
+            editors: entry.as_ref().map(|d| d.editors.len() as i64).unwrap_or(0),
+            bytes: entry.as_ref().map(|d| d.bytes).unwrap_or(0),
+        });
+    }
+
+    let mut groups = Vec::new();
+    for (key, name) in [
+        ("accepted", "مقبول"),
+        ("new", "جديد"),
+        ("admin", "إداريون"),
+        ("reviewer", "مراجعون"),
+    ] {
+        let members: Vec<&UserRow> = users.iter().filter(|u| u.group == key).collect();
+        let today_edits: i64 = members.iter().map(|u| u.edits_today).sum();
+        let yesterday_edits: i64 = members.iter().map(|u| u.edits_yesterday).sum();
+        groups.push(GroupRow {
+            key: key.into(),
+            name: name.into(),
+            today: today_edits,
+            yesterday: yesterday_edits,
+            pct: pct(today_edits, yesterday_edits),
+            articles_today: members.iter().map(|u| u.articles_today).sum(),
+            members: members.len() as i64,
+        });
+    }
+
+    let accepted_total = participants.iter().filter(|p| p.status == "مقبول").count();
+    let new_total = participants.len().saturating_sub(accepted_total);
+
+    Snapshot {
+        generated_at: now,
+        source: String::new(),
+        window_start: start,
+        window_end: end,
+        participants_total: participants.len(),
+        accepted_total,
+        new_total,
+        users,
+        articles,
+        daily,
+        groups,
+    }
+}
+
+fn average_gap(timestamps: &[i64]) -> Option<i64> {
+    if timestamps.len() < 2 {
+        return None;
+    }
+    let mut total = 0_i64;
+    for pair in timestamps.windows(2) {
+        total += pair[1] - pair[0];
+    }
+    Some(total / (timestamps.len() as i64 - 1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(rev_id: i64, user: &str, ts: i64, page_id: i64, creation: bool) -> Event {
+        Event {
+            rev_id,
+            user: user.into(),
+            ts,
+            page_id,
+            title: format!("article-{page_id}"),
+            parent_id: if creation { 0 } else { rev_id - 1 },
+            size: 5_000,
+            prev_size: 0,
+            delta: 5_000,
+            creation,
+            minor: false,
+        }
+    }
+
+    #[test]
+    fn builds_user_windows_and_articles() {
+        let now = 1_796_860_800 + 2 * 86_400 + 3_600;
+        let participants = vec![
+            Participant {
+                name: "Alpha".into(),
+                status: "مقبول".into(),
+            },
+            Participant {
+                name: "Beta".into(),
+                status: "جديد".into(),
+            },
+        ];
+        let events = vec![
+            event(1, "Alpha", now - 7_200, 10, true),
+            event(2, "Alpha", now - 600, 11, false),
+            event(3, "Beta", now - 30, 12, true),
+        ];
+        let snapshot = build_snapshot(
+            now,
+            &participants,
+            &HashMap::new(),
+            &events,
+            &HashMap::new(),
+        );
+        assert_eq!(snapshot.participants_total, 2);
+        assert_eq!(snapshot.accepted_total, 1);
+        assert_eq!(snapshot.new_total, 1);
+        let alpha = snapshot.users.iter().find(|u| u.name == "Alpha").unwrap();
+        assert_eq!(alpha.edits_total, 2);
+        assert_eq!(alpha.articles_total, 1);
+        assert_eq!(alpha.edits_1h, 1);
+        assert_eq!(alpha.edits_today, 1);
+        assert_eq!(alpha.articles_today, 0);
+        assert_eq!(alpha.articles_yesterday, 1);
+        assert_eq!(snapshot.articles.len(), 2);
+        let today = snapshot.daily.last().unwrap();
+        assert_eq!(today.edits, 2);
+        assert_eq!(today.editors, 2);
+    }
+
+    #[test]
+    fn home_content_uses_snapshot_numbers() {
+        let now = 1_796_860_800 + 86_400 + 3_600;
+        let participants = vec![Participant {
+            name: "Alpha".into(),
+            status: "مقبول".into(),
+        }];
+        let events = vec![event(1, "Alpha", now - 60, 10, true)];
+        let snapshot = build_snapshot(
+            now,
+            &participants,
+            &HashMap::new(),
+            &events,
+            &HashMap::new(),
+        );
+        let content = snapshot.home_content();
+        assert_eq!(content.stats[0].value, "1");
+        assert!(content.today_stats[1].value.contains('1'));
+        assert_eq!(content.indices.len(), 4);
+        assert!(!content.updated_at.is_empty());
+    }
+}

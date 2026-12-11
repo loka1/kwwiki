@@ -7,9 +7,10 @@ Operating manual for coding agents. Read this before touching code.
 A contribution-analysis site for the Arabic Wikipedia Grand Competition. Current scope:
 
 - **Five pages plus `/healthz` in release:** `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), and `/indices` (المؤشرات), sharing `templates/base.html`. Debug builds also serve `/__dev/version` for live reload.
-- **No analysis or ingestion code, no docs route, no asset route.** Pages render static demo data; inline app JavaScript exists only on `/` (heatmap, filters, rankings), `/monitor` (filters, search, sort, totals), and `/users`/`/indices` (chart controls). Debug builds add the reload poller described below.
+- **Real data from three sources:** the Wiki Replica supplies participant revisions (MySQL), the Action API supplies participants/account metadata/reference counts, and SQLite stores everything. The web process reads SQLite only; it never calls MySQL or the wiki.
+- **Five-minute refresh:** `kwwiki refresh` (Toolforge scheduled job, `src/refresh.rs`) writes revisions, refs and one snapshot row. `/api/home`, `/api/monitor`, and `/api/series` serve lazy JSON; pages render the snapshot through `SnapshotCache`. When no snapshot exists, checked-in demo data is the fallback.
+- Inline app JavaScript exists only on `/` (heatmap, filters, rankings), `/monitor` (filters, search, sort, totals), and `/users`/`/indices` (chart controls). Debug builds add the reload poller described below.
 - **Public GitHub repo:** `loka1/kwwiki`. The Toolforge build service clones it anonymously, so it must stay public.
-- **SQLite and arwiki are connected at startup** (`web::AppState`): `src/db.rs` opens the NFS-backed store, `src/arwiki.rs` builds the Action API client. No page reads either yet; keep it that way until real ingestion is requested.
 
 ## Read order
 
@@ -39,7 +40,9 @@ A change without its docs update is not done. A change that alters the route sur
 - **CSS lives in `static/app.css`** and is inlined by the templates through `include_str!`. The only external stylesheets are Cairo (Google Fonts) and ApexCharts' jsDelivr stylesheet on `/`; do not add an asset route or any other stylesheet.
 - **Cairo is the only font.** All text inherits `--font-sans`; chart options set `fontFamily: "Cairo, sans-serif"`. Do not introduce another family.
 - **Logical CSS properties only** (`margin-inline`, `padding-inline`, `border-block`, `text-align: start`). `left`/`right` are bugs in RTL.
-- **Header metrics, daily cards, and index cards live in `data/home.json`.** Do not hardcode those numbers in templates. The overview panels below them (heatmap, groups, rankings) are rendered by the inline demo script.
+- **Pages read the snapshot, not the wiki.** Handlers use `SnapshotCache::get()`; only `refresh` may call the replica or the Action API. `data/home.json` and `src/articles.rs` are fallbacks, not the source of live values.
+- **The refresh job and the web process share one SQLite file.** Do not add a second database or a second writer. Schema changes bump `SCHEMA_VERSION` and update `docs/architecture.md`; keep `journal_mode=TRUNCATE`/`busy_timeout` for NFS.
+- **Lazy endpoints are part of the contract.** `/api/home`, `/api/monitor`, and `/api/series` return JSON; page HTML must still render its headings and controls without JavaScript.
 - **Use tokens from `:root`**; do not invent colors outside the token table.
 - **API query parameters come from `docs/queries.md`.** Do not redesign a query inline.
 - **Analysis thresholds come from `docs/analysis-plan.md`.** Do not tune them without updating that doc and its calibration caveat.
@@ -51,17 +54,22 @@ A change without its docs update is not done. A change that alters the route sur
 
 | Path | Responsibility |
 |---|---|
-| `src/main.rs` | tracing, SQLite + arwiki startup, `PORT`/`BIND`, listener, shutdown |
-| `src/lib.rs` | `arwiki`, `articles`, `content`, `db`, `web` modules |
-| `src/web.rs` | `AppState`, `router(state)`, templates, handlers, smoke tests |
-| `src/db.rs` | SQLite store, NFS pragmas, `meta` schema, path resolution |
-| `src/arwiki.rs` | MediaWiki Action API client (`siteinfo` probe) |
+| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, listener, shutdown |
+| `src/lib.rs` | `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
+| `src/web.rs` | `AppState`, `SnapshotCache`, router, pages, lazy JSON endpoints, tests |
+| `src/model.rs` | snapshot/event types, per-user aggregation, daily/groups, `HomeContent` builder |
+| `src/refresh.rs` | the five-minute API + replica → SQLite pipeline |
+| `src/replica.rs` | Wiki Replica MySQL client and participant revision query |
+| `src/series.rs` | lazy OHLC/volume aggregation from stored revisions |
+| `src/db.rs` | schema/migrations, event upserts, snapshot reads, refs, refresh-run log |
+| `src/arwiki.rs` | Action API client: participants, account metadata, article refs, `siteinfo` |
 | `templates/base.html` | RTL shell, header/footer, Cairo link, inlined CSS |
 | `templates/home.html` | overview + heatmap/rankings inline script |
 | `templates/monitor.html`, `articles.html`, `stock.html` | monitor table, article list, user/index charts |
 | `static/app.css` | dark tokens, Cairo `--font-sans`, layout |
 | `docs/` | architecture, queries, analysis design, design, runbook |
 | `scripts/probe.sh` | one `usercontribs` query, prints counts and tags |
+| `scripts/dev.sh` | cargo-watch loop |
 | `data/ai_phrases.txt` | seed phrase list for the planned analysis |
 
 ## Skills index
@@ -70,7 +78,8 @@ A change without its docs update is not done. A change that alters the route sur
 |---|---|
 | `skills/kwwiki-dev` | build, run, test, module layout, where code goes |
 | `skills/kwwiki-ui` | Arabic RTL skin, templates, tokens, browser verification |
-| `skills/kwwiki-queries` | calling the MediaWiki Action API politely, probe script |
+| `skills/kwwiki-queries` | Action API + replica SQL contracts, refresh/cron, probe script |
+| `skills/kwwiki-pipeline` | the refresh job, SQLite schema, lazy endpoints, production checks |
 
 ## Agents
 

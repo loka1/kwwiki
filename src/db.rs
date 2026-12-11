@@ -1,11 +1,20 @@
 //! SQLite store: one connection behind a mutex, NFS-safe pragmas.
+//!
+//! The refresh job writes revisions, article refs and one snapshot row. Web
+//! requests only read the snapshot (and, for lazy charts, the revision rows).
 
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+use crate::model::{Event, Snapshot};
+
 pub type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+pub const SCHEMA_VERSION: &str = "2";
+pub const REFS_MAX_AGE_S: i64 = 6 * 3_600;
 
 /// Shared handle to the SQLite connection. Clone is cheap; all clones use the
 /// same connection, so callers must not hold the guard across an `.await`.
@@ -55,8 +64,44 @@ impl Db {
                  key TEXT PRIMARY KEY,
                  value TEXT NOT NULL
              );
-             INSERT INTO meta(key, value) VALUES('schema_version', '1')
-                 ON CONFLICT(key) DO NOTHING;",
+             INSERT INTO meta(key, value) VALUES('schema_version', '2')
+                 ON CONFLICT(key) DO UPDATE SET value=excluded.value;
+             CREATE TABLE IF NOT EXISTS revisions (
+                 rev_id INTEGER PRIMARY KEY,
+                 user TEXT NOT NULL,
+                 ts INTEGER NOT NULL,
+                 page_id INTEGER NOT NULL,
+                 title TEXT NOT NULL,
+                 parent_id INTEGER NOT NULL,
+                 size INTEGER NOT NULL,
+                 prev_size INTEGER NOT NULL,
+                 delta INTEGER NOT NULL,
+                 creation INTEGER NOT NULL,
+                 minor INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS revisions_user_ts ON revisions(user, ts);
+             CREATE INDEX IF NOT EXISTS revisions_ts ON revisions(ts);
+             CREATE INDEX IF NOT EXISTS revisions_page ON revisions(page_id);
+             CREATE TABLE IF NOT EXISTS article_refs (
+                 page_id INTEGER PRIMARY KEY,
+                 refs INTEGER,
+                 updated_at INTEGER NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS snapshot (
+                 id INTEGER PRIMARY KEY CHECK (id = 1),
+                 version INTEGER NOT NULL,
+                 generated_at INTEGER NOT NULL,
+                 source TEXT NOT NULL,
+                 payload TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS refresh_runs (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 started_at INTEGER NOT NULL,
+                 finished_at INTEGER,
+                 status TEXT NOT NULL,
+                 source TEXT NOT NULL,
+                 detail TEXT NOT NULL DEFAULT ''
+             );",
         )?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
@@ -73,6 +118,188 @@ impl Db {
             [],
             |row| row.get(0),
         )
+    }
+
+    /// Insert or update revisions. Old rows outside the competition window are
+    /// kept: they are tiny and make the series query independent of the fetch.
+    pub fn upsert_events(&self, events: &[Event]) -> DbResult<usize> {
+        if events.is_empty() {
+            return Ok(0);
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO revisions
+                 (rev_id, user, ts, page_id, title, parent_id, size, prev_size, delta, creation, minor)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                 ON CONFLICT(rev_id) DO UPDATE SET
+                   user=excluded.user, ts=excluded.ts, page_id=excluded.page_id,
+                   title=excluded.title, parent_id=excluded.parent_id, size=excluded.size,
+                   prev_size=excluded.prev_size, delta=excluded.delta,
+                   creation=excluded.creation, minor=excluded.minor",
+            )?;
+            for event in events {
+                stmt.execute(params![
+                    event.rev_id,
+                    event.user,
+                    event.ts,
+                    event.page_id,
+                    event.title,
+                    event.parent_id,
+                    event.size,
+                    event.prev_size,
+                    event.delta,
+                    i64::from(event.creation),
+                    i64::from(event.minor),
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(events.len())
+    }
+
+    pub fn events_window(&self, start: i64, end: i64, user: Option<&str>) -> DbResult<Vec<Event>> {
+        let conn = self.conn();
+        let map_row = |row: &rusqlite::Row<'_>| -> rusqlite::Result<Event> {
+            Ok(Event {
+                rev_id: row.get(0)?,
+                user: row.get(1)?,
+                ts: row.get(2)?,
+                page_id: row.get(3)?,
+                title: row.get(4)?,
+                parent_id: row.get(5)?,
+                size: row.get(6)?,
+                prev_size: row.get(7)?,
+                delta: row.get(8)?,
+                creation: row.get::<_, i64>(9)? != 0,
+                minor: row.get::<_, i64>(10)? != 0,
+            })
+        };
+        let mut events = Vec::new();
+        if let Some(user) = user {
+            let mut stmt = conn.prepare(
+                "SELECT rev_id,user,ts,page_id,title,parent_id,size,prev_size,delta,creation,minor
+                 FROM revisions WHERE ts >= ?1 AND ts <= ?2 AND user = ?3 ORDER BY ts, rev_id",
+            )?;
+            let rows = stmt.query_map(params![start, end, user], map_row)?;
+            for row in rows {
+                events.push(row?);
+            }
+        } else {
+            let mut stmt = conn.prepare(
+                "SELECT rev_id,user,ts,page_id,title,parent_id,size,prev_size,delta,creation,minor
+                 FROM revisions WHERE ts >= ?1 AND ts <= ?2 ORDER BY ts, rev_id",
+            )?;
+            let rows = stmt.query_map(params![start, end], map_row)?;
+            for row in rows {
+                events.push(row?);
+            }
+        }
+        Ok(events)
+    }
+
+    pub fn save_snapshot(&self, snapshot: &Snapshot) -> DbResult<i64> {
+        let payload = serde_json::to_string(snapshot)?;
+        let previous = self.snapshot_version();
+        let version = (crate::time::now() * 1_000).max(previous + 1);
+        let conn = self.conn();
+        conn.execute(
+            "INSERT INTO snapshot(id, version, generated_at, source, payload)
+             VALUES(1, ?1, ?2, ?3, ?4)
+             ON CONFLICT(id) DO UPDATE SET
+               version=excluded.version, generated_at=excluded.generated_at,
+               source=excluded.source, payload=excluded.payload",
+            params![version, snapshot.generated_at, snapshot.source, payload],
+        )?;
+        Ok(version)
+    }
+
+    pub fn load_snapshot(&self) -> DbResult<Option<(i64, Snapshot)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT version, payload FROM snapshot WHERE id = 1")?;
+        let mut rows = stmt.query([])?;
+        if let Some(row) = rows.next()? {
+            let version: i64 = row.get(0)?;
+            let payload: String = row.get(1)?;
+            let snapshot: Snapshot = serde_json::from_str(&payload)?;
+            Ok(Some((version, snapshot)))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn snapshot_version(&self) -> i64 {
+        self.conn()
+            .query_row("SELECT version FROM snapshot WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .unwrap_or(0)
+    }
+
+    /// Pages without a refs row, or with a row older than `max_age_s`.
+    pub fn refs_needed(&self, pages: &[(i64, String)], now: i64) -> DbResult<Vec<(i64, String)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT updated_at FROM article_refs WHERE page_id = ?1")?;
+        let mut needed = Vec::new();
+        for (page_id, title) in pages {
+            let updated: Option<i64> = stmt.query_row(params![page_id], |row| row.get(0)).ok();
+            if updated.is_none_or(|ts| now - ts > REFS_MAX_AGE_S) {
+                needed.push((*page_id, title.clone()));
+            }
+        }
+        Ok(needed)
+    }
+
+    pub fn save_refs(&self, page_id: i64, refs: Option<i64>, now: i64) -> DbResult<()> {
+        self.conn().execute(
+            "INSERT INTO article_refs(page_id, refs, updated_at) VALUES(?1, ?2, ?3)
+             ON CONFLICT(page_id) DO UPDATE SET refs=excluded.refs, updated_at=excluded.updated_at",
+            params![page_id, refs, now],
+        )?;
+        Ok(())
+    }
+
+    pub fn refs_map(&self) -> DbResult<HashMap<i64, Option<i64>>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT page_id, refs FROM article_refs")?;
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, Option<i64>>(1)?))
+        })?;
+        let mut map = HashMap::new();
+        for row in rows {
+            let (page_id, refs) = row?;
+            map.insert(page_id, refs);
+        }
+        Ok(map)
+    }
+
+    pub fn record_refresh_run(
+        &self,
+        started_at: i64,
+        status: &str,
+        source: &str,
+        detail: &str,
+    ) -> DbResult<()> {
+        self.conn().execute(
+            "INSERT INTO refresh_runs(started_at, finished_at, status, source, detail)
+             VALUES(?1, ?2, ?3, ?4, ?5)",
+            params![started_at, crate::time::now(), status, source, detail],
+        )?;
+        Ok(())
+    }
+
+    pub fn last_refresh_run(&self) -> DbResult<Option<(i64, String, String)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT started_at, status, detail FROM refresh_runs ORDER BY id DESC LIMIT 1",
+        )?;
+        let mut rows = stmt.query([])?;
+        if let Some(row) = rows.next()? {
+            Ok(Some((row.get(0)?, row.get(1)?, row.get(2)?)))
+        } else {
+            Ok(None)
+        }
     }
 }
 
@@ -92,6 +319,22 @@ pub fn path_from_env() -> PathBuf {
 mod tests {
     use super::*;
 
+    fn event(rev_id: i64, user: &str, ts: i64) -> Event {
+        Event {
+            rev_id,
+            user: user.into(),
+            ts,
+            page_id: 10,
+            title: "عنوان".into(),
+            parent_id: 0,
+            size: 5_000,
+            prev_size: 0,
+            delta: 5_000,
+            creation: true,
+            minor: false,
+        }
+    }
+
     #[test]
     fn opens_nested_path_and_applies_nfs_pragmas() {
         let dir = tempfile::tempdir().unwrap();
@@ -99,7 +342,7 @@ mod tests {
         let db = Db::open(&path).unwrap();
 
         assert!(path.exists());
-        assert_eq!(db.schema_version().unwrap(), "1");
+        assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
 
         let conn = db.conn();
         let mode: String = conn
@@ -118,6 +361,35 @@ mod tests {
         let path = dir.path().join("kwwiki.db");
         drop(Db::open(&path).unwrap());
         let db = Db::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), "1");
+        assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn events_round_trip_and_replace() {
+        let db = Db::in_memory().unwrap();
+        db.upsert_events(&[event(1, "Alpha", 100), event(2, "Beta", 200)])
+            .unwrap();
+        assert_eq!(db.events_window(0, 1_000, None).unwrap().len(), 2);
+        assert_eq!(db.events_window(0, 1_000, Some("Alpha")).unwrap().len(), 1);
+        db.upsert_events(&[event(1, "Alpha", 300)]).unwrap();
+        let events = db.events_window(0, 1_000, Some("Alpha")).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].ts, 300);
+    }
+
+    #[test]
+    fn snapshot_round_trips() {
+        let db = Db::in_memory().unwrap();
+        let snapshot = Snapshot {
+            generated_at: 123,
+            source: "replica+api".into(),
+            participants_total: 7,
+            ..Snapshot::default()
+        };
+        let version = db.save_snapshot(&snapshot).unwrap();
+        let (loaded_version, loaded) = db.load_snapshot().unwrap().unwrap();
+        assert_eq!(version, loaded_version);
+        assert_eq!(loaded.participants_total, 7);
+        assert_eq!(db.snapshot_version(), version);
     }
 }

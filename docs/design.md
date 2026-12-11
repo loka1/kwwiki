@@ -71,3 +71,18 @@
 - **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, and `templates/stock.html` powers charts, filters, sorting, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
+
+
+## Live data states
+
+- **Footer status:** `.data-status` shows the snapshot timestamp and source
+  («قاعدة بيانات المسابقة + واجهة ويكيبيديا» for `replica+api`), or
+  «بيانات تجريبية — لم يعمل تحديث البيانات بعد» when no snapshot exists.
+- **Lazy sections:** heatmap, pulse, participation, rankings and the monitor
+  table are empty until their `IntersectionObserver` fires; the data scripts then
+  fill them from `/api/*`. Loading/error text uses `.empty-cell` and
+  `.chart-status`.
+- **Stock charts:** `#chart-status` reports «جارٍ تحميل البيانات…», an empty
+  period, or a fetch failure; the canvas stays mounted so controls keep working.
+- Real rows can contain `—` for a reference count that has not been collected
+  yet; do not style it as a zero.
