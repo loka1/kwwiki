@@ -23,6 +23,59 @@
     color: var(--fg);
     border-color: var(--accent);
   }
+  .articles-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
+    margin-block: 0.75rem 0.5rem;
+  }
+  .export-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.32rem 0.9rem;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .export-link:hover,
+  .export-link:focus-visible {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .export-note {
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
+  .articles-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.4rem;
+    padding: 0.45rem 0.75rem;
+    margin-block: 0 0.75rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+  }
+  .summary-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+  .summary-label {
+    color: var(--muted);
+    font-size: 0.64rem;
+    white-space: nowrap;
+  }
+  .summary-value {
+    color: var(--fg);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
 </style>
 {% endblock %}
 
@@ -98,6 +151,18 @@
   <a class="panel-link" href="/articles">إزالة التصفية</a>
   {% endif %}
 </form>
+
+<div class="articles-actions">
+  <a class="export-link" href="/articles.csv{{ csv_query|safe }}" download>تصدير CSV</a>
+  <span class="export-note">يشمل كل الصفوف المطابقة حتى {{ csv_limit }} صفًا، بترميز UTF-8.</span>
+</div>
+
+<section class="articles-summary" aria-label="ملخص النتائج المصفّاة">
+  <div class="summary-item"><span class="summary-label">عدد المقالات</span><strong class="summary-value">{{ summary.articles }}</strong></div>
+  <div class="summary-item"><span class="summary-label">مجموع البايتات</span><strong class="summary-value">{{ summary.bytes }}</strong></div>
+  <div class="summary-item"><span class="summary-label">متوسط المراجع</span><strong class="summary-value">{{ summary.avg_refs }}</strong></div>
+  <div class="summary-item"><span class="summary-label">متوسط الفاصل</span><strong class="summary-value">{{ summary.avg_gap }}</strong></div>
+</section>
 
 <p class="scroll-hint articles-hint">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
 

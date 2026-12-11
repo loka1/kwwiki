@@ -1,0 +1,881 @@
+{% extends "base.html" %}
+
+{% block head %}
+<style>
+  .compare-mode {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem;
+    margin-block-end: 0.6rem;
+  }
+  .compare-pickers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin-block-end: 0.8rem;
+  }
+  .compare-picker {
+    min-inline-size: 0;
+    padding: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+  }
+  .compare-picker-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.2rem 0.5rem;
+    margin-block-end: 0.35rem;
+  }
+  .compare-side {
+    color: var(--muted);
+    font-size: 0.6rem;
+  }
+  .compare-picker-head strong {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.82rem;
+  }
+  .compare-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-block-size: 12rem;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .compare-chart {
+    position: relative;
+    block-size: 340px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+  }
+  .compare-chart[hidden] {
+    display: none;
+  }
+  .compare-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    margin-block-start: 0.6rem;
+  }
+  .compare-note {
+    margin: 0.5rem 0 0;
+    color: var(--flame);
+    font-size: 0.7rem;
+  }
+  .compare-note[hidden] {
+    display: none;
+  }
+  .compare-legend[hidden] {
+    display: none;
+  }
+  .swatch {
+    display: inline-block;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    margin-inline-end: 0.25rem;
+    border-radius: 2px;
+    background: var(--c1);
+  }
+  .swatch-c2 {
+    background: var(--c2);
+  }
+  .compare-names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.9rem;
+    margin-block-end: 0.5rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+    overflow-wrap: anywhere;
+  }
+  .compare-names strong {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .compare-hint {
+    color: var(--muted);
+    font-size: 0.68rem;
+  }
+  .compare-table .name-cell {
+    max-inline-size: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .compare-table thead th.num {
+    white-space: normal;
+  }
+  .compare-table td.datetime {
+    white-space: normal;
+    direction: ltr;
+    text-align: end;
+  }
+  .compare-table td.up {
+    color: var(--success);
+  }
+  .compare-table td.down {
+    color: var(--danger);
+  }
+  @media (max-width: 700px) {
+    .compare-pickers {
+      grid-template-columns: 1fr;
+    }
+    .compare-chart {
+      block-size: 300px;
+    }
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+{% endblock %}
+
+{% block content %}
+{% if insufficient %}
+<p class="panel-note">لا يوجد طرفان صالحان للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد التحديث القادم.</p>
+{% endif %}
+<div class="load-bar" id="load-bar" aria-hidden="true" hidden></div>
+<h1>مقارنة</h1>
+<p class="lead">
+  {% if mode == "user" %}
+  قارن مشاركين على الرسم نفسه: النسبة تُحسب من أول نقطة ظاهرة، ويمكن التبديل إلى القيم المطلقة.
+  {% else %}
+  قارن مؤشرين على الرسم نفسه: النسبة تُحسب من أول نقطة ظاهرة، ويمكن التبديل إلى القيم المطلقة.
+  {% endif %}
+</p>
+
+<div class="compare-layout" id="compare-layout"
+     data-mode="{{ mode }}"
+     data-a="{{ key_a }}"
+     data-b="{{ key_b }}"
+     data-name-a="{{ selected_a }}"
+     data-name-b="{{ selected_b }}"
+     data-interval="{{ interval }}"
+     data-metric="{{ metric }}"
+     data-insufficient="{% if insufficient %}true{% else %}false{% endif %}">
+
+  <div class="compare-mode" role="group" aria-label="نوع المقارنة">
+    <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user">المستخدمون</a>
+    <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index">المؤشرات</a>
+  </div>
+
+  <div class="compare-pickers">
+    <section class="compare-picker" aria-label="الطرف الأول">
+      <header class="compare-picker-head">
+        <span class="compare-side">الطرف أ</span>
+        <strong title="{{ selected_a }}">{{ selected_a }}</strong>
+      </header>
+      <label class="stock-search">
+        <span>بحث</span>
+        <input type="search" class="compare-filter" data-side="a" placeholder="ابحث في {% if mode == "user" %}المستخدمين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف أ">
+      </label>
+      <ul class="compare-list" data-side="a">
+        {% for item in items %}
+        <li>
+          <a class="stock-link{% if item.active_a %} active{% endif %}" data-key="{{ item.key }}" data-side="a" href="{{ item.href_a }}" title="{{ item.name }}">{{ item.name }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="compare-picker" aria-label="الطرف الثاني">
+      <header class="compare-picker-head">
+        <span class="compare-side">الطرف ب</span>
+        <strong title="{{ selected_b }}">{{ selected_b }}</strong>
+      </header>
+      <label class="stock-search">
+        <span>بحث</span>
+        <input type="search" class="compare-filter" data-side="b" placeholder="ابحث في {% if mode == "user" %}المستخدمين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف ب">
+      </label>
+      <ul class="compare-list" data-side="b">
+        {% for item in items %}
+        <li>
+          <a class="stock-link{% if item.active_b %} active{% endif %}" data-key="{{ item.key }}" data-side="b" href="{{ item.href_b }}" title="{{ item.name }}">{{ item.name }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  <div class="compare-names">
+    <span><i class="swatch" aria-hidden="true"></i><strong>{{ selected_a }}</strong></span>
+    <span><i class="swatch swatch-c2" aria-hidden="true"></i><strong>{{ selected_b }}</strong></span>
+  </div>
+
+  <div class="compare-chart" id="compare-chart">
+    <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
+    <div class="chart-legend compare-legend" id="compare-legend">
+      <p class="legend-hint" id="legend-hint">حرّك المؤشر على الرسم</p>
+      <div class="legend-body" id="legend-body" hidden>
+        <div class="legend-line">
+          <span class="legend-time" id="legend-time" dir="ltr">—</span>
+        </div>
+        <div class="legend-line">
+          <span class="legend-cell"><i class="swatch" aria-hidden="true"></i><span class="legend-key" id="legend-key-a">{{ selected_a }}</span><span class="legend-val" id="legend-val-a" dir="ltr">—</span></span>
+          <span class="legend-cell"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="legend-key" id="legend-key-b">{{ selected_b }}</span><span class="legend-val" id="legend-val-b" dir="ltr">—</span></span>
+        </div>
+        <div class="legend-line legend-delta">
+          <span class="legend-cell"><span class="legend-key">الفرق (ب − أ)</span><span class="legend-val" id="legend-delta" dir="ltr">—</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="chart-status" id="compare-status">جارٍ تحميل البيانات…</p>
+
+  <div class="compare-controls">
+    {% if mode == "user" %}
+    <div class="metric-tabs" id="metric-tabs" role="group" aria-label="المقياس">
+      <button type="button" class="metric-tab{% if metric == "articles" %} active{% endif %}" data-metric="articles" aria-pressed="{% if metric == "articles" %}true{% else %}false{% endif %}">المقالات</button>
+      <button type="button" class="metric-tab{% if metric == "edits" %} active{% endif %}" data-metric="edits" aria-pressed="{% if metric == "edits" %}true{% else %}false{% endif %}">التعديلات</button>
+      <button type="button" class="metric-tab{% if metric == "bytes" %} active{% endif %}" data-metric="bytes" aria-pressed="{% if metric == "bytes" %}true{% else %}false{% endif %}">البايتات المضافة</button>
+      <button type="button" class="metric-tab{% if metric == "net" %} active{% endif %}" data-metric="net" aria-pressed="{% if metric == "net" %}true{% else %}false{% endif %}">صافي البايتات</button>
+    </div>
+    {% endif %}
+    <div class="interval-tabs" id="interval-tabs" role="group" aria-label="الفترة">
+      <button type="button" class="interval-tab{% if interval == "1m" %} active{% endif %}" data-interval="1m">1د</button>
+      <button type="button" class="interval-tab{% if interval == "5m" %} active{% endif %}" data-interval="5m">5د</button>
+      <button type="button" class="interval-tab{% if interval == "10m" %} active{% endif %}" data-interval="10m">10د</button>
+      <button type="button" class="interval-tab{% if interval == "15m" %} active{% endif %}" data-interval="15m">15د</button>
+      <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h">1س</button>
+      <button type="button" class="interval-tab{% if interval == "1d" %} active{% endif %}" data-interval="1d">يوم</button>
+      <button type="button" class="interval-tab{% if interval == "1w" %} active{% endif %}" data-interval="1w">أسبوع</button>
+      <button type="button" class="interval-tab{% if interval == "1M" %} active{% endif %}" data-interval="1M">شهر</button>
+    </div>
+    <div class="mini-tabs" id="scale-tabs" role="group" aria-label="طريقة العرض">
+      <button type="button" class="mini-tab active" data-scale="relative" aria-pressed="true">نسبة مئوية</button>
+      <button type="button" class="mini-tab" data-scale="absolute" aria-pressed="false">قيمة مطلقة</button>
+    </div>
+    <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
+  </div>
+  <p class="compare-note" id="compare-note" hidden></p>
+
+  {% if mode == "user" %}
+  <h2>ملخص المشاركين</h2>
+  <div class="table-wrap compare-wrap">
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th>المؤشر</th>
+          <th class="num"><i class="swatch" aria-hidden="true"></i>{{ selected_a }}</th>
+          <th class="num"><i class="swatch swatch-c2" aria-hidden="true"></i>{{ selected_b }}</th>
+          <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <th>{{ row.label }}</th>
+          <td class="num{% if row.wide %} datetime{% endif %}">{{ row.a }}</td>
+          <td class="num{% if row.wide %} datetime{% endif %}">{{ row.b }}</td>
+          <td class="num {{ row.delta_class }}">{{ row.delta }}</td>
+        </tr>
+        {% endfor %}
+        {% if rows.is_empty() %}
+        <tr><td colspan="4" class="empty-cell">لا يوجد مشاركان صالحان للمقارنة بعد.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <h2>ملخص السلسلة</h2>
+  <div class="table-wrap compare-wrap">
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th>المؤشر</th>
+          <th class="num"><i class="swatch" aria-hidden="true"></i>{{ selected_a }}</th>
+          <th class="num"><i class="swatch swatch-c2" aria-hidden="true"></i>{{ selected_b }}</th>
+          <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
+        </tr>
+      </thead>
+      <tbody id="series-summary">
+        <tr><td colspan="4" class="empty-cell">جارٍ تحميل البيانات…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="stock-note">السلاسل مبنية على التعديلات المخزنة كل خمس دقائق؛ القيم تراكمية من بداية المسابقة، والنسبة تُحسب من أول نقطة ظاهرة في الفترة.</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var root = document.getElementById("compare-layout");
+    if (!root) return;
+    var mode = root.getAttribute("data-mode") || "user";
+    var keyA = root.getAttribute("data-a") || "";
+    var keyB = root.getAttribute("data-b") || "";
+    var nameA = root.getAttribute("data-name-a") || keyA;
+    var nameB = root.getAttribute("data-name-b") || keyB;
+    var currentInterval = root.getAttribute("data-interval") || "5m";
+    var currentMetric = mode === "index" ? keyA : (root.getAttribute("data-metric") || "articles");
+    var insufficient = root.getAttribute("data-insufficient") === "true";
+
+    var chartBox = document.getElementById("compare-chart");
+    var status = document.getElementById("compare-status");
+    var loadBar = document.getElementById("load-bar");
+    var loadPill = document.getElementById("chart-load-pill");
+    var legend = document.getElementById("compare-legend");
+    var legendHint = document.getElementById("legend-hint");
+    var legendBody = document.getElementById("legend-body");
+    var legendTime = document.getElementById("legend-time");
+    var legendValA = document.getElementById("legend-val-a");
+    var legendValB = document.getElementById("legend-val-b");
+    var legendDelta = document.getElementById("legend-delta");
+    var legendKeyA = document.getElementById("legend-key-a");
+    var legendKeyB = document.getElementById("legend-key-b");
+    var note = document.getElementById("compare-note");
+    var summaryBody = document.getElementById("series-summary");
+    var metricButtons = Array.prototype.slice.call(document.querySelectorAll(".metric-tab"));
+    var intervalButtons = Array.prototype.slice.call(document.querySelectorAll(".interval-tab"));
+    var scaleButtons = Array.prototype.slice.call(document.querySelectorAll("#scale-tabs .mini-tab"));
+    var filters = Array.prototype.slice.call(document.querySelectorAll(".compare-filter"));
+    var pickerLinks = Array.prototype.slice.call(document.querySelectorAll(".compare-list a"));
+
+    legendKeyA.textContent = nameA;
+    legendKeyB.textContent = nameB;
+
+    var METRICS = ["articles", "edits", "bytes", "net"];
+    var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
+    if (METRICS.indexOf(currentMetric) === -1) currentMetric = "articles";
+    if (!INTERVALS[currentInterval]) currentInterval = "5m";
+
+    var scale = "relative";
+    var dataA = null;
+    var dataB = null;
+    var relativePossible = false;
+    var requestSeq = 0;
+    var cache = new Map();
+    var chart = null;
+    var seriesA = null;
+    var seriesB = null;
+    var lookupA = null;
+    var lookupB = null;
+
+    function color(token, fallback) {
+      var value = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+      return value || fallback;
+    }
+    var COLOR_A = color("--c1", "#4f9cf9");
+    var COLOR_B = color("--c2", "#f0883e");
+
+    function fmt(value) {
+      return Number(value || 0).toLocaleString("en-US");
+    }
+    function fmtPercent(value) {
+      return "\u200e" + (value > 0 ? "+" : "") + value.toFixed(1) + "%";
+    }
+    function fmtDelta(value, suffix) {
+      var sign = value > 0 ? "+" : (value < 0 ? "−" : "");
+      var magnitude = suffix ? Math.abs(value).toFixed(1) : fmt(Math.abs(value));
+      // LRM keeps a leading sign on the correct side inside RTL cells.
+      return "\u200e" + sign + magnitude + (suffix || "");
+    }
+    function setLoading(active) {
+      if (loadBar) loadBar.hidden = !active;
+      if (loadPill) loadPill.hidden = !active;
+      if (active && legend) {
+        legend.hidden = false;
+        legendHint.hidden = false;
+        legendBody.hidden = true;
+      }
+    }
+
+    function syncUrl() {
+      var url = new URL(location.href);
+      url.searchParams.set("mode", mode);
+      url.searchParams.set("a", keyA);
+      url.searchParams.set("b", keyB);
+      url.searchParams.set("i", currentInterval);
+      if (mode === "user") url.searchParams.set("m", currentMetric);
+      else url.searchParams.delete("m");
+      history.replaceState(null, "", url);
+    }
+
+    // Picker links keep the current description, so changing the interval or
+    // metric before switching a side never resets the view.
+    function updatePickerLinks() {
+      pickerLinks.forEach(function (link) {
+        var key = link.getAttribute("data-key") || "";
+        var side = link.getAttribute("data-side");
+        var nextA = keyA;
+        var nextB = keyB;
+        if (side === "a") {
+          if (key === keyB) {
+            nextA = keyB;
+            nextB = keyA;
+          } else {
+            nextA = key;
+          }
+        } else if (key === keyA) {
+          nextA = keyB;
+          nextB = keyA;
+        } else {
+          nextB = key;
+        }
+        var url = new URL("/compare", location.origin);
+        url.searchParams.set("mode", mode);
+        url.searchParams.set("a", nextA);
+        url.searchParams.set("b", nextB);
+        url.searchParams.set("i", currentInterval);
+        if (mode === "user") url.searchParams.set("m", currentMetric);
+        link.href = url.pathname + url.search;
+      });
+    }
+
+    function paintTabs() {
+      metricButtons.forEach(function (button) {
+        var active = button.getAttribute("data-metric") === currentMetric;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      intervalButtons.forEach(function (button) {
+        button.classList.toggle("active", button.getAttribute("data-interval") === currentInterval);
+      });
+      scaleButtons.forEach(function (button) {
+        var active = button.getAttribute("data-scale") === scale;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+
+    // Long participant lists start at the top; bring each chosen side into
+    // view without scrolling the page.
+    function revealPickers() {
+      ["a", "b"].forEach(function (side) {
+        var list = document.querySelector('.compare-list[data-side="' + side + '"]');
+        if (!list) return;
+        var active = list.querySelector("a.active");
+        if (!active) return;
+        var item = active.parentElement;
+        var itemBox = item.getBoundingClientRect();
+        var listBox = list.getBoundingClientRect();
+        var top =
+          itemBox.top - listBox.top + list.scrollTop - list.clientHeight / 2 + item.clientHeight / 2;
+        list.scrollTop = Math.max(0, top);
+      });
+    }
+
+    function seriesParams(symbol, metric) {
+      var params = new URLSearchParams({
+        mode: mode,
+        symbol: symbol,
+        interval: currentInterval,
+        metric: mode === "index" ? symbol : metric,
+      });
+      return params.toString();
+    }
+
+    function firstClose(data) {
+      return data && data.candles && data.candles.length ? Number(data.candles[0].close) : null;
+    }
+    function lastClose(data) {
+      return data && data.candles && data.candles.length
+        ? Number(data.candles[data.candles.length - 1].close)
+        : null;
+    }
+    function closeRange(data) {
+      var low = null;
+      var high = null;
+      (data && data.candles ? data.candles : []).forEach(function (candle) {
+        var close = Number(candle.close);
+        if (low === null || close < low) low = close;
+        if (high === null || close > high) high = close;
+      });
+      return { low: low, high: high };
+    }
+    function percentChange(data) {
+      var base = firstClose(data);
+      var last = lastClose(data);
+      if (base === null || last === null || base <= 0) return null;
+      return ((last - base) / base) * 100;
+    }
+
+    function available(data) {
+      return !!(data && data.candles && data.candles.length >= 2);
+    }
+
+    function normalize(data, relative) {
+      var candles = data && data.candles ? data.candles : [];
+      var base = candles.length ? Number(candles[0].close) : 0;
+      var points = [];
+      candles.forEach(function (candle, index) {
+        var close = Number(candle.close);
+        var value;
+        if (relative) {
+          if (!(base > 0)) return;
+          value = ((close - base) / base) * 100;
+        } else {
+          value = close;
+        }
+        points.push({ time: candle.time, value: Math.round(value * 100) / 100 });
+      });
+      return points;
+    }
+
+    // The two series are bucketed from their own first/last events, so their
+    // time grids can differ by a bucket. The legend shows the value at or
+    // before the hovered time for each side instead of dropping a side.
+    function makeLookup(points) {
+      var map = new Map();
+      var times = [];
+      points.forEach(function (point) {
+        map.set(point.time, point.value);
+        times.push(point.time);
+      });
+      return { map: map, times: times };
+    }
+
+    function valueAt(lookup, time) {
+      if (!lookup || time === undefined || time === null || !lookup.times.length) return null;
+      if (lookup.map.has(time)) return lookup.map.get(time);
+      var low = 0;
+      var high = lookup.times.length - 1;
+      var found = null;
+      while (low <= high) {
+        var mid = (low + high) >> 1;
+        if (lookup.times[mid] <= time) {
+          found = lookup.times[mid];
+          low = mid + 1;
+        } else {
+          high = mid - 1;
+        }
+      }
+      return found === null ? null : lookup.map.get(found);
+    }
+
+    function deltaClassClass(value) {
+      if (value === null || isNaN(value) || value === 0) return "";
+      return value > 0 ? "up" : "down";
+    }
+
+    function cell(text, className) {
+      var td = document.createElement("td");
+      td.className = "num" + (className ? " " + className : "");
+      td.textContent = text;
+      return td;
+    }
+
+    function renderSummary() {
+      if (!summaryBody) return;
+      var hasA = available(dataA);
+      var hasB = available(dataB);
+      if (!hasA && !hasB) {
+        summaryBody.innerHTML = "";
+        var empty = document.createElement("tr");
+        var cellEmpty = document.createElement("td");
+        cellEmpty.colSpan = 4;
+        cellEmpty.className = "empty-cell";
+        cellEmpty.textContent = "لا توجد بيانات كافية للمقارنة في هذه الفترة.";
+        empty.appendChild(cellEmpty);
+        summaryBody.appendChild(empty);
+        return;
+      }
+      var rangeA = closeRange(dataA);
+      var rangeB = closeRange(dataB);
+      var rows = [
+        {
+          label: "أول قيمة",
+          a: hasA ? fmt(firstClose(dataA)) : "—",
+          b: hasB ? fmt(firstClose(dataB)) : "—",
+          delta: hasA && hasB ? fmtDelta(firstClose(dataB) - firstClose(dataA), "") : "—",
+          raw: hasA && hasB ? firstClose(dataB) - firstClose(dataA) : null,
+        },
+        {
+          label: "القيمة الحالية",
+          a: hasA ? fmt(lastClose(dataA)) : "—",
+          b: hasB ? fmt(lastClose(dataB)) : "—",
+          delta: hasA && hasB ? fmtDelta(lastClose(dataB) - lastClose(dataA), "") : "—",
+          raw: hasA && hasB ? lastClose(dataB) - lastClose(dataA) : null,
+        },
+        {
+          label: "التغير %",
+          a: percentChange(dataA) === null ? "—" : fmtPercent(percentChange(dataA)),
+          b: percentChange(dataB) === null ? "—" : fmtPercent(percentChange(dataB)),
+          delta:
+            percentChange(dataA) === null || percentChange(dataB) === null
+              ? "—"
+              : fmtDelta(percentChange(dataB) - percentChange(dataA), " نقطة"),
+          raw:
+            percentChange(dataA) === null || percentChange(dataB) === null
+              ? null
+              : percentChange(dataB) - percentChange(dataA),
+        },
+        {
+          label: "أعلى قيمة",
+          a: hasA ? fmt(rangeA.high) : "—",
+          b: hasB ? fmt(rangeB.high) : "—",
+          delta: hasA && hasB ? fmtDelta(rangeB.high - rangeA.high, "") : "—",
+          raw: hasA && hasB ? rangeB.high - rangeA.high : null,
+        },
+        {
+          label: "أدنى قيمة",
+          a: hasA ? fmt(rangeA.low) : "—",
+          b: hasB ? fmt(rangeB.low) : "—",
+          delta: hasA && hasB ? fmtDelta(rangeB.low - rangeA.low, "") : "—",
+          raw: hasA && hasB ? rangeB.low - rangeA.low : null,
+        },
+      ];
+      summaryBody.innerHTML = "";
+      rows.forEach(function (row) {
+        var tr = document.createElement("tr");
+        var th = document.createElement("th");
+        th.textContent = row.label;
+        tr.appendChild(th);
+        tr.appendChild(cell(row.a, ""));
+        tr.appendChild(cell(row.b, ""));
+        tr.appendChild(cell(row.delta, deltaClassClass(row.raw)));
+        summaryBody.appendChild(tr);
+      });
+    }
+
+    function setLegendValue(time, valueA, valueB) {
+      if (!legend) return;
+      if (legendHint) legendHint.hidden = true;
+      legendBody.hidden = false;
+      if (time !== null && time !== undefined) {
+        var date = new Date(time * 1000);
+        legendTime.textContent = date.toISOString().slice(0, 16).replace("T", " ") + "Z";
+      }
+      if (valueA === null || valueA === undefined) {
+        legendValA.textContent = "—";
+      } else {
+        legendValA.textContent = scale === "relative" ? fmtPercent(valueA) : fmt(valueA);
+      }
+      if (valueB === null || valueB === undefined) {
+        legendValB.textContent = "—";
+      } else {
+        legendValB.textContent = scale === "relative" ? fmtPercent(valueB) : fmt(valueB);
+      }
+      if (valueA === null || valueA === undefined || valueB === null || valueB === undefined) {
+        legendDelta.textContent = "—";
+      } else {
+        legendDelta.textContent =
+          scale === "relative"
+            ? fmtDelta(valueB - valueA, " نقطة")
+            : fmtDelta(valueB - valueA, "");
+      }
+    }
+
+    function resetLegend() {
+      if (!legend) return;
+      if (legendHint) legendHint.hidden = false;
+      legendBody.hidden = true;
+    }
+
+    function ensureChart() {
+      if (chart || typeof LightweightCharts === "undefined") return;
+      chart = LightweightCharts.createChart(chartBox, {
+        autoSize: true,
+        layout: {
+          background: { color: "transparent" },
+          textColor: "#92a3b8",
+          fontFamily: "Cairo, sans-serif",
+        },
+        grid: {
+          vertLines: { color: "#1a2532" },
+          horzLines: { color: "#1a2532" },
+        },
+        rightPriceScale: { borderColor: "#223041" },
+        timeScale: {
+          borderColor: "#223041",
+          timeVisible: true,
+          secondsVisible: false,
+        },
+      });
+      seriesA = chart.addLineSeries({
+        color: COLOR_A,
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+      seriesB = chart.addLineSeries({
+        color: COLOR_B,
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+      if (document.fonts) {
+        document.fonts.ready.then(function () {
+          if (chart) chart.applyOptions({ layout: { fontFamily: "Cairo, sans-serif" } });
+        });
+      }
+      chart.subscribeCrosshairMove(function (param) {
+        if (!param || param.time === undefined) {
+          resetLegend();
+          return;
+        }
+        setLegendValue(param.time, valueAt(lookupA, param.time), valueAt(lookupB, param.time));
+      });
+    }
+
+    function emptyMessage() {
+      var hasA = available(dataA);
+      var hasB = available(dataB);
+      if (!hasA && !hasB) return "لا توجد بيانات كافية للمقارنة في هذه الفترة.";
+      if (!hasA) return "لا توجد بيانات كافية للطرف أ («" + nameA + "»)؛ يُعرض الطرف ب وحده.";
+      if (!hasB) return "لا توجد بيانات كافية للطرف ب («" + nameB + "»)؛ يُعرض الطرف أ وحده.";
+      return "";
+    }
+
+    function apply() {
+      var hasA = available(dataA);
+      var hasB = available(dataB);
+      var baseA = firstClose(dataA);
+      var baseB = firstClose(dataB);
+      relativePossible = (!hasA || (baseA !== null && baseA > 0)) && (!hasB || (baseB !== null && baseB > 0));
+      if (scale === "relative" && !relativePossible) {
+        scale = "absolute";
+        note.hidden = false;
+        note.textContent = "يبدأ أحد الطرفين من صفر، لذا تُعرض القيم المطلقة بدلًا من النسبة المئوية.";
+      } else if (scale === "relative") {
+        note.hidden = true;
+      }
+      scaleButtons.forEach(function (button) {
+        var isRelative = button.getAttribute("data-scale") === "relative";
+        button.disabled = isRelative && !relativePossible;
+      });
+      paintTabs();
+
+      var message = emptyMessage();
+      status.textContent = message;
+      status.hidden = !message;
+
+      if (chart && seriesA && seriesB) {
+        var relative = scale === "relative";
+        var pointsA = normalize(dataA, relative);
+        var pointsB = normalize(dataB, relative);
+        seriesA.setData(pointsA);
+        seriesB.setData(pointsB);
+        lookupA = makeLookup(pointsA);
+        lookupB = makeLookup(pointsB);
+        var priceFormat = relative
+          ? {
+              type: "custom",
+              minMove: 0.1,
+              formatter: function (value) {
+                return value.toFixed(1) + "%";
+              },
+            }
+          : { type: "price", precision: 0, minMove: 1 };
+        seriesA.applyOptions({ priceFormat: priceFormat });
+        seriesB.applyOptions({ priceFormat: priceFormat });
+        chart.timeScale().fitContent();
+        // Legend appears on hover; the hint stands in until then.
+        legend.hidden = !(hasA || hasB);
+        resetLegend();
+      }
+      renderSummary();
+      syncUrl();
+      updatePickerLinks();
+    }
+
+    function fetchSeries(symbol, metric) {
+      var key = [mode, symbol, currentInterval, mode === "index" ? symbol : metric].join("|");
+      if (cache.has(key)) return Promise.resolve(cache.get(key));
+      var url = "/api/series?" + seriesParams(symbol, metric);
+      return fetch(url, { cache: "no-store" }).then(function (response) {
+        if (!response.ok) throw new Error("http " + response.status);
+        return response.json();
+      }).then(function (data) {
+        if (data && data.candles && data.candles.length) cache.set(key, data);
+        return data;
+      });
+    }
+
+    function load() {
+      if (insufficient || !keyA || !keyB) return;
+      var seq = ++requestSeq;
+      setLoading(true);
+      status.hidden = false;
+      status.textContent = "جارٍ تحميل البيانات…";
+      Promise.all([fetchSeries(keyA, currentMetric), fetchSeries(keyB, currentMetric)])
+        .then(function (responses) {
+          if (seq !== requestSeq) return;
+          setLoading(false);
+          dataA = responses[0];
+          dataB = responses[1];
+          apply();
+        })
+        .catch(function () {
+          if (seq !== requestSeq) return;
+          setLoading(false);
+          status.hidden = false;
+          status.textContent = "تعذّر تحميل السلاسل. أعد المحاولة بعد التحديث التالي.";
+          if (legend) legend.hidden = true;
+        });
+    }
+
+    function setScale(next) {
+      if (next === "relative" && !relativePossible) return;
+      scale = next;
+      paintTabs();
+      apply();
+    }
+
+    metricButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        currentMetric = button.getAttribute("data-metric");
+        paintTabs();
+        load();
+      });
+    });
+    intervalButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        currentInterval = button.getAttribute("data-interval");
+        paintTabs();
+        load();
+      });
+    });
+    scaleButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        setScale(button.getAttribute("data-scale"));
+      });
+    });
+    document.getElementById("fit-chart").addEventListener("click", function () {
+      if (chart) chart.timeScale().fitContent();
+    });
+    filters.forEach(function (input) {
+      input.addEventListener("input", function () {
+        var query = input.value.trim().toLowerCase();
+        var side = input.getAttribute("data-side");
+        pickerLinks.forEach(function (link) {
+          if (link.getAttribute("data-side") !== side) return;
+          var match = (link.getAttribute("data-key") || "").toLowerCase().indexOf(query) !== -1;
+          link.parentElement.hidden = query !== "" && !match;
+        });
+      });
+    });
+
+    if (insufficient || !keyA || !keyB) {
+      status.textContent = "لا يوجد طرفان صالحان للمقارنة في البيانات المحمّلة بعد.";
+      if (legend) legend.hidden = true;
+      metricButtons.concat(intervalButtons, scaleButtons).forEach(function (button) {
+        button.disabled = true;
+      });
+      syncUrl();
+      return;
+    }
+
+    ensureChart();
+    if (!chart) {
+      status.textContent = "تعذّر تحميل مكتبة الرسم البياني؛ يبقى جدول ملخص السلسلة متاحًا.";
+    }
+    syncUrl();
+    updatePickerLinks();
+    revealPickers();
+    load();
+  })();
+</script>
+{% endblock %}

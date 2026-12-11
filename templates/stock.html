@@ -117,6 +117,7 @@
           <button type="button" class="interval-tab" data-interval="10m">10د</button>
           <button type="button" class="interval-tab" data-interval="15m">15د</button>
           <button type="button" class="interval-tab" data-interval="1h">1س</button>
+          <button type="button" class="interval-tab" data-interval="2h">2س</button>
           <button type="button" class="interval-tab" data-interval="1d">يوم</button>
           <button type="button" class="interval-tab" data-interval="1w">أسبوع</button>
           <button type="button" class="interval-tab" data-interval="1M">شهر</button>
@@ -286,16 +287,17 @@
       if (legend) legend.hidden = active;
     }
 
-    var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
+    var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "2h": 7200, "1d": 86400, "1w": 604800, "1M": 2592000 };
     var METRICS = ["edits", "articles", "bytes", "net", "perArticle"];
     // The series endpoint returns at most 96 buckets per interval, so each
-    // range preset picks the closest existing interval and caps the bars that
-    // stay visible inside that 96-bucket window (0 = show them all).
+    // range preset picks the interval whose 96-bucket window covers its label
+    // and caps the visible bars to that window (0 = show every loaded bar):
+    // 1h→60×1m, 1d→96×15m, 3d→72×1h, 1w→84×2h, 1M→30×1d, all→every 1d bar.
     var RANGE_PRESETS = {
       "1h": { interval: "1m", bars: 60 },
-      "1d": { interval: "5m", bars: 96 },
-      "3d": { interval: "15m", bars: 96 },
-      "1w": { interval: "1h", bars: 96 },
+      "1d": { interval: "15m", bars: 96 },
+      "3d": { interval: "1h", bars: 72 },
+      "1w": { interval: "2h", bars: 84 },
       "1M": { interval: "1d", bars: 30 },
       "all": { interval: "1d", bars: 0 },
     };

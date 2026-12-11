@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use crate::arwiki::ArwikiClient;
 use crate::db::Db;
-use crate::model::{build_snapshot, COMPETITION_END, COMPETITION_START};
+use crate::model::{build_snapshot, ArticleMeta, COMPETITION_END, COMPETITION_START};
 use crate::replica::Replica;
 use crate::time;
 
@@ -74,6 +74,7 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
                     articles_meta.insert(page_id, meta);
                 }
                 db.mark_missing(&batch.missing, started)?;
+                prune_missing(&mut articles_meta, &batch.missing);
             }
             Err(error) => {
                 tracing::warn!(%error, "article metadata fetch failed; keeping cached values");
@@ -105,4 +106,37 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
         refs: refs_count,
         source: snapshot.source,
     })
+}
+
+/// Drop deleted pages' cached metadata from the map the snapshot is built from,
+/// so a tombstoned page cannot publish stale refs/categories/images.
+fn prune_missing(articles_meta: &mut HashMap<i64, ArticleMeta>, missing: &[i64]) {
+    for page_id in missing {
+        articles_meta.remove(page_id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pruning_missing_pages_drops_stale_metadata() {
+        let mut articles_meta = HashMap::new();
+        articles_meta.insert(
+            1,
+            ArticleMeta {
+                refs: Some(26),
+                categories: Some(9),
+                ..Default::default()
+            },
+        );
+        articles_meta.insert(2, ArticleMeta::default());
+
+        // Unknown ids are ignored; live pages survive.
+        prune_missing(&mut articles_meta, &[1, 3]);
+        assert!(!articles_meta.contains_key(&1));
+        assert!(articles_meta.contains_key(&2));
+        assert_eq!(articles_meta.len(), 1);
+    }
 }

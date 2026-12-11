@@ -158,6 +158,7 @@ fn interval_seconds(interval: &str) -> i64 {
         "10m" => 600,
         "15m" => 900,
         "1h" => 3_600,
+        "2h" => 7_200,
         "1d" => 86_400,
         "1w" => 604_800,
         "1M" => 2_592_000,
@@ -271,6 +272,7 @@ mod tests {
     #[test]
     fn interval_aliases() {
         assert_eq!(interval_seconds("1h"), 3_600);
+        assert_eq!(interval_seconds("2h"), 7_200);
         assert_eq!(interval_seconds("1d"), 86_400);
         assert_eq!(interval_seconds("nope"), 60);
     }
@@ -418,5 +420,24 @@ mod tests {
             assert_eq!(candle.time % 604_800, 0);
         }
         assert_eq!(weekly.candles.last().map(|c| c.close), Some(2.0));
+    }
+
+    #[test]
+    fn two_hour_buckets_are_seven_thousand_two_hundred_apart() {
+        let db = Db::in_memory().unwrap();
+        let now = COMPETITION_START + 3 * 86_400 + 6 * 3_600;
+        db.upsert_events(&[
+            event(1, "A", now - 50_000, false),
+            event(2, "B", now - 3_600, false),
+        ])
+        .unwrap();
+
+        let series = compute_at(&db, "index", "", "2h", "edits", now).unwrap();
+        assert_eq!(series.meta.interval, "2h");
+        assert_eq!(series.candles.len(), 7);
+        for pair in series.candles.windows(2) {
+            assert_eq!(pair[1].time - pair[0].time, 7_200);
+        }
+        assert_eq!(series.candles.last().map(|c| c.close), Some(2.0));
     }
 }

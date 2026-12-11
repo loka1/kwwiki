@@ -1625,7 +1625,7 @@
         var keys = Object.keys(days).sort();
         var lastSeconds = daySeconds(keys[keys.length - 1]);
         if (todaySeconds == null || lastSeconds == null) return;
-        if (lastSeconds < todaySeconds - DAY_S) return;
+        if (lastSeconds !== todaySeconds) return;
         var count = 0;
         for (var cursor = lastSeconds; days[dayKey(cursor)]; cursor -= DAY_S) count++;
         if (count >= 2) rows.push({ name: name, days: count, last: lastSeconds });

@@ -1,11 +1,11 @@
-//! The web surface: Arabic overview, monitoring table, article list, lazy JSON
-//! endpoints and the stock-style chart pages.
+//! The web surface: Arabic overview, monitoring table, article list, CSV
+//! export of that list, lazy JSON endpoints and the stock-style chart pages.
 
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
-use axum::response::Json;
+use axum::http::{header, StatusCode};
+use axum::response::{Json, Response};
 use axum::routing::get;
 use axum::Router;
 use serde::Deserialize;
@@ -60,6 +60,15 @@ pub struct PageLink {
     pub active: bool,
 }
 
+/// Totals for the whole filtered set, rendered above the table so the numbers
+/// describe every match rather than the visible page.
+pub struct ArticlesSummary {
+    pub articles: String,
+    pub bytes: String,
+    pub avg_refs: String,
+    pub avg_gap: String,
+}
+
 #[derive(Template, WebTemplate)]
 #[template(path = "articles.html")]
 pub struct ArticlesTemplate {
@@ -93,9 +102,36 @@ pub struct ArticlesTemplate {
     /// `&key=value…` suffix (already percent-encoded) for pager links, empty
     /// when no filter is active.
     pub query: String,
+    /// The same suffix shaped for the CSV export: `?key=value…`, or empty.
+    pub csv_query: String,
+    /// Totals over every filtered row, not just this page.
+    pub summary: ArticlesSummary,
+    /// Largest export, formatted for the note beside the button.
+    pub csv_limit: String,
     /// True when the snapshot has articles but the filters matched none.
     pub no_results: bool,
 }
+
+/// Largest CSV export. A filter that matches more rows than this is served
+/// truncated and says so through `X-Truncated: 1`.
+pub const CSV_MAX_ROWS: usize = 10_000;
+
+/// CSV columns, in order. Arabic headers so the file opens readably in Excel.
+const CSV_HEADERS: [&str; 13] = [
+    "العنوان",
+    "المنشئ",
+    "تاريخ الإنشاء",
+    "البايتات",
+    "التعديلات",
+    "المراجع",
+    "الويكيات الأخرى",
+    "الصور",
+    "التصنيفات",
+    "معلومات",
+    "الفاصل عن السابق (ثانية)",
+    "معرف الصفحة",
+    "الرابط",
+];
 
 pub struct StockItem {
     pub key: String,
@@ -125,6 +161,51 @@ pub struct StockTemplate {
     pub stats: Vec<StockMetric>,
 }
 
+pub struct CompareItem {
+    pub key: String,
+    pub name: String,
+    pub active_a: bool,
+    pub active_b: bool,
+    /// Pre-canonicalized links: picking a side keeps the other side, and a
+    /// candidate equal to the other side swaps the pair instead of comparing
+    /// a symbol with itself.
+    pub href_a: String,
+    pub href_b: String,
+}
+
+pub struct CompareRow {
+    pub label: &'static str,
+    pub a: String,
+    pub b: String,
+    pub delta: String,
+    /// `up`/`down` for signed count deltas, empty for neutral rows.
+    pub delta_class: &'static str,
+    /// Timestamp rows wrap instead of forcing horizontal scroll on phones.
+    pub wide: bool,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "compare.html")]
+pub struct CompareTemplate {
+    pub css: &'static str,
+    pub live_reload: bool,
+    pub content: HomeContent,
+    pub meta: MetaStatus,
+    pub active_tab: &'static str,
+    pub mode: &'static str,
+    pub items: Vec<CompareItem>,
+    pub selected_a: String,
+    pub selected_b: String,
+    pub key_a: String,
+    pub key_b: String,
+    pub metric: &'static str,
+    pub interval: &'static str,
+    /// Snapshot-level rows for user comparisons; empty for index mode.
+    pub rows: Vec<CompareRow>,
+    /// True when the snapshot cannot supply two distinct sides.
+    pub insufficient: bool,
+}
+
 #[derive(Deserialize)]
 pub struct PageQuery {
     page: Option<String>,
@@ -145,6 +226,15 @@ pub struct PageQuery {
 #[derive(Deserialize)]
 pub struct SymbolQuery {
     u: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct CompareQuery {
+    mode: Option<String>,
+    a: Option<String>,
+    b: Option<String>,
+    i: Option<String>,
+    m: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -264,8 +354,10 @@ pub fn router(state: AppState) -> Router {
         .route("/", get(home))
         .route("/monitor", get(monitor))
         .route("/articles", get(article_list))
+        .route("/articles.csv", get(articles_csv))
         .route("/users", get(users_page))
         .route("/indices", get(indices_page))
+        .route("/compare", get(compare_page))
         .route("/api/home", get(api_home))
         .route("/api/monitor", get(api_monitor))
         .route("/api/series", get(api_series))
@@ -438,88 +530,7 @@ async fn article_list(
 ) -> ArticlesTemplate {
     let snapshot = state.cache.get();
 
-    let q = query_value(&params.q);
-    let creator = query_value(&params.creator);
-    let min_bytes = parse_minimum(&params.min_bytes);
-    let min_refs = parse_minimum(&params.min_refs);
-    let has_langlinks = parse_flag(&params.has_langlinks);
-    let has_infobox = parse_flag(&params.has_infobox);
-    let has_refs = parse_flag(&params.has_refs);
-    let min_images = parse_minimum(&params.min_images);
-    let min_categories = parse_minimum(&params.min_categories);
-
-    // Unknown sort falls back to creation date; direction falls back to the
-    // natural direction for the chosen sort (newest first, titles A→Z).
-    let sort = match params.sort.as_deref().map(str::trim) {
-        Some("title") => "title",
-        Some("bytes") => "bytes",
-        Some("edits") => "edits",
-        Some("refs") => "refs",
-        Some("langlinks") => "langlinks",
-        Some("images") => "images",
-        Some("categories") => "categories",
-        _ => "created",
-    };
-    let default_dir = if sort == "title" { "asc" } else { "desc" };
-    let dir = match params.dir.as_deref().map(str::trim) {
-        Some("asc") => "asc",
-        Some("desc") => "desc",
-        _ => default_dir,
-    };
-
-    let q_lower = q.map(str::to_lowercase);
-    let creator_lower = creator.map(str::to_lowercase);
-    let mut filtered: Vec<&crate::model::ArticleRow> = snapshot
-        .articles
-        .iter()
-        .filter(|article| {
-            let matches_q = match &q_lower {
-                Some(needle) => {
-                    contains_ignore_case(&article.title, needle)
-                        || contains_ignore_case(&article.creator, needle)
-                }
-                None => true,
-            };
-            let matches_creator = match &creator_lower {
-                Some(needle) => contains_ignore_case(&article.creator, needle),
-                None => true,
-            };
-            matches_q
-                && matches_creator
-                && min_bytes.is_none_or(|minimum| article.bytes >= minimum)
-                && min_refs.is_none_or(|minimum| article.refs.is_some_and(|refs| refs >= minimum))
-                && (!has_langlinks || article.langlinks.is_some_and(|count| count > 0))
-                && (!has_infobox || article.infobox == Some(true))
-                && (!has_refs || article.refs.is_some_and(|count| count > 0))
-                && min_images
-                    .is_none_or(|minimum| article.images.is_some_and(|count| count >= minimum))
-                && min_categories
-                    .is_none_or(|minimum| article.categories.is_some_and(|count| count >= minimum))
-        })
-        .collect();
-
-    let optional_sort = matches!(sort, "langlinks" | "images" | "categories");
-    filtered.sort_by(|a, b| {
-        let order = match sort {
-            "title" => a.title.cmp(&b.title),
-            "bytes" => a.bytes.cmp(&b.bytes),
-            "edits" => a.edits.cmp(&b.edits),
-            "refs" => a.refs.unwrap_or(0).cmp(&b.refs.unwrap_or(0)),
-            "langlinks" => optional_order(a.langlinks, b.langlinks, dir),
-            "images" => optional_order(a.images, b.images, dir),
-            "categories" => optional_order(a.categories, b.categories, dir),
-            _ => a.created_ts.cmp(&b.created_ts),
-        };
-        // Optional metrics already applied the direction and keep «—» last.
-        let order = if optional_sort || dir == "asc" {
-            order
-        } else {
-            order.reverse()
-        };
-        order
-            .then_with(|| a.title.cmp(&b.title))
-            .then_with(|| a.page_id.cmp(&b.page_id))
-    });
+    let selection = select_articles(&snapshot, &params);
 
     // Only the four documented page sizes are accepted; anything else keeps
     // the 100-row default.
@@ -530,7 +541,7 @@ async fn article_list(
         _ => articles::PAGE_SIZE,
     };
 
-    let total = filtered.len();
+    let total = selection.rows.len();
     let total_pages = total.div_ceil(per_page).max(1);
     let page = params
         .page
@@ -540,7 +551,7 @@ async fn article_list(
         .clamp(1, total_pages);
     let start = (page - 1) * per_page;
     let end = (start + per_page).min(total);
-    let rows = filtered[start..end]
+    let rows = selection.rows[start..end]
         .iter()
         .enumerate()
         .map(|(offset, article)| RowView {
@@ -562,37 +573,12 @@ async fn article_list(
         })
         .collect();
 
-    let query = {
-        let kept = [
-            ("q", q.map(str::to_string)),
-            ("creator", creator.map(str::to_string)),
-            ("min_bytes", min_bytes.map(|value| value.to_string())),
-            ("min_refs", min_refs.map(|value| value.to_string())),
-            ("has_langlinks", has_langlinks.then(|| "1".to_string())),
-            ("has_infobox", has_infobox.then(|| "1".to_string())),
-            ("min_images", min_images.map(|value| value.to_string())),
-            (
-                "min_categories",
-                min_categories.map(|value| value.to_string()),
-            ),
-            ("has_refs", has_refs.then(|| "1".to_string())),
-            ("sort", (sort != "created").then(|| sort.to_string())),
-            ("dir", (dir != default_dir).then(|| dir.to_string())),
-            (
-                "per_page",
-                (per_page != articles::PAGE_SIZE).then(|| per_page.to_string()),
-            ),
-        ];
-        let mut suffix = String::new();
-        for (key, value) in kept {
-            if let Some(value) = value {
-                suffix.push('&');
-                suffix.push_str(key);
-                suffix.push('=');
-                suffix.push_str(&encode_query_value(&value));
-            }
-        }
-        suffix
+    let query = selection.query_suffix(per_page);
+    // The export keeps every active filter and sort but drops paging.
+    let csv_query = if query.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", &query[1..])
     };
 
     ArticlesTemplate {
@@ -613,24 +599,35 @@ async fn article_list(
                 active: num == page,
             })
             .collect(),
-        q: q.unwrap_or_default().to_string(),
-        creator: creator.unwrap_or_default().to_string(),
-        min_bytes: min_bytes.map(|value| value.to_string()).unwrap_or_default(),
-        min_refs: min_refs.map(|value| value.to_string()).unwrap_or_default(),
-        has_langlinks,
-        has_infobox,
-        has_refs,
-        min_images: min_images
+        q: selection.q.unwrap_or_default().to_string(),
+        creator: selection.creator.unwrap_or_default().to_string(),
+        min_bytes: selection
+            .min_bytes
             .map(|value| value.to_string())
             .unwrap_or_default(),
-        min_categories: min_categories
+        min_refs: selection
+            .min_refs
             .map(|value| value.to_string())
             .unwrap_or_default(),
-        sort,
-        dir,
+        has_langlinks: selection.has_langlinks,
+        has_infobox: selection.has_infobox,
+        has_refs: selection.has_refs,
+        min_images: selection
+            .min_images
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
+        min_categories: selection
+            .min_categories
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
+        sort: selection.sort,
+        dir: selection.dir,
         per_page,
         no_results: !snapshot.articles.is_empty() && total == 0,
         query,
+        summary: articles_summary(&selection.rows),
+        csv_query,
+        csv_limit: time::format_num(CSV_MAX_ROWS as i64),
     }
 }
 
@@ -684,16 +681,7 @@ async fn users_page(
 }
 
 fn user_stats(user: &UserRow) -> Vec<StockMetric> {
-    let gap = user
-        .avg_gap_s
-        .map(|seconds| {
-            if seconds < 3600 {
-                format!("{} د", (seconds / 60).max(1))
-            } else {
-                format!("{} س", seconds / 3600)
-            }
-        })
-        .unwrap_or_else(|| "—".into());
+    let gap = compact_gap(user.avg_gap_s);
     vec![
         StockMetric {
             label: "التعديلات".into(),
@@ -725,13 +713,7 @@ fn user_stats(user: &UserRow) -> Vec<StockMetric> {
         },
         StockMetric {
             label: "آخر تعديل".into(),
-            value: user
-                .last_ts
-                .map(|ts| {
-                    let iso = crate::time::format_iso(ts);
-                    format!("{} UTC", iso[..16].replace('T', " "))
-                })
-                .unwrap_or_else(|| "—".into()),
+            value: format_last_edit(user.last_ts),
         },
     ]
 }
@@ -1661,6 +1643,8 @@ mod tests {
         assert!(!none.contains("class=\"pager-jump\""));
     }
 
+    /// BOM, CRLF and the Arabic header row are what make the file open cleanly
+    /// in Excel rather than as a single garbled column.
     #[tokio::test]
     async fn stock_pages_render() {
         let (status, users) = get_with_state(live_state(), "/users").await;
@@ -1683,6 +1667,109 @@ mod tests {
         assert!(indices.contains("data-key=\"bytes\""));
         assert!(indices.contains("مساهمون جدد"));
         assert!(indices.contains("data-key=\"newEditors\""));
+    }
+
+    /// Two accepted participants with distinct totals, gaps, last edits and
+    /// article refs (Beta's name lowercased in its article to exercise the
+    /// case-insensitive creator match).
+    fn compare_state() -> AppState {
+        let state = test_state();
+        let mut alpha = test_user("Alpha");
+        alpha.last_ts = Some(1_000);
+        let mut beta = test_user("Beta");
+        beta.edits_total = 10;
+        beta.articles_total = 2;
+        beta.bytes_total = 900;
+        beta.avg_gap_s = Some(3_600);
+        beta.last_ts = Some(5_000);
+        let articles = vec![
+            crate::model::ArticleRow {
+                page_id: 1,
+                title: "مقالة ألفا".into(),
+                creator: "Alpha".into(),
+                refs: Some(4),
+                ..Default::default()
+            },
+            crate::model::ArticleRow {
+                page_id: 2,
+                title: "مقالة بيتا".into(),
+                creator: "beta".into(),
+                refs: Some(2),
+                ..Default::default()
+            },
+        ];
+        let snapshot = Snapshot {
+            generated_at: 1_000,
+            source: "replica+api".into(),
+            window_end: 2_000,
+            participants_total: 2,
+            accepted_total: 2,
+            users: vec![alpha, beta],
+            articles,
+            ..Snapshot::default()
+        };
+        state.db.save_snapshot(&snapshot).unwrap();
+        state
+    }
+
+    #[tokio::test]
+    async fn compare_page_renders_with_defaults() {
+        let (status, html) = get_with_state(compare_state(), "/compare").await;
+        assert_eq!(status, StatusCode::OK);
+        // First two accepted participants, stock defaults for metric/interval.
+        assert!(html.contains("data-mode=\"user\""));
+        assert!(html.contains("data-a=\"Alpha\""));
+        assert!(html.contains("data-b=\"Beta\""));
+        assert!(html.contains("data-metric=\"articles\""));
+        assert!(html.contains("data-interval=\"5m\""));
+        assert!(!html.contains("data-insufficient=\"true\""));
+        // Nav link is present on every page, and this page keeps its own tab.
+        assert!(html.contains("href=\"/compare\""));
+        assert!(html.contains(">مقارنة</a>"));
+        assert!(html.contains("lightweight-charts@4.2.0"));
+        assert!(html.contains("id=\"compare-chart\""));
+        assert!(html.contains("id=\"series-summary\""));
+        // Snapshot rows: refs are summed case-insensitively (4 and 2), delta is b-a.
+        assert!(html.contains("ملخص المشاركين"));
+        assert!(html.contains(">المراجع</th>"));
+        assert!(html.contains(">4</td>"));
+        assert!(html.contains("class=\"num down\">\u{200e}-2</td>"));
+        assert!(html.contains("متوسط الفاصل"));
+        assert!(html.contains(">1 س</td>"));
+    }
+
+    #[tokio::test]
+    async fn compare_page_canonicalizes_unknown_sides() {
+        // Unknown names never reach the rendered selection: both fall back to
+        // the server defaults.
+        let (status, html) = get_with_state(compare_state(), "/compare?a=ghost&b=ghost").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("data-a=\"Alpha\""));
+        assert!(html.contains("data-b=\"Beta\""));
+        assert!(!html.contains("data-a=\"ghost\""));
+        assert!(!html.contains("data-b=\"ghost\""));
+
+        // The same symbol on both sides is impossible: the pair swaps instead.
+        let (_, same) = get_with_state(compare_state(), "/compare?a=Beta&b=Beta").await;
+        assert!(same.contains("data-a=\"Beta\""));
+        assert!(same.contains("data-b=\"Alpha\""));
+
+        // Names are matched case-insensitively and m/i survive canonicalization.
+        let (_, loose) =
+            get_with_state(compare_state(), "/compare?a=alpha&b=BETA&m=bytes&i=1h").await;
+        assert!(loose.contains("data-a=\"Alpha\""));
+        assert!(loose.contains("data-b=\"Beta\""));
+        assert!(loose.contains("data-metric=\"bytes\""));
+        assert!(loose.contains("data-interval=\"1h\""));
+
+        // Index mode defaults to the first two indices and has no user metric tabs.
+        let (status, indices) = get_with_state(compare_state(), "/compare?mode=index").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(indices.contains("data-mode=\"index\""));
+        assert!(indices.contains("data-a=\"articles\""));
+        assert!(indices.contains("data-b=\"edits\""));
+        assert!(indices.contains(">إنشاء المقالات</a>"));
+        assert!(!indices.contains("id=\"metric-tabs\""));
     }
 
     #[tokio::test]

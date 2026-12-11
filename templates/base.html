@@ -51,6 +51,8 @@
   {% block head %}{% endblock %}
 </head>
 <body>
+  <a class="skip-link" href="#main-content">تخطَّ إلى المحتوى</a>
+
   <header class="site-header">
     <div class="header-inner">
       <div class="header-status">
@@ -68,14 +70,15 @@
   </header>
 
   <nav class="tabs" aria-label="أقسام الموقع">
-    <a class="tab{% if active_tab == "overview" %} active{% endif %}" href="/">نظرة عامة</a>
-    <a class="tab{% if active_tab == "monitor" %} active{% endif %}" href="/monitor">مراقبة المسابقة</a>
-    <a class="tab{% if active_tab == "articles" %} active{% endif %}" href="/articles">المقالات</a>
-    <a class="tab{% if active_tab == "users" %} active{% endif %}" href="/users">المستخدمون</a>
-    <a class="tab{% if active_tab == "indices" %} active{% endif %}" href="/indices">المؤشرات</a>
+    <a class="tab{% if active_tab == "overview" %} active{% endif %}" href="/"{% if active_tab == "overview" %} aria-current="page"{% endif %}>نظرة عامة</a>
+    <a class="tab{% if active_tab == "monitor" %} active{% endif %}" href="/monitor"{% if active_tab == "monitor" %} aria-current="page"{% endif %}>مراقبة المسابقة</a>
+    <a class="tab{% if active_tab == "articles" %} active{% endif %}" href="/articles"{% if active_tab == "articles" %} aria-current="page"{% endif %}>المقالات</a>
+    <a class="tab{% if active_tab == "users" %} active{% endif %}" href="/users"{% if active_tab == "users" %} aria-current="page"{% endif %}>المستخدمون</a>
+    <a class="tab{% if active_tab == "indices" %} active{% endif %}" href="/indices"{% if active_tab == "indices" %} aria-current="page"{% endif %}>المؤشرات</a>
+    <a class="tab{% if active_tab == "compare" %} active{% endif %}" href="/compare"{% if active_tab == "compare" %} aria-current="page"{% endif %}>مقارنة</a>
   </nav>
 
-  <main class="wrap">
+  <main class="wrap" id="main-content" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
 

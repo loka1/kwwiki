@@ -5,7 +5,8 @@
   #monitor-table.hide-edits .col-edits,
   #monitor-table.hide-articles .col-articles,
   #monitor-table.hide-gaps .col-gaps,
-  #monitor-table.hide-summary .col-summary {
+  #monitor-table.hide-summary .col-summary,
+  #monitor-table.hide-pace .col-pace {
     display: none;
   }
   #monitor-table.cols-hidden {
@@ -17,6 +18,133 @@
   }
   .monitor-columns .filter-menu label {
     white-space: normal;
+  }
+  .monitor-views .filter-menu {
+    display: block;
+    min-inline-size: min(16rem, calc(100vw - 2.5rem));
+  }
+  .view-save {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-block-end: 0.45rem;
+  }
+  .view-save input {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding: 0.26rem 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 0.7rem;
+  }
+  .view-save input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .view-list {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .view-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .view-apply {
+    flex: 1 1 auto;
+    padding: 0.3rem 0.45rem;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 0.72rem;
+    text-align: start;
+    cursor: pointer;
+  }
+  .view-apply:hover {
+    background: var(--accent-soft);
+    border-color: rgb(79 156 249 / 35%);
+  }
+  .view-default {
+    color: var(--accent);
+    font-size: 0.6rem;
+    white-space: nowrap;
+  }
+  .view-del {
+    padding: 0.08rem 0.4rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.66rem;
+    line-height: 1.5;
+    cursor: pointer;
+  }
+  .view-del:hover {
+    color: var(--fg);
+    border-color: rgb(79 156 249 / 45%);
+  }
+  .view-empty {
+    margin: 0.35rem 0 0;
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
+  .view-empty[hidden] {
+    display: none;
+  }
+  .pace-badge {
+    display: inline-block;
+    padding: 0.04rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.64rem;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+  .pace-up {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: rgb(79 156 249 / 45%);
+  }
+  .pace-flat {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
+  .pace-quiet {
+    color: var(--muted);
+    background: transparent;
+    border-color: var(--border-soft);
+  }
+  #monitor-table tbody tr.user-row:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  #monitor-table tbody tr.user-row:focus td:first-child {
+    background: var(--surface-2);
+  }
+  .copy-area {
+    position: fixed;
+    inset-block-end: 1rem;
+    inset-inline-start: 1rem;
+    z-index: 60;
+    inline-size: min(22rem, calc(100vw - 2rem));
+    block-size: 4.5rem;
+    padding: 0.4rem 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius, 10px);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    color: var(--fg);
+    font-family: ui-monospace, monospace;
+    font-size: 0.7rem;
   }
   #monitor-table tbody tr.user-row {
     cursor: pointer;
@@ -96,10 +224,22 @@
   <details class="filter monitor-columns" id="m-columns">
     <summary><span class="filter-label">الأعمدة</span> <span class="filter-value" id="mv-columns">الكل</span></summary>
     <div class="filter-menu">
+      <label><input type="checkbox" name="m-col" value="pace" checked> الوتيرة</label>
       <label><input type="checkbox" name="m-col" value="edits" checked> التعديلات</label>
       <label><input type="checkbox" name="m-col" value="articles" checked> المقالات</label>
       <label><input type="checkbox" name="m-col" value="gaps" checked> الفوارق</label>
       <label><input type="checkbox" name="m-col" value="summary" checked> المتوسط/آخر تعديل/التغيير/الحصة</label>
+    </div>
+  </details>
+  <details class="filter monitor-views" id="m-views">
+    <summary><span class="filter-label">العروض المحفوظة</span> <span class="filter-value" id="mv-views">0</span></summary>
+    <div class="filter-menu">
+      <div class="view-save">
+        <input type="text" id="m-view-name" maxlength="40" placeholder="اسم العرض" aria-label="اسم العرض المحفوظ" autocomplete="off">
+        <button type="button" class="mini-tab" id="m-save-view">حفظ العرض</button>
+      </div>
+      <ul class="view-list" id="m-view-list"></ul>
+      <p class="view-empty" id="m-view-empty">لا توجد عروض محفوظة بعد.</p>
     </div>
   </details>
   <button type="button" class="mini-tab" data-preset="busy" aria-pressed="false">الأكثر نشاطًا اليوم</button>
@@ -120,6 +260,7 @@
       <tr>
         <th rowspan="2" data-key="name">المستخدم</th>
         <th rowspan="2" data-key="group">المجموعة</th>
+        <th rowspan="2" data-key="pace" class="col-pace">وتيرة</th>
         <th colspan="5" class="col-edits">التعديلات</th>
         <th colspan="5" class="col-articles">المقالات</th>
         <th rowspan="2" data-key="editGap" class="col-gaps">متوسط الفاصل (تعديل)</th>
@@ -164,6 +305,7 @@
     var loading = null;
     var requestSeq = 0;
     var state = { key: "edits_24h", dir: -1 };
+    var activePreset = null;
     var groupNames = { accepted: "مقبول", new: "جديد", admin: "إداريون", reviewer: "مراجعون" };
     var sizeNames = { big: "كبير", small: "صغير", idle: "بلا نشاط اليوم" };
 
@@ -195,6 +337,44 @@
       if (minutes < 60) return minutes + " د";
       return Math.floor(minutes / 60) + " س " + (minutes % 60) + " د";
     }
+    function paceInfo(row) {
+      var hour = Number(row.edits_1h || 0);
+      var day = Number(row.edits_24h || 0);
+      var base = day / 24;
+      if (base === 0) {
+        return {
+          label: hour > 0 ? "صاعدة" : "هادئة",
+          cls: hour > 0 ? "pace-up" : "pace-quiet",
+          ratio: hour > 0 ? 24 : 0,
+          hour: hour,
+          base: 0,
+        };
+      }
+      var ratio = hour / base;
+      var label = "مستقرة";
+      var cls = "pace-flat";
+      if (ratio >= 1.5) {
+        label = "صاعدة";
+        cls = "pace-up";
+      } else if (ratio <= 0.5) {
+        label = "هادئة";
+        cls = "pace-quiet";
+      }
+      return { label: label, cls: cls, ratio: ratio, hour: hour, base: base };
+    }
+    function paceTitle(row) {
+      var info = paceInfo(row);
+      if (info.base === 0) {
+        return "لا تعديلات في آخر 24 ساعة؛ " +
+          (info.hour > 0 ? "لكن الساعة الأخيرة شهدت " + fmt(info.hour) + " تعديلًا." : "ولا تعديلات في الساعة الأخيرة.");
+      }
+      return "الوتيرة: تعديلات الساعة الأخيرة (" + fmt(info.hour) + ") مقابل متوسط الساعة خلال 24 ساعة (" +
+        info.base.toFixed(1) + " تعديل/ساعة) — النسبة " + Math.round(info.ratio * 100) + "٪.";
+    }
+    function paceBadge(row) {
+      var info = paceInfo(row);
+      return "<span class=\"pace-badge " + info.cls + "\" title=\"" + esc(paceTitle(row)) + "\">" + info.label + "</span>";
+    }
     function lastEditText(ts) {
       if (!ts) return "—";
       var minutes = Math.round((Date.now() / 1000 - ts) / 60);
@@ -224,6 +404,7 @@
         .then(function (data) {
           if (seq !== requestSeq) return;
           rows = data.rows || [];
+          rows.forEach(function (row) { row.pace_ratio = paceInfo(row).ratio; });
           loaded = true;
           setUpdated(data.generated_at);
           updatedNote.textContent = "";
@@ -324,13 +505,14 @@
       var changeClass = row.change_24h > 0 ? "change-up" : row.change_24h < 0 ? "change-down" : "muted";
       var sign = row.change_24h > 0 ? "+" : "";
       return [
-        "<tr class=\"user-row\">",
+        "<tr class=\"user-row\" tabindex=\"-1\" data-user=\"" + esc(row.name) + "\">",
         "<td class=\"user-cell\">" +
           "<a class=\"user-name\" data-user-link href=\"" + userHref(row.name) + "\" title=\"عرض ملف المستخدم\">" + esc(row.name) + "</a>" +
           "<a class=\"user-ext\" href=\"" + wikiUserHref(row.name) + "\" target=\"_blank\" rel=\"noopener\" title=\"صفحة المستخدم في ويكيبيديا العربية\">صفحة</a>" +
           "<a class=\"user-ext\" href=\"" + wikiContribsHref(row.name) + "\" target=\"_blank\" rel=\"noopener\" title=\"مساهمات المستخدم في ويكيبيديا العربية\">مساهمات</a>" +
         "</td>",
         "<td>" + (groupNames[row.group] || "—") + "</td>",
+        "<td class=\"col-pace\">" + paceBadge(row) + "</td>",
         num(row.edits_1h, "edits"), num(row.edits_6h, "edits"), num(row.edits_24h, "edits"), num(row.edits_7d, "edits"), num(row.edits_total, "edits"),
         num(row.articles_1h, "articles"), num(row.articles_6h, "articles"), num(row.articles_24h, "articles"), num(row.articles_7d, "articles"), num(row.articles_total, "articles"),
         "<td class=\"col-gaps\">" + gapText(row.avg_gap_s) + "</td>",
@@ -354,6 +536,7 @@
       return [
         "<th>الإجمالي</th>",
         "<th>—</th>",
+        "<th class=\"col-pace\">—</th>",
         num(total("edits_1h"), "edits"), num(total("edits_6h"), "edits"), num(e24, "edits"), num(total("edits_7d"), "edits"), num(total("edits_total"), "edits"),
         num(total("articles_1h"), "articles"), num(total("articles_6h"), "articles"), num(total("articles_24h"), "articles"), num(total("articles_7d"), "articles"), num(total("articles_total"), "articles"),
         "<td class=\"col-gaps\">—</td>",
@@ -372,11 +555,16 @@
     var copyNamesButton = document.getElementById("m-copy-names");
     var updatedValue = document.getElementById("m-updated-value");
     var updatedNote = document.getElementById("m-updated-note");
+    var searchInput = document.getElementById("m-search");
+    var viewList = document.getElementById("m-view-list");
+    var viewEmpty = document.getElementById("m-view-empty");
+    var viewNameInput = document.getElementById("m-view-name");
+    var viewsBadge = document.getElementById("mv-views");
     var presetButtons = Array.prototype.slice.call(document.querySelectorAll("button[data-preset]"));
     var noteTimer = null;
     var columnInputs = Array.prototype.slice.call(document.querySelectorAll('input[name="m-col"]'));
     var columnKey = "kwwiki.monitor.columns";
-    var columnCounts = { edits: 5, articles: 5, gaps: 2, summary: 4 };
+    var columnCounts = { pace: 1, edits: 5, articles: 5, gaps: 2, summary: 4 };
 
     function visibleGroups() {
       return columnInputs
@@ -445,6 +633,9 @@
       ["المجموعة", function (row) { return groupNames[row.group] || ""; }],
     ];
     var csvGroups = {
+      pace: [
+        ["الوتيرة", function (row) { return paceInfo(row).label; }],
+      ],
       edits: [
         ["التعديلات 1س", function (row) { return row.edits_1h; }],
         ["التعديلات 6س", function (row) { return row.edits_6h; }],
@@ -528,12 +719,65 @@
       });
     }
 
+    function copyText(text, doneMessage) {
+      function fallback() {
+        var area = document.createElement("textarea");
+        area.className = "copy-area";
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.setAttribute("aria-label", "نص منسوخ — انسخه يدويًا");
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        var copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (error) {
+          copied = false;
+        }
+        var cleanup = function () {
+          area.removeEventListener("blur", cleanup);
+          if (area.parentNode) area.parentNode.removeChild(area);
+        };
+        area.addEventListener("blur", cleanup);
+        area.addEventListener("keydown", function (event) {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          cleanup();
+        });
+        flashNote(copied ? doneMessage : " · انسخ النص من الحقل الظاهر ثم اضغط Escape");
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          flashNote(doneMessage);
+        }, fallback);
+        return;
+      }
+      fallback();
+    }
+    function rowTsv(row) {
+      var name = row.getAttribute("data-user");
+      var data = null;
+      rows.forEach(function (item) { if (!data && item.name === name) data = item; });
+      if (!data) return "";
+      return csvColumns().map(function (column) {
+        var value = column[1](data);
+        return String(value === null || value === undefined ? "" : value).replace(/[\t\r\n]+/g, " ");
+      }).join("\t");
+    }
+    function copyRow(row) {
+      var text = rowTsv(row);
+      if (!text) return;
+      copyText(text, " · نُسخ صف " + (row.getAttribute("data-user") || ""));
+    }
+
     function setChecked(name, chosen) {
       document.querySelectorAll('input[name="' + name + '"]').forEach(function (input) {
         input.checked = chosen.indexOf(input.value) !== -1;
       });
     }
     function clearPresets() {
+      activePreset = null;
       presetButtons.forEach(function (button) {
         button.classList.remove("active");
         button.setAttribute("aria-pressed", "false");
@@ -556,6 +800,7 @@
         setChecked("m-size", ["idle"]);
         setChecked("m-change", ["all"]);
       }
+      activePreset = preset;
       presetButtons.forEach(function (button) {
         var active = button.getAttribute("data-preset") === preset;
         button.classList.toggle("active", active);
@@ -569,6 +814,173 @@
         applyPreset(button.getAttribute("data-preset"));
       });
     });
+
+    var viewsKey = "kwwiki.monitor.views.v1";
+    var views = [];
+    var defaultViewId = null;
+    function loadViews() {
+      var saved = null;
+      try {
+        saved = JSON.parse(localStorage.getItem(viewsKey) || "null");
+      } catch (error) {
+        saved = null;
+      }
+      views = [];
+      defaultViewId = null;
+      if (!saved || !Array.isArray(saved.views)) return;
+      views = saved.views.filter(function (view) {
+        return view && typeof view.name === "string" && view.name !== "";
+      }).map(function (view) {
+        return {
+          id: typeof view.id === "string" && view.id ? view.id : "v" + Math.random().toString(36).slice(2, 9),
+          name: view.name,
+          search: typeof view.search === "string" ? view.search : "",
+          preset: typeof view.preset === "string" ? view.preset : null,
+          columns: view.columns && typeof view.columns === "object" ? view.columns : {},
+        };
+      });
+      defaultViewId = typeof saved.defaultId === "string" ? saved.defaultId : null;
+    }
+    function storeViews() {
+      try {
+        localStorage.setItem(viewsKey, JSON.stringify({ version: 1, views: views, defaultId: defaultViewId }));
+      } catch (error) {
+        /* التخزين المحلي غير متاح */
+      }
+    }
+    function findView(id) {
+      var found = null;
+      views.forEach(function (view) { if (!found && view.id === id) found = view; });
+      return found;
+    }
+    function currentColumns() {
+      var columns = {};
+      columnInputs.forEach(function (input) { columns[input.value] = input.checked; });
+      return columns;
+    }
+    function renderViews() {
+      viewList.innerHTML = views.map(function (view) {
+        var isDefault = view.id === defaultViewId;
+        return "<li>" +
+          "<button type=\"button\" class=\"view-apply\" data-apply=\"" + esc(view.id) + "\" title=\"تطبيق العرض\">" + esc(view.name) + "</button>" +
+          (isDefault ? "<span class=\"view-default\">افتراضي</span>" : "") +
+          "<button type=\"button\" class=\"view-del\" data-delete=\"" + esc(view.id) + "\" title=\"حذف العرض\" aria-label=\"حذف العرض\">×</button>" +
+          "</li>";
+      }).join("");
+      viewEmpty.hidden = views.length > 0;
+      viewsBadge.textContent = String(views.length);
+    }
+    function applySavedView(view) {
+      columnInputs.forEach(function (input) {
+        if (Object.prototype.hasOwnProperty.call(view.columns, input.value)) {
+          input.checked = !!view.columns[input.value];
+        }
+      });
+      applyColumns();
+      searchInput.value = view.search;
+      if (view.preset) {
+        applyPreset(view.preset);
+      } else {
+        clearPresets();
+        syncSummaries();
+        render();
+      }
+    }
+    function saveCurrentView() {
+      var name = viewNameInput.value.trim();
+      if (!name) name = "عرض " + (views.length + 1);
+      var existing = null;
+      views.forEach(function (view) { if (!existing && view.name === name) existing = view; });
+      var id = existing ? existing.id : "v" + Date.now();
+      if (existing) {
+        existing.columns = currentColumns();
+        existing.search = searchInput.value;
+        existing.preset = activePreset;
+      } else {
+        views.push({
+          id: id,
+          name: name,
+          search: searchInput.value,
+          preset: activePreset,
+          columns: currentColumns(),
+        });
+      }
+      defaultViewId = id;
+      viewNameInput.value = "";
+      storeViews();
+      renderViews();
+      flashNote(" · حُفظ العرض «" + name + "»");
+    }
+    document.getElementById("m-save-view").addEventListener("click", saveCurrentView);
+    viewNameInput.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      saveCurrentView();
+    });
+    viewList.addEventListener("click", function (event) {
+      var button = event.target && event.target.closest ? event.target.closest("button") : null;
+      if (!button) return;
+      var applyId = button.getAttribute("data-apply");
+      if (applyId) {
+        var view = findView(applyId);
+        if (!view) return;
+        defaultViewId = applyId;
+        applySavedView(view);
+        storeViews();
+        renderViews();
+        flashNote(" · طُبّق العرض «" + view.name + "»");
+        return;
+      }
+      var deleteId = button.getAttribute("data-delete");
+      if (!deleteId) return;
+      views = views.filter(function (item) { return item.id !== deleteId; });
+      if (defaultViewId === deleteId) defaultViewId = null;
+      storeViews();
+      renderViews();
+      flashNote(" · حُذف العرض");
+    });
+
+    function rowsInBody() {
+      return Array.prototype.slice.call(body.querySelectorAll("tr.user-row"));
+    }
+    function focusUserRow(row) {
+      if (!row) return;
+      rowsInBody().forEach(function (item) { item.tabIndex = item === row ? 0 : -1; });
+      row.focus();
+      if (row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
+    }
+    body.addEventListener("focusin", function (event) {
+      var row = event.target && event.target.closest ? event.target.closest("tr.user-row") : null;
+      if (!row) return;
+      rowsInBody().forEach(function (item) { item.tabIndex = item === row ? 0 : -1; });
+    });
+    body.addEventListener("keydown", function (event) {
+      var target = event.target;
+      var row = target && target.closest ? target.closest("tr.user-row") : null;
+      if (!row) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        var list = rowsInBody();
+        var index = list.indexOf(row);
+        var next = list[index + (event.key === "ArrowDown" ? 1 : -1)];
+        if (next) focusUserRow(next);
+        return;
+      }
+      if (target.closest("a, button, input, select, textarea, label")) return;
+      if (event.key === "Enter") {
+        var link = row.querySelector("a[data-user-link]");
+        if (!link) return;
+        event.preventDefault();
+        window.location.href = link.getAttribute("href");
+        return;
+      }
+      if (event.key === "c" || event.key === "C") {
+        event.preventDefault();
+        copyRow(row);
+      }
+    });
+
     refreshButton.addEventListener("click", function () { loadData(true); });
     csvButton.addEventListener("click", downloadCsv);
     copyNamesButton.addEventListener("click", copyNames);
@@ -592,11 +1004,27 @@
 
     function render() {
       if (!loaded) return;
+      var active = document.activeElement;
+      var focusedName = active && active.closest && active.closest("tr.user-row")
+        ? active.getAttribute("data-user")
+        : null;
       var list = filteredRows();
       body.innerHTML = list.length
         ? list.map(rowHtml).join("")
-        : "<tr><td colspan=\"18\" class=\"empty-cell\">لا بيانات</td></tr>";
+        : "<tr><td colspan=\"" + columnSpan() + "\" class=\"empty-cell\">لا بيانات</td></tr>";
       foot.innerHTML = footHtml(list);
+      var items = rowsInBody();
+      var keep = null;
+      items.forEach(function (row) { row.tabIndex = -1; });
+      if (focusedName) {
+        items.forEach(function (row) {
+          if (!keep && row.getAttribute("data-user") === focusedName) keep = row;
+        });
+      }
+      if (!keep) keep = items[0] || null;
+      if (!keep) return;
+      keep.tabIndex = 0;
+      if (focusedName) keep.focus();
     }
 
     function syncSummaries() {
@@ -657,7 +1085,7 @@
       th.addEventListener("click", function () {
         var key = th.getAttribute("data-key");
         var map = {
-          name: "name", group: "group", editGap: "avg_gap_s", articleGap: "avg_article_gap_s",
+          name: "name", group: "group", pace: "pace_ratio", editGap: "avg_gap_s", articleGap: "avg_article_gap_s",
           moving: "moving_7d", lastEdit: "last_ts", change: "change_24h", share: "share_24h",
           e1: "edits_1h", e6: "edits_6h", e24: "edits_24h", e7: "edits_7d", e30: "edits_total",
           a1: "articles_1h", a6: "articles_6h", a24: "articles_24h", a7: "articles_7d", a30: "articles_total",
@@ -688,6 +1116,12 @@
 
     restoreColumns();
     applyColumns();
+    loadViews();
+    renderViews();
+    if (defaultViewId) {
+      var defaultView = findView(defaultViewId);
+      if (defaultView) applySavedView(defaultView);
+    }
     syncSummaries();
     whenVisible(document.querySelector(".table-wrap"), loadData);
   })();
