@@ -12,9 +12,9 @@ Live: <https://quarry-documentation.toolforge.org>
 |---|---|
 | `/` | header/today/indices from the snapshot; heatmap, pulse, participation, four rankings, daily activity, quality and recent articles lazy-load from `/api/home` |
 | `/monitor` | filterable/sortable 18-column table from `/api/monitor` |
-| `/articles` | real creations with pagination and reference counts |
-| `/users` | per-participant summary cards, searchable sidebar, and stock-style candlesticks from `/api/series` |
-| `/indices` | eight cumulative competition indices (articles, edits, existing, editors, bytes, net, ratios) as candlesticks |
+| `/articles` | real creations in pages of 100 with الأولى/السابقة/التالية/الأخيرة controls, «عرض x–y من n» position lines, a no-JS page jump form, reference counts, and an empty state |
+| `/users` | per-participant summary cards from `/api/user`, searchable sidebar, and stock charts (candles/line/area with SMA, EMA 9/21, VWAP, volume and log-scale toggles) from `/api/series` |
+| `/indices` | eleven cumulative competition indices (articles, edits, existing, editors, bytes, net, ratios, `newEditors`, `creationShare`, `avgBytes`) as stock charts |
 | `/healthz` | plain health check |
 
 ## Quick start

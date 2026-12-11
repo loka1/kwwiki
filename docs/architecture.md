@@ -80,7 +80,7 @@ would be more expensive than the storage.
 |---|---|
 | `/api/home` | snapshot timestamp/source, users/groups, daily rows, and article rows used by the heatmap, pulse, participation, rankings, daily chart, quality panel, and recent-articles table |
 | `/api/monitor` | the 18 monitor fields per participant |
-| `/api/series?mode=user|index&symbol=…&interval=…&metric=…` | OHLC candles + volume, computed from `revisions` on demand (edits, articles, bytes, net, ratios) |
+| `/api/series?mode=user|index&symbol=…&interval=…&metric=…` | OHLC candles + volume, computed from `revisions` on demand (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |
 
 All four return JSON, never HTML, and read only SQLite (the snapshot or revision rows). `Cache-Control` is not set; the browser fetches on visibility and again after a symbol/interval change.

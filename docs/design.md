@@ -28,22 +28,24 @@
 | `.panel` / `.panel-head` / `.panel-note` | bordered card holding one secondary section |
 | `.pulse-list` / `.pulse-item` / `.pulse-pct` | group rows with red/green percent change (`pulse-up`, `pulse-down`, `pulse-flat`) |
 | `.mini-tabs` / `.mini-tab` | two-tab switch inside the participation panel |
-| `.panel-chart` | ApexCharts horizontal bar chart of the top 10 users |
+| `.panel-chart` | ApexCharts horizontal bar chart of the top 20 users by the selected metric |
 | `.metric-tabs` / `.metric-tab` | user chart series: edits, articles, added bytes, net bytes, edits per article |
-| `.indicator-toggles` | SMA 9 / SMA 21 / volume checkboxes |
+| `.chart-types` / `.chart-type-tab` | stock chart type: شموع / خط / مساحة (candles, line, area) |
+| `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, volume and log-scale checkboxes (log disabled when the series has non-positive values) |
 | `.fit-button` | “ملاءمة” resets the time scale |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
 | `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item |
 | `.stock-search` | inline filter above the symbol list |
-| `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, bytes, gaps, last edit) |
+| `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, added/net bytes, today's edits, average gap, 7-day moving average, last edit) |
 | `.interval-tabs` / `.interval-tab` | 1m–1M period switch |
-| `.candle-chart` | 440px Lightweight Charts candlestick + volume container (520px at ≥1700px) |
-| `.articles-table` | server-rendered article list: title, creator, date, bytes, edits, refs; also used for the home recent-articles table |
+| `.candle-chart` | 440px Lightweight Charts container for candles, line, or area plus volume and indicator overlays (520px at ≥1700px); bar spacing and price-scale margins adapt to the interval, viewport and enabled overlays |
+| `.articles-table` | server-rendered article list: title, creator, date, bytes, edits, refs; also used for the home recent-articles table; shows «لا مقالات بعد» via `.empty-cell` when the snapshot has no articles |
 | `.triple-row` | auto-fitting ranking grid (creators, editors, today, bytes) |
 | `.quality-grid` / `.quality-card` | article-quality cards on the home page |
 | `.recent-panel` | home panel wrapping the latest articles table |
 | `.panel-link` | small “all articles” link in a panel head |
-| `.pagination` / `.pagination-info` | page links, active/disabled states, and “showing x–y of n” |
+| `.pagination` | الأولى/السابقة/التالية/الأخيرة controls plus a windowed page-number list (first, last, and pages within ±2), with active/disabled states |
+| `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` |
 | `.monitor-controls` / `.search-box` | filter row and username search above the monitor table |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
 | `.monitor-table` | 18-column sortable table: sticky grouped header rows, sticky first column, totals footer |
@@ -53,7 +55,7 @@
 | `.filter-menu` | absolute checkbox panel; `data-single` enforces one checked option |
 | `.subfilter` | nested «المجموعات» details with group checkboxes, shown only for «حسب القواعد» |
 | `.section-divider` | horizontal rule between the daily cards and the heatmap |
-| `.heatmap-chart` | ApexCharts treemap of **today**: tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient) |
+| `.heatmap-chart` | ApexCharts treemap of **today**: tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient); tile labels scale 10–26px with tile area (weight 600 on large tiles) and are hidden when the tile or label does not fit |
 | `.heatmap-note` | muted explanation of tile size and color |
 | `.site-header` | top band holding the compact metrics strip; no site name |
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
