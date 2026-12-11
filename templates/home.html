@@ -1,7 +1,638 @@
 {% extends "base.html" %}
 
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/apexcharts@4/dist/apexcharts.css">
+{% endblock %}
+
 {% block content %}
-<h1>مرحبًا بالعالم</h1>
-<p>هذه البنية الأساسية لموقع تحليل مساهمات المسابقة.</p>
-<p class="hello">Hello world</p>
+<div class="top-row">
+  <section class="today" aria-label="{{ content.today_title }}">
+    <h2 class="today-title">{{ content.today_title }}</h2>
+    <div class="today-cards">
+      {% for stat in content.today_stats %}
+      <article class="today-card">
+        <span class="stat-label">{{ stat.label }}</span>
+        <strong class="stat-value">{{ stat.value }}</strong>
+        <span class="stat-note">{{ stat.note }}</span>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="indices" aria-label="المؤشرات">
+    <h2 class="today-title">المؤشرات</h2>
+    <div class="index-cards">
+      {% for index in content.indices %}
+      <article class="index-card">
+        <span class="index-name">{{ index.name }}</span>
+        <div class="index-main">
+          <strong class="index-value">{{ index.value }}</strong>
+          <span class="index-change {{ index.dir }}" dir="ltr">{{ index.change }}</span>
+        </div>
+        <svg class="spark {{ index.dir }}" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="{{ index.spark }}" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<hr class="section-divider">
+
+<section class="heatmap" aria-label="الحرارة المسابقة">
+  <div class="heatmap-head">
+    <h2>الحرارة المسابقة</h2>
+    <div class="heatmap-controls">
+      <details class="filter" id="f-users">
+        <summary><span class="filter-label">كل المستخدمين</span> <span class="filter-value" id="v-users">الكل</span></summary>
+        <div class="filter-menu" data-single>
+          <label><input type="checkbox" name="scope" value="all" checked> الكل</label>
+          <label><input type="checkbox" name="scope" value="rules"> حسب القواعد</label>
+          <label><input type="checkbox" name="scope" value="watch"> قائمة المراقبة</label>
+          <label><input type="checkbox" name="scope" value="observer"> راصد المسابقة</label>
+          <label><input type="checkbox" name="scope" value="top"> الأكثر نشاطًا</label>
+          <label><input type="checkbox" name="scope" value="low"> الأقل نشاطًا</label>
+          <details class="subfilter" id="f-groups" hidden>
+            <summary>المجموعات <span class="filter-value" id="v-groups">الكل</span></summary>
+            <div class="filter-menu">
+              <label><input type="checkbox" name="group" value="accepted"> مقبول</label>
+              <label><input type="checkbox" name="group" value="new"> جديد</label>
+              <label><input type="checkbox" name="group" value="admin"> إداريون</label>
+              <label><input type="checkbox" name="group" value="reviewer"> مراجعون</label>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="filter" id="f-size">
+        <summary><span class="filter-label">الحجم</span> <span class="filter-value" id="v-size">الكل</span></summary>
+        <div class="filter-menu">
+          <label><input type="checkbox" name="size" value="big"> كبير</label>
+          <label><input type="checkbox" name="size" value="small"> صغير</label>
+        </div>
+      </details>
+
+      <details class="filter" id="f-metric">
+        <summary><span class="filter-label">التغير</span> <span class="filter-value" id="v-metric">عدد التعديلات</span></summary>
+        <div class="filter-menu" data-single>
+          <label><input type="checkbox" name="metric" value="edits" checked> عدد التعديلات</label>
+          <label><input type="checkbox" name="metric" value="bytes"> حجم الإضافات</label>
+          <label><input type="checkbox" name="metric" value="net"> صافي البايتات</label>
+          <label><input type="checkbox" name="metric" value="articles"> عدد المقالات</label>
+        </div>
+      </details>
+
+      <details class="filter" id="f-color">
+        <summary><span class="filter-label">اللون</span> <span class="filter-value" id="v-color">حسب التغير</span></summary>
+        <div class="filter-menu" data-single>
+          <label><input type="checkbox" name="color" value="change" checked> حسب التغير</label>
+          <label><input type="checkbox" name="color" value="size"> حجم نسبي</label>
+        </div>
+      </details>
+    </div>
+  </div>
+  <div id="heatmap" class="heatmap-chart"></div>
+  <p class="heatmap-note">بيانات اليوم: مساحة البطاقة بحسب المؤشر المختار، واللون بحسب التغير (أخضر ارتفاع، أحمر انخفاض) أو الحجم النسبي (تدرج أزرق).</p>
+</section>
+
+<div class="dual-row">
+  <section class="panel" aria-label="نبض المجموعات">
+    <div class="panel-head">
+      <h2>نبض المجموعات</h2>
+      <span class="panel-note">التغير مقارنة بالأمس</span>
+    </div>
+    <ul class="pulse-list" id="pulse-list"></ul>
+  </section>
+
+  <section class="panel" aria-label="مشاركة المستخدمين">
+    <div class="panel-head">
+      <h2>مشاركة المستخدمين</h2>
+      <div class="mini-tabs" role="tablist">
+        <button type="button" class="mini-tab active" data-mode="articles" role="tab" aria-selected="true">مقالات منشأة</button>
+        <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false">عدد التعديلات</button>
+      </div>
+    </div>
+    <div id="participation-chart" class="panel-chart"></div>
+  </section>
+</div>
+
+<div class="triple-row">
+  <section class="panel" aria-label="أكثر المنشئين للمقالات">
+    <div class="panel-head">
+      <h2>أكثر المنشئين للمقالات</h2>
+      <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
+    </div>
+    <ol class="rank-list" id="rank-creators"></ol>
+  </section>
+
+  <section class="panel" aria-label="أكثر المحررين تعديلًا">
+    <div class="panel-head">
+      <h2>أكثر المحررين تعديلًا</h2>
+      <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
+    </div>
+    <ol class="rank-list" id="rank-editors"></ol>
+  </section>
+
+  <section class="panel" aria-label="الأكثر نشاطًا اليوم">
+    <div class="panel-head">
+      <h2>الأكثر نشاطًا اليوم</h2>
+      <span class="panel-note">الفاصل، الحصة، التغير</span>
+    </div>
+    <ol class="rank-list" id="rank-active"></ol>
+  </section>
+</div>
+
+<section class="quick-links" aria-label="أقسام الموقع">
+  <h2 class="today-title">أقسام الموقع</h2>
+  <div class="quick-grid">
+    <a class="quick-card" href="/monitor">
+      <strong>مراقبة المسابقة</strong>
+      <span>جدول النشاط عبر النوافذ الزمنية والفلاتر</span>
+    </a>
+    <a class="quick-card" href="/articles">
+      <strong>المقالات</strong>
+      <span>قائمة المقالات مع ترقيم الصفحات</span>
+    </a>
+    <a class="quick-card" href="/users">
+      <strong>المستخدمون</strong>
+      <span>شموع يابانية ومؤشرات لكل مستخدم</span>
+    </a>
+    <a class="quick-card" href="/indices">
+      <strong>المؤشرات</strong>
+      <span>حركة إنشاء المقالات والتعديلات</span>
+    </a>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/apexcharts@4/dist/apexcharts.min.js"></script>
+<script>
+  (function () {
+    // Data is today (index 13) compared with yesterday (index 12).
+    var users = [
+      "Mr. Ibrahem",
+      "DERDAKI ILIAS",
+      "Basyony",
+      "Essaidib2",
+      "Rawan",
+      "Tut20",
+      "Saleh-897",
+      "Huthayfah Halabiyeh",
+      "Sabros514",
+      "Ghada Badawi",
+    ];
+    var groupOf = {
+      "Mr. Ibrahem": "accepted",
+      "DERDAKI ILIAS": "accepted",
+      "Basyony": "reviewer",
+      "Essaidib2": "admin",
+      "Rawan": "new",
+      "Tut20": "new",
+      "Saleh-897": "accepted",
+      "Huthayfah Halabiyeh": "accepted",
+      "Sabros514": "accepted",
+      "Ghada Badawi": "accepted",
+    };
+
+    function baseCount(u, d) {
+      return (u * 7 + d * 5 + ((u + 1) * (d + 3)) % 9) % 16;
+    }
+
+    function metricFor(metric, u, d) {
+      var edits = baseCount(u, d);
+      if (metric === "bytes") return edits * 900 + ((u * 37 + d * 53) % 700);
+      if (metric === "net") return Math.max(0, edits * 640 - ((u * 17 + d * 29) % 500));
+      if (metric === "articles") return Math.floor(edits / 5);
+      return edits;
+    }
+
+    function checkedValues(name) {
+      return Array.prototype.map.call(
+        document.querySelectorAll('input[name="' + name + '"]:checked'),
+        function (input) { return input.value; },
+      );
+    }
+
+    function oneValue(name, fallback) {
+      var values = checkedValues(name);
+      return values.length ? values[0] : fallback;
+    }
+
+    function changeColor(pct) {
+      if (pct <= -20) return "#7f1d1d";
+      if (pct < 0) return "#dc2626";
+      if (pct === 0) return "#30363d";
+      if (pct < 20) return "#16a34a";
+      return "#15803d";
+    }
+
+    function sizeColor(tile, tiles) {
+      var values = tiles.filter(function (t) { return !t.empty; }).map(function (t) { return t.total; });
+      if (!values.length) return "#30363d";
+      var min = Math.min.apply(null, values);
+      var max = Math.max.apply(null, values);
+      var ratio = max === min ? 0.5 : (tile.total - min) / (max - min);
+      if (ratio < 0.25) return "#0b2e4f";
+      if (ratio < 0.5) return "#115e94";
+      if (ratio < 0.75) return "#1f6feb";
+      return "#58a6ff";
+    }
+
+    function buildTiles() {
+      var scope = oneValue("scope", "all");
+      var groups = checkedValues("group");
+      var sizes = checkedValues("size");
+      var metric = oneValue("metric", "edits");
+
+      if (scope === "watch") {
+        return [{ name: "قائمة المراقبة فارغة", total: 1, pct: 0, empty: true }];
+      }
+
+      var all = users.map(function (name, u) {
+        var todayValue = metricFor(metric, u, 13);
+        var prevValue = metricFor(metric, u, 12);
+        var pct = prevValue === 0
+          ? (todayValue > 0 ? 100 : 0)
+          : Math.round(((todayValue - prevValue) / prevValue) * 100);
+        return { name: name, total: todayValue, pct: pct, group: groupOf[name] };
+      });
+
+      var list = all;
+      if (scope === "rules" && groups.length) {
+        list = list.filter(function (t) { return groups.indexOf(t.group) !== -1; });
+      }
+
+      var sorted = list.map(function (t) { return t.total; }).sort(function (a, b) { return a - b; });
+      var median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+      if (sizes.length === 1 && sizes[0] === "big") {
+        list = list.filter(function (t) { return t.total >= median; });
+      } else if (sizes.length === 1 && sizes[0] === "small") {
+        list = list.filter(function (t) { return t.total < median; });
+      }
+
+      if (scope === "top") {
+        list = list.slice().sort(function (a, b) { return b.total - a.total; }).slice(0, 3);
+      } else if (scope === "low") {
+        list = list.slice().sort(function (a, b) { return a.total - b.total; }).slice(0, 3);
+      } else if (scope === "observer") {
+        list = list.slice().sort(function (a, b) {
+          return Math.abs(b.pct) - Math.abs(a.pct);
+        }).slice(0, 3);
+      }
+
+      if (!list.length) {
+        return [{ name: "لا بيانات", total: 1, pct: 0, empty: true }];
+      }
+      return list.sort(function (a, b) { return b.total - a.total; });
+    }
+
+    function valueText(metric, value) {
+      if (metric === "bytes" || metric === "net") {
+        return Math.round(value).toLocaleString("en-US") + " بايت";
+      }
+      if (metric === "articles") return value + " مقالة";
+      return value + " تعديل";
+    }
+
+    function labelFor(tile, metric, colorMode) {
+      if (tile.empty) return tile.name;
+      var label = tile.name + " · " + valueText(metric, tile.total);
+      if (colorMode === "change") {
+        var sign = tile.pct > 0 ? "+" : "";
+        label += " (" + sign + tile.pct + "%)";
+      }
+      return label;
+    }
+
+    var scopeNames = {
+      all: "الكل",
+      rules: "حسب القواعد",
+      watch: "قائمة المراقبة",
+      observer: "راصد المسابقة",
+      top: "الأكثر نشاطًا",
+      low: "الأقل نشاطًا",
+    };
+    var metricNames = {
+      edits: "عدد التعديلات",
+      bytes: "حجم الإضافات",
+      net: "صافي البايتات",
+      articles: "عدد المقالات",
+    };
+
+    function syncSummaries() {
+      var scope = oneValue("scope", "all");
+      var groups = checkedValues("group");
+      var sizes = checkedValues("size");
+      document.getElementById("v-users").textContent = scopeNames[scope] || "الكل";
+      document.getElementById("v-groups").textContent = groups.length
+        ? groups.length + " مجموعة"
+        : "الكل";
+      document.getElementById("v-size").textContent = sizes.length === 1
+        ? (sizes[0] === "big" ? "كبير" : "صغير")
+        : "الكل";
+      document.getElementById("v-metric").textContent =
+        metricNames[oneValue("metric", "edits")] || "عدد التعديلات";
+      document.getElementById("v-color").textContent =
+        oneValue("color", "change") === "size" ? "حجم نسبي" : "حسب التغير";
+      document.getElementById("f-groups").hidden = scope !== "rules";
+    }
+
+    function renderPulse() {
+      var names = {
+        accepted: "مقبول",
+        new: "جديد",
+        admin: "إداريون",
+        reviewer: "مراجعون",
+      };
+      var list = document.getElementById("pulse-list");
+      list.innerHTML = "";
+      ["accepted", "new", "admin", "reviewer"].forEach(function (group) {
+        var today = 0;
+        var prev = 0;
+        users.forEach(function (name, u) {
+          if (groupOf[name] !== group) return;
+          today += baseCount(u, 13);
+          prev += baseCount(u, 12);
+        });
+        var pct = prev === 0 ? (today > 0 ? 100 : 0) : Math.round(((today - prev) / prev) * 100);
+        var row = document.createElement("li");
+        row.className = "pulse-item";
+        var label = document.createElement("span");
+        label.className = "pulse-name";
+        label.textContent = names[group];
+        var value = document.createElement("span");
+        value.className = "pulse-pct " + (pct > 0 ? "pulse-up" : pct < 0 ? "pulse-down" : "pulse-flat");
+        var arrow = pct > 0 ? "▲" : pct < 0 ? "▼" : "•";
+        value.dir = "ltr";
+        value.textContent = arrow + " " + (pct > 0 ? "+" : "") + pct + "%";
+        row.appendChild(label);
+        row.appendChild(value);
+        list.appendChild(row);
+      });
+    }
+    renderPulse();
+
+    function userStats(u) {
+      var editsToday = baseCount(u, 13);
+      var editsPrev = baseCount(u, 12);
+      var articlesToday = Math.floor(editsToday / 5);
+      var articlesPrev = Math.floor(editsPrev / 5);
+      return {
+        name: users[u],
+        editsToday: editsToday,
+        editsPrev: editsPrev,
+        articlesToday: articlesToday,
+        articlesPrev: articlesPrev,
+        articles: articlesToday + articlesPrev,
+        edits: editsToday + editsPrev,
+        spanMinutes: (6 + (u % 8)) * 60,
+      };
+    }
+
+    function intervalText(actions, spanMinutes) {
+      if (actions < 2) return "—";
+      var minutes = Math.round(spanMinutes / (actions - 1));
+      if (minutes < 60) return minutes + " د";
+      return Math.floor(minutes / 60) + " س " + (minutes % 60) + " د";
+    }
+
+    function changeInfo(today, prev) {
+      var pct = prev === 0 ? (today > 0 ? 100 : 0) : Math.round(((today - prev) / prev) * 100);
+      return {
+        text: (pct > 0 ? "+" : "") + pct + "%",
+        cls: pct > 0 ? "pulse-up" : pct < 0 ? "pulse-down" : "pulse-flat",
+      };
+    }
+
+    function renderRankList(id, kind) {
+      var totalEditsToday = users.reduce(function (sum, name, u) {
+        return sum + baseCount(u, 13);
+      }, 0);
+      var rows = users.map(function (name, u) { return userStats(u); });
+
+      if (kind === "articles") {
+        rows.sort(function (a, b) { return b.articles - a.articles || b.articlesToday - a.articlesToday; });
+      } else if (kind === "edits") {
+        rows.sort(function (a, b) { return b.edits - a.edits || b.editsToday - a.editsToday; });
+      } else {
+        rows.sort(function (a, b) { return b.editsToday - a.editsToday; });
+      }
+
+      var list = document.getElementById(id);
+      list.innerHTML = "";
+      rows.slice(0, 5).forEach(function (row, index) {
+        var count;
+        var today;
+        var interval;
+        var change;
+        if (kind === "articles") {
+          count = row.articles + " مقالة";
+          today = row.articlesToday;
+          interval = intervalText(row.articlesToday, row.spanMinutes);
+          change = changeInfo(row.articlesToday, row.articlesPrev);
+        } else if (kind === "edits") {
+          count = row.edits + " تعديل";
+          today = row.editsToday;
+          interval = intervalText(row.editsToday, row.spanMinutes);
+          change = changeInfo(row.editsToday, row.editsPrev);
+        } else {
+          count = row.editsToday + " تعديل";
+          today = row.editsToday;
+          interval = intervalText(row.editsToday, row.spanMinutes);
+          change = changeInfo(row.editsToday, row.editsPrev);
+        }
+        var share = totalEditsToday === 0
+          ? 0
+          : Math.round((row.editsToday / totalEditsToday) * 100);
+
+        var item = document.createElement("li");
+        item.className = "rank-item";
+
+        var top = document.createElement("div");
+        top.className = "rank-top";
+        var position = document.createElement("span");
+        position.className = "rank-pos";
+        position.textContent = index + 1;
+        var name = document.createElement("a");
+        name.className = "rank-name";
+        name.href = "/users?u=" + encodeURIComponent(row.name);
+        name.textContent = row.name;
+        var countEl = document.createElement("span");
+        countEl.className = "rank-count";
+        countEl.textContent = count;
+        top.appendChild(position);
+        top.appendChild(name);
+        top.appendChild(countEl);
+
+        var meta = document.createElement("div");
+        meta.className = "rank-meta";
+        var parts = ["الفاصل: " + interval];
+        if (kind !== "active") parts.push("اليوم: " + today);
+        parts.push("الحصة: " + share + "%");
+        parts.forEach(function (text) {
+          var span = document.createElement("span");
+          span.textContent = text;
+          meta.appendChild(span);
+        });
+        var changeEl = document.createElement("span");
+        changeEl.className = change.cls;
+        changeEl.dir = "ltr";
+        changeEl.textContent = change.text;
+        meta.appendChild(changeEl);
+
+        item.appendChild(top);
+        item.appendChild(meta);
+        list.appendChild(item);
+      });
+    }
+
+    renderRankList("rank-creators", "articles");
+    renderRankList("rank-editors", "edits");
+    renderRankList("rank-active", "active");
+
+    var target = document.getElementById("heatmap");
+    if (typeof ApexCharts === "undefined") {
+      target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+      return;
+    }
+
+    var chart;
+
+    function paint() {
+      var metric = oneValue("metric", "edits");
+      var colorMode = oneValue("color", "change");
+      var tiles = buildTiles();
+      var colors = tiles.map(function (t) {
+        if (t.empty) return "#30363d";
+        return colorMode === "size" ? sizeColor(t, tiles) : changeColor(t.pct);
+      });
+      var series = [{ data: tiles.map(function (t) {
+        return { x: labelFor(t, metric, colorMode), y: t.total };
+      }) }];
+
+      if (!chart) {
+        chart = new ApexCharts(target, {
+          chart: {
+            type: "treemap",
+            height: 340,
+            background: "transparent",
+            foreColor: "#9aa7b4",
+            toolbar: { show: false },
+            animations: { enabled: false },
+          },
+          series: series,
+          colors: colors,
+          legend: { show: false },
+          dataLabels: {
+            enabled: true,
+            style: { fontSize: "12px", colors: ["#f0f6fc"] },
+          },
+          stroke: { width: 1, colors: ["#0d1117"] },
+          tooltip: { theme: "dark" },
+          theme: { mode: "dark" },
+          plotOptions: {
+            treemap: { distributed: true, enableShades: false, colorScale: { ranges: [] } },
+          },
+        });
+        chart.render();
+        return;
+      }
+
+      chart.updateOptions({ colors: colors, series: series }, false, false);
+    }
+
+    var partChart = null;
+
+    function participationRows(mode) {
+      var rows = users.map(function (name, u) {
+        return {
+          name: name,
+          value: mode === "edits" ? baseCount(u, 13) : Math.floor(baseCount(u, 13) / 5),
+        };
+      });
+      rows.sort(function (a, b) { return b.value - a.value; });
+      return rows.slice(0, 10);
+    }
+
+    function renderParticipation(mode) {
+      var rows = participationRows(mode);
+      var options = {
+        chart: {
+          type: "bar",
+          height: 300,
+          background: "transparent",
+          foreColor: "#9aa7b4",
+          toolbar: { show: false },
+          animations: { enabled: false },
+        },
+        series: [{
+          name: mode === "edits" ? "تعديلات" : "مقالات",
+          data: rows.map(function (r) { return r.value; }),
+        }],
+        plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "60%" } },
+        colors: ["#58a6ff"],
+        dataLabels: { enabled: true, style: { fontSize: "10px", colors: ["#f0f6fc"] } },
+        xaxis: {
+          categories: rows.map(function (r) { return r.name; }),
+          labels: { style: { fontSize: "10px" } },
+        },
+        yaxis: { labels: { style: { fontSize: "10px" } } },
+        grid: { borderColor: "#30363d" },
+        tooltip: { theme: "dark" },
+        theme: { mode: "dark" },
+      };
+      if (!partChart) {
+        partChart = new ApexCharts(document.getElementById("participation-chart"), options);
+        partChart.render();
+      } else {
+        partChart.updateOptions(options, false, false);
+      }
+    }
+
+    document.querySelectorAll(".mini-tab").forEach(function (button) {
+      button.addEventListener("click", function () {
+        document.querySelectorAll(".mini-tab").forEach(function (other) {
+          var active = other === button;
+          other.classList.toggle("active", active);
+          other.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        renderParticipation(button.getAttribute("data-mode"));
+      });
+    });
+    renderParticipation("articles");
+
+    var filters = Array.prototype.slice.call(document.querySelectorAll("details.filter"));
+    filters.forEach(function (item) {
+      item.addEventListener("toggle", function () {
+        if (!item.open) return;
+        filters.forEach(function (other) {
+          if (other !== item) other.removeAttribute("open");
+        });
+      });
+    });
+    document.addEventListener("click", function (event) {
+      filters.forEach(function (item) {
+        if (item.open && !item.contains(event.target)) item.removeAttribute("open");
+      });
+    });
+
+    document.querySelectorAll(".heatmap-controls input[type=checkbox]").forEach(function (input) {
+      input.addEventListener("change", function () {
+        var menu = input.closest(".filter-menu");
+        if (menu && menu.hasAttribute("data-single") && input.checked) {
+          menu.querySelectorAll(":scope > label > input[type=checkbox]").forEach(function (other) {
+            if (other !== input) other.checked = false;
+          });
+        }
+        syncSummaries();
+        paint();
+      });
+    });
+
+    syncSummaries();
+    paint();
+  })();
+</script>
 {% endblock %}

@@ -4,12 +4,17 @@
 
 | Token | Value | Use |
 |---|---|---|
-| `--bg` | `#0d1117` | page background |
-| `--surface` | `#161b22` | header and footer bands |
-| `--fg` | `#e6edf3` | body text |
-| `--muted` | `#9aa7b4` | secondary text, footer, `.hello` |
-| `--border` | `#30363d` | header/footer borders |
-| `--accent` | `#58a6ff` | brand and links |
+| `--bg` | `#0a0e13` | page background with two soft radial glows |
+| `--surface` | `#111923` | header, cards, tables, chart frames |
+| `--surface-2` | `#17212d` | filter pills, hover state, totals row |
+| `--fg` | `#e9eff7` | body text |
+| `--muted` | `#92a3b8` | secondary text, footer, `.lead`, `.note` |
+| `--border` | `#223041` | stronger borders (pills, buttons) |
+| `--border-soft` | `#1a2532` | card and table dividers |
+| `--accent` | `#4f9cf9` | links, active pills, accents |
+| `--accent-soft` | `rgb(79 156 249 / 12%)` | active pill fill |
+| `--success` / `--danger` | `#2ecc71` / `#ff5c5c` | green/red changes |
+| `--radius` / `--radius-sm` | `14px` / `9px` | panels / inner cards |
 
 `color-scheme: dark` is set in `:root` and in `<meta name="color-scheme">`.
 
@@ -17,18 +22,51 @@
 
 | Class | Purpose |
 |---|---|
-| `.site-header` | top band, single line, contains `.brand` |
-| `.brand` | `kwwiki` wordmark in `--accent` |
-| `.wrap` | content column, `max-width: 56rem`, centered with `margin-inline` |
+| `.dual-row` | two-column grid holding «نبض المجموعات» and «مشاركة المستخدمين»; stacks under 900px |
+| `.panel` / `.panel-head` / `.panel-note` | bordered card holding one secondary section |
+| `.pulse-list` / `.pulse-item` / `.pulse-pct` | group rows with red/green percent change (`pulse-up`, `pulse-down`, `pulse-flat`) |
+| `.mini-tabs` / `.mini-tab` | two-tab switch inside the participation panel |
+| `.panel-chart` | ApexCharts horizontal bar chart of the top 10 users |
+| `.metric-tabs` / `.metric-tab` | user chart series: edits, articles, edits per article |
+| `.indicator-toggles` | SMA 9 / SMA 21 / volume checkboxes |
+| `.fit-button` | “ملاءمة” resets the time scale |
+| `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
+| `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item |
+| `.interval-tabs` / `.interval-tab` | 1m–1M period switch |
+| `.candle-chart` | 440px Lightweight Charts candlestick + volume container (520px at ≥1700px) |
+| `.articles-table` | server-rendered article list: title, creator, date, bytes, edits, refs |
+| `.pagination` / `.pagination-info` | page links, active/disabled states, and “showing x–y of n” |
+| `.monitor-controls` / `.search-box` | filter row and username search above the monitor table |
+| `.table-wrap` | horizontal/vertical scroll container with rounded border |
+| `.monitor-table` | 18-column sortable table: sticky grouped header rows, sticky first column, totals footer |
+| `.change-up` / `.change-down` | green/red values for 24-hour change |
+| `.heatmap` / `.heatmap-head` / `.heatmap-controls` | مسابقة heatmap section: title and inline filters (no download button) |
+| `.filter` | `<details>` pill: summary shows label + current value; panel holds checkbox options |
+| `.filter-menu` | absolute checkbox panel; `data-single` enforces one checked option |
+| `.subfilter` | nested «المجموعات» details with group checkboxes, shown only for «حسب القواعد» |
+| `.section-divider` | horizontal rule between the daily cards and the heatmap |
+| `.heatmap-chart` | ApexCharts treemap of **today**: tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient) |
+| `.heatmap-note` | muted explanation of tile size and color |
+| `.site-header` | top band holding the compact metrics strip; no site name |
+| `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
+| `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
 | `.site-footer` | bottom band with repo and arwikistar links |
-| `.hello` | monospace demo line (`Hello world`) |
+| `.lead` | muted page lead paragraph (monitor page) |
+| `.note` | muted footnote (monitor page) |
+| `.stats` / `.stat` | compact header metric strip; `.stat-label`, `.stat-value`; separated by hairline borders |
+| `.quick-links` / `.quick-grid` / `.quick-card` | home page cards linking to /monitor, /articles, /users, /indices |
+| `.rank-name` | ranking username link to `/users?u=<encoded name>`; `.rank-pos` shows 1–5 |
+| `.top-row` | two-column grid: «ملخص اليوم» cards beside the «المؤشرات» cards; stacks under 1100px |
+| `.index-cards` / `.index-card` | stock-style index cards: name, value, colored change, sparkline; 2 columns, 1 under 520px |
+| `.spark` | inline SVG polyline; green for `up`, red for `down` |
+| `.scroll-hint` | touch-only hint above a horizontally scrollable table (`.monitor-hint` ≤1500px, `.articles-hint` ≤700px) |
 
 ## Rules
 
-- **Arabic-only.** `<html lang="ar" dir="rtl">`; no language switch, no `?lang=` parameter, no LTR variant. The only English UI text is the literal `Hello world` on the home page and Latin project names/URLs.
+- **Arabic-only.** `<html lang="ar" dir="rtl">`; no language switch, no `?lang=` parameter, no LTR variant. The only English text is Latin project names/URLs.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
-- **No external assets.** CSS is inlined by `HomeTemplate`; there is no asset route, no external stylesheet, no font download.
-- **JavaScript only for dev reload.** Release pages ship none; debug builds include the poller for `/__dev/version` shown above. Do not add application JavaScript without an explicit request.
+- **CSS is inlined** by the templates; there is no asset route and no font download. Chart libraries are the only external assets: ApexCharts 4 (home heatmap, participation, index sparklines are inline SVG) and Lightweight Charts 4.2 (stock pages), both from jsDelivr.
+- **Inline app JavaScript** in `templates/home.html` and `templates/stock.html` powers charts, filters, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
-- Verify at 360 px width: no horizontal scrollbar, heading and footer fully visible.
+- **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
