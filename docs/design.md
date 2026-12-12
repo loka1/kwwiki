@@ -253,8 +253,8 @@ moves with every refresh.
 | `.cols-hidden` | `min-inline-size: max-content` so a narrowed table does not stretch |
 | `.change-up` / `.change-down` | green/red values for 24-hour change |
 | `.heatmap` / `.heatmap-head` / `.heatmap-controls` | «خريطة الحرارة» section with the inline filter tray (search input, filter pills, summary bar) |
-| `.filter` | `<details>` trigger: `--surface` fill, 1px `--border-soft` edge, 6px radius, no shadow, 2.25rem floor; summary holds a muted `.filter-label`, a clamped `.filter-value`, an optional `.filter-badge` and the `▾` chevron. Open, it becomes an in-flow full-width panel (`order: 99`) with a header summary; disabled triggers dim and refuse to open |
-| `.filter-menu` | in-flow option panel under its trigger (not absolutely positioned): `--surface`, 1px `--border-soft`, 6px bottom radius, no shadow, auto-fitting grid, `max-block-size: min(60vh, 360px)` with its own scroll and a 160ms fade. `data-single` is enforced by page script (checkbox rows behave like radios) |
+| `.filter` | `<details>` trigger: `--surface` fill, 1px `--border-soft` edge, 6px radius, no shadow, 2.25rem floor; summary holds a muted `.filter-label`, a clamped `.filter-value`, an optional `.filter-badge` and the `▾` chevron. Open, it keeps its toolbar slot and floats an anchored popover; disabled triggers dim and refuse to open |
+| `.filter-menu` | popover option panel anchored under its trigger (`position: absolute`, 17–22rem, `z-index: 50`): `--surface`, 1px `--border-soft`, 6px radius, `--shadow-pop`, single-column list, `max-block-size: min(60vh, 340px)` with its own scroll and a 120ms fade/rise. On ≤700px it becomes a fixed bottom sheet. `data-single` is enforced by page script (checkbox rows behave like radios) |
 | `.filter-search` | inline search pill at the start of the «خريطة الحرارة» tray; shares `.search-box` chrome, focus ring and borderless inner input/select |
 | `.range-bar` / `.range-label` / `.range-select` / `.range-status` / `.range-today-note` | home «المدة» selector above the cards (styles inline in `home.html`): label + native `<select>`, an aria-live status line that reports the window or loading/error, and the muted note under each section that a range does not re-scope — «هذا القسم يعرض بيانات اليوم فقط» where the data really is today-only, «هذا القسم لا يتغير مع المدة المختارة» for the other fixed sections |
 | `.page-intro` | muted orientation paragraph above the range selector: what the overview contains and that the duration control re-scopes the figures |
@@ -325,16 +325,21 @@ a second dropdown chrome or recolor these controls.
 
 ### Panel
 
-- Opening is in-flow, never absolute: `.filter[open]` takes `order: 99` and
-  `flex: 1 1 100%`, so the tray expands under the whole control row; a
-  `.filter-cluster:has(.filter[open])` also stretches to full width. The open
-  `<details>` supplies the single 1px `--border` frame and the 6px radius;
-  `.filter-menu` itself is `border: 0`.
-- Surface `--surface`, radius bottom 6px, no shadow; `padding: 0.5rem`;
-  options in `repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr))`.
-- `max-block-size: min(60vh, 360px)` with `overflow-y: auto`,
-  `overscroll-behavior: contain` and a thin scrollbar — the menu scrolls
-  instead of growing the page. A 160ms opacity fade marks the open.
+- Desktop opening is a popover, not an in-flow tray: `.filter` is
+  `position: relative` and `.filter-menu` sits absolutely below the trigger
+  (`calc(100% + 0.35rem)`) at 17–22rem wide, so the toolbar never reflows.
+  With CSS anchor positioning it anchors to its trigger (`anchor-name` /
+  `position-anchor`) and flips to the other inline edge via a `@position-try`
+  rule instead of leaving the viewport; the fixed overlay also escapes parent
+  `overflow` clipping.
+- The panel supplies its own 1px `--border-soft` frame, 6px radius on all
+  corners and a single soft `--shadow-pop`; `z-index: 50` keeps it above
+  tables and sticky chrome.
+- Single-column option list with `padding-block-start: 0.35rem`; sticky
+  captions cover that pad when scrolled. `max-block-size:
+  min(60vh, 340px)` with `overflow-y: auto`, `overscroll-behavior: contain`
+  and a thin scrollbar. A 120ms opacity/2px-rise transition marks the open,
+  disabled under reduced motion.
 - On the home and monitor trays, one tray is open at a time: the page script
   closes every other `details.filter` on `toggle`. The two `/articles` trays
   (advanced and saved) are independent, but every tray closes on an outside
@@ -343,9 +348,10 @@ a second dropdown chrome or recolor these controls.
 ### Option rows, fields and grouping
 
 - A row is `<label class="check">` (or any label inside `.filter-menu`):
-  `flex`, 2.25rem floor, transparent, 2px transparent inline-start rule.
-  Hover fills `--surface-2`; a checked input turns that 2px rule accent and
-  the text 600 — selection is a rule, never an accent fill.
+  `flex`, 2rem floor, transparent, 2px transparent inline-start rail (drawn as
+  a `::before` inside the row). Hover fills `--surface-2`; a checked input
+  tints the row with `--accent-soft`, turns the rail accent (row height only)
+  and the text 600.
 - Checkbox/radio is 1rem with `accent-color: --accent`; the input's own
   outline is suppressed and the row draws a 2px accent ring through
   `:has(input:focus-visible)`. Disabled inputs dim the row to 45%.
@@ -380,10 +386,10 @@ a second dropdown chrome or recolor these controls.
 
 ### Mobile and state rules
 
-- At ≤700px the open tray behaves like an in-flow sheet: full width, 44px
-  (`2.75rem`) rows/actions/search fields, and no absolute overlay. Menu columns
-  drop to `minmax(9rem, 1fr)`; ≤520px they become one column and
-  `.filter-number` fills the row. `.filter-field` stretches on narrow widths.
+- At ≤700px the popover becomes a fixed bottom sheet:
+  `inset-inline: 0.75rem`, `inset-block-end: 0.75rem`, 6px radius, same
+  shadow, `max-block-size: 70vh`, 44px (`2.75rem`) rows/actions/search fields.
+  It never overflows horizontally and keeps a 12px gap from the viewport edge.
 - Escape closes the deepest open tray and returns focus to its `summary` on
   the home and articles trays; the `إغلاق` button does the same. Monitor
   trays close on an outside click or when another opens. Stock/compare do not
