@@ -12,16 +12,8 @@
   #monitor-table.cols-hidden {
     min-inline-size: max-content;
   }
-  .monitor-columns .filter-menu {
-    min-inline-size: 13rem;
-    max-inline-size: min(20rem, calc(100vw - 2.5rem));
-  }
-  .monitor-columns .filter-menu label {
-    white-space: normal;
-  }
   .monitor-views .filter-menu {
     display: block;
-    min-inline-size: min(16rem, calc(100vw - 2.5rem));
   }
   .view-save {
     display: flex;
@@ -117,10 +109,6 @@
     gap: 0.1rem 0.5rem;
     margin-block-start: 0.15rem;
   }
-  .view-mode label {
-    padding-block: 0.15rem;
-    font-size: 0.68rem;
-  }
   #m-import-file[hidden] {
     display: none;
   }
@@ -194,27 +182,6 @@
   }
   #monitor-table .user-ext:hover {
     color: var(--fg);
-  }
-  #m-wgroup .filter-menu {
-    min-inline-size: min(18rem, calc(100vw - 3rem));
-  }
-  #m-wgroup-options {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-    gap: 0.1rem 0.4rem;
-  }
-  #m-wgroup-options label {
-    white-space: normal;
-  }
-  #m-wgroup .filter-actions {
-    grid-column: 1 / -1;
-  }
-  #m-wgroup-empty[hidden] {
-    display: none;
-  }
-  .filter-value.is-active {
-    color: var(--accent);
   }
   /* Selection column for the compare action; never a toggleable data column. */
   #monitor-table .select-col,
@@ -326,37 +293,11 @@
     gap: 0.45rem 0.7rem;
     margin-block-end: 0.7rem;
   }
-  .filter-cluster {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    padding: 0.26rem 0.4rem;
-    border: 1px solid var(--border-soft);
-    border-radius: 14px;
-  }
-  .filter-cluster:has(.filter[open]) {
-    flex: 1 1 100%;
-  }
-  .filter-cluster-label {
-    color: var(--muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
   .filter-cluster .search-box {
     flex: 1 1 9rem;
     min-inline-size: 0;
   }
-  .filter-cluster .search-box input {
-    min-inline-size: 0;
-  }
   .filter-chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem;
     margin-block: 0.15rem 0.7rem;
   }
   .filter-chips[hidden] {
@@ -365,17 +306,6 @@
   .filter-chips-label {
     color: var(--muted);
     font-size: 0.6rem;
-  }
-  .filter-chip-text {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .filter-chip-x {
-    color: var(--muted);
-    font-size: 0.82rem;
-    line-height: 1;
   }
   .density-toggle {
     display: inline-flex;
@@ -435,27 +365,33 @@
     <span class="filter-cluster-label" id="m-cluster-search">بحث</span>
     <label class="search-box">
       <span>بحث</span>
-      <input type="search" id="m-search" placeholder="اسم المستخدم">
+      <input type="search" id="m-search" placeholder="اسم المستخدم" autocomplete="off" spellcheck="false">
     </label>
   </div>
 
   <div class="filter-cluster" role="group" aria-labelledby="m-cluster-period">
     <span class="filter-cluster-label" id="m-cluster-period">الفترة</span>
     <details class="filter" id="m-rangef">
-      <summary><span class="filter-label">الفترة</span> <span class="filter-value" id="mv-range">الكل</span></summary>
+      <summary><span class="filter-label">الفترة</span> <span class="filter-value" id="mv-range">الكل</span> <span class="filter-badge" id="mb-range" hidden>0</span></summary>
       <div class="filter-menu" data-single>
-        <label><input type="checkbox" name="m-range" value="1h"> آخر ساعة</label>
-        <label><input type="checkbox" name="m-range" value="6h"> آخر 6 ساعات</label>
-        <label><input type="checkbox" name="m-range" value="1d"> آخر 24 ساعة</label>
-        <label><input type="checkbox" name="m-range" value="3d"> آخر 3 أيام</label>
-        <label><input type="checkbox" name="m-range" value="yesterday"> أمس</label>
-        <label><input type="checkbox" name="m-range" value="1w"> آخر 7 أيام</label>
-        <label><input type="checkbox" name="m-range" value="1m"> آخر 30 يومًا</label>
-        <label><input type="checkbox" name="m-range" value="all" checked> الكل</label>
+        <p class="filter-caption">نوافذ قصيرة</p>
+        <div class="check-group" role="group" aria-label="نوافذ قصيرة">
+          <label class="check"><input type="checkbox" name="m-range" value="1h"> آخر ساعة</label>
+          <label class="check"><input type="checkbox" name="m-range" value="6h"> آخر 6 ساعات</label>
+          <label class="check"><input type="checkbox" name="m-range" value="1d"> آخر 24 ساعة</label>
+          <label class="check"><input type="checkbox" name="m-range" value="yesterday"> أمس</label>
+        </div>
+        <p class="filter-caption">نوافذ أوسع</p>
+        <div class="check-group" role="group" aria-label="نوافذ أوسع">
+          <label class="check"><input type="checkbox" name="m-range" value="3d"> آخر 3 أيام</label>
+          <label class="check"><input type="checkbox" name="m-range" value="1w"> آخر 7 أيام</label>
+          <label class="check"><input type="checkbox" name="m-range" value="1m"> آخر 30 يومًا</label>
+          <label class="check"><input type="checkbox" name="m-range" value="all" checked> الكل</label>
+        </div>
       </div>
     </details>
     <details class="filter" id="m-min1h">
-      <summary><span class="filter-label">أدنى تعديلات/ساعة</span> <span class="filter-value" id="mv-min1h">بدون</span></summary>
+      <summary><span class="filter-label">أدنى تعديلات/ساعة</span> <span class="filter-value" id="mv-min1h">بدون</span> <span class="filter-badge" id="mb-min1h" hidden>0</span></summary>
       <div class="filter-menu">
         <label class="filter-field">الحد الأدنى
           <input type="number" id="m-min-1h" min="0" step="1" inputmode="numeric" value="0" class="filter-number" aria-label="أدنى عدد تعديلات في الساعة الأخيرة">
@@ -468,33 +404,38 @@
   <div class="filter-cluster" role="group" aria-labelledby="m-cluster-groups">
     <span class="filter-cluster-label" id="m-cluster-groups">المجموعات</span>
     <details class="filter" id="m-users">
-      <summary><span class="filter-label">كل المستخدمين</span> <span class="filter-value" id="mv-users">الكل</span></summary>
+      <summary><span class="filter-label">كل المستخدمين</span> <span class="filter-value" id="mv-users">الكل</span> <span class="filter-badge" id="mb-users" hidden>0</span></summary>
       <div class="filter-menu" data-single>
-        <label><input type="checkbox" name="m-scope" value="all" checked> الكل</label>
-        <label><input type="checkbox" name="m-scope" value="rules"> حسب القواعد</label>
-        <label><input type="checkbox" name="m-scope" value="observer"> الأكثر تغيرًا</label>
-        <label><input type="checkbox" name="m-scope" value="top"> الأكثر نشاطًا</label>
-        <label><input type="checkbox" name="m-scope" value="low"> الأقل نشاطًا</label>
+        <div class="check-group" role="group" aria-label="نطاق المستخدمين">
+          <label class="check"><input type="checkbox" name="m-scope" value="all" checked> الكل</label>
+          <label class="check"><input type="checkbox" name="m-scope" value="rules"> حسب القواعد</label>
+          <label class="check"><input type="checkbox" name="m-scope" value="observer"> الأكثر تغيرًا</label>
+          <label class="check"><input type="checkbox" name="m-scope" value="top"> الأكثر نشاطًا</label>
+          <label class="check"><input type="checkbox" name="m-scope" value="low"> الأقل نشاطًا</label>
+        </div>
         <details class="subfilter" id="m-groups" hidden>
           <summary>المجموعات <span class="filter-value" id="mv-groups">الكل</span></summary>
           <div class="filter-menu">
-            <label><input type="checkbox" name="m-group" value="accepted"> مقبول</label>
-            <label><input type="checkbox" name="m-group" value="new"> جديد</label>
-            <label><input type="checkbox" name="m-group" value="admin"> إداريون</label>
-            <label><input type="checkbox" name="m-group" value="reviewer"> مراجعون</label>
+            <div class="check-group" role="group" aria-label="مجموعات المشاركين">
+              <label class="check"><input type="checkbox" name="m-group" value="accepted"> مقبول</label>
+              <label class="check"><input type="checkbox" name="m-group" value="new"> جديد</label>
+              <label class="check"><input type="checkbox" name="m-group" value="admin"> إداريون</label>
+              <label class="check"><input type="checkbox" name="m-group" value="reviewer"> مراجعون</label>
+            </div>
           </div>
         </details>
       </div>
     </details>
     <details class="filter" id="m-wgroup">
-      <summary><span class="filter-label">المجموعة</span> <span class="filter-value" id="mv-wgroup">الكل</span></summary>
+      <summary><span class="filter-label">المجموعة</span> <span class="filter-value" id="mv-wgroup">الكل</span> <span class="filter-badge" id="mb-wgroup" hidden>0</span></summary>
       <div class="filter-menu" id="m-wgroup-menu">
         <div class="filter-actions">
           <button type="button" class="filter-action" data-wgroup-action="all">الكل</button>
           <button type="button" class="filter-action" data-wgroup-action="clear" disabled>مسح</button>
         </div>
         <p class="filter-hint" id="m-wgroup-empty" hidden>لا مجموعات متاحة في هذه البيانات.</p>
-        <div id="m-wgroup-options"></div>
+        <p class="filter-caption" id="m-wgroup-caption">مجموعات الويكي</p>
+        <div class="check-group" id="m-wgroup-options" role="group" aria-label="مجموعات الويكي"></div>
         <p class="filter-hint">اختر مجموعة أو أكثر؛ بلا اختيار تظهر كل الصفوف.</p>
       </div>
     </details>
@@ -503,28 +444,34 @@
   <div class="filter-cluster" role="group" aria-labelledby="m-cluster-flags">
     <span class="filter-cluster-label" id="m-cluster-flags">مؤشرات</span>
     <details class="filter" id="m-size">
-      <summary><span class="filter-label">الحجم</span> <span class="filter-value" id="mv-size">الكل</span></summary>
+      <summary><span class="filter-label">الحجم</span> <span class="filter-value" id="mv-size">الكل</span> <span class="filter-badge" id="mb-size" hidden>0</span></summary>
       <div class="filter-menu">
-        <label><input type="checkbox" name="m-size" value="big"> كبير</label>
-        <label><input type="checkbox" name="m-size" value="small"> صغير</label>
-        <label><input type="checkbox" name="m-size" value="idle"> بلا نشاط اليوم</label>
+        <div class="check-group" role="group" aria-label="حجم النشاط">
+          <label class="check"><input type="checkbox" name="m-size" value="big"> كبير</label>
+          <label class="check"><input type="checkbox" name="m-size" value="small"> صغير</label>
+          <label class="check"><input type="checkbox" name="m-size" value="idle"> بلا نشاط اليوم</label>
+        </div>
       </div>
     </details>
     <details class="filter" id="m-change">
-      <summary><span class="filter-label">التغير</span> <span class="filter-value" id="mv-change">الكل</span></summary>
+      <summary><span class="filter-label">التغير</span> <span class="filter-value" id="mv-change">الكل</span> <span class="filter-badge" id="mb-change" hidden>0</span></summary>
       <div class="filter-menu" data-single>
-        <label><input type="checkbox" name="m-change" value="all" checked> الكل</label>
-        <label><input type="checkbox" name="m-change" value="up"> ارتفاع</label>
-        <label><input type="checkbox" name="m-change" value="down"> انخفاض</label>
+        <div class="check-group" role="group" aria-label="اتجاه التغير">
+          <label class="check"><input type="checkbox" name="m-change" value="all" checked> الكل</label>
+          <label class="check"><input type="checkbox" name="m-change" value="up"> ارتفاع</label>
+          <label class="check"><input type="checkbox" name="m-change" value="down"> انخفاض</label>
+        </div>
       </div>
     </details>
     <details class="filter" id="m-pacef">
-      <summary><span class="filter-label">الوتيرة</span> <span class="filter-value" id="mv-pacef">الكل</span></summary>
+      <summary><span class="filter-label">الوتيرة</span> <span class="filter-value" id="mv-pacef">الكل</span> <span class="filter-badge" id="mb-pacef" hidden>0</span></summary>
       <div class="filter-menu" data-single>
-        <label><input type="checkbox" name="m-pace" value="all" checked> الكل</label>
-        <label><input type="checkbox" name="m-pace" value="up"> صاعدة</label>
-        <label><input type="checkbox" name="m-pace" value="flat"> مستقرة</label>
-        <label><input type="checkbox" name="m-pace" value="quiet"> هادئة</label>
+        <div class="check-group" role="group" aria-label="وتيرة النشاط">
+          <label class="check"><input type="checkbox" name="m-pace" value="all" checked> الكل</label>
+          <label class="check"><input type="checkbox" name="m-pace" value="up"> صاعدة</label>
+          <label class="check"><input type="checkbox" name="m-pace" value="flat"> مستقرة</label>
+          <label class="check"><input type="checkbox" name="m-pace" value="quiet"> هادئة</label>
+        </div>
       </div>
     </details>
   </div>
@@ -534,15 +481,18 @@
   <details class="filter monitor-columns" id="m-columns">
     <summary><span class="filter-label">الأعمدة</span> <span class="filter-value" id="mv-columns">الكل</span></summary>
     <div class="filter-menu">
-      <label><input type="checkbox" name="m-col" value="pace" checked> الوتيرة</label>
-      <label><input type="checkbox" name="m-col" value="edits" checked> التعديلات</label>
-      <label><input type="checkbox" name="m-col" value="articles" checked> المقالات</label>
-      <label><input type="checkbox" name="m-col" value="gaps" checked> متوسط الفاصل</label>
-      <label><input type="checkbox" name="m-col" value="summary" checked> المتوسط/آخر تعديل/التغيير/الحصة</label>
+      <p class="filter-caption">أعمدة الجدول</p>
+      <div class="check-group" role="group" aria-label="أعمدة الجدول">
+        <label class="check"><input type="checkbox" name="m-col" value="pace" checked> الوتيرة</label>
+        <label class="check"><input type="checkbox" name="m-col" value="edits" checked> التعديلات</label>
+        <label class="check"><input type="checkbox" name="m-col" value="articles" checked> المقالات</label>
+        <label class="check"><input type="checkbox" name="m-col" value="gaps" checked> متوسط الفاصل</label>
+        <label class="check"><input type="checkbox" name="m-col" value="summary" checked> المتوسط/آخر تعديل/التغيير/الحصة</label>
+      </div>
     </div>
   </details>
   <details class="filter monitor-views" id="m-views">
-    <summary><span class="filter-label">العروض المحفوظة</span> <span class="filter-value" id="mv-views">0</span></summary>
+    <summary><span class="filter-label">العروض المحفوظة</span> <span class="filter-badge saved-count" id="mv-views">0</span></summary>
     <div class="filter-menu">
       <div class="view-save">
         <input type="text" id="m-view-name" maxlength="40" placeholder="اسم العرض" aria-label="اسم العرض المحفوظ" autocomplete="off">
@@ -556,8 +506,8 @@
         <input type="file" id="m-import-file" accept=".json,application/json" hidden>
       </div>
       <div class="view-mode" role="radiogroup" aria-label="طريقة الاستيراد">
-        <label><input type="radio" name="m-import-mode" value="merge" checked> دمج بالأسماء</label>
-        <label><input type="radio" name="m-import-mode" value="replace"> استبدال الكل</label>
+        <label class="check"><input type="radio" name="m-import-mode" value="merge" checked> دمج بالأسماء</label>
+        <label class="check"><input type="radio" name="m-import-mode" value="replace"> استبدال الكل</label>
       </div>
       <p class="view-error" id="m-view-error" role="alert" hidden></p>
     </div>
@@ -768,10 +718,12 @@
       var available = availableWikiGroups();
       menu.innerHTML = available.map(function (key) {
         var checked = selectedWikiGroups.indexOf(key) !== -1 ? " checked" : "";
-        return "<label><input type=\"checkbox\" name=\"m-wgroup\" value=\"" + esc(key) + "\"" + checked + "> " +
+        return "<label class=\"check\"><input type=\"checkbox\" name=\"m-wgroup\" value=\"" + esc(key) + "\"" + checked + "> " +
           esc(wikiGroupLabels[key]) + "</label>";
       }).join("");
       if (empty) empty.hidden = available.length > 0;
+      var caption = document.getElementById("m-wgroup-caption");
+      if (caption) caption.hidden = available.length === 0;
     }
     function fmt(value) {
       return Number(value || 0).toLocaleString("en-US");
@@ -1520,6 +1472,7 @@
       }).join("");
       viewEmpty.hidden = views.length > 0;
       viewsBadge.textContent = String(views.length);
+      viewsBadge.classList.toggle("active", views.length > 0);
     }
     function availableScope(value) {
       // Allow-list only: stored values must never reach a selector string.
@@ -1888,46 +1841,48 @@
       if (focusedName) keep.focus();
     }
 
-    function chipFor(type, value, label) {
+    function chipFor(type, value, name, text) {
       return "<button type=\"button\" class=\"filter-chip\" data-chip=\"" + esc(type) + "\"" +
         (value ? " data-value=\"" + esc(value) + "\"" : "") +
-        " aria-label=\"إزالة الفلتر: " + esc(label) + "\">" +
-        "<span class=\"filter-chip-text\">" + esc(label) + "</span>" +
-        "<span class=\"filter-chip-x\" aria-hidden=\"true\">×</span></button>";
+        " aria-label=\"إزالة الفلتر: " + esc(name) + ": " + esc(text) + "\">" +
+        "<span class=\"chip-label\">" + esc(name) + "</span>" +
+        "<span class=\"chip-value\">" + esc(text) + "</span>" +
+        "<span class=\"chip-x\" aria-hidden=\"true\">×</span></button>";
     }
     function renderChips() {
       if (!chipBar) return;
       var chips = [];
       var query = searchInput.value.trim();
-      if (query) chips.push(chipFor("search", "", "بحث: " + query));
+      if (query) chips.push(chipFor("search", "", "بحث", query));
       var scope = one("m-scope", "all");
-      if (scope !== "all") chips.push(chipFor("scope", scope, "النطاق: " + (scopeNames[scope] || scope)));
+      if (scope !== "all") chips.push(chipFor("scope", scope, "النطاق", scopeNames[scope] || scope));
       values("m-group").forEach(function (key) {
-        chips.push(chipFor("group", key, "المجموعة: " + (groupNames[key] || key)));
+        chips.push(chipFor("group", key, "المجموعة", groupNames[key] || key));
       });
       values("m-size").forEach(function (key) {
-        chips.push(chipFor("size", key, "الحجم: " + (sizeNames[key] || key)));
+        chips.push(chipFor("size", key, "الحجم", sizeNames[key] || key));
       });
       var changeMode = one("m-change", "all");
       if (changeMode === "up" || changeMode === "down") {
-        chips.push(chipFor("change", changeMode, "التغير: " + (changeMode === "up" ? "ارتفاع" : "انخفاض")));
+        chips.push(chipFor("change", changeMode, "التغير", changeMode === "up" ? "ارتفاع" : "انخفاض"));
       }
       activeWikiGroups().forEach(function (key) {
-        chips.push(chipFor("wgroup", key, "مجموعة: " + (wikiGroupLabels[key] || key)));
+        chips.push(chipFor("wgroup", key, "مجموعة", wikiGroupLabels[key] || key));
       });
       var pace = currentPace();
-      if (pace !== "all") chips.push(chipFor("pace", pace, "الوتيرة: " + (paceNames[pace] || pace)));
+      if (pace !== "all") chips.push(chipFor("pace", pace, "الوتيرة", paceNames[pace] || pace));
       var range = currentRange();
-      if (range !== "all") chips.push(chipFor("range", range, "الفترة: " + (rangeNames[range] || range)));
+      if (range !== "all") chips.push(chipFor("range", range, "الفترة", rangeNames[range] || range));
       var min1h = currentMin1h();
-      if (min1h > 0) chips.push(chipFor("min1h", "", "أدنى تعديلات/ساعة: " + fmt(min1h)));
+      if (min1h > 0) chips.push(chipFor("min1h", "", "أدنى/ساعة", fmt(min1h)));
       if (!chips.length) {
         chipBar.innerHTML = "";
         chipBar.hidden = true;
         return;
       }
-      chipBar.innerHTML = "<span class=\"filter-chips-label\">فلاتر نشطة</span>" + chips.join("") +
-        "<button type=\"button\" class=\"filter-chip filter-chip-clear\" data-chip=\"all\" aria-label=\"مسح كل الفلاتر\">مسح الكل</button>";
+      chipBar.innerHTML = "<span class=\"filter-chips-label\">فلاتر نشطة</span>" +
+        "<button type=\"button\" class=\"filter-chip filter-chip-clear\" data-chip=\"all\" aria-label=\"مسح كل الفلاتر\">مسح الكل</button>" +
+        chips.join("");
       chipBar.hidden = false;
     }
     function clearAllFilters() {
@@ -2025,6 +1980,13 @@
     }
     applyDensity(savedDensity === "dense" ? "dense" : "comfort", false);
 
+    function setFilterBadge(id, count) {
+      var badge = document.getElementById(id);
+      if (!badge) return;
+      badge.textContent = String(count);
+      badge.hidden = count <= 0;
+      badge.classList.toggle("active", count > 0);
+    }
     function syncSummaries() {
       var scope = one("m-scope", "all");
       var groups = values("m-group");
@@ -2039,30 +2001,28 @@
         ? "ارتفاع" : changeMode === "down" ? "انخفاض" : "الكل";
       document.getElementById("m-groups").hidden = scope !== "rules";
 
+      setFilterBadge("mb-users", (scope !== "all" ? 1 : 0) + groups.length);
+      setFilterBadge("mb-size", sizes.length);
+      setFilterBadge("mb-change", changeMode !== "all" ? 1 : 0);
+
       var activeGroups = activeWikiGroups();
       var groupBadge = document.getElementById("mv-wgroup");
       if (groupBadge) {
         groupBadge.textContent = activeGroups.length ? fmt(activeGroups.length) + " مجموعة" : "الكل";
-        groupBadge.classList.toggle("is-active", activeGroups.length > 0);
       }
+      setFilterBadge("mb-wgroup", activeGroups.length);
       var pace = currentPace();
       var paceBadge = document.getElementById("mv-pacef");
-      if (paceBadge) {
-        paceBadge.textContent = paceNames[pace] || "الكل";
-        paceBadge.classList.toggle("is-active", pace !== "all");
-      }
+      if (paceBadge) paceBadge.textContent = paceNames[pace] || "الكل";
+      setFilterBadge("mb-pacef", pace !== "all" ? 1 : 0);
       var range = currentRange();
       var rangeBadge = document.getElementById("mv-range");
-      if (rangeBadge) {
-        rangeBadge.textContent = rangeNames[range];
-        rangeBadge.classList.toggle("is-active", range !== "all");
-      }
+      if (rangeBadge) rangeBadge.textContent = rangeNames[range];
+      setFilterBadge("mb-range", range !== "all" ? 1 : 0);
       var min1h = currentMin1h();
       var minBadge = document.getElementById("mv-min1h");
-      if (minBadge) {
-        minBadge.textContent = min1h > 0 ? "≥ " + fmt(min1h) : "بدون";
-        minBadge.classList.toggle("is-active", min1h > 0);
-      }
+      if (minBadge) minBadge.textContent = min1h > 0 ? "≥ " + fmt(min1h) : "بدون";
+      setFilterBadge("mb-min1h", min1h > 0 ? 1 : 0);
       var allAction = document.querySelector('[data-wgroup-action="all"]');
       if (allAction) allAction.disabled = availableWikiGroups().length === 0;
       var clearAction = document.querySelector('[data-wgroup-action="clear"]');
@@ -2090,7 +2050,7 @@
         if (input.name === "m-col") return;
         var menu = input.closest(".filter-menu");
         if (menu && menu.hasAttribute("data-single") && input.checked) {
-          menu.querySelectorAll(":scope > label > input[type=checkbox]").forEach(function (other) {
+          menu.querySelectorAll(":scope > label > input[type=checkbox], :scope > .check-group > label > input[type=checkbox]").forEach(function (other) {
             if (other !== input) other.checked = false;
           });
         }

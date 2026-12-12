@@ -3,7 +3,6 @@
 {% block head %}
 <style>
   .stock-head-actions,
-  .range-tabs,
   .copy-view {
     display: flex;
     flex-wrap: wrap;
@@ -14,26 +13,6 @@
   }
   .stock-head-actions {
     gap: 0.4rem 0.6rem;
-  }
-  .range-tab {
-    padding: 0.18rem 0.55rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 0.66rem;
-    cursor: pointer;
-    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-  }
-  .range-tab:hover {
-    color: var(--fg);
-    border-color: rgb(79 156 249 / 45%);
-  }
-  .range-tab.active {
-    color: var(--fg);
-    border-color: rgb(79 156 249 / 45%);
-    background: var(--accent-soft);
   }
   .copy-view {
     gap: 0.3rem;
@@ -77,9 +56,6 @@
   .legend-cell[hidden],
   .copy-fallback[hidden] {
     display: none;
-  }
-  .indicator-toggles {
-    max-inline-size: 100%;
   }
   .stock-layout[data-empty="true"] .stock-head-actions,
   .stock-layout[data-empty="true"] .chart-controls,
@@ -160,13 +136,6 @@
     text-align: center;
     white-space: normal;
   }
-  @media (max-width: 420px) {
-    .indicator-toggles label {
-      padding-inline: 0.4rem;
-      font-size: 0.62rem;
-    }
-  }
-
   /* Sidebar: compact rows, obvious active symbol, collapsible mobile drawer. */
   .stock-sidebar {
     display: flex;
@@ -229,36 +198,12 @@
     overflow-wrap: anywhere;
   }
 
-  /* Labeled toolbar groups: النطاق / المؤشر / العرض. */
-  .chart-controls {
-    align-items: stretch;
-    gap: 0.45rem;
-  }
-  .tool-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem 0.45rem;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    padding: 0.34rem 0.5rem;
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-  }
+  /* The range/interval summary stays a quiet caption under the chips. */
   .tool-current {
     flex-basis: 100%;
     color: var(--muted);
     font-size: 0.62rem;
     line-height: 1.5;
-  }
-  .range-tab.active,
-  .interval-tab.active,
-  .metric-tab.active {
-    color: var(--fg);
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    font-weight: 700;
   }
 
   @media (max-width: 1000px) {
@@ -290,16 +235,6 @@
       flex-direction: column;
       align-items: stretch;
     }
-    .tool-group {
-      inline-size: 100%;
-    }
-    .range-tabs,
-    .interval-tabs,
-    .metric-tabs,
-    .chart-types,
-    .indicator-toggles {
-      max-inline-size: 100%;
-    }
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
@@ -317,12 +252,12 @@
       <span class="stock-sidebar-toggle-count" id="stock-sidebar-count"></span>
     </button>
     <div class="stock-sidebar-body" id="stock-sidebar-body">
-      <label class="stock-search">
+      <label class="search-box">
         <span>{% if mode == "user" %}بحث{% else %}تصفية{% endif %}</span>
         <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}ابحث عن مستخدم{% else %}ابحث عن مؤشر{% endif %}" aria-label="{% if mode == "user" %}بحث في المستخدمين{% else %}بحث في المؤشرات{% endif %}">
       </label>
       {% if mode == "user" %}
-      <div class="mini-tabs" id="user-sort" role="group" aria-label="ترتيب المستخدمين" style="margin-block-end:0.45rem">
+      <div class="mini-tabs" id="user-sort" role="group" aria-label="ترتيب المستخدمين">
         <button type="button" class="mini-tab" data-sort="name" data-label="الاسم" aria-pressed="false">الاسم</button>
         <button type="button" class="mini-tab" data-sort="edits" data-label="التعديلات" aria-pressed="false">التعديلات</button>
         <button type="button" class="mini-tab" data-sort="today" data-label="اليوم" aria-pressed="false">اليوم</button>
@@ -330,14 +265,14 @@
       {% endif %}
       <ul id="stock-list">
         {% if items.is_empty() %}
-        <li class="stock-empty">لا يوجد مستخدمون في هذه اللقطة بعد.</li>
+        <li class="stock-empty panel-note" role="status">لا يوجد مستخدمون في هذه اللقطة بعد.</li>
         {% endif %}
         {% for item in items %}
         <li>
           <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-key="{{ item.key }}" data-name="{{ item.name }}" data-symbol="{{ item.key }}"{% if item.active %} aria-current="true"{% endif %}>{{ item.name }}</button>
         </li>
         {% endfor %}
-        <li class="stock-filter-empty" id="stock-filter-empty" role="status" hidden>لا توجد نتائج مطابقة.</li>
+        <li class="stock-filter-empty panel-note" id="stock-filter-empty" role="status" hidden>لا توجد نتائج مطابقة.</li>
       </ul>
     </div>
   </aside>
@@ -437,18 +372,20 @@
     </details>
     <p class="chart-status {% if mode == "user" && items.is_empty() %}is-empty{% else %}is-loading{% endif %}" id="chart-status" role="status" aria-live="polite">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</p>
 
-    <div class="chart-controls">
-      <section class="tool-group" aria-labelledby="tool-range-label">
-        <span class="tool-label" id="tool-range-label">النطاق</span>
-        <div class="range-tabs" id="range-tabs" role="group" aria-label="نطاق العرض">
-          <button type="button" class="range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
-          <button type="button" class="range-tab" data-range="1d" aria-pressed="false">اليوم</button>
-          <button type="button" class="range-tab" data-range="3d" aria-pressed="false">3 أيام</button>
-          <button type="button" class="range-tab" data-range="1w" aria-pressed="false">الأسبوع</button>
-          <button type="button" class="range-tab" data-range="1M" aria-pressed="false">الشهر</button>
-          <button type="button" class="range-tab" data-range="all" aria-pressed="false">الكل</button>
+    <div class="chart-controls" aria-label="عناصر التحكم في الرسم">
+      <section class="filter-cluster" aria-labelledby="tool-range-label">
+        <span class="filter-cluster-label" id="tool-range-label">النطاق</span>
+        <div class="mini-tabs" id="range-tabs" role="group" aria-label="نطاق العرض">
+          <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
+          <button type="button" class="mini-tab range-tab" data-range="1d" aria-pressed="false">اليوم</button>
+          <button type="button" class="mini-tab range-tab" data-range="3d" aria-pressed="false">3 أيام</button>
+          <button type="button" class="mini-tab range-tab" data-range="1w" aria-pressed="false">الأسبوع</button>
+          <button type="button" class="mini-tab range-tab" data-range="1M" aria-pressed="false">الشهر</button>
+          <button type="button" class="mini-tab range-tab" data-range="all" aria-pressed="false">الكل</button>
         </div>
-        <span class="tool-sublabel">الفاصل</span>
+      </section>
+      <section class="filter-cluster" aria-labelledby="tool-interval-label">
+        <span class="filter-cluster-label" id="tool-interval-label">الفاصل</span>
         <div class="interval-tabs" id="interval-tabs" role="group" aria-label="الفاصل الزمني لكل شمعة">
           <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false">1د</button>
           <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true">5د</button>
@@ -462,9 +399,9 @@
         </div>
         <span class="tool-current" id="range-summary" aria-live="polite">كل البيانات</span>
       </section>
-      <section class="tool-group" aria-labelledby="tool-indicator-label">
-        <span class="tool-label" id="tool-indicator-label">المؤشر</span>
-        {% if mode == "user" %}
+      {% if mode == "user" %}
+      <section class="filter-cluster" aria-labelledby="tool-indicator-label">
+        <span class="filter-cluster-label" id="tool-indicator-label">المؤشر</span>
         <div class="metric-tabs" id="metric-tabs" role="group" aria-label="المؤشر المعروض">
           <button type="button" class="metric-tab" data-metric="edits" aria-pressed="false">التعديلات</button>
           <button type="button" class="metric-tab active" data-metric="articles" aria-pressed="true">المقالات</button>
@@ -472,23 +409,25 @@
           <button type="button" class="metric-tab" data-metric="net" aria-pressed="false">صافي البايتات</button>
           <button type="button" class="metric-tab" data-metric="perArticle" aria-pressed="false">تعديلات/مقالة</button>
         </div>
-        {% endif %}
-        <span class="tool-sublabel">المؤشرات الفنية</span>
-        <div class="indicator-toggles" id="indicator-toggles" role="group" aria-label="المؤشرات الفنية على الرسم">
-          <label><input type="checkbox" id="ind-sma9" checked> SMA 9</label>
-          <label><input type="checkbox" id="ind-sma21"> SMA 21</label>
-          <label><input type="checkbox" id="ind-ema9" checked> EMA 9</label>
-          <label><input type="checkbox" id="ind-ema21"> EMA 21</label>
-          <label><input type="checkbox" id="ind-vwap"> VWAP</label>
-          <label><input type="checkbox" id="ind-bb" checked> بولينجر 20</label>
-          <label><input type="checkbox" id="ind-rsi"> RSI 14</label>
-          <label><input type="checkbox" id="ind-atr"> ATR 14</label>
-          <label><input type="checkbox" id="ind-volume" checked> الحجم</label>
-          <label><input type="checkbox" id="ind-log"> لوغاريتمي</label>
+      </section>
+      {% endif %}
+      <section class="filter-cluster" aria-labelledby="tool-technical-label">
+        <span class="filter-cluster-label" id="tool-technical-label">المؤشرات الفنية</span>
+        <div class="filter-cluster indicator-toggles" id="indicator-toggles" role="group" aria-label="المؤشرات الفنية على الرسم">
+          <label class="check"><input type="checkbox" id="ind-sma9" checked> SMA 9</label>
+          <label class="check"><input type="checkbox" id="ind-sma21"> SMA 21</label>
+          <label class="check"><input type="checkbox" id="ind-ema9" checked> EMA 9</label>
+          <label class="check"><input type="checkbox" id="ind-ema21"> EMA 21</label>
+          <label class="check"><input type="checkbox" id="ind-vwap"> VWAP</label>
+          <label class="check"><input type="checkbox" id="ind-bb" checked> بولينجر 20</label>
+          <label class="check"><input type="checkbox" id="ind-rsi"> RSI 14</label>
+          <label class="check"><input type="checkbox" id="ind-atr"> ATR 14</label>
+          <label class="check"><input type="checkbox" id="ind-volume" checked> الحجم</label>
+          <label class="check"><input type="checkbox" id="ind-log"> لوغاريتمي</label>
         </div>
       </section>
-      <section class="tool-group" aria-labelledby="tool-display-label">
-        <span class="tool-label" id="tool-display-label">العرض</span>
+      <section class="filter-cluster" aria-labelledby="tool-display-label">
+        <span class="filter-cluster-label" id="tool-display-label">العرض</span>
         <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم">
           <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">شموع</button>
           <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">خط</button>

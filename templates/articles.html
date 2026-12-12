@@ -2,27 +2,6 @@
 
 {% block head %}
 <style>
-  .articles-controls label.check {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.18rem 0.6rem;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--muted);
-    font-size: 0.64rem;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .articles-controls label.check input {
-    margin: 0;
-    accent-color: var(--accent);
-  }
-  .articles-controls label.check:has(input:checked) {
-    color: var(--fg);
-    border-color: var(--accent);
-  }
   .articles-actions {
     display: flex;
     flex-wrap: wrap;
@@ -30,36 +9,9 @@
     gap: 0.4rem 0.8rem;
     margin-block: 0.75rem 0.5rem;
   }
-  .export-link {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.32rem 0.9rem;
-    border: 1px solid var(--accent);
-    border-radius: 999px;
-    color: var(--accent);
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .export-link:hover,
-  .export-link:focus-visible {
-    background: var(--accent);
-    color: var(--bg);
-  }
   .export-note {
     color: var(--muted);
     font-size: 0.66rem;
-  }
-  .articles-summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 1.4rem;
-    padding: 0.45rem 0.75rem;
-    margin-block: 0 0.75rem;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
   }
   .summary-item {
     display: inline-flex;
@@ -75,75 +27,6 @@
     color: var(--fg);
     font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
-  }
-  .filter-chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-    margin-block: 0 0.75rem;
-  }
-  .filter-chip {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    max-width: 100%;
-    min-width: 0;
-    padding: 0.2rem 0.6rem;
-    background: var(--accent-soft);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--fg);
-    font-size: 0.66rem;
-    line-height: 1.5;
-    text-decoration: none;
-  }
-  .filter-chip:hover,
-  .filter-chip:focus-visible {
-    border-color: var(--accent);
-    background: var(--surface-2);
-  }
-  .filter-chip .chip-label {
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .filter-chip .chip-value {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-  .filter-chip .chip-x {
-    color: var(--muted);
-    font-size: 0.85rem;
-    line-height: 1;
-  }
-  .filter-chip:hover .chip-x,
-  .filter-chip:focus-visible .chip-x {
-    color: var(--danger);
-  }
-  .chip-action {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.2rem 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface-2);
-    color: var(--muted);
-    font-size: 0.66rem;
-    font-family: inherit;
-    line-height: 1.5;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .chip-action:hover,
-  .chip-action:focus-visible {
-    border-color: var(--accent);
-    color: var(--fg);
-  }
-  .chip-clear:hover,
-  .chip-clear:focus-visible {
-    border-color: var(--danger);
-    color: var(--fg);
   }
   .copy-fallback {
     flex: 1 1 100%;
@@ -292,102 +175,6 @@
     color: var(--muted);
     font-size: 0.66rem;
   }
-  .articles-range {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem;
-    margin-block: 0.65rem 0.35rem;
-  }
-  .range-caption {
-    color: var(--muted);
-    font-size: 0.62rem;
-    white-space: nowrap;
-  }
-  .range-option {
-    padding: 0.22rem 0.68rem;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 0.66rem;
-    line-height: 1.5;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .range-option:hover,
-  .range-option:focus-visible {
-    color: var(--fg);
-    border-color: var(--accent);
-  }
-  .range-option.is-active {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: var(--fg);
-  }
-  /* Advanced filters: a handful of rarely used fields behind <details>. */
-  .articles-controls .articles-advanced[open] {
-    order: 0;
-  }
-  .articles-advanced-menu {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  }
-  .articles-advanced-menu .search-box,
-  .articles-advanced-menu label.check {
-    min-inline-size: 0;
-  }
-  .articles-advanced-menu .search-box input {
-    min-inline-size: 0;
-    inline-size: 100%;
-  }
-  .articles-advanced-menu .check-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    grid-column: 1 / -1;
-    min-inline-size: 0;
-  }
-  .articles-form-actions {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  .articles-submit {
-    min-block-size: 1.95rem;
-    padding: 0.1rem 1rem;
-    background: var(--accent);
-    border: 1px solid var(--accent);
-    border-radius: 999px;
-    color: var(--bg);
-    font-size: 0.72rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .articles-submit:hover,
-  .articles-submit:focus-visible {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .articles-reset {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 1.95rem;
-    padding: 0.1rem 0.9rem;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--muted);
-    font-size: 0.72rem;
-    white-space: nowrap;
-  }
-  .articles-reset:hover,
-  .articles-reset:focus-visible {
-    border-color: var(--danger);
-    color: var(--fg);
-  }
   /* Header stays put while the wrapper scrolls vertically. */
   .articles-table thead th {
     position: sticky;
@@ -455,7 +242,7 @@
     color: var(--muted);
     font-size: 0.7rem;
   }
-  .articles-empty .articles-reset {
+  .articles-empty .filter-action {
     margin-block-start: 0.35rem;
   }
 </style>
@@ -476,109 +263,124 @@
 {% let range_key = query.split("&range=").nth(1).unwrap_or("").split('&').next().unwrap_or("") %}
 {% let advanced_count = (creator != "") as u32 + (min_bytes != "") as u32 + (min_refs != "") as u32 + (min_images != "") as u32 + (min_categories != "") as u32 + (has_langlinks as u32) + (has_infobox as u32) + (has_refs as u32) %}
 
-<form class="articles-range" method="get" action="/articles" aria-label="اختيار الفترة الزمنية">
-  <span class="range-caption">الفترة</span>
-  {% if q != "" %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
-  {% if creator != "" %}<input type="hidden" name="creator" value="{{ creator }}">{% endif %}
-  {% if min_bytes != "" %}<input type="hidden" name="min_bytes" value="{{ min_bytes }}">{% endif %}
-  {% if min_refs != "" %}<input type="hidden" name="min_refs" value="{{ min_refs }}">{% endif %}
-  {% if min_images != "" %}<input type="hidden" name="min_images" value="{{ min_images }}">{% endif %}
-  {% if min_categories != "" %}<input type="hidden" name="min_categories" value="{{ min_categories }}">{% endif %}
-  {% if has_langlinks %}<input type="hidden" name="has_langlinks" value="1">{% endif %}
-  {% if has_infobox %}<input type="hidden" name="has_infobox" value="1">{% endif %}
-  {% if has_refs %}<input type="hidden" name="has_refs" value="1">{% endif %}
-  {% if sort != "created" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
-  {% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}<input type="hidden" name="dir" value="{{ dir }}">{% endif %}
-  {% if per_page != 100 %}<input type="hidden" name="per_page" value="{{ per_page }}">{% endif %}
-  <button type="submit" name="range" value="1h" class="range-option{% if range_1h %} is-active{% endif %}"{% if range_1h %} aria-current="true"{% endif %}>آخر ساعة</button>
-  <button type="submit" name="range" value="6h" class="range-option{% if range_6h %} is-active{% endif %}"{% if range_6h %} aria-current="true"{% endif %}>آخر 6 ساعات</button>
-  <button type="submit" name="range" value="1d" class="range-option{% if range_1d %} is-active{% endif %}"{% if range_1d %} aria-current="true"{% endif %}>اليوم</button>
-  <button type="submit" name="range" value="3d" class="range-option{% if range_3d %} is-active{% endif %}"{% if range_3d %} aria-current="true"{% endif %}>3 أيام</button>
-  <button type="submit" name="range" value="yesterday" class="range-option{% if range_yesterday %} is-active{% endif %}"{% if range_yesterday %} aria-current="true"{% endif %}>أمس</button>
-  <button type="submit" name="range" value="1w" class="range-option{% if range_1w %} is-active{% endif %}"{% if range_1w %} aria-current="true"{% endif %}>أسبوع</button>
-  <button type="submit" name="range" value="1m" class="range-option{% if range_1m %} is-active{% endif %}"{% if range_1m %} aria-current="true"{% endif %}>شهر</button>
-  <button type="submit" name="range" value="all" class="range-option{% if !range_some %} is-active{% endif %}"{% if !range_some %} aria-current="true"{% endif %}>الكل</button>
+{% let dir_active = (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}
+{% let active_count = (range_some as u32) + (q != "") as u32 + advanced_count + (sort != "created") as u32 + (dir_active as u32) + (per_page != 100) as u32 %}
+
+<form id="articles-filter-form" method="get" action="/articles">
+  {% if range_some %}<input type="hidden" name="range" value="{{ range_key }}">{% endif %}
 </form>
 
-<form class="monitor-controls articles-controls" method="get" action="/articles" role="search" aria-label="تصفية المقالات">
-  {% if range_some %}<input type="hidden" name="range" value="{{ range_key }}">{% endif %}
-  <label class="search-box">
-    <span>بحث</span>
-    <input type="search" name="q" value="{{ q }}" placeholder="عنوان أو منشئ">
-  </label>
-  <label class="search-box">
-    <span>الترتيب</span>
-    <select name="sort">
-      <option value="created"{% if sort == "created" %} selected{% endif %}>تاريخ الإنشاء</option>
-      <option value="title"{% if sort == "title" %} selected{% endif %}>العنوان</option>
-      <option value="bytes"{% if sort == "bytes" %} selected{% endif %}>الحجم</option>
-      <option value="edits"{% if sort == "edits" %} selected{% endif %}>التعديلات</option>
-      <option value="refs"{% if sort == "refs" %} selected{% endif %}>المراجع</option>
-      <option value="langlinks"{% if sort == "langlinks" %} selected{% endif %}>ويكيات أخرى</option>
-      <option value="images"{% if sort == "images" %} selected{% endif %}>الصور</option>
-      <option value="categories"{% if sort == "categories" %} selected{% endif %}>التصنيفات</option>
-    </select>
-  </label>
-  <label class="search-box">
-    <span>الاتجاه</span>
-    <select name="dir">
-      <option value="desc"{% if dir == "desc" %} selected{% endif %}>تنازلي</option>
-      <option value="asc"{% if dir == "asc" %} selected{% endif %}>تصاعدي</option>
-    </select>
-  </label>
-  <label class="search-box">
-    <span>لكل صفحة</span>
-    <select name="per_page">
-      <option value="25"{% if per_page == 25 %} selected{% endif %}>25</option>
-      <option value="50"{% if per_page == 50 %} selected{% endif %}>50</option>
-      <option value="100"{% if per_page == 100 %} selected{% endif %}>100</option>
-      <option value="200"{% if per_page == 200 %} selected{% endif %}>200</option>
-    </select>
-  </label>
+<div class="monitor-controls articles-controls articles-toolbar" role="search" aria-label="تصفية المقالات">
+  <form class="filter-cluster articles-range" method="get" action="/articles" aria-label="اختيار الفترة الزمنية">
+    <span class="filter-cluster-label">الفترة</span>
+    {% if q != "" %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+    {% if creator != "" %}<input type="hidden" name="creator" value="{{ creator }}">{% endif %}
+    {% if min_bytes != "" %}<input type="hidden" name="min_bytes" value="{{ min_bytes }}">{% endif %}
+    {% if min_refs != "" %}<input type="hidden" name="min_refs" value="{{ min_refs }}">{% endif %}
+    {% if min_images != "" %}<input type="hidden" name="min_images" value="{{ min_images }}">{% endif %}
+    {% if min_categories != "" %}<input type="hidden" name="min_categories" value="{{ min_categories }}">{% endif %}
+    {% if has_langlinks %}<input type="hidden" name="has_langlinks" value="1">{% endif %}
+    {% if has_infobox %}<input type="hidden" name="has_infobox" value="1">{% endif %}
+    {% if has_refs %}<input type="hidden" name="has_refs" value="1">{% endif %}
+    {% if sort != "created" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+    {% if dir_active %}<input type="hidden" name="dir" value="{{ dir }}">{% endif %}
+    {% if per_page != 100 %}<input type="hidden" name="per_page" value="{{ per_page }}">{% endif %}
+    <button type="submit" name="range" value="1h" class="range-option{% if range_1h %} is-active{% endif %}"{% if range_1h %} aria-current="true"{% endif %}>آخر ساعة</button>
+    <button type="submit" name="range" value="6h" class="range-option{% if range_6h %} is-active{% endif %}"{% if range_6h %} aria-current="true"{% endif %}>آخر 6 ساعات</button>
+    <button type="submit" name="range" value="1d" class="range-option{% if range_1d %} is-active{% endif %}"{% if range_1d %} aria-current="true"{% endif %}>اليوم</button>
+    <button type="submit" name="range" value="3d" class="range-option{% if range_3d %} is-active{% endif %}"{% if range_3d %} aria-current="true"{% endif %}>3 أيام</button>
+    <button type="submit" name="range" value="yesterday" class="range-option{% if range_yesterday %} is-active{% endif %}"{% if range_yesterday %} aria-current="true"{% endif %}>أمس</button>
+    <button type="submit" name="range" value="1w" class="range-option{% if range_1w %} is-active{% endif %}"{% if range_1w %} aria-current="true"{% endif %}>أسبوع</button>
+    <button type="submit" name="range" value="1m" class="range-option{% if range_1m %} is-active{% endif %}"{% if range_1m %} aria-current="true"{% endif %}>شهر</button>
+    <button type="submit" name="range" value="all" class="range-option{% if !range_some %} is-active{% endif %}"{% if !range_some %} aria-current="true"{% endif %}>الكل</button>
+  </form>
+
+  <div class="filter-cluster">
+    <label class="search-box">
+      <span>بحث</span>
+      <input type="search" name="q" value="{{ q }}" placeholder="عنوان أو منشئ" form="articles-filter-form">
+    </label>
+  </div>
+
+  <div class="filter-cluster" role="group" aria-labelledby="articles-sort-label">
+    <span class="filter-cluster-label" id="articles-sort-label">الترتيب</span>
+    <label class="search-box">
+      <span>حسب</span>
+      <select name="sort" form="articles-filter-form">
+        <option value="created"{% if sort == "created" %} selected{% endif %}>تاريخ الإنشاء</option>
+        <option value="title"{% if sort == "title" %} selected{% endif %}>العنوان</option>
+        <option value="bytes"{% if sort == "bytes" %} selected{% endif %}>الحجم</option>
+        <option value="edits"{% if sort == "edits" %} selected{% endif %}>التعديلات</option>
+        <option value="refs"{% if sort == "refs" %} selected{% endif %}>المراجع</option>
+        <option value="langlinks"{% if sort == "langlinks" %} selected{% endif %}>ويكيات أخرى</option>
+        <option value="images"{% if sort == "images" %} selected{% endif %}>الصور</option>
+        <option value="categories"{% if sort == "categories" %} selected{% endif %}>التصنيفات</option>
+      </select>
+    </label>
+    <label class="search-box">
+      <span>الاتجاه</span>
+      <select name="dir" form="articles-filter-form">
+        <option value="desc"{% if dir == "desc" %} selected{% endif %}>تنازلي</option>
+        <option value="asc"{% if dir == "asc" %} selected{% endif %}>تصاعدي</option>
+      </select>
+    </label>
+    <label class="search-box">
+      <span>لكل صفحة</span>
+      <select name="per_page" form="articles-filter-form">
+        <option value="25"{% if per_page == 25 %} selected{% endif %}>25</option>
+        <option value="50"{% if per_page == 50 %} selected{% endif %}>50</option>
+        <option value="100"{% if per_page == 100 %} selected{% endif %}>100</option>
+        <option value="200"{% if per_page == 200 %} selected{% endif %}>200</option>
+      </select>
+    </label>
+  </div>
+
   <details class="filter articles-advanced" id="articles-advanced"{% if advanced_count > 0 %} open{% endif %}>
     <summary>
       <span class="filter-label">فلاتر متقدمة</span>
-      <span class="filter-value" id="advanced-count" title="عدد الفلاتر المتقدمة النشطة">{{ advanced_count }}</span>
+      <span class="filter-value filter-count{% if advanced_count > 0 %} active{% endif %}" id="advanced-count" title="عدد الفلاتر المتقدمة النشطة">{{ advanced_count }}</span>
     </summary>
-    <div class="filter-menu articles-advanced-menu">
+    <div class="filter-menu advanced">
       <label class="search-box">
         <span>المنشئ</span>
-        <input type="text" name="creator" value="{{ creator }}">
+        <input type="text" name="creator" value="{{ creator }}" form="articles-filter-form">
       </label>
       <label class="search-box">
         <span>أدنى حجم</span>
-        <input type="number" name="min_bytes" min="1" inputmode="numeric" value="{{ min_bytes }}">
+        <input type="number" name="min_bytes" min="1" inputmode="numeric" value="{{ min_bytes }}" form="articles-filter-form">
       </label>
       <label class="search-box">
         <span>أدنى مراجع</span>
-        <input type="number" name="min_refs" min="1" inputmode="numeric" value="{{ min_refs }}">
+        <input type="number" name="min_refs" min="1" inputmode="numeric" value="{{ min_refs }}" form="articles-filter-form">
       </label>
       <label class="search-box">
         <span>أدنى صور</span>
-        <input type="number" name="min_images" min="1" inputmode="numeric" value="{{ min_images }}">
+        <input type="number" name="min_images" min="1" inputmode="numeric" value="{{ min_images }}" form="articles-filter-form">
       </label>
       <label class="search-box">
         <span>أدنى تصنيفات</span>
-        <input type="number" name="min_categories" min="1" inputmode="numeric" value="{{ min_categories }}">
+        <input type="number" name="min_categories" min="1" inputmode="numeric" value="{{ min_categories }}" form="articles-filter-form">
       </label>
       <div class="check-group">
         <label class="check" title="صفحات لها نسخ بلغات أخرى">
-          <input type="checkbox" name="has_langlinks" value="1"{% if has_langlinks %} checked{% endif %}> ويكي أخرى
+          <input type="checkbox" name="has_langlinks" value="1"{% if has_langlinks %} checked{% endif %} form="articles-filter-form"> ويكي أخرى
         </label>
         <label class="check" title="صفحات تحتوي على معلومات">
-          <input type="checkbox" name="has_infobox" value="1"{% if has_infobox %} checked{% endif %}> معلومات
+          <input type="checkbox" name="has_infobox" value="1"{% if has_infobox %} checked{% endif %} form="articles-filter-form"> معلومات
         </label>
         <label class="check" title="صفحات تحتوي على مراجع">
-          <input type="checkbox" name="has_refs" value="1"{% if has_refs %} checked{% endif %}> مراجع
+          <input type="checkbox" name="has_refs" value="1"{% if has_refs %} checked{% endif %} form="articles-filter-form"> مراجع
         </label>
       </div>
     </div>
   </details>
-  <span class="articles-form-actions">
-    <button type="submit" class="articles-submit">تطبيق</button>
-    <a class="articles-reset" href="/articles">إعادة ضبط</a>
+
+  <span class="filter-actions">
+    <span class="filter-count{% if active_count > 0 %} active{% endif %}" id="articles-filter-count">{% if active_count > 0 %}الفلاتر النشطة: {{ active_count }}{% else %}لا فلاتر نشطة{% endif %}</span>
+    <button type="submit" class="filter-action" form="articles-filter-form">تطبيق</button>
+    {% if !query.is_empty() %}<a class="filter-action" href="/articles">إعادة ضبط</a>{% endif %}
   </span>
-</form>
+</div>
 
 {% if !query.is_empty() %}
 <div class="filter-chips" role="group" aria-label="التصفية النشطة">
@@ -648,7 +450,7 @@
   </a>
   {% endif %}
   <button type="button" class="chip-action" id="copy-filter" data-url="/articles?page={{ page }}{{ query }}">نسخ رابط التصفية</button>
-  <a class="chip-action chip-clear" href="/articles">مسح الكل</a>
+  <a class="chip-action filter-chip-clear" href="/articles">مسح الكل</a>
   <input type="text" id="copy-filter-url" class="copy-fallback" readonly hidden aria-label="رابط التصفية">
   <span class="chip-status" id="copy-filter-status" role="status" aria-live="polite"></span>
 </div>
@@ -710,7 +512,7 @@
             <p class="articles-empty-title">{% if no_results %}لا نتائج مطابقة للتصفية{% else %}لا مقالات بعد{% endif %}</p>
             <p class="articles-empty-hint">{% if no_results %}جرّب توسيع الفترة أو إزالة بعض الفلاتر.{% else %}ستظهر القائمة بعد أول تحديث للمسابقة.{% endif %}</p>
             {% if !query.is_empty() %}
-            <a class="articles-reset" href="/articles">إعادة ضبط الفلاتر</a>
+            <a class="filter-action" href="/articles">إعادة ضبط الفلاتر</a>
             {% endif %}
           </div>
         </td>
@@ -844,6 +646,24 @@
   })();
 </script>
 {% endif %}
+
+<script>
+  (function () {
+    var panel = document.getElementById("articles-advanced");
+    if (!panel) return;
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || !panel.open) return;
+      panel.removeAttribute("open");
+      var summary = panel.querySelector("summary");
+      if (summary && panel.contains(document.activeElement)) summary.focus();
+    });
+
+    document.addEventListener("click", function (event) {
+      if (panel.open && !panel.contains(event.target)) panel.removeAttribute("open");
+    });
+  })();
+</script>
 
 <script>
   (function () {

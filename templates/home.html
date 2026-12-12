@@ -192,15 +192,6 @@
   .range-today-note[hidden] {
     display: none;
   }
-  .filter[aria-disabled="true"] > summary {
-    color: var(--muted);
-  }
-  .filter[aria-disabled="true"] > summary::after {
-    content: " · غير متاح";
-    color: var(--muted);
-    font-size: 0.62rem;
-  }
-
   /* ---------- orientation line, jump nav, collapsible sections ---------- */
   .page-intro {
     margin: 0 0 0.85rem;
@@ -471,72 +462,91 @@
     <div class="heatmap-controls">
       <label class="filter-search">
         <span class="filter-label">بحث</span>
-        <input type="search" id="f-search" placeholder="اسم المستخدم" autocomplete="off" spellcheck="false">
+        <input type="search" id="f-search" placeholder="اسم المستخدم" autocomplete="off" spellcheck="false" aria-label="بحث باسم المستخدم">
       </label>
 
       <details class="filter" id="f-users">
-        <summary><span class="filter-label">كل المستخدمين</span> <span class="filter-value" id="v-users">الكل</span></summary>
+        <summary>
+          <span class="filter-label">المستخدمون</span>
+          <span class="filter-value" id="v-users">الكل</span>
+          <span class="filter-badge" id="c-users" hidden></span>
+        </summary>
         <div class="filter-menu" data-single>
-          <label><input type="checkbox" name="scope" value="all" checked> الكل</label>
-          <label><input type="checkbox" name="scope" value="rules"> حسب القواعد</label>
-          <label><input type="checkbox" name="scope" value="changed"> الأكثر تغيرًا</label>
-          <label><input type="checkbox" name="scope" value="top"> الأكثر نشاطًا</label>
-          <label><input type="checkbox" name="scope" value="low"> الأقل نشاطًا</label>
+          <p class="filter-caption">نطاق العرض</p>
+          <label class="check"><input type="checkbox" name="scope" value="all" checked> كل المستخدمين</label>
+          <label class="check"><input type="checkbox" name="scope" value="rules"> حسب القواعد</label>
+          <label class="check"><input type="checkbox" name="scope" value="changed"> الأكثر تغيرًا</label>
+          <label class="check"><input type="checkbox" name="scope" value="top"> الأكثر نشاطًا</label>
+          <label class="check"><input type="checkbox" name="scope" value="low"> الأقل نشاطًا</label>
           <details class="subfilter" id="f-groups" hidden>
             <summary>المجموعات <span class="filter-value" id="v-groups">—</span></summary>
             <div class="filter-menu" id="group-menu">
               <p class="filter-hint">جارٍ تحميل المجموعات…</p>
             </div>
           </details>
+          <details class="subfilter" id="f-edits">
+            <summary><span class="filter-label" id="f-edits-label">حد التعديلات اليوم</span> <span class="filter-value" id="v-edits">بدون</span> <span class="filter-badge" id="c-edits" hidden></span></summary>
+            <div class="filter-menu">
+              <label class="filter-field">الحد الأدنى
+                <input type="number" id="f-minedits" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
+              </label>
+              <p class="filter-hint" id="edits-hint">يُطبَّق على عدد تعديلات اليوم لكل مستخدم.</p>
+            </div>
+          </details>
         </div>
       </details>
 
       <details class="filter" id="f-size">
-        <summary><span class="filter-label">الحجم</span> <span class="filter-value" id="v-size">الكل</span></summary>
+        <summary>
+          <span class="filter-label">حجم المقالة</span>
+          <span class="filter-value" id="v-size">الكل</span>
+          <span class="filter-badge" id="c-size" hidden></span>
+        </summary>
         <div class="filter-menu">
-          <label><input type="checkbox" name="size" value="big"> كبير</label>
-          <label><input type="checkbox" name="size" value="small"> صغير</label>
+          <p class="filter-hint">حسب الوسيط: النصف الأكبر أو الأصغر</p>
+          <label class="check"><input type="checkbox" name="size" value="big"> كبير</label>
+          <label class="check"><input type="checkbox" name="size" value="small"> صغير</label>
         </div>
       </details>
 
       <details class="filter" id="f-metric">
-        <summary><span class="filter-label">التغير</span> <span class="filter-value" id="v-metric">عدد المقالات</span></summary>
+        <summary>
+          <span class="filter-label">المقياس والتغير</span>
+          <span class="filter-value" id="v-metric">عدد المقالات</span>
+          <span class="filter-badge" id="c-metric" hidden></span>
+        </summary>
         <div class="filter-menu" data-single>
-          <label><input type="checkbox" name="metric" value="edits"> عدد التعديلات</label>
-          <label><input type="checkbox" name="metric" value="bytes"> حجم الإضافات</label>
-          <label><input type="checkbox" name="metric" value="net"> صافي البايتات</label>
-          <label><input type="checkbox" name="metric" value="articles" checked> عدد المقالات</label>
+          <p class="filter-caption">مساحة البطاقة</p>
+          <label class="check"><input type="checkbox" name="metric" value="edits"> عدد التعديلات</label>
+          <label class="check"><input type="checkbox" name="metric" value="bytes"> حجم الإضافات</label>
+          <label class="check"><input type="checkbox" name="metric" value="net"> صافي البايتات</label>
+          <label class="check"><input type="checkbox" name="metric" value="articles" checked> عدد المقالات</label>
+          <details class="subfilter" id="f-change">
+            <summary><span class="filter-label">حد التغير</span> <span class="filter-value" id="v-change">الكل</span> <span class="filter-badge" id="c-change" hidden></span></summary>
+            <div class="filter-menu" data-single>
+              <p class="filter-caption">الاتجاه مقارنة بالأمس</p>
+              <label class="check"><input type="checkbox" name="change" value="all" checked> الكل</label>
+              <label class="check"><input type="checkbox" name="change" value="up"> المرتفعون فقط</label>
+              <label class="check"><input type="checkbox" name="change" value="down"> المنخفضون فقط</label>
+              <label class="filter-field">العتبة %
+                <input type="number" id="f-threshold" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
+              </label>
+              <p class="filter-hint">مثال: «المنخفضون» بعتبة 20 يعني انخفاضًا أكبر من 20%.</p>
+            </div>
+          </details>
         </div>
       </details>
 
       <details class="filter" id="f-color">
-        <summary><span class="filter-label">اللون</span> <span class="filter-value" id="v-color">حسب التغير</span></summary>
+        <summary>
+          <span class="filter-label">اللون</span>
+          <span class="filter-value" id="v-color">حسب التغير</span>
+          <span class="filter-badge" id="c-color" hidden></span>
+        </summary>
         <div class="filter-menu" data-single>
-          <label><input type="checkbox" name="color" value="change" checked> حسب التغير</label>
-          <label><input type="checkbox" name="color" value="size"> حجم نسبي</label>
-        </div>
-      </details>
-
-      <details class="filter" id="f-edits">
-        <summary><span class="filter-label" id="f-edits-label">أقل تعديلات اليوم</span> <span class="filter-value" id="v-edits">بدون</span></summary>
-        <div class="filter-menu">
-          <label class="filter-field">الحد الأدنى
-            <input type="number" id="f-minedits" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
-          </label>
-          <p class="filter-hint" id="edits-hint">يُطبَّق على عدد تعديلات اليوم لكل مستخدم.</p>
-        </div>
-      </details>
-
-      <details class="filter" id="f-change">
-        <summary><span class="filter-label">حد التغير</span> <span class="filter-value" id="v-change">الكل</span></summary>
-        <div class="filter-menu" data-single>
-          <label><input type="checkbox" name="change" value="all" checked> الكل</label>
-          <label><input type="checkbox" name="change" value="up"> المرتفعون فقط</label>
-          <label><input type="checkbox" name="change" value="down"> المنخفضون فقط</label>
-          <label class="filter-field">العتبة %
-            <input type="number" id="f-threshold" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
-          </label>
-          <p class="filter-hint">مثال: «المنخفضون» بعتبة 20 يعني انخفاضًا أكبر من 20%.</p>
+          <p class="filter-caption">مفتاح ألوان البطاقات</p>
+          <label class="check"><input type="checkbox" name="color" value="change" checked> حسب التغير</label>
+          <label class="check"><input type="checkbox" name="color" value="size"> حجم نسبي</label>
         </div>
       </details>
 
@@ -544,7 +554,7 @@
         <span class="filter-count" id="filter-count">لا فلاتر نشطة</span>
         <div class="filter-actions">
           <button type="button" class="filter-action" id="filter-close">إغلاق</button>
-          <button type="button" class="filter-action" id="filter-clear" disabled>مسح الكل</button>
+          <button type="button" class="filter-action" id="filter-clear" disabled>مسح</button>
         </div>
       </div>
     </div>
@@ -1609,7 +1619,7 @@
     }
     function setFilterHints(ranged) {
       var label = document.getElementById("f-edits-label");
-      if (label) label.textContent = ranged ? "أقل تعديلات النطاق" : "أقل تعديلات اليوم";
+      if (label) label.textContent = ranged ? "حد التعديلات في النطاق" : "حد التعديلات اليوم";
       var hint = document.getElementById("edits-hint");
       if (hint) {
         hint.textContent = ranged
@@ -2045,12 +2055,25 @@
       edits: "عدد التعديلات", bytes: "حجم الإضافات", net: "صافي البايتات", articles: "عدد المقالات",
     };
 
+    // A compact count on each trigger so a closed panel still says how many of
+    // its options are filtering. The count is decorative: the value text and
+    // the bar's live count carry the state.
+    function setBadge(id, count) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = count > 0 ? String(count) : "";
+      el.hidden = count === 0;
+      el.classList.toggle("active", count > 0);
+    }
+
     function syncSummaries() {
       var scope = oneValue("scope", "all");
       var selectedGroups = checkedValues("group");
       var sizes = checkedValues("size");
       var minEdits = Math.max(0, numberValue("f-minedits"));
       var change = changeFilter();
+      var metric = oneValue("metric", "articles");
+      var color = oneValue("color", "change");
       document.getElementById("v-users").textContent = scopeNames[scope] || "الكل";
       var groupLabel = "الكل";
       if (!loaded) groupLabel = "—";
@@ -2060,9 +2083,9 @@
       document.getElementById("v-size").textContent = sizes.length === 1
         ? (sizes[0] === "big" ? "كبير" : "صغير") : "الكل";
       document.getElementById("v-metric").textContent =
-        metricNames[oneValue("metric", "articles")] || "عدد المقالات";
+        metricNames[metric] || "عدد المقالات";
       document.getElementById("v-color").textContent =
-        rangeActive() || oneValue("color", "change") === "size" ? "حجم نسبي" : "حسب التغير";
+        rangeActive() || color === "size" ? "حجم نسبي" : "حسب التغير";
       document.getElementById("v-edits").textContent =
         minEdits > 0 ? ltr("≥ " + fmt(minEdits)) : "بدون";
       document.getElementById("v-change").textContent = rangeActive()
@@ -2072,6 +2095,15 @@
           : change.mode === "down"
             ? (change.threshold > 0 ? ltr("انخفاض > " + change.threshold + "%") : "المنخفضون")
             : "الكل";
+      var usersActive = (scope !== "all" ? 1 : 0) +
+        (scope === "rules" ? selectedGroups.length : 0);
+      var colorActive = !rangeActive() && color !== "change";
+      setBadge("c-users", usersActive);
+      setBadge("c-edits", minEdits > 0 ? 1 : 0);
+      setBadge("c-size", sizes.length);
+      setBadge("c-metric", metric !== "articles" ? 1 : 0);
+      setBadge("c-change", change.mode !== "all" ? 1 : 0);
+      setBadge("c-color", colorActive ? 1 : 0);
       document.getElementById("f-groups").hidden = scope !== "rules";
       var active = activeFilterCount();
       var countEl = document.getElementById("filter-count");
@@ -3335,6 +3367,12 @@
     filters.forEach(function (item) {
       item.addEventListener("toggle", function () {
         if (!item.open) return;
+        // Range payloads disable change/color; keep the panel shut rather than
+        // showing a tray of disabled checkboxes.
+        if (item.getAttribute("aria-disabled") === "true") {
+          item.removeAttribute("open");
+          return;
+        }
         filters.forEach(function (other) {
           if (other !== item) other.removeAttribute("open");
         });
@@ -3345,9 +3383,24 @@
         if (item.open && !item.contains(event.target)) item.removeAttribute("open");
       });
     });
+    document.querySelectorAll(".heatmap-controls details.subfilter").forEach(function (item) {
+      item.addEventListener("toggle", function () {
+        if (item.open && item.getAttribute("aria-disabled") === "true") item.removeAttribute("open");
+      });
+    });
 
     var heatmapControls = document.querySelector(".heatmap-controls");
     if (heatmapControls) {
+      heatmapControls.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape") return;
+        var open = heatmapControls.querySelectorAll("details[open]");
+        if (!open.length) return;
+        event.preventDefault();
+        var deepest = open[open.length - 1];
+        var summary = deepest.querySelector(":scope > summary");
+        deepest.removeAttribute("open");
+        if (summary) summary.focus();
+      });
       heatmapControls.addEventListener("change", function (event) {
         var input = event.target;
         if (!input || input.type !== "checkbox") return;
@@ -3376,7 +3429,11 @@
     var clearButton = document.getElementById("filter-clear");
     if (clearButton) clearButton.addEventListener("click", resetFilters);
     var closeButton = document.getElementById("filter-close");
-    if (closeButton) closeButton.addEventListener("click", closeTrays);
+    if (closeButton) closeButton.addEventListener("click", function () {
+      var summary = document.querySelector(".heatmap-controls details[open] > summary");
+      closeTrays();
+      if (summary) summary.focus();
+    });
 
     var heatmapEl = document.getElementById("heatmap");
     if (heatmapEl) {

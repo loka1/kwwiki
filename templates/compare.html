@@ -373,7 +373,8 @@
      data-metric="{{ metric }}"
      data-insufficient="{% if insufficient %}true{% else %}false{% endif %}">
 
-  <div class="compare-mode" role="group" aria-label="نوع المقارنة">
+  <div class="compare-mode filter-cluster" role="group" aria-labelledby="compare-mode-label">
+    <span class="filter-cluster-label" id="compare-mode-label">النوع</span>
     <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user">المشاركون</a>
     <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index">المؤشرات</a>
   </div>
@@ -389,11 +390,11 @@
   <div class="compare-pickers{% if insufficient %} compare-pickers-empty{% endif %}">
     <section class="compare-picker" aria-label="الطرف الأول">
       <header class="compare-picker-head">
-        <span class="compare-side"><i class="swatch" aria-hidden="true"></i>الطرف أ</span>
-        <strong title="{{ selected_a }}" data-picker-name="a">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</strong>
+        <span class="compare-side filter-label"><i class="swatch" aria-hidden="true"></i>الطرف أ</span>
+        <strong class="filter-value" title="{{ selected_a }}" data-picker-name="a">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</strong>
       </header>
       {% if selected_a.is_empty() %}<p class="compare-slot-empty">لم يُحدَّد هذا الطرف بعد.</p>{% endif %}
-      <label class="stock-search">
+      <label class="search-box">
         <span>بحث</span>
         <input type="search" class="compare-filter" data-side="a" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف أ">
       </label>
@@ -403,7 +404,7 @@
           <a class="stock-link{% if item.active_a %} active{% endif %}" data-key="{{ item.key }}" data-side="a" href="{{ item.href_a }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
-        {% if items.is_empty() %}<li class="compare-list-empty">لا توجد خيارات متاحة بعد.</li>{% endif %}
+        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">لا توجد خيارات متاحة بعد.</li>{% endif %}
       </ul>
     </section>
 
@@ -415,11 +416,11 @@
 
     <section class="compare-picker" aria-label="الطرف الثاني">
       <header class="compare-picker-head">
-        <span class="compare-side"><i class="swatch swatch-c2" aria-hidden="true"></i>الطرف ب</span>
-        <strong title="{{ selected_b }}" data-picker-name="b">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</strong>
+        <span class="compare-side filter-label"><i class="swatch swatch-c2" aria-hidden="true"></i>الطرف ب</span>
+        <strong class="filter-value" title="{{ selected_b }}" data-picker-name="b">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</strong>
       </header>
       {% if selected_b.is_empty() %}<p class="compare-slot-empty">لم يُحدَّد هذا الطرف بعد.</p>{% endif %}
-      <label class="stock-search">
+      <label class="search-box">
         <span>بحث</span>
         <input type="search" class="compare-filter" data-side="b" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف ب">
       </label>
@@ -429,7 +430,7 @@
           <a class="stock-link{% if item.active_b %} active{% endif %}" data-key="{{ item.key }}" data-side="b" href="{{ item.href_b }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
-        {% if items.is_empty() %}<li class="compare-list-empty">لا توجد خيارات متاحة بعد.</li>{% endif %}
+        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">لا توجد خيارات متاحة بعد.</li>{% endif %}
       </ul>
     </section>
   </div>
@@ -482,31 +483,43 @@
   </details>
   <p class="chart-status" id="compare-status">جارٍ تحميل البيانات…</p>
 
-  <div class="compare-controls">
+  <div class="compare-controls" aria-label="عناصر التحكم في المقارنة">
     {% if mode == "user" %}
-    <div class="metric-tabs" id="metric-tabs" role="group" aria-label="المقياس">
-      <button type="button" class="metric-tab{% if metric == "articles" %} active{% endif %}" data-metric="articles" aria-pressed="{% if metric == "articles" %}true{% else %}false{% endif %}">المقالات</button>
-      <button type="button" class="metric-tab{% if metric == "edits" %} active{% endif %}" data-metric="edits" aria-pressed="{% if metric == "edits" %}true{% else %}false{% endif %}">التعديلات</button>
-      <button type="button" class="metric-tab{% if metric == "bytes" %} active{% endif %}" data-metric="bytes" aria-pressed="{% if metric == "bytes" %}true{% else %}false{% endif %}">البايتات المضافة</button>
-      <button type="button" class="metric-tab{% if metric == "net" %} active{% endif %}" data-metric="net" aria-pressed="{% if metric == "net" %}true{% else %}false{% endif %}">صافي البايتات</button>
+    <div class="filter-cluster" role="group" aria-labelledby="compare-metric-label">
+      <span class="filter-cluster-label" id="compare-metric-label">المقياس</span>
+      <div class="metric-tabs" id="metric-tabs" role="group" aria-label="المقياس">
+        <button type="button" class="metric-tab{% if metric == "articles" %} active{% endif %}" data-metric="articles" aria-pressed="{% if metric == "articles" %}true{% else %}false{% endif %}">المقالات</button>
+        <button type="button" class="metric-tab{% if metric == "edits" %} active{% endif %}" data-metric="edits" aria-pressed="{% if metric == "edits" %}true{% else %}false{% endif %}">التعديلات</button>
+        <button type="button" class="metric-tab{% if metric == "bytes" %} active{% endif %}" data-metric="bytes" aria-pressed="{% if metric == "bytes" %}true{% else %}false{% endif %}">البايتات المضافة</button>
+        <button type="button" class="metric-tab{% if metric == "net" %} active{% endif %}" data-metric="net" aria-pressed="{% if metric == "net" %}true{% else %}false{% endif %}">صافي البايتات</button>
+      </div>
     </div>
     {% endif %}
-    <div class="interval-tabs" id="interval-tabs" role="group" aria-label="الفترة">
-      <button type="button" class="interval-tab{% if interval == "1m" %} active{% endif %}" data-interval="1m">1د</button>
-      <button type="button" class="interval-tab{% if interval == "5m" %} active{% endif %}" data-interval="5m">5د</button>
-      <button type="button" class="interval-tab{% if interval == "10m" %} active{% endif %}" data-interval="10m">10د</button>
-      <button type="button" class="interval-tab{% if interval == "15m" %} active{% endif %}" data-interval="15m">15د</button>
-      <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h">ساعة واحدة</button>
-      <button type="button" class="interval-tab{% if interval == "1d" %} active{% endif %}" data-interval="1d">يوم</button>
-      <button type="button" class="interval-tab{% if interval == "1w" %} active{% endif %}" data-interval="1w">أسبوع</button>
-      <button type="button" class="interval-tab{% if interval == "1M" %} active{% endif %}" data-interval="1M">شهر</button>
+    <div class="filter-cluster" role="group" aria-labelledby="compare-interval-label">
+      <span class="filter-cluster-label" id="compare-interval-label">الفترة</span>
+      <div class="interval-tabs" id="interval-tabs" role="group" aria-label="الفترة">
+        <button type="button" class="interval-tab{% if interval == "1m" %} active{% endif %}" data-interval="1m">1د</button>
+        <button type="button" class="interval-tab{% if interval == "5m" %} active{% endif %}" data-interval="5m">5د</button>
+        <button type="button" class="interval-tab{% if interval == "10m" %} active{% endif %}" data-interval="10m">10د</button>
+        <button type="button" class="interval-tab{% if interval == "15m" %} active{% endif %}" data-interval="15m">15د</button>
+        <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h">ساعة واحدة</button>
+        <button type="button" class="interval-tab{% if interval == "1d" %} active{% endif %}" data-interval="1d">يوم</button>
+        <button type="button" class="interval-tab{% if interval == "1w" %} active{% endif %}" data-interval="1w">أسبوع</button>
+        <button type="button" class="interval-tab{% if interval == "1M" %} active{% endif %}" data-interval="1M">شهر</button>
+      </div>
     </div>
-    <div class="mini-tabs" id="scale-tabs" role="group" aria-label="طريقة العرض">
-      <button type="button" class="mini-tab active" data-scale="relative" aria-pressed="true">نسبة مئوية</button>
-      <button type="button" class="mini-tab" data-scale="absolute" aria-pressed="false">قيمة مطلقة</button>
+    <div class="filter-cluster" role="group" aria-labelledby="compare-scale-label">
+      <span class="filter-cluster-label" id="compare-scale-label">طريقة العرض</span>
+      <div class="mini-tabs" id="scale-tabs" role="group" aria-label="طريقة العرض">
+        <button type="button" class="mini-tab active" data-scale="relative" aria-pressed="true">نسبة مئوية</button>
+        <button type="button" class="mini-tab" data-scale="absolute" aria-pressed="false">قيمة مطلقة</button>
+      </div>
     </div>
-    <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
-    <button type="button" id="compare-csv" class="fit-button csv-button" disabled title="تنزيل جدول المقارنة كملف CSV">تنزيل CSV</button>
+    <div class="filter-cluster" role="group" aria-labelledby="compare-tools-label">
+      <span class="filter-cluster-label" id="compare-tools-label">أدوات</span>
+      <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
+      <button type="button" id="compare-csv" class="fit-button csv-button" disabled title="تنزيل جدول المقارنة كملف CSV">تنزيل CSV</button>
+    </div>
   </div>
   <p class="compare-note" id="compare-note" hidden></p>
 
