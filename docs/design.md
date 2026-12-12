@@ -33,6 +33,31 @@ rounded dark tile with a blue «K» path — so there is no asset route and the
 browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مساهمات
 المسابقة» by default, overridden by the 404 page with «الصفحة غير موجودة».
 
+## Crawl surface
+
+`/robots.txt` and `/sitemap.xml` are documents, not pages: no shell, no CSS, no
+inline script and no Arabic UI strings — only robots directives and absolute
+URLs. Their content types are `text/plain; charset=utf-8` and
+`application/xml; charset=utf-8`, so a crawler never parses the dark theme or
+the favicon.
+
+They expose the same seven public documents as the site, in navigation order:
+`/`, `/monitor`, `/articles`, `/users`, `/indices`, `/compare` and the
+footer-only `/status`. `/status` is listed even though it has no tab
+(`active_tab = ""`) because it is a public read-only document; `/articles.csv`,
+the six `/api/*` endpoints, `/healthz`, `/robots.txt` and the 404 page are
+excluded so a search result never lands on a machine surface or an error.
+`/sitemap.xml` does not list itself, and robots has no `Disallow`, so exclusion
+from the sitemap is not a crawl block.
+
+Each URL is absolute against the fixed `SITE_ORIGIN`, carries no query string
+and no `?lang=` (the Arabic-only rule means no alternate-language URL exists),
+and repeats the snapshot `generated_at` as `<lastmod>`. Without a live snapshot
+the tag is omitted rather than invented, so the sitemap never advertises a
+freshness the site does not have. There is no `changefreq` or `priority`: the
+five-minute snapshot cadence would make both meaningless, and `lastmod` already
+moves with every refresh.
+
 ## Components
 
 | Class | Purpose |

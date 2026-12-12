@@ -121,6 +121,70 @@ curl -sS -I "$base/does-not-exist" | head -1
 curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$base/"
 ```
 
+## Crawl surface (`/robots.txt`, `/sitemap.xml`)
+
+Both routes are served by `src/web.rs`; neither renders the HTML shell. Robots
+is a constant string, and the sitemap only reads the snapshot cache (one
+integer version check, like every page) to stamp `lastmod`.
+
+- `/robots.txt` — `text/plain; charset=utf-8`, 88 bytes: `User-agent: *`,
+  `Allow: /`, a blank line, then
+  `Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml`. There is no
+  `Disallow`, so the crawl surface is allow-all and APIs/CSV stay crawlable even
+  though the sitemap omits them.
+- `/sitemap.xml` — `application/xml; charset=utf-8`, sitemap.org 0.9 `urlset`
+  with exactly seven `<url>` entries in navigation order: `/`, `/monitor`,
+  `/articles`, `/users`, `/indices`, `/compare`, `/status`. Each `<loc>` is
+  `SITE_ORIGIN` plus the path; `<lastmod>` repeats the live snapshot's
+  `generated_at` (`2026-12-12T03:25:11Z` shape) on every URL, and is omitted
+  entirely when the snapshot is not live (`source` empty or `demo`), so a fresh
+  deployment still serves a valid sitemap.
+- Excluded by design: `/api/*`, `/articles.csv`, `/healthz`, `/robots.txt`, the
+  404 fallback and `/sitemap.xml` itself. `/status` is included even though it
+  is footer-only, because it is a public document.
+- Both answer `HEAD` with `200` and an empty body, carry
+  `Cache-Control: no-cache` like the rest of the site, and are emitted outside
+  the Askama shell and the `/api/*` JSON branch.
+
+The Toolforge platform answers `/robots.txt` with its own default until a build
+containing this route is live, so a pre-rollout pod can still serve that
+default. The app's allow-all file takes over once the new pod answers; re-check
+after a rollout. The sitemap is small (~0.9 KB) and is gzipped when the client
+accepts it.
+
+```bash
+base=https://quarry-documentation.toolforge.org
+
+curl -sS "$base/robots.txt"
+# User-agent: *
+# Allow: /
+#
+# Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml
+
+curl -sS -D- -o /dev/null "$base/robots.txt" | grep -i 'content-type'
+# content-type: text/plain; charset=utf-8
+
+curl -sS "$base/sitemap.xml" | head -3
+# <?xml version="1.0" encoding="UTF-8"?>
+# <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+# <url><loc>https://quarry-documentation.toolforge.org/</loc><lastmod>…</lastmod></url>
+
+curl -sS "$base/sitemap.xml" | grep -c '<url>'        # 7
+curl -sS "$base/sitemap.xml" | grep -c '<lastmod>'    # 7 with a snapshot, 0 without
+curl -sS "$base/sitemap.xml" | grep -o '<loc>[^<]*' | sed 's/<loc>//'
+# the seven URLs, in nav order
+curl -sS "$base/sitemap.xml" \
+  | grep -E '/api/|/articles\.csv|/healthz|/robots\.txt|sitemap\.xml' \
+  || echo 'excluded routes absent'
+
+for path in /robots.txt /sitemap.xml; do
+  curl -sS -I "$base$path" | head -1                  # HTTP/2 200, no body
+done
+```
+
+If `xmllint` is installed, `curl -sS "$base/sitemap.xml" | xmllint --noout -`
+checks well-formedness without fetching twice.
+
 ## Refresh the data
 
 `refresh` is the heavy command that cron runs every five minutes:
@@ -405,6 +469,11 @@ Never commit `data/*.db*`.
   snapshot; `/api/series` likewise queries `revisions` on demand.
   `/api/meta` is polled by the shell and `/api/status` by `/status`.
 - `/healthz` — plain `ok`; never touches the database.
+- `/robots.txt` — allow-all plain text with a `Sitemap:` pointer; see the crawl
+  surface section above.
+- `/sitemap.xml` — seven-URL sitemap.org 0.9 `urlset`, with the snapshot
+  `generated_at` as `lastmod` on every entry when a snapshot is live and no
+  `lastmod` without one.
 
 ## Live development
 
@@ -480,6 +549,10 @@ the first rollout or any change to the component definition.
 | `refresh` times out | replicate: `SET max_statement_time` is 120s; check the job timeout (240s) and the replica load |
 | 503 after deploy | with `replicas: 2` a rolling deploy should not produce 503s; if it does, both pods may be down or starting — check the deploy run, then `toolforge logs` for the pod |
 | `/favicon.ico` returns the 404 page | expected: the favicon is an inline data URI and there is no asset route; normal page loads never request the file |
+| `/robots.txt` still returns the Toolforge default | the app route ships with the web image, and the platform answers until the new pod is live; check the deploy run and retry after the rollout. The app's body starts with `User-agent: *` and ends with the `Sitemap:` line |
+| `/sitemap.xml` has no `<lastmod>` | no live snapshot (`source` empty or `demo`), so the tag is omitted by design; run `refresh` on Toolforge and re-check |
+| a public page is missing from `/sitemap.xml` | only `SITEMAP_PATHS` in `src/web.rs` is listed; add the route and its entry together, then update the sitemap test that counts seven |
+| `/sitemap.xml` URLs are wrong on localhost | expected: `SITE_ORIGIN` is a constant, so the sitemap always advertises the production origin |
 | `POST` or another method returns the HTML 404 | expected: `method_not_allowed_fallback` uses the same page as an unknown path; only `/api/*` yields JSON, and `HEAD` always has an empty body |
 | table/chart empty on mobile | scroll the section into view; sections load lazily |
 | article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
@@ -556,3 +629,11 @@ the first rollout or any change to the component definition.
   is the snapshot time, not the wiki's current time.
 - Binds `0.0.0.0:$PORT` by default for the Toolforge proxy; use
   `BIND=127.0.0.1:$PORT` for loopback-only local runs.
+- `/sitemap.xml` is not a per-page freshness signal: all seven URLs share the
+  snapshot `generated_at` as `lastmod`, the tag disappears without a live
+  snapshot, and there is no `changefreq`, `priority`, sitemap index, `hreflang`
+  or per-article URL (articles link out to arwiki).
+- Robots is allow-all with no per-bot rule, so `/api/*` and `/articles.csv` can
+  be crawled even though the sitemap omits them. Every sitemap URL is absolute
+  against the fixed `SITE_ORIGIN`, so a local or custom-host deployment still
+  advertises the production origin.

@@ -8,8 +8,10 @@ flowchart LR
   axum --> pages["seven SSR pages<br/>+ /articles.csv"]
   axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series,<br/>/api/user, /api/meta, /api/status"]
   axum --> nf["fallback<br/>HTML 404; JSON 404 on /api/*"]
+  axum --> crawl["/robots.txt<br/>allow-all text<br/>/sitemap.xml<br/>urlset"]
   base["base.html shell<br/>1 s countdown"] --> api
   cache["SnapshotCache<br/>version check"] --> axum
+  cache --> crawl
   db[(SQLite<br/>snapshot + revisions)] --> cache
   pages --> base["Askama + base.html<br/>inlined CSS"]
   api --> db
@@ -20,6 +22,16 @@ an immutable snapshot in
 `web::SnapshotCache`. The cache reads `snapshot.version` on every request and
 deserializes the JSON only after the refresh job writes a new version. Heavy
 wiki queries never run in a request.
+
+The crawl surface is two fixed documents that never render the shell.
+`/robots.txt` is a constant allow-all file ending in a `Sitemap:` pointer;
+`/sitemap.xml` writes one `<url>` per entry of `SITEMAP_PATHS`, all against the
+constant `SITE_ORIGIN`. The sitemap reads `SnapshotCache` only to stamp
+`lastmod` with the live `generated_at`, so it pays the same one-integer version
+check as every page and runs no wiki query; when no snapshot is live it omits
+the tag entirely. Both routes go through axum's `get`, which answers `HEAD` with
+a `200` and an empty body; neither is in the `/api/*` JSON branch and neither is
+part of the 404 fallback.
 
 Two tower-http layers wrap the router in `src/main.rs`: a `CompressionLayer`
 (gzip + brotli) for bodies ≥512 bytes that skips already-encoded responses,
@@ -405,6 +417,44 @@ mm:ss» countdown and shows a soft error line if a poll fails, then keeps the
 next scheduled poll. Neither response exposes `refresh_runs.detail`, and both
 `/status` and `/api/status` are HEAD-safe (200 with an empty body).
 
+## Crawl surface
+
+Two routes exist only for crawlers; neither renders the shell, the nav or an
+Askama template.
+
+| Route | Body |
+|---|---|
+| `/robots.txt` | `User-agent: *`, `Allow: /`, a blank line and `Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml`; `text/plain; charset=utf-8`, no `Disallow` |
+| `/sitemap.xml` | sitemap.org 0.9 `urlset` with one `<url>` per public document; `application/xml; charset=utf-8` |
+
+`SITE_ORIGIN` and `SITEMAP_PATHS` are constants in `src/web.rs`. The sitemap
+lists the seven public documents in navigation order — `/`, `/monitor`,
+`/articles`, `/users`, `/indices`, `/compare`, `/status` — so the footer-only
+`/status` is still a public document. `/api/*`, `/articles.csv`, `/healthz`,
+`/robots.txt`, the 404 fallback and `/sitemap.xml` itself are excluded: none is
+an indexable document. Robots has no `Disallow`, so those surfaces remain
+crawlable; the sitemap is a discovery hint, not an access rule.
+
+Every value written into the sitemap is a constant or an integer timestamp, so
+the handler concatenates XML without escaping. The body starts with the XML
+declaration and the `urlset` namespace, and each `<lastmod>` is
+`time::format_iso(generated_at)` of the live snapshot (ISO 8601 UTC, `…Z`).
+`Snapshot::is_live()` is false for an empty or `demo` source, so with no
+snapshot every `<lastmod>` is omitted and the sitemap still parses; the seven
+`<loc>` entries are always written.
+
+Both routes use axum's `get`, so `HEAD` answers `200` with an empty body. They
+carry `Cache-Control: no-cache` like the rest of the site and stay outside both
+the Askama shell and the `/api/*` JSON branch. The bodies are tiny (robots
+88 bytes; sitemap about 0.9 KB with a snapshot); the shared compression layer
+applies to them under the same predicate as every other response. Tests pin the
+robots body, the seven locs, the namespace, the shared `lastmod`, the
+no-snapshot form, HEAD safety and the exclusions.
+
+The Toolforge platform answers `/robots.txt` with its own default until a build
+containing these routes is live, so the app's file replaces the platform default
+only after the first rollout of such a build.
+
 ## Refresh loop (every five minutes)
 
 ```mermaid
@@ -550,7 +600,7 @@ the client accepts it. `/api/meta` is polled by the shell every 60 s and
 | `src/arwiki.rs` | Action API: participants, account metadata (`wiki_groups`), article metadata (refs, langlinks, images, categories, infobox) |
 | `src/series.rs` | lazy candlestick/volume aggregation |
 | `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, metadata cache/needs, the 24-hour orphan sweep, run log |
-| `src/web.rs` | `AppState`, `SnapshotCache`, router, seven pages, `/articles.csv`, JSON endpoints, tests |
+| `src/web.rs` | `AppState`, `SnapshotCache`, router, seven pages, `/articles.csv`, JSON endpoints, the crawl surface (`/robots.txt`, `/sitemap.xml`), tests |
 | `src/content.rs` | page labels + placeholder values (`data/home.json`) |
 | `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
 | `templates/` | base shell (skip link, nav, footer); home, monitor, articles, compare, stock pages + inline scripts |
@@ -580,7 +630,8 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
 - Cairo is the only font; chart options set the same family.
 - The release route surface is the seven pages (`/`, `/monitor`, `/articles`,
   `/users`, `/indices`, `/compare`, and the footer-only `/status`), the
-  `/articles.csv` download, `/healthz`, and the six `/api/*` endpoints (`meta`,
+  `/articles.csv` download, `/healthz`, the crawl surface (`/robots.txt`,
+  `/sitemap.xml`), and the six `/api/*` endpoints (`meta`,
   `status`, `home`, `monitor`, `series`, `user`); debug adds
   `/__dev/version`. Everything else hits the fallback: HTML 404 with the site
   shell, JSON 404 for `/api/*`, an empty body for `HEAD`, and the HTML 404 for
