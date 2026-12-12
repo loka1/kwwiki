@@ -2,7 +2,7 @@
 
 Contribution analysis for the Arabic Wikipedia Grand Competition (Wikipedia:مسابقة ويكيبيديا العربية الكبرى) — built for the organizing and judging committees.
 
-> **Status: live data.** The site reads a SQLite snapshot refreshed every five minutes from the Wiki Replica (`arwiki_p`), the MediaWiki Action API, and the local store. Pages load the snapshot; heavy panels (competition progress, today vs yesterday, needs-attention, heatmap, hourly activity, rankings, monitor table, user/index charts) fetch JSON lazily. Debug builds add `/__dev/version` so the page reloads after every edit. The site deploys to Toolforge on every merge to `main`; a scheduled job runs the refresh (see [`docs/runbook.md`](docs/runbook.md)).
+> **Status: live data.** The site reads a SQLite snapshot refreshed every five minutes from the Wiki Replica (`arwiki_p`), the MediaWiki Action API, and the local store. Pages load the snapshot; heavy panels (competition progress, today vs yesterday, needs-attention, heatmap, hourly activity, rankings, monitor table, user/index charts) fetch JSON lazily. Debug builds add `/__dev/version` so the page reloads after every edit. The site deploys to Toolforge on every merge to `main` with two web replicas (`replicas: 2`) so one pod keeps serving during a rollout; a forced rebuild measured ~4 s of connection churn and no 503s, after the single-replica rollout had shown ~67 s of 503s. A scheduled job runs the refresh (see [`docs/runbook.md`](docs/runbook.md)).
 
 Live: <https://quarry-documentation.toolforge.org>
 
@@ -42,6 +42,18 @@ Every page server-renders the header countdown and footer last-update/source,
 then polls `/api/meta` every 60 s; a snapshot older than 15 minutes shows the
 «بيانات قديمة» chip. HTML and JSON are gzip/brotli compressed (~80% smaller)
 and carry `Cache-Control: no-cache`; `/healthz` gets neither.
+
+### Not found and page metadata
+
+Unknown paths render the Arabic 404 page (`templates/404.html`) inside the site
+shell with its own title «الصفحة غير موجودة»: the attempted path is
+percent-decoded, HTML-escaped and shown in an LTR monospace pill, and the page
+links to all six sections. `/api/*` stays machine-readable — an unmatched API
+path returns `404` with `{"error":"not_found"}` and never HTML. `HEAD` keeps the
+404 status and sends no body; an unmatched non-API method (for example `POST /`)
+gets the HTML page with a 404 status. Every page also declares a description,
+dark `theme-color`, `color-scheme`, Open Graph title/description/type and an
+inline base64 SVG favicon (data URI), so no `/favicon.ico` request is made.
 
 ## Quick start
 

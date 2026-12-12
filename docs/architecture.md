@@ -7,6 +7,7 @@ flowchart LR
   client[Browser] --> axum["axum router<br/>src/web.rs"]
   axum --> pages["six SSR pages<br/>+ /articles.csv"]
   axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series,<br/>/api/user, /api/meta"]
+  axum --> nf["fallback<br/>HTML 404; JSON 404 on /api/*"]
   base["base.html shell<br/>1 s countdown"] --> api
   cache["SnapshotCache<br/>version check"] --> axum
   db[(SQLite<br/>snapshot + revisions)] --> cache
@@ -26,6 +27,29 @@ images, event streams, non-2xx statuses and `/healthz`, and a `cache_control`
 middleware that stamps `Cache-Control: no-cache` on every response except
 `/healthz`. HTML and JSON bodies measure roughly 80% smaller on the wire; both
 headers apply to the snapshot pages and all `/api/*` endpoints.
+
+Unmatched paths and methods go through `not_found`, wired as both
+`Router::fallback` and `method_not_allowed_fallback`. A path equal to `/api` or
+starting with `/api/` stays machine-readable: `404` with
+`Content-Type: application/json` and the exact body
+`{"error":"not_found"}`. Every other path, and every unsupported non-API method
+(for example `POST /`), renders `NotFoundTemplate` from `templates/404.html`
+extended from the base shell with `active_tab = ""` and the title «الصفحة غير
+موجودة». `display_path` percent-decodes the attempted URI (malformed escapes
+stay literal), Askama escapes it for HTML, and the template shows it in an LTR
+monospace pill above links to all six sections. The page renders from
+`SnapshotCache` and the editable labels, so its header countdown, footer status
+and nav match any other page. `HEAD` is handled first and returns `404` with an
+empty body for both the HTML and JSON branches. The router's 404 is a non-2xx
+response, so the compression predicate skips it; `Cache-Control: no-cache`
+still applies.
+
+The head of `templates/base.html` is shared by every page: viewport, a
+`description`, `theme-color` `#0a0e13`, `color-scheme dark light` (the CSS stays
+dark-only), Open Graph `website`/title/description, an inline base64 SVG favicon
+as a `data:` URI, and a `<title>` block — «تحليل مساهمات المسابقة» by default,
+overridden with «الصفحة غير موجودة» on the 404 page. There is no asset route and
+no `/favicon.ico` handler; the data URI means the browser never requests one.
 
 The shell (`templates/base.html`) server-renders the header countdown and the
 footer update line, then the inline script ticks the countdown every second and
@@ -488,8 +512,16 @@ symbol/interval/metric change.
 
 `.github/workflows/deploy.yml` runs tests/clippy/build on every push to `main`,
 then triggers the Toolforge component. `toolforge.yaml` defines the `web`
-webservice (`command: web`, port 8000, `mount: all`, `/healthz`). The scheduled
-job references the published build image (`--image tools-harbor.wmcloud.org/tool-quarry-documentation/web:latest`) and writes the shared DB.
+webservice (`command: web`, port 8000, `mount: all`, `/healthz`,
+`replicas: 2`). The scheduled job references the published build image
+(`--image tools-harbor.wmcloud.org/tool-quarry-documentation/web:latest`) and
+writes the shared DB.
+
+Two replicas make the component rollout rolling: the replacement pod starts
+while the old one still answers, so `/healthz` and the pages stay available
+during the swap. Measured before and after: the single-replica rollout produced
+about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
+4 s of connection churn and no 503s.
 
 ## Conventions
 
@@ -501,4 +533,6 @@ job references the published build image (`--image tools-harbor.wmcloud.org/tool
 - The release route surface is the six pages (`/`, `/monitor`, `/articles`,
   `/users`, `/indices`, `/compare`), the `/articles.csv` download, `/healthz`,
   and the five `/api/*` endpoints (`meta`, `home`, `monitor`, `series`, `user`);
-  debug adds `/__dev/version`.
+  debug adds `/__dev/version`. Everything else hits the fallback: HTML 404 with
+  the site shell, JSON 404 for `/api/*`, an empty body for `HEAD`, and the HTML
+  404 for unsupported methods.

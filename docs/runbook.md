@@ -49,6 +49,38 @@ curl -sS -D- -o /dev/null https://quarry-documentation.toolforge.org/healthz | g
 # expect content-encoding on / and none on /healthz
 ```
 
+## Fallbacks and 404
+
+The router ends with `.fallback(not_found)` and
+`.method_not_allowed_fallback(not_found)` (`src/web.rs`):
+
+| Request | Response |
+|---|---|
+| `GET /does-not-exist` | `404` + `templates/404.html` in the site shell, title «الصفحة غير موجودة», escaped attempted path, links to all six sections |
+| `GET /api/nope` | `404`, `Content-Type: application/json`, body `{"error":"not_found"}` |
+| `HEAD /does-not-exist` and `HEAD /api/nope` | `404` with an empty body |
+| `POST /` (unmatched non-API method) | `404` + the same HTML page |
+
+Under `/api/*` every method falls into the JSON branch: for example
+`POST /api/home` returns the JSON 404 as well.
+
+The path is percent-decoded before display (malformed escapes stay literal) and
+HTML-escaped by the template, so `/x%3Cscript%3E%22` renders as text rather than
+markup. 404 bodies are not compressed (the predicate skips non-2xx) but still
+carry `Cache-Control: no-cache`. Every page carries an inline SVG favicon data
+URI, so browsers do not request `/favicon.ico`; a direct request falls into the
+HTML 404.
+
+Verify:
+
+```bash
+base=https://quarry-documentation.toolforge.org
+curl -sS -o /dev/null -w '%{http_code} %{content_type}\n' "$base/does-not-exist"
+curl -sS "$base/api/does-not-exist"      # {"error":"not_found"}
+curl -sS -I "$base/does-not-exist" | head -1
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$base/"
+```
+
 ## Refresh the data
 
 `refresh` is the heavy command that cron runs every five minutes:
@@ -344,8 +376,11 @@ curl -sS https://quarry-documentation.toolforge.org/api/home | jq '.hours | leng
 gh run list --repo loka1/kwwiki --workflow deploy.yml --limit 3
 ```
 
-The rollout has a short 503 window while the new pod starts; poll `/healthz`
-until it returns 200.
+The rollout is rolling: with `replicas: 2` one pod keeps serving while the
+other is replaced. Measured on a forced rebuild: the single-replica setup had
+about 67 s of 503 responses; with two replicas the rebuild showed about 4 s of
+connection churn and no 503s. Still poll `/healthz` until it returns 200 after
+the first rollout or any change to the component definition.
 
 ## Troubleshooting
 
@@ -358,7 +393,9 @@ until it returns 200.
 | «نشاط الساعة» is empty or all zero | no stored revisions in the trailing 48 hours; check that `refresh` is running and `/api/home` returns 48 `hours` buckets |
 | `refresh` fails with “no replica credentials” | set `TOOL_REPLICA_USER`/`TOOL_REPLICA_PASSWORD` or run with `~/replica.my.cnf` |
 | `refresh` times out | replicate: `SET max_statement_time` is 120s; check the job timeout (240s) and the replica load |
-| 503 after deploy | rollout gap; wait for the pod, then check `kubectl logs`/job logs |
+| 503 after deploy | with `replicas: 2` a rolling deploy should not produce 503s; if it does, both pods may be down or starting — check the deploy run, then `toolforge logs` for the pod |
+| `/favicon.ico` returns the 404 page | expected: the favicon is an inline data URI and there is no asset route; normal page loads never request the file |
+| `POST` or another method returns the HTML 404 | expected: `method_not_allowed_fallback` uses the same page as an unknown path; only `/api/*` yields JSON, and `HEAD` always has an empty body |
 | table/chart empty on mobile | scroll the section into view; sections load lazily |
 | article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
 | «تنزيل CSV» says «البيانات لم تُحمَّل بعد» | rows have not arrived from `/api/monitor`; wait for the table or press «تحديث» |
@@ -370,7 +407,7 @@ until it returns 200.
 | «نسخ رابط المقارنة» reveals a text field | the Clipboard API needs a secure context, or `writeText` rejected; the readonly input is selected for manual copy and the status says «انسخ الرابط يدويًا» |
 | chart colors seem to follow the users after «تبديل الطرفين» | expected: side أ keeps `--c1` and side ب keeps `--c2`, so the two entities trade line colors; the «ب − أ» deltas also flip sign and the participant table mirrors its phrases |
 | «تنزيل CSV» is disabled on `/users`, `/indices` or `/compare` | the disclosure table has no rows: the series is still loading, the selected period is empty, or the fetch failed; check the chart status and press `R` to retry |
-| 404 on `/api/...` | old deployment; merge and wait for the build |
+| 404 on a known `/api/...` endpoint | old deployment; merge and wait for the build. An unknown `/api/*` path is a deliberate JSON 404 (`{"error":"not_found"}`), not a broken deploy |
 | `address already in use` | another server; change `PORT`/`BIND` |
 | page does not reload on edit | run `./scripts/dev.sh`; plain `cargo run` does not rebuild |
 

@@ -20,7 +20,18 @@
 | `--shadow` | `0 12px 32px rgb(0 0 0 / 30%)` | panel elevation |
 | `--font-sans` | `Cairo, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif` | all text and chart fonts |
 
-`color-scheme: dark` is set in `:root` and in `<meta name="color-scheme">`.
+`color-scheme: dark` is set in `:root`; `<meta name="color-scheme">` declares
+`dark light` so the dark page still renders before the stylesheet and print
+media can switch to light tokens.
+
+## Page head and favicon
+
+`templates/base.html` declares the viewport, `description`, `theme-color`
+`#0a0e13`, `color-scheme dark light`, Open Graph `website`/title/description
+and an inline SVG favicon. The favicon is a base64 `data:image/svg+xml` URI — a
+rounded dark tile with a blue «K» path — so there is no asset route and the
+browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مساهمات
+المسابقة» by default, overridden by the 404 page with «الصفحة غير موجودة».
 
 ## Components
 
@@ -115,6 +126,7 @@
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
 | `.site-footer` | bottom band with repo and arwikistar links |
+| `.nf` / `.nf-code` / `.nf-path` / `.nf-links` | 404 page frame (max 40rem): oversized accent «404», heading and explanation, the attempted path in an LTR monospace pill that wraps anywhere, and the six section pills; links stretch full width under 420px (styles inline in `404.html`) |
 | `.lead` | muted page lead paragraph (articles, users, indices, monitor, compare) |
 | `.note` | muted footnote (articles, users, indices, monitor, compare) |
 | `.stats` / `.stat` | compact header metric strip; `.stat-label`, `.stat-value`; separated by hairline borders |
@@ -134,6 +146,18 @@
 - **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, `templates/articles.html` (active-filter chips render server-side; the script only implements «نسخ رابط التصفية» and its readonly fallback), `templates/stock.html`, and `templates/compare.html` powers charts, filters, sorting, saved views, row selection for comparison, keyboard navigation, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
+
+## Not found
+
+Unknown paths and unsupported non-API methods render `404.html` inside the
+normal shell (header countdown, nav, footer) with `active_tab = ""` and the title
+«الصفحة غير موجودة». The attempted path is percent-decoded, HTML-escaped and
+displayed inside `code.nf-path` with `dir="ltr"` (URLs are left-to-right) and
+`overflow-wrap: anywhere`; the six pills link to «الرئيسية» and every section,
+and become equal-width under 420px. `/api/*` is exempt: an unmatched API path
+returns JSON `{"error":"not_found"}`, any `HEAD` returns an empty 404 body, and
+other unmatched non-API methods receive this same HTML page. The layout keeps
+the no-horizontal-scroll contract at 360px.
 
 ## Accessibility
 
