@@ -831,7 +831,11 @@
     }
     function needsMonthCounts(list) {
       for (var i = 0; i < list.length; i += 1) {
-        if (typeof list[i].edits_month !== "number") return true;
+        var row = list[i];
+        if (typeof row.edits_month !== "number") return true;
+        // Old snapshots deserialize a missing month count as 0; a user with
+        // week activity must therefore have month activity.
+        if (row.edits_month === 0 && Number(row.edits_7d || 0) > 0) return true;
       }
       return false;
     }
