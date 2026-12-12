@@ -847,7 +847,10 @@
       if (needsMonthCounts(list)) {
         jobs.push(fetchRangeEdits("1m").then(function (map) {
           list.forEach(function (row) {
-            if (typeof row.edits_month !== "number") row.edits_month = Number(map[row.name] || 0);
+            if (typeof row.edits_month !== "number" ||
+              (row.edits_month === 0 && Number(row.edits_7d || 0) > 0)) {
+              row.edits_month = Number(map[row.name] || 0);
+            }
           });
         }).catch(function () {
           list.forEach(function (row) {
