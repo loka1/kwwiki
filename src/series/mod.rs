@@ -1,0 +1,45 @@
+//! Lazy candlestick series computed from the stored revision rows.
+//!
+//! The refresh job stores every participant revision; this module aggregates
+//! them into OHLC buckets only when a chart asks for one symbol.
+
+mod aggregate;
+#[cfg(test)]
+mod tests;
+
+use serde::Serialize;
+
+pub use aggregate::compute;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Candle {
+    pub time: i64,
+    pub open: f64,
+    pub high: f64,
+    pub low: f64,
+    pub close: f64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct VolumePoint {
+    pub time: i64,
+    pub value: f64,
+    pub color: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SeriesMeta {
+    pub mode: String,
+    pub symbol: String,
+    pub interval: String,
+    pub metric: String,
+    pub points: usize,
+    pub generated_at: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SeriesResponse {
+    pub candles: Vec<Candle>,
+    pub volume: Vec<VolumePoint>,
+    pub meta: SeriesMeta,
+}
