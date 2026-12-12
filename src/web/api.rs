@@ -1,10 +1,15 @@
 //! Lazy JSON endpoints served from the snapshot cache and the database.
 
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex};
+
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::Json;
 
+use crate::db::Db;
 use crate::model::{RangeKey, UserRow};
+use crate::series::SeriesResponse;
 use crate::time;
 
 use super::format::query_value;
@@ -124,20 +129,121 @@ pub(super) async fn api_user(
 pub(super) async fn api_series(
     State(state): State<AppState>,
     Query(query): Query<SeriesQuery>,
-) -> Result<Json<crate::series::SeriesResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<SeriesResponse>, (StatusCode, Json<serde_json::Value>)> {
     let mode = query.mode.unwrap_or_else(|| "user".into());
     let symbol = query.symbol.unwrap_or_default();
     let interval = query.interval.unwrap_or_else(|| "1m".into());
     let metric = query.metric.unwrap_or_else(|| "articles".into());
-    crate::series::compute(&state.db, &mode, &symbol, &interval, &metric)
-        .map(Json)
-        .map_err(|error| {
+    let key = series_key(&state.db, &mode, &symbol, &interval, &metric);
+    if let Some(response) = cached_series(&key) {
+        return Ok(Json((*response).clone()));
+    }
+
+    // Bucketing scans the stored revisions and serializes the OHLC candles, so
+    // it runs on a blocking thread: it must not hold the SQLite mutex on a
+    // Tokio worker (the same pattern as the refresh job).
+    let db = state.db.clone();
+    let (task_mode, task_symbol, task_interval, task_metric) = (
+        mode.clone(),
+        symbol.clone(),
+        interval.clone(),
+        metric.clone(),
+    );
+    let computed = tokio::task::spawn_blocking(move || {
+        crate::series::compute(&db, &task_mode, &task_symbol, &task_interval, &task_metric)
+    })
+    .await;
+    match computed {
+        Ok(Ok(response)) => {
+            let response = Arc::new(response);
+            store_series(key, &state.db, Arc::clone(&response));
+            Ok(Json((*response).clone()))
+        }
+        Ok(Err(error)) => {
             tracing::error!(%error, %mode, %symbol, %interval, %metric, "series computation failed");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": "internal" })),
-            )
-        })
+            Err(internal_error())
+        }
+        // The blocking task panicked or was cancelled; the caller gets the
+        // same shape as a failed query.
+        Err(error) => {
+            tracing::error!(%error, %mode, %symbol, %interval, %metric, "series task failed");
+            Err(internal_error())
+        }
+    }
+}
+
+fn internal_error() -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(serde_json::json!({ "error": "internal" })),
+    )
+}
+
+/// Key of a computed series: the snapshot version changes on every refresh, so
+/// a new snapshot invalidates old payloads, and the database identity keeps two
+/// stores apart (the cache is process-wide because `AppState` is defined
+/// outside this module).
+type SeriesKey = (usize, i64, String, String, String, String);
+
+struct CachedSeries {
+    stored_at: i64,
+    response: Arc<SeriesResponse>,
+    /// Keeps the database allocation alive so the address in the key cannot be
+    /// reused by a different database while the entry exists.
+    _db: Db,
+}
+
+/// How long a payload may be reused. Candles end at `now` and carry it as
+/// `meta.generated_at`, so an entry that outlived a refresh would freeze the
+/// chart at a stale timestamp.
+const SERIES_CACHE_TTL_S: i64 = 60;
+
+/// Retained payloads. Past this cap the whole map is dropped: the store is
+/// small and unordered reclamation is cheaper than tracking access order.
+const SERIES_CACHE_MAX: usize = 32;
+
+static SERIES_CACHE: LazyLock<Mutex<HashMap<SeriesKey, CachedSeries>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn series_key(db: &Db, mode: &str, symbol: &str, interval: &str, metric: &str) -> SeriesKey {
+    let version = db.try_snapshot_version().ok().flatten().unwrap_or(0);
+    (
+        db_identity(db),
+        version,
+        mode.to_owned(),
+        symbol.to_owned(),
+        interval.to_owned(),
+        metric.to_owned(),
+    )
+}
+
+/// Address of the shared SQLite connection. The guard is taken for one pointer
+/// read: no statement runs and nothing is held across an `.await`.
+fn db_identity(db: &Db) -> usize {
+    let conn = db.conn();
+    std::ptr::from_ref(&*conn) as usize
+}
+
+fn cached_series(key: &SeriesKey) -> Option<Arc<SeriesResponse>> {
+    let now = time::now();
+    let mut cache = SERIES_CACHE.lock().expect("series cache mutex poisoned");
+    cache.retain(|_, entry| now.saturating_sub(entry.stored_at) <= SERIES_CACHE_TTL_S);
+    cache.get(key).map(|entry| Arc::clone(&entry.response))
+}
+
+fn store_series(key: SeriesKey, db: &Db, response: Arc<SeriesResponse>) {
+    let mut cache = SERIES_CACHE.lock().expect("series cache mutex poisoned");
+    if cache.len() >= SERIES_CACHE_MAX {
+        cache.clear();
+    }
+    cache.insert(
+        key,
+        CachedSeries {
+            stored_at: time::now(),
+            response,
+            _db: db.clone(),
+        },
+    );
 }
 
 #[cfg(test)]
@@ -167,6 +273,83 @@ mod tests {
             .expect_err("an unknown user must not resolve");
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert_eq!(body["error"], "not_found");
+    }
+
+    #[tokio::test]
+    async fn series_is_served_from_cache_before_the_snapshot_changes() {
+        let db = Db::in_memory().unwrap();
+        db.upsert_events(&[crate::model::Event {
+            rev_id: 1,
+            user: "CacheProbe".into(),
+            ts: time::now() - 30,
+            page_id: 7,
+            title: "t".into(),
+            parent_id: 0,
+            size: 1_000,
+            prev_size: 0,
+            delta: 1_000,
+            creation: true,
+            minor: false,
+        }])
+        .unwrap();
+        let state = state(db.clone());
+        let query = || SeriesQuery {
+            mode: Some("user".into()),
+            symbol: Some("CacheProbe".into()),
+            interval: Some("1h".into()),
+            metric: Some("edits".into()),
+        };
+        let Json(first) = api_series(State(state.clone()), Query(query()))
+            .await
+            .expect("the first request computes the series");
+        assert!(!first.candles.is_empty());
+
+        // Breaking the table proves the repeat request never reached SQLite:
+        // the payload came from the response cache.
+        db.conn().execute("DROP TABLE revisions", []).unwrap();
+        let Json(second) = api_series(State(state), Query(query()))
+            .await
+            .expect("the cached series is served without a query");
+        assert_eq!(second.candles.len(), first.candles.len());
+        assert_eq!(second.meta.points, first.meta.points);
+    }
+
+    #[tokio::test]
+    async fn series_cache_is_isolated_per_database() {
+        let with_events = Db::in_memory().unwrap();
+        with_events
+            .upsert_events(&[crate::model::Event {
+                rev_id: 1,
+                user: "CacheIso".into(),
+                ts: time::now() - 30,
+                page_id: 7,
+                title: "t".into(),
+                parent_id: 0,
+                size: 1_000,
+                prev_size: 0,
+                delta: 1_000,
+                creation: true,
+                minor: false,
+            }])
+            .unwrap();
+        let query = || SeriesQuery {
+            mode: Some("user".into()),
+            symbol: Some("CacheIso".into()),
+            interval: Some("1h".into()),
+            metric: Some("edits".into()),
+        };
+        let Json(filled) = api_series(State(state(with_events)), Query(query()))
+            .await
+            .expect("stored events produce a series");
+        assert!(!filled.candles.is_empty());
+
+        // Same parameters, different (empty) database: the cached payload of
+        // the first one must not leak.
+        let Json(empty) = api_series(State(state(Db::in_memory().unwrap())), Query(query()))
+            .await
+            .expect("an empty database still answers");
+        assert!(empty.candles.is_empty());
+        assert_eq!(empty.meta.points, 0);
     }
 
     #[tokio::test]

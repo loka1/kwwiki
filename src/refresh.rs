@@ -43,7 +43,7 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
     };
 
     let replica_names = names.clone();
-    let (mw_start, mw_end) = (time::format_mw(start), time::format_mw(end));
+    let (mw_start, mw_end) = replica_window(start, end);
     let events = tokio::task::spawn_blocking(move || {
         let replica = Replica::connect()?;
         replica.events(&replica_names, &mw_start, &mw_end)
