@@ -372,11 +372,13 @@ pub fn router(state: AppState) -> Router {
         .route("/users", get(users_page))
         .route("/indices", get(indices_page))
         .route("/compare", get(compare_page))
+        .route("/status", get(status_page))
         .route("/api/home", get(api_home))
         .route("/api/monitor", get(api_monitor))
         .route("/api/series", get(api_series))
         .route("/api/user", get(api_user))
         .route("/api/meta", get(api_meta))
+        .route("/api/status", get(api_status))
         .route("/healthz", get(healthz))
         .fallback(not_found)
         .method_not_allowed_fallback(not_found);
@@ -1574,6 +1576,25 @@ async fn api_meta(State(state): State<AppState>) -> Json<serde_json::Value> {
         "articles_total": snapshot.articles.len(),
         "stale": snapshot_stale(&snapshot),
     }))
+}
+
+/// Read-only health of the data pipeline: snapshot age, stored counts, schema
+/// version and the last recorded refresh run.
+async fn api_status(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let snapshot = state.cache.get();
+    Json(status_data(&state, &snapshot).json())
+}
+
+async fn status_page(State(state): State<AppState>) -> StatusTemplate {
+    let snapshot = state.cache.get();
+    StatusTemplate {
+        css: include_str!("../static/app.css"),
+        live_reload: cfg!(debug_assertions),
+        content: page_content(&snapshot),
+        meta: meta_status(&snapshot),
+        active_tab: "",
+        status: StatusView::new(&status_data(&state, &snapshot)),
+    }
 }
 
 async fn api_user(
