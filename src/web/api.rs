@@ -37,6 +37,7 @@ pub(super) async fn api_home(
         "users": snapshot.users,
         "groups": snapshot.groups,
         "daily": snapshot.daily,
+        "daily_top": snapshot.daily_top,
         "articles": snapshot.articles,
         "hours": hours,
     });

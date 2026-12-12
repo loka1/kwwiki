@@ -134,6 +134,27 @@ pub struct HourRow {
     pub editors: i64,
 }
 
+/// One name/count pair in a [`DayTop`]: the day's leading editor or creator.
+///
+/// An empty `name` with `count == 0` means no activity that day.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DayTopEntry {
+    pub name: String,
+    pub count: i64,
+}
+
+/// One UTC day of the last seven: the top editor and top article creator.
+///
+/// Days are listed newest first. Both entries are picked from the same stored
+/// events as the rest of the snapshot, with ties broken by name for a stable
+/// order.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DayTop {
+    pub date: String,
+    pub edits: DayTopEntry,
+    pub articles: DayTopEntry,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GroupRow {
     pub key: String,
@@ -157,6 +178,11 @@ pub struct Snapshot {
     pub users: Vec<UserRow>,
     pub articles: Vec<ArticleRow>,
     pub daily: Vec<DailyRow>,
+    /// The last seven UTC days, newest first: each day's top editor and top
+    /// article creator. Additive: snapshots written before this field existed
+    /// deserialize empty.
+    #[serde(default)]
+    pub daily_top: Vec<DayTop>,
     pub groups: Vec<GroupRow>,
 }
 

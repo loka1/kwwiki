@@ -3,7 +3,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::time;
 
 use super::snapshot::{
-    ArticleMeta, ArticleRow, DailyRow, Event, GroupRow, Participant, Snapshot, UserMeta, UserRow,
+    ArticleMeta, ArticleRow, DailyRow, DayTop, DayTopEntry, Event, GroupRow, Participant, Snapshot,
+    UserMeta, UserRow,
 };
 use super::{pct, COMPETITION_END, COMPETITION_START};
 
@@ -86,6 +87,13 @@ pub fn build_snapshot(
     let mut by_page: HashMap<i64, Vec<&Event>> = HashMap::new();
     let mut days: BTreeMap<String, DayAccum> = BTreeMap::new();
 
+    // Leaderboard days: the last seven UTC days, clamped to the competition
+    // window. Per day and user: (edits, article creations).
+    let today_index = now.div_euclid(86_400);
+    let first_index = (today_index - 6).max(start.div_euclid(86_400));
+    let first_day_ts = first_index * 86_400;
+    let mut day_leaders: BTreeMap<i64, HashMap<&str, (i64, i64)>> = BTreeMap::new();
+
     for event in events.iter().filter(|e| e.ts >= start && e.ts <= end) {
         by_user.entry(event.user.as_str()).or_default().push(event);
         by_page.entry(event.page_id).or_default().push(event);
@@ -101,6 +109,18 @@ pub fn build_snapshot(
         }
         entry.bytes += event.delta.max(0);
         entry.editors.insert(event.user.clone());
+
+        if event.ts >= first_day_ts {
+            let per_user = day_leaders
+                .entry(event.ts.div_euclid(86_400))
+                .or_default()
+                .entry(event.user.as_str())
+                .or_insert((0, 0));
+            per_user.0 += 1;
+            if event.creation {
+                per_user.1 += 1;
+            }
+        }
     }
 
     let mut users = Vec::with_capacity(participants.len());
@@ -314,6 +334,27 @@ pub fn build_snapshot(
         });
     }
 
+    // Newest first: each day's top editor and top article creator. Days with
+    // no activity stay in the list with empty entries, so the home list always
+    // covers the same seven-day span.
+    let mut daily_top = Vec::with_capacity((today_index - first_index + 1).max(0) as usize);
+    for day_index in (first_index..=today_index).rev() {
+        let per_user = day_leaders.get(&day_index);
+        let leader = |pick: fn(&(i64, i64)) -> i64| -> DayTopEntry {
+            match per_user {
+                Some(per_user) => {
+                    top_entry(per_user.iter().map(|(name, counts)| (*name, pick(counts))))
+                }
+                None => DayTopEntry::default(),
+            }
+        };
+        daily_top.push(DayTop {
+            date: time::day(day_index * 86_400),
+            edits: leader(|counts| counts.0),
+            articles: leader(|counts| counts.1),
+        });
+    }
+
     // The UI is Arabic-only: a MediaWiki group with no label in
     // WIKI_GROUP_LABELS is dropped rather than shown under its English API key.
     let mut wiki_group_accum: HashMap<&str, WikiGroupAccum> = HashMap::new();
@@ -364,6 +405,7 @@ pub fn build_snapshot(
         users,
         articles,
         daily,
+        daily_top,
         groups,
     }
 }
@@ -377,4 +419,31 @@ fn average_gap(timestamps: &[i64]) -> Option<i64> {
         total += pair[1] - pair[0];
     }
     Some(total / (timestamps.len() as i64 - 1))
+}
+
+/// Highest count wins; equal counts keep the name that sorts first, so the
+/// leaderboard does not depend on `HashMap` iteration order.
+fn top_entry<'a>(entries: impl Iterator<Item = (&'a str, i64)>) -> DayTopEntry {
+    let mut best: Option<(&str, i64)> = None;
+    for (name, count) in entries {
+        if count <= 0 {
+            continue;
+        }
+        let replace = match best {
+            None => true,
+            Some((best_name, best_count)) => {
+                count > best_count || (count == best_count && name < best_name)
+            }
+        };
+        if replace {
+            best = Some((name, count));
+        }
+    }
+    match best {
+        Some((name, count)) => DayTopEntry {
+            name: name.to_string(),
+            count,
+        },
+        None => DayTopEntry::default(),
+    }
 }

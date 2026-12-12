@@ -15,8 +15,8 @@ mod tests;
 pub use build::{build_snapshot, ui_group};
 pub use range::{RangeActivity, RangeKey, RangeTotals, RangeUser};
 pub use snapshot::{
-    ArticleMeta, ArticleRow, DailyRow, Event, GroupRow, HourRow, Participant, Snapshot, UserMeta,
-    UserRow,
+    ArticleMeta, ArticleRow, DailyRow, DayTop, DayTopEntry, Event, GroupRow, HourRow, Participant,
+    Snapshot, UserMeta, UserRow,
 };
 
 pub const COMPETITION_START: i64 = 1_796_860_800; // 2026-12-10T00:00:00Z

@@ -338,3 +338,74 @@ fn home_content_uses_snapshot_numbers() {
     assert_eq!(content.indices.len(), 4);
     assert!(!content.updated_at.is_empty());
 }
+
+#[test]
+fn daily_top_lists_yesterday_leaders_newest_first() {
+    // Eight days after the window start: the last seven UTC days all fall
+    // inside the competition, so none is clamped away.
+    let now = COMPETITION_START + 8 * 86_400 + 3_600;
+    let today = now.div_euclid(86_400) * 86_400;
+    let yesterday = today - 86_400;
+    let participants = ["Alpha", "Beta", "Gamma", "Delta"]
+        .into_iter()
+        .map(|name| Participant {
+            name: name.into(),
+            status: "مقبول".into(),
+        })
+        .collect::<Vec<_>>();
+    let events = vec![
+        // Yesterday: Alpha and Beta tie at three edits; Alpha wins by name.
+        event(1, "Alpha", yesterday + 100, 10, false),
+        event(2, "Alpha", yesterday + 200, 11, false),
+        event(3, "Alpha", yesterday + 300, 12, true),
+        event(4, "Beta", yesterday + 400, 13, false),
+        event(5, "Beta", yesterday + 500, 14, false),
+        event(6, "Beta", yesterday + 600, 15, true),
+        // Gamma leads creations yesterday with two.
+        event(7, "Gamma", yesterday + 700, 16, false),
+        event(8, "Gamma", yesterday + 800, 17, true),
+        event(9, "Gamma", yesterday + 900, 18, true),
+        // Today: Delta leads every measure with two edits and one creation.
+        event(10, "Delta", today + 100, 19, false),
+        event(11, "Delta", today + 200, 20, true),
+        event(12, "Alpha", today + 300, 21, false),
+    ];
+    let snapshot = build_snapshot(
+        now,
+        &participants,
+        &HashMap::new(),
+        &events,
+        &HashMap::new(),
+    );
+
+    assert_eq!(snapshot.daily_top.len(), 7);
+    let expected_dates: Vec<String> = (0..7)
+        .map(|offset| crate::time::day(today - offset * 86_400))
+        .collect();
+    let dates: Vec<&str> = snapshot
+        .daily_top
+        .iter()
+        .map(|day| day.date.as_str())
+        .collect();
+    assert_eq!(dates, expected_dates);
+
+    let top_today = &snapshot.daily_top[0];
+    assert_eq!(top_today.date, crate::time::day(today));
+    assert_eq!(top_today.edits.name, "Delta");
+    assert_eq!(top_today.edits.count, 2);
+    assert_eq!(top_today.articles.name, "Delta");
+    assert_eq!(top_today.articles.count, 1);
+
+    let top_yesterday = &snapshot.daily_top[1];
+    assert_eq!(top_yesterday.date, crate::time::day(yesterday));
+    assert_eq!(top_yesterday.edits.name, "Alpha");
+    assert_eq!(top_yesterday.edits.count, 3);
+    assert_eq!(top_yesterday.articles.name, "Gamma");
+    assert_eq!(top_yesterday.articles.count, 2);
+
+    // A day without activity keeps its row with empty entries.
+    let quiet = &snapshot.daily_top[2];
+    assert_eq!(quiet.edits.name, "");
+    assert_eq!(quiet.edits.count, 0);
+    assert_eq!(quiet.articles.count, 0);
+}

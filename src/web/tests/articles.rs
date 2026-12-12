@@ -649,6 +649,7 @@ fn ranged_articles_state() -> AppState {
             article(4, "قبل عشرة أيام", now - 10 * 86_400),
         ],
         daily: Vec::new(),
+        daily_top: Vec::new(),
         groups: Vec::new(),
     };
     state.db.save_snapshot(&snapshot).unwrap();

@@ -116,6 +116,7 @@ pub(super) fn state_with_articles(count: usize) -> AppState {
             editors: 1,
             bytes: 300,
         }],
+        daily_top: Vec::new(),
         groups: Vec::new(),
     };
     state.db.save_snapshot(&snapshot).unwrap();
@@ -198,6 +199,7 @@ pub(super) fn seeded_articles_state() -> AppState {
         users: vec![test_user("Alpha")],
         articles,
         daily: Vec::new(),
+        daily_top: Vec::new(),
         groups: Vec::new(),
     };
     state.db.save_snapshot(&snapshot).unwrap();
@@ -239,6 +241,7 @@ pub(super) fn quality_articles_state() -> AppState {
         users: vec![test_user("Alpha")],
         articles,
         daily: Vec::new(),
+        daily_top: Vec::new(),
         groups: Vec::new(),
     };
     state.db.save_snapshot(&snapshot).unwrap();

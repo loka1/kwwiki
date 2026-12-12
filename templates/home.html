@@ -504,6 +504,44 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  .top-daily {
+    margin-block-start: 1rem;
+  }
+  .top-daily .chart-data-scroll {
+    margin-block-start: 0;
+  }
+  .top-daily-table {
+    min-inline-size: 0;
+  }
+  .top-daily-table th,
+  .top-daily-table td {
+    padding-block: 0.4rem;
+    vertical-align: top;
+  }
+  .top-daily-table td:first-child {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .day-top-name {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .day-top-count {
+    display: block;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .day-top-empty {
+    color: var(--muted);
+  }
+  @media (max-width: 480px) {
+    .top-daily-table {
+      font-size: var(--fs-xs);
+    }
+  }
   #participation-chart {
     position: relative;
   }
@@ -914,7 +952,28 @@
       </details>
     </div>
   </div>
-  <noscript><p class="panel-note top-foot-note">تحتاج القوائم والرسم إلى JavaScript؛ تُحدَّث البيانات تلقائيًا كل خمس دقائق.</p></noscript>
+  <div class="top-daily">
+    <div class="top-list-head">
+      <span class="top-list-title" id="top-daily-title">أفضل كل يوم — آخر 7 أيام</span>
+      <span class="top-list-note">أعلى محرر وأعلى منشئ مقالات لكل يوم (UTC)، الأحدث أولًا.</span>
+    </div>
+    <div class="chart-data-scroll">
+      <table class="chart-data-table top-daily-table">
+        <caption class="chart-data-caption" id="top-daily-caption">أفضل كل يوم — جارٍ تحميل البيانات.</caption>
+        <thead>
+          <tr>
+            <th scope="col">اليوم</th>
+            <th scope="col">أعلى محرر</th>
+            <th scope="col">أعلى منشئ مقالات</th>
+          </tr>
+        </thead>
+        <tbody id="top-daily-body">
+          <tr><td colspan="3" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <noscript><p class="panel-note top-foot-note">تحتاج القوائم والرسم ولوحة أفضل كل يوم إلى JavaScript؛ تُحدَّث البيانات تلقائيًا كل خمس دقائق.</p></noscript>
 </section>
 
 <details class="fold" id="sec-compare" open>
@@ -1262,6 +1321,7 @@
     var users = [];
     var groups = [];
     var daily = [];
+    var dailyTop = [];
     var hours = [];
     var articles = [];
     var windowStart = 0;
@@ -1502,6 +1562,8 @@
       if (topBody) topBody.innerHTML = "<tr><td colspan=\"4\" class=\"chart-data-empty\">" + message + "</td></tr>";
       var topTrendBody = document.getElementById("top-trend-body");
       if (topTrendBody) topTrendBody.innerHTML = "<tr><td colspan=\"2\" class=\"chart-data-empty\">" + message + "</td></tr>";
+      var topDailyBody = document.getElementById("top-daily-body");
+      if (topDailyBody) topDailyBody.innerHTML = "<tr><td colspan=\"3\" class=\"chart-data-empty\">" + message + "</td></tr>";
       var groupMenu = document.getElementById("group-menu");
       if (groupMenu) {
         groupMenu.innerHTML = "<p class=\"filter-hint\">تعذّر تحميل المجموعات.</p>";
@@ -1794,6 +1856,7 @@
       users = data.users || [];
       groups = data.groups || [];
       daily = data.daily || [];
+      dailyTop = data.daily_top || [];
       hours = data.hours || [];
       articles = data.articles || [];
       windowStart = Number(data.window_start || 0);
@@ -4130,10 +4193,59 @@
       }
       syncTopIndicatorControls();
     }
+    // Day-by-day leaders come straight from the snapshot's `daily_top` field:
+    // each day's top editor and top article creator over the last seven UTC
+    // days, newest first. Names and counts are rendered as text, never invented.
+    function dayLeaderCell(entry, forms) {
+      var cell = document.createElement("td");
+      var name = entry && entry.name ? String(entry.name) : "";
+      var count = entry ? Number(entry.count) || 0 : 0;
+      if (!name || count <= 0) {
+        cell.className = "day-top-empty";
+        cell.textContent = "—";
+        return cell;
+      }
+      var nameEl = document.createElement("span");
+      nameEl.className = "day-top-name";
+      nameEl.textContent = name;
+      var countEl = document.createElement("span");
+      countEl.className = "day-top-count";
+      countEl.textContent = arCount(count, forms);
+      cell.appendChild(nameEl);
+      cell.appendChild(countEl);
+      return cell;
+    }
+    function renderTopDaily() {
+      var body = document.getElementById("top-daily-body");
+      var caption = document.getElementById("top-daily-caption");
+      if (!body) return;
+      body.innerHTML = "";
+      if (!dailyTop.length) {
+        body.innerHTML = '<tr><td colspan="3" class="chart-data-empty">لا بيانات يومية بعد.</td></tr>';
+        if (caption) caption.textContent = "أفضل كل يوم — لا بيانات يومية بعد.";
+        return;
+      }
+      dailyTop.forEach(function (day) {
+        var tr = document.createElement("tr");
+        var date = document.createElement("td");
+        date.dir = "ltr";
+        date.textContent = day.date;
+        tr.appendChild(date);
+        tr.appendChild(dayLeaderCell(day.edits, AR_COUNT_FORMS.edits));
+        tr.appendChild(dayLeaderCell(day.articles, AR_COUNT_FORMS.articles));
+        body.appendChild(tr);
+      });
+      if (caption) {
+        caption.textContent = "أفضل كل يوم — آخر " +
+          arCount(dailyTop.length, ["يوم واحد", "يومان", "أيام", "يومًا"]) +
+          " (UTC)، الأحدث أولًا.";
+      }
+    }
     function renderTop() {
       if (!loaded) return;
       var result = renderTopList();
       renderTopTable(result);
+      renderTopDaily();
       renderTopChart();
       syncTopIndicatorControls();
     }
