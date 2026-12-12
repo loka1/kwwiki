@@ -204,6 +204,14 @@ checks well-formedness without fetching twice.
 cargo run -- refresh
 ```
 
+Source map: `src/refresh.rs` drives the pipeline, `src/replica.rs` queries
+MySQL, `src/arwiki/` is the Action API client (`mod.rs` root/re-exports,
+`http.rs` request plumbing, `participants.rs` participants/accounts,
+`articles.rs` `siteinfo` and article metadata), and `src/series/` computes
+lazy chart candles (`mod.rs` types, `aggregate.rs` bucketing, `tests.rs`).
+`refresh.rs` and `replica.rs` stay single files by design (their size does not
+justify a split).
+
 Environment for the replica:
 
 | Variable | Default | Meaning |

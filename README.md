@@ -183,9 +183,10 @@ curl -sS https://quarry-documentation.toolforge.org/sitemap.xml | grep -c '<url>
 
 - `src/main.rs` — `web` and `refresh` subcommands, SQLite open, gzip/brotli + `Cache-Control` middleware, listener.
 - `src/web/` — the web surface split by responsibility: `mod.rs` (state, snapshot cache, query structs, router and the public surface that keeps `web::{AppState, SnapshotCache, router, *Template, *Query}` stable), `pages.rs` (seven pages and `/articles.csv`), `api.rs` (lazy `/api/*` JSON), `meta.rs` (crawl surface, `/healthz`, 404, `/status`), `format.rs` (Arabic/number/CSV formatting) and `tests/` (one test module per surface, shared fixtures in `support.rs`).
-- `src/refresh.rs`, `src/replica.rs`, `src/arwiki.rs` — the refresh pipeline.
+- `src/refresh.rs`, `src/replica.rs`, `src/arwiki/` — the refresh pipeline; `arwiki/` is `mod.rs` (client root and re-exports), `http.rs` (request/JSON plumbing), `participants.rs` (participants and account metadata) and `articles.rs` (`siteinfo` and article metadata).
 - `src/model/` — snapshot types and aggregation: `snapshot.rs` (rows/events), `build.rs` (per-user, wiki-group and daily aggregates), `range.rs` (`RangeKey` windows), `home.rs` (`HomeContent`), with `mod.rs` as the only public import path.
-- `src/db/` — SQLite store: `mod.rs` (handle, NFS pragmas, path), `schema.rs` (`SCHEMA_VERSION`, DDL/migrations), `events.rs`, `ranges.rs`, `metadata.rs` (article-ref cache) and `snapshots.rs`; `series.rs` holds the lazy OHLC aggregation.
+- `src/db/` — SQLite store: `mod.rs` (handle, NFS pragmas, path), `schema.rs` (`SCHEMA_VERSION`, DDL/migrations), `events.rs`, `ranges.rs`, `metadata.rs` (article-ref cache) and `snapshots.rs`.
+- `src/series/` — lazy OHLC aggregation: `mod.rs` (types and re-exports `compute`, `Candle`, `VolumePoint`, `SeriesMeta`, `SeriesResponse`), `aggregate.rs` (bucketing) and `tests.rs`.
 - `templates/` — Arabic-only RTL pages; inline progressive scripts.
 - `static/app.css` — dark tokens, Cairo, layout, status/loading states.
 - `docs/` — architecture, queries, analysis design, UI rules, runbook.

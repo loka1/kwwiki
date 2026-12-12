@@ -73,7 +73,9 @@ A change without its docs update is not done. A change that alters the route sur
 | `src/model/tests.rs` | `#[cfg(test)]` snapshot/aggregation tests |
 | `src/refresh.rs` | the five-minute API + replica → SQLite pipeline |
 | `src/replica.rs` | Wiki Replica MySQL client and participant revision query |
-| `src/series.rs` | lazy OHLC/volume aggregation from stored revisions |
+| `src/series/mod.rs` | series root: private `aggregate` and `tests`; re-exports `compute` and defines `Candle`, `VolumePoint`, `SeriesMeta`, `SeriesResponse` |
+| `src/series/aggregate.rs` | bucketing of stored revisions into OHLC candles and volume points |
+| `src/series/tests.rs` | `#[cfg(test)]` interval/bucket tests |
 | `src/db/mod.rs` | store root: `Db`/`DbResult`, open helpers, NFS pragmas, `path_from_env`; re-exports `SCHEMA_VERSION` and metadata TTL constants |
 | `src/db/schema.rs` | `SCHEMA_VERSION` (the authoritative constant), DDL and idempotent migrations |
 | `src/db/events.rs` | revision upserts/window scans, hourly buckets, refresh-run log |
@@ -81,7 +83,10 @@ A change without its docs update is not done. A change that alters the route sur
 | `src/db/metadata.rs` | `article_refs` cache, tombstones and TTL constants |
 | `src/db/snapshots.rs` | snapshot save/load/version |
 | `src/db/test_support.rs` | `#[cfg(test)]` shared fixtures |
-| `src/arwiki.rs` | Action API client: participants, account metadata, article refs, `siteinfo` |
+| `src/arwiki/mod.rs` | Action API root: `ArwikiClient`, `API_URL`, shared client construction; re-exports `ArwikiClient`, `ApiResult`, `ArticleMetaBatch`, `General`, `parse_participants` |
+| `src/arwiki/http.rs` | shared request/JSON plumbing for the Action API client |
+| `src/arwiki/participants.rs` | participants list and account metadata (`list=users`) queries |
+| `src/arwiki/articles.rs` | `siteinfo` and article metadata (refs, langlinks, images, categories, infobox) |
 | `templates/base.html` | RTL shell, header/footer, Cairo link, inlined CSS |
 | `templates/home.html` | overview, range selector, heatmap/rankings inline script |
 | `templates/monitor.html`, `articles.html`, `stock.html`, `compare.html`, `status.html` | monitor table, article list, user/index charts, comparison, system status |
@@ -90,6 +95,9 @@ A change without its docs update is not done. A change that alters the route sur
 | `scripts/probe.sh` | one `usercontribs` query, prints counts and tags |
 | `scripts/dev.sh` | cargo-watch loop |
 | `data/ai_phrases.txt` | seed phrase list for the planned analysis |
+
+`src/refresh.rs` and `src/replica.rs` stay single files (their size does not
+justify a split); `src/arwiki/` and `src/series/` are the only split modules.
 
 ## Skills index
 

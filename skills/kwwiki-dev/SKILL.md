@@ -33,10 +33,14 @@ connect to MySQL or the wiki; only `refresh` does.
   public types; `snapshot.rs`, `build.rs`, `range.rs`, `home.rs`).
 - `src/refresh.rs` — the five-minute pipeline.
 - `src/replica.rs` — MySQL participant revision query.
-- `src/arwiki.rs` — participants, account metadata, article refs.
+- `src/arwiki/` — Action API client: `mod.rs` (`ArwikiClient`, `ApiResult`,
+  `API_URL`; re-exports `ArticleMetaBatch`, `General`, `parse_participants`),
+  `http.rs` (request/JSON plumbing), `participants.rs` (participants, account
+  metadata), `articles.rs` (`siteinfo`, article refs).
 - `src/db/` — SQLite store (`mod.rs` handle/pragmas, `schema.rs` with
   `SCHEMA_VERSION`, `events.rs`, `ranges.rs`, `metadata.rs`, `snapshots.rs`).
-- `src/series.rs` — lazy candles/volume from `revisions`.
+- `src/series/` — lazy candles/volume from `revisions`: `mod.rs` (types;
+  re-exports `compute`), `aggregate.rs` (bucketing), `tests.rs`.
 - `templates/` — base + pages; lazy scripts fetch JSON on visibility.
 - `static/app.css` — dark tokens, Cairo, inlined by `base.html`.
 

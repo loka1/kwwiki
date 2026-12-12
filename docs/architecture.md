@@ -853,8 +853,13 @@ and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled
 | `src/model/tests.rs` | `#[cfg(test)]` snapshot/aggregation tests |
 | `src/refresh.rs` | the five-minute pipeline (API + replica → SQLite → snapshot) |
 | `src/replica.rs` | MySQL connection (env or `~/replica.my.cnf`), participant revision query |
-| `src/arwiki.rs` | Action API: participants, account metadata (`wiki_groups`), article metadata (refs, langlinks, images, categories, infobox) |
-| `src/series.rs` | lazy candlestick/volume aggregation |
+| `src/arwiki/mod.rs` | Action API root: `ArwikiClient` (`API_URL`, `ApiResult`, client construction), private `http`/`participants`/`articles` modules, and the stable re-exports `ArwikiClient`, `ApiResult`, `ArticleMetaBatch`, `General`, `parse_participants` |
+| `src/arwiki/http.rs` | shared request/JSON plumbing (`Deserialize`, `.query(params)`, error mapping) |
+| `src/arwiki/participants.rs` | participant wikitext (`parse_participants`) and account metadata (`list=users`: edit count, registration, `wiki_groups`) |
+| `src/arwiki/articles.rs` | `siteinfo`/`General`, `ArticleMetaBatch`, and article metadata (refs, langlinks, images, categories, infobox; missing-page ids) |
+| `src/series/mod.rs` | series root: private `aggregate` and `tests`; re-exports `compute` and defines `Candle`, `VolumePoint`, `SeriesMeta`, `SeriesResponse` |
+| `src/series/aggregate.rs` | `compute`/`compute_at`: bucketing of stored revisions into OHLC candles and volume points |
+| `src/series/tests.rs` | `#[cfg(test)]` interval and bucket tests |
 | `src/db/mod.rs` | store module root: `Db` (one mutex-guarded connection), `DbResult`, `open`/`in_memory`/`open_with_retry`, NFS pragmas (`TRUNCATE`, `synchronous=FULL`, 5 s `busy_timeout`), `path_from_env`; re-exports `SCHEMA_VERSION` and the metadata TTL constants |
 | `src/db/schema.rs` | `SCHEMA_VERSION` (`"4"`), DDL, idempotent column migrations, `schema_version()` |
 | `src/db/events.rs` | revision upserts, `events_window`, `hourly_activity`, refresh-run log |
@@ -873,13 +878,19 @@ and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled
 | `templates/` | base shell (skip link, nav, footer); home, monitor, articles, compare, stock pages + inline scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |
 
-The three module roots (`src/model`, `src/db`, `src/web`) keep the public paths
-stable: every child is private and callers import only
+The module roots (`src/model`, `src/db`, `src/web`, `src/arwiki`, `src/series`)
+keep the public paths stable: every child is private and callers import only
 `kwwiki::model::{Snapshot, UserRow, Event, RangeKey, build_snapshot, ui_group, …}`,
 `kwwiki::db::{Db, DbResult, SCHEMA_VERSION, path_from_env, REFS_MAX_AGE_S, …}`
-and `kwwiki::web::{router, AppState, SnapshotCache, *Template, *Query}`. Do not
-reach into `model::snapshot::…` or `db::events::…`; those paths are internal and
-may move. `SCHEMA_VERSION` is defined in `src/db/schema.rs` (not `db/mod.rs`)
+and `kwwiki::web::{router, AppState, SnapshotCache, *Template, *Query}`;
+`kwwiki::arwiki::{ArwikiClient, ApiResult, ArticleMetaBatch, General,
+parse_participants}` and `kwwiki::series::{compute, Candle, VolumePoint,
+SeriesMeta, SeriesResponse}` are likewise re-exported from their roots. Do not
+reach into `model::snapshot::…` or `db::events::…` (or
+`arwiki::articles::…`/`series::aggregate::…`); those paths are internal and
+may move. `src/refresh.rs` and `src/replica.rs` remain single files because
+their size does not justify a split; the directory split is only for `arwiki`
+and `series`. `SCHEMA_VERSION` is defined in `src/db/schema.rs` (not `db/mod.rs`)
 and re-exported as `db::SCHEMA_VERSION`; bump it there when the DDL or
 migrations change. The inlined stylesheet path is `../../static/app.css` from
 `pages.rs` and `meta.rs`.

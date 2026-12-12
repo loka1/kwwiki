@@ -6,6 +6,10 @@ description: Query the MediaWiki Action API and the Wiki Replica for competition
 # kwwiki data queries
 
 `docs/queries.md` is the canonical contract; `src/refresh.rs` implements it.
+The Action API client is `src/arwiki/`: `mod.rs` (`ArwikiClient`, `ApiResult`),
+`http.rs` (request/JSON plumbing), `participants.rs` (participants, `list=users`)
+and `articles.rs` (`siteinfo`, article refs). Series bucketing is
+`src/series/aggregate.rs`, re-exported as `series::compute`.
 
 ## Politeness (Action API)
 

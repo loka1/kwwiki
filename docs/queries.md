@@ -123,7 +123,8 @@ Read `query.pages[]`. Per page:
 
 No `continue` is followed for the list modules, so each count is capped at the
 `max` limit (typically 500). This is the refresh job's metadata
-source (`src/arwiki.rs::article_metadata`), not a per-article wikitext scan.
+source (`src/arwiki/articles.rs`, `ArwikiClient::article_metadata`), not a
+per-article wikitext scan.
 
 ## Failure handling
 
