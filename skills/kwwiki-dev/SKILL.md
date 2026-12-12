@@ -29,11 +29,13 @@ connect to MySQL or the wiki; only `refresh` does.
   `/api/user`, `/api/meta`, `/api/status`), `meta.rs` (crawl surface, health,
   404, `/status`), `format.rs`, and `tests/` (per-surface test modules plus
   `support.rs` fixtures).
-- `src/model.rs` — snapshot/event/row types and aggregation.
+- `src/model/` — snapshot types and aggregation (`mod.rs` re-exports the
+  public types; `snapshot.rs`, `build.rs`, `range.rs`, `home.rs`).
 - `src/refresh.rs` — the five-minute pipeline.
 - `src/replica.rs` — MySQL participant revision query.
 - `src/arwiki.rs` — participants, account metadata, article refs.
-- `src/db.rs` — schema, event upserts, snapshot reads, refs, run log.
+- `src/db/` — SQLite store (`mod.rs` handle/pragmas, `schema.rs` with
+  `SCHEMA_VERSION`, `events.rs`, `ranges.rs`, `metadata.rs`, `snapshots.rs`).
 - `src/series.rs` — lazy candles/volume from `revisions`.
 - `templates/` — base + pages; lazy scripts fetch JSON on visibility.
 - `static/app.css` — dark tokens, Cairo, inlined by `base.html`.
@@ -47,7 +49,7 @@ connect to MySQL or the wiki; only `refresh` does.
    Arabic text, and `dir="rtl"`.
 3. Handlers read only `SnapshotCache` / SQLite. Computation belongs in a pure
    module with unit tests; never call the wiki from a handler.
-4. Schema changes bump `SCHEMA_VERSION` in `src/db.rs`, migrate idempotently, and
+4. Schema changes bump `SCHEMA_VERSION` in `src/db/schema.rs`, migrate idempotently, and
    update `docs/architecture.md` + `docs/queries.md`.
 5. New dependency needs a reason; mysql exists only for the refresh job.
 

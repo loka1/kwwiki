@@ -149,8 +149,11 @@ while «الأكثر نشاطًا» and «الأقل نشاطًا» take the top
 metric), a wiki-group subfilter shown for «حسب القواعد» and built from the
 `groups` payload, size big/small against the median,
 the area metric, change-vs-size coloring, a minimum today's-edit count and an
-up/down change threshold. It also shows the active-filter count with «مسح الكل»
-and «إغلاق». Filtering repaints the treemap client-side; it never refetches.
+up/down change threshold. Each filter trigger carries its own active-count
+badge and the tray reports the counted active-filter total with «مسح» and
+«إغلاق»;
+«مسح» restores the defaults and is disabled at zero filters. Filtering repaints
+the treemap client-side; it never refetches.
 Treemap tiles share one roving tab stop: after each repaint exactly one tile
 carries `tabindex="0"` and every other tile `-1`; focusing a tile makes it the
 stop, arrow keys move to the nearest tile in that physical direction inside the
@@ -469,11 +472,16 @@ from «لا مقالات بعد» (no articles at all). There is no zero/max met
 filter, which is why the home review panel links to ascending `refs` and
 `categories` sorts instead.
 
-The form keeps search/sort/direction/page-size in the primary row and puts the
-rare filters — creator, minimum size/refs/images/categories and the three
-metadata flags — behind a «فلاتر متقدمة» `<details>` pill whose badge counts the
-active ones and which starts open when any is set. «تطبيق» submits, and an
-always-present «إعادة ضبط» link returns to plain `/articles`. The result table's
+The toolbar uses two cooperating GET forms: a «الفترة» strip of eight pill
+buttons (each submits `range=<key>` and repeats every other active filter as a
+hidden field, with `.is-active` + `aria-current="true"` on the current one) and
+the main filter form. The primary row keeps search/sort/direction/page-size and
+the rare filters — creator, minimum size/refs/images/categories and the three
+metadata flags — sit behind a «فلاتر متقدمة» `<details>` whose badge counts the
+active advanced fields and which starts open when any is set. The toolbar
+count adds range + search + advanced fields + sort + direction + page size;
+«تطبيق» submits, and a «إعادة ضبط» link returns to plain `/articles` while a
+query is active. The result table's
 `<thead>` is sticky inside `.table-wrap`, rows highlight on hover/focus-within,
 and an empty result renders a centered `.articles-empty` block (title, one-line
 hint, and a reset link when filters are active) while `:has(.empty-cell)` drops
@@ -566,8 +574,8 @@ are HEAD-safe (200 with an empty body).
 ## Time ranges
 
 The home, article and monitor surfaces share one `?range=` vocabulary
-(`RangeKey` in `src/model.rs`). Keys are UTC windows and both ends are
-inclusive.
+(`RangeKey` in `src/model/range.rs`, re-exported as `model::RangeKey`). Keys are
+UTC windows and both ends are inclusive.
 
 | Key | Visible label | Bounds (`now` = request time) |
 |---|---|---|
@@ -763,7 +771,9 @@ values. The footer shows the snapshot timestamp and an Arabic source label:
 | `meta` | `schema_version` and small key/value state |
 
 Version 3 added the nullable metadata columns; version 4 adds the nullable
-`missing_at` tombstone. `CREATE TABLE IF NOT EXISTS` cannot add columns, so
+`missing_at` tombstone. The authoritative constant is `SCHEMA_VERSION` in
+`src/db/schema.rs` (re-exported as `db::SCHEMA_VERSION`); bump it there.
+`CREATE TABLE IF NOT EXISTS` cannot add columns, so
 startup checks `PRAGMA table_info(article_refs)` and runs one `ALTER TABLE ...
 ADD COLUMN` per missing column before stamping `schema_version=4`. The migration
 is idempotent and runs in both `web` and `refresh` (each opens the DB through
@@ -835,12 +845,23 @@ and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled
 |---|---|
 | `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` middleware, listener, shutdown |
 | `src/lib.rs` | modules: `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
-| `src/model.rs` | shared snapshot/event/row types; `RangeKey` (shared `?range=` keys and UTC bounds), per-user aggregation, wiki-group aggregates, daily series, `HomeContent` builder |
+| `src/model/mod.rs` | model module root: declares `build`, `home`, `range`, `snapshot` private and `tests` under `#[cfg(test)]`; re-exports `build_snapshot`, `ui_group`, `RangeKey`/`RangeActivity`/`RangeTotals`/`RangeUser` and every snapshot type; defines `COMPETITION_START`/`COMPETITION_END` |
+| `src/model/snapshot.rs` | serializable `Snapshot`, `UserRow`, `ArticleRow`, `ArticleMeta`, `DailyRow`, `HourRow`, `GroupRow`, `Event`, `Participant`, `UserMeta`; `Snapshot::{is_live, top}` |
+| `src/model/build.rs` | `build_snapshot` (API rows → users/articles/daily/groups) and `ui_group` precedence (admin → reviewer → new → accepted) |
+| `src/model/range.rs` | `RangeKey` parse/label/UTC bounds and the `RangeActivity`/`RangeTotals`/`RangeUser` shapes |
+| `src/model/home.rs` | `Snapshot::home_content` (`data/home.json` labels plus snapshot numbers) |
+| `src/model/tests.rs` | `#[cfg(test)]` snapshot/aggregation tests |
 | `src/refresh.rs` | the five-minute pipeline (API + replica → SQLite → snapshot) |
 | `src/replica.rs` | MySQL connection (env or `~/replica.my.cnf`), participant revision query |
 | `src/arwiki.rs` | Action API: participants, account metadata (`wiki_groups`), article metadata (refs, langlinks, images, categories, infobox) |
 | `src/series.rs` | lazy candlestick/volume aggregation |
-| `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, metadata cache/needs, `range_activity`/`edits_by_user`/`first_event_ts` window queries, the 24-hour orphan sweep, run log |
+| `src/db/mod.rs` | store module root: `Db` (one mutex-guarded connection), `DbResult`, `open`/`in_memory`/`open_with_retry`, NFS pragmas (`TRUNCATE`, `synchronous=FULL`, 5 s `busy_timeout`), `path_from_env`; re-exports `SCHEMA_VERSION` and the metadata TTL constants |
+| `src/db/schema.rs` | `SCHEMA_VERSION` (`"4"`), DDL, idempotent column migrations, `schema_version()` |
+| `src/db/events.rs` | revision upserts, `events_window`, `hourly_activity`, refresh-run log |
+| `src/db/ranges.rs` | `range_activity`, `edits_by_user`, `first_event_ts` window queries |
+| `src/db/metadata.rs` | `article_refs` cache: `metadata_needed`, `stale_orphan_refs`, `mark_missing`, `save_metadata`, `metadata_map`, `REFS_MAX_AGE_S`/`MISSING_RETRY_S`/`ORPHAN_RETRY_S` |
+| `src/db/snapshots.rs` | `save_snapshot`, `load_snapshot`, `snapshot_version` |
+| `src/db/test_support.rs` | `#[cfg(test)]` shared `db` fixtures |
 | `src/web/mod.rs` | `AppState`, `SnapshotCache`, `MetaStatus`, query structs, `router`, and the public re-exports/view models (`NotFoundTemplate`, page templates, `PageQuery`/`RangeQuery`/`SymbolQuery`/`CompareQuery`/`SeriesQuery`) that keep `web::…` paths stable |
 | `src/web/pages.rs` | seven server-rendered pages, `/articles.csv`, and their Askama/view-model types |
 | `src/web/api.rs` | lazy JSON endpoints: `/api/home`, `/api/monitor`, `/api/series`, `/api/user`, `/api/meta`, `/api/status` |
@@ -852,12 +873,16 @@ and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled
 | `templates/` | base shell (skip link, nav, footer); home, monitor, articles, compare, stock pages + inline scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |
 
-`src/web/mod.rs` is the module root: `pages`, `api`, `meta` and `format` are
-private children and `tests` is `#[cfg(test)]`. The split changed no public
-path — `main.rs` and the tests still use `kwwiki::web::{router, AppState,
-SnapshotCache}` plus the re-exported `*Template` and `*Query` types — and the
-inlined stylesheet path is `../../static/app.css` from `pages.rs` and
-`meta.rs`.
+The three module roots (`src/model`, `src/db`, `src/web`) keep the public paths
+stable: every child is private and callers import only
+`kwwiki::model::{Snapshot, UserRow, Event, RangeKey, build_snapshot, ui_group, …}`,
+`kwwiki::db::{Db, DbResult, SCHEMA_VERSION, path_from_env, REFS_MAX_AGE_S, …}`
+and `kwwiki::web::{router, AppState, SnapshotCache, *Template, *Query}`. Do not
+reach into `model::snapshot::…` or `db::events::…`; those paths are internal and
+may move. `SCHEMA_VERSION` is defined in `src/db/schema.rs` (not `db/mod.rs`)
+and re-exported as `db::SCHEMA_VERSION`; bump it there when the DDL or
+migrations change. The inlined stylesheet path is `../../static/app.css` from
+`pages.rs` and `meta.rs`.
 
 ## Deployment
 
@@ -895,7 +920,8 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
   `/articles.csv` download, `/healthz`, the crawl surface (`/robots.txt`,
   `/sitemap.xml`), and the six `/api/*` endpoints (`meta`,
   `status`, `home`, `monitor`, `series`, `user`); debug adds
-  `/__dev/version`. Range query values come from `RangeKey` (`src/model.rs`);
+  `/__dev/version`. Range query values come from `RangeKey`
+  (`src/model/range.rs`, re-exported as `model::RangeKey`);
   do not invent per-surface aliases or a second window parser.
 - **Credits and license.** The footer credits the developer (لوقا), the bot
   (LokasBot) and X (@lokas7755), and links the repository, the `GPL-3.0` license

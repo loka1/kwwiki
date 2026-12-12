@@ -280,7 +280,9 @@ creations versus 602 distinct page ids — which is expected, not a missing
 metadata row.
 
 Schema version 3 added the nullable metadata columns; version 4 adds the
-nullable `missing_at` tombstone. Opening the DB (`web` or `refresh`) checks
+nullable `missing_at` tombstone. The constant is `SCHEMA_VERSION` in
+`src/db/schema.rs` (re-exported as `db::SCHEMA_VERSION`). Opening the DB
+(`web` or `refresh`) checks
 `PRAGMA table_info(article_refs)` and adds any missing column with `ALTER TABLE
 … ADD COLUMN`, then stamps `schema_version=4`; the migration is idempotent,
 needs no manual command, and old rows simply read `NULL` until the next

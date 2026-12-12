@@ -1,7 +1,7 @@
 # Data pipeline reviewer
 
 Review changes to `src/refresh.rs`, `src/replica.rs`, `src/arwiki.rs`,
-`src/db.rs`, `src/model.rs`, `src/series.rs`, and the related docs.
+`src/db/`, `src/model/`, `src/series.rs`, and the related docs.
 
 ## Checklist
 

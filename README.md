@@ -184,8 +184,8 @@ curl -sS https://quarry-documentation.toolforge.org/sitemap.xml | grep -c '<url>
 - `src/main.rs` — `web` and `refresh` subcommands, SQLite open, gzip/brotli + `Cache-Control` middleware, listener.
 - `src/web/` — the web surface split by responsibility: `mod.rs` (state, snapshot cache, query structs, router and the public surface that keeps `web::{AppState, SnapshotCache, router, *Template, *Query}` stable), `pages.rs` (seven pages and `/articles.csv`), `api.rs` (lazy `/api/*` JSON), `meta.rs` (crawl surface, `/healthz`, 404, `/status`), `format.rs` (Arabic/number/CSV formatting) and `tests/` (one test module per surface, shared fixtures in `support.rs`).
 - `src/refresh.rs`, `src/replica.rs`, `src/arwiki.rs` — the refresh pipeline.
-- `src/model.rs`, `src/series.rs`, `src/db.rs` — snapshot aggregation, OHLC
-  series, SQLite schema and the 48-hour hourly-activity query.
+- `src/model/` — snapshot types and aggregation: `snapshot.rs` (rows/events), `build.rs` (per-user, wiki-group and daily aggregates), `range.rs` (`RangeKey` windows), `home.rs` (`HomeContent`), with `mod.rs` as the only public import path.
+- `src/db/` — SQLite store: `mod.rs` (handle, NFS pragmas, path), `schema.rs` (`SCHEMA_VERSION`, DDL/migrations), `events.rs`, `ranges.rs`, `metadata.rs` (article-ref cache) and `snapshots.rs`; `series.rs` holds the lazy OHLC aggregation.
 - `templates/` — Arabic-only RTL pages; inline progressive scripts.
 - `static/app.css` — dark tokens, Cairo, layout, status/loading states.
 - `docs/` — architecture, queries, analysis design, UI rules, runbook.

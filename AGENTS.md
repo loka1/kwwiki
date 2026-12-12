@@ -65,11 +65,22 @@ A change without its docs update is not done. A change that alters the route sur
 | `src/web/meta.rs` | crawl surface (`/robots.txt`, `/sitemap.xml`), `/healthz`, 404 fallback, `/status` page and data, debug reload version |
 | `src/web/format.rs` | Arabic counted phrases/gaps, number and CSV formatting, percent-encoding |
 | `src/web/tests/` | `#[cfg(test)]` router/page tests, one module per surface plus shared fixtures in `support.rs` |
-| `src/model.rs` | snapshot/event types, per-user aggregation, daily/groups, `HomeContent` builder |
+| `src/model/mod.rs` | model root: re-exports `build_snapshot`, `ui_group`, `RangeKey`/`RangeActivity`/`RangeTotals`/`RangeUser` and every snapshot type; competition window constants |
+| `src/model/snapshot.rs` | serializable `Snapshot`, user/article/event/daily/hour/group types and `Snapshot` helpers |
+| `src/model/build.rs` | `build_snapshot` aggregation and `ui_group` precedence |
+| `src/model/range.rs` | `RangeKey` parse/label/UTC bounds and range result shapes |
+| `src/model/home.rs` | `Snapshot::home_content` builder |
+| `src/model/tests.rs` | `#[cfg(test)]` snapshot/aggregation tests |
 | `src/refresh.rs` | the five-minute API + replica → SQLite pipeline |
 | `src/replica.rs` | Wiki Replica MySQL client and participant revision query |
 | `src/series.rs` | lazy OHLC/volume aggregation from stored revisions |
-| `src/db.rs` | schema/migrations, event upserts, snapshot reads, refs, refresh-run log |
+| `src/db/mod.rs` | store root: `Db`/`DbResult`, open helpers, NFS pragmas, `path_from_env`; re-exports `SCHEMA_VERSION` and metadata TTL constants |
+| `src/db/schema.rs` | `SCHEMA_VERSION` (the authoritative constant), DDL and idempotent migrations |
+| `src/db/events.rs` | revision upserts/window scans, hourly buckets, refresh-run log |
+| `src/db/ranges.rs` | `range_activity`/`edits_by_user`/`first_event_ts` window queries |
+| `src/db/metadata.rs` | `article_refs` cache, tombstones and TTL constants |
+| `src/db/snapshots.rs` | snapshot save/load/version |
+| `src/db/test_support.rs` | `#[cfg(test)]` shared fixtures |
 | `src/arwiki.rs` | Action API client: participants, account metadata, article refs, `siteinfo` |
 | `templates/base.html` | RTL shell, header/footer, Cairo link, inlined CSS |
 | `templates/home.html` | overview, range selector, heatmap/rankings inline script |
