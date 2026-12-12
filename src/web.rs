@@ -1,5 +1,6 @@
 //! The web surface: Arabic overview, monitoring table, article list, CSV
-//! export of that list, lazy JSON endpoints and the stock-style chart pages.
+//! export of that list, lazy JSON endpoints, the stock-style chart pages and
+//! the crawl surface (`/robots.txt`, `/sitemap.xml`).
 
 use askama::Template;
 use askama_web::WebTemplate;
@@ -573,12 +574,67 @@ pub fn router(state: AppState) -> Router {
         .route("/api/user", get(api_user))
         .route("/api/meta", get(api_meta))
         .route("/api/status", get(api_status))
+        .route("/robots.txt", get(robots_txt))
+        .route("/sitemap.xml", get(sitemap_xml))
         .route("/healthz", get(healthz))
         .fallback(not_found)
         .method_not_allowed_fallback(not_found);
     #[cfg(debug_assertions)]
     let router = router.route("/__dev/version", get(dev_version));
     router.with_state(state)
+}
+
+/// Canonical origin for the crawl surface; the site is served from this host.
+const SITE_ORIGIN: &str = "https://quarry-documentation.toolforge.org";
+
+/// Public pages that belong in the sitemap, in navigation order. API, export,
+/// health and 404 routes are excluded: they are not indexable documents.
+const SITEMAP_PATHS: [&str; 7] = [
+    "/",
+    "/monitor",
+    "/articles",
+    "/users",
+    "/indices",
+    "/compare",
+    "/status",
+];
+
+async fn robots_txt() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+        format!("User-agent: *\nAllow: /\n\nSitemap: {SITE_ORIGIN}/sitemap.xml\n"),
+    )
+}
+
+/// One `<url>` per public page. `lastmod` carries the snapshot timestamp when a
+/// live snapshot exists and is omitted otherwise, so a fresh deployment still
+/// serves a valid sitemap. Every value written here is a constant or an integer
+/// timestamp, so no XML escaping is required.
+async fn sitemap_xml(State(state): State<AppState>) -> impl IntoResponse {
+    let snapshot = state.cache.get();
+    let lastmod = snapshot
+        .is_live()
+        .then(|| time::format_iso(snapshot.generated_at));
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    for path in SITEMAP_PATHS {
+        xml.push_str("<url><loc>");
+        xml.push_str(SITE_ORIGIN);
+        xml.push_str(path);
+        xml.push_str("</loc>");
+        if let Some(lastmod) = &lastmod {
+            xml.push_str("<lastmod>");
+            xml.push_str(lastmod);
+            xml.push_str("</lastmod>");
+        }
+        xml.push_str("</url>\n");
+    }
+    xml.push_str("</urlset>\n");
+    (
+        [(header::CONTENT_TYPE, "application/xml; charset=utf-8")],
+        xml,
+    )
 }
 
 fn page_content(snapshot: &Snapshot) -> HomeContent {
@@ -2172,6 +2228,13 @@ mod tests {
         let (status, body) = get_html("/healthz").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body, "ok");
+    }
+
+    fn content_type(headers: &axum::http::HeaderMap) -> &str {
+        headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .expect("content type header")
     }
 
     #[tokio::test]
