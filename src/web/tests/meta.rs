@@ -3,7 +3,7 @@ use super::super::router;
 use super::support::{get_full, get_html, live_state, test_state};
 use crate::time;
 use axum::body::Body;
-use axum::http::{header, Request, StatusCode};
+use axum::http::{header, HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
 #[tokio::test]
@@ -217,4 +217,85 @@ async fn unmatched_method_gets_the_404_page() {
         .unwrap();
     let html = String::from_utf8(body.to_vec()).unwrap();
     assert!(html.contains("الصفحة غير موجودة"));
+}
+
+/// Headers every router response must carry: conservative transport/framing
+/// hardening only. No CSP (inline script/CSS and CDN assets) and no HSTS
+/// (Toolforge terminates TLS).
+const EXPECTED_SECURITY_HEADERS: [(&str, &str); 5] = [
+    ("x-content-type-options", "nosniff"),
+    ("referrer-policy", "strict-origin-when-cross-origin"),
+    ("x-frame-options", "SAMEORIGIN"),
+    (
+        "permissions-policy",
+        "camera=(), microphone=(), geolocation=()",
+    ),
+    ("cross-origin-opener-policy", "same-origin"),
+];
+
+fn assert_security_headers(headers: &HeaderMap) {
+    for (name, value) in EXPECTED_SECURITY_HEADERS {
+        assert_eq!(
+            headers.get(name).and_then(|v| v.to_str().ok()),
+            Some(value),
+            "missing or wrong {name}"
+        );
+    }
+    assert!(headers.get("content-security-policy").is_none());
+    assert!(headers.get("strict-transport-security").is_none());
+}
+
+#[tokio::test]
+async fn page_response_carries_security_headers_without_touching_content_type() {
+    let (status, headers, body) = get_full(test_state(), "/").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("lang=\"ar\""));
+    assert_security_headers(&headers);
+    assert!(content_type(&headers).starts_with("text/html"));
+}
+
+#[tokio::test]
+async fn json_api_response_carries_security_headers_without_touching_content_type() {
+    let (status, headers, body) = get_full(test_state(), "/api/meta").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(content_type(&headers), "application/json");
+    assert!(serde_json::from_str::<serde_json::Value>(&body).is_ok());
+    assert_security_headers(&headers);
+}
+
+#[tokio::test]
+async fn csv_export_carries_security_headers_without_touching_content_type() {
+    let (status, headers, body) = get_full(live_state(), "/articles.csv").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(content_type(&headers), "text/csv; charset=utf-8");
+    assert!(body.starts_with('\u{feff}'), "CSV keeps its BOM");
+    assert_security_headers(&headers);
+}
+
+#[tokio::test]
+async fn not_found_fallbacks_carry_security_headers_for_html_and_json() {
+    for (path, expected) in [
+        ("/does-not-exist", "text/html; charset=utf-8"),
+        ("/api/does-not-exist", "application/json"),
+    ] {
+        let (status, headers, _) = get_full(test_state(), path).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+        assert_eq!(content_type(&headers), expected, "{path}");
+        assert_security_headers(&headers);
+    }
+}
+
+#[tokio::test]
+async fn crawl_and_health_routes_carry_security_headers() {
+    for (path, expected) in [
+        ("/healthz", "text/plain; charset=utf-8"),
+        ("/robots.txt", "text/plain; charset=utf-8"),
+        ("/sitemap.xml", "application/xml; charset=utf-8"),
+    ] {
+        let (status, headers, _) = get_full(test_state(), path).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        // healthz is a bare &str; axum defaults it to text/plain.
+        assert_eq!(content_type(&headers), expected, "{path}");
+        assert_security_headers(&headers);
+    }
 }

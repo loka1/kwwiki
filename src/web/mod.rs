@@ -6,6 +6,10 @@
 //! [`format`]. Everything a sibling module or the tests need is re-exported
 //! here, so `kwwiki::web::…` paths stay stable.
 
+use axum::extract::Request;
+use axum::http::{HeaderName, HeaderValue};
+use axum::middleware::{self, Next};
+use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
 use serde::Deserialize;
@@ -264,6 +268,36 @@ fn meta_status(snapshot: &Snapshot) -> MetaStatus {
     }
 }
 
+/// Conservative headers applied to every response the router produces,
+/// including the JSON API, CSV export, crawl files, health probe and 404s.
+///
+/// Deliberately no Content-Security-Policy: pages inline their CSS and script
+/// and load ApexCharts from a CDN. Deliberately no HSTS: Toolforge terminates
+/// TLS in front of the app, so the scheme the process sees is not authoritative.
+const SECURITY_HEADERS: [(&str, &str); 5] = [
+    ("x-content-type-options", "nosniff"),
+    ("referrer-policy", "strict-origin-when-cross-origin"),
+    ("x-frame-options", "SAMEORIGIN"),
+    (
+        "permissions-policy",
+        "camera=(), microphone=(), geolocation=()",
+    ),
+    ("cross-origin-opener-policy", "same-origin"),
+];
+
+/// Adds [`SECURITY_HEADERS`] without touching any header a handler already set.
+async fn security_headers(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    for (name, value) in SECURITY_HEADERS {
+        let name = HeaderName::from_static(name);
+        if !headers.contains_key(&name) {
+            headers.insert(name, HeaderValue::from_static(value));
+        }
+    }
+    response
+}
+
 pub fn router(state: AppState) -> Router {
     let router = Router::new()
         .route("/", get(pages::home))
@@ -287,7 +321,9 @@ pub fn router(state: AppState) -> Router {
         .method_not_allowed_fallback(meta::not_found);
     #[cfg(debug_assertions)]
     let router = router.route("/__dev/version", get(meta::dev_version));
-    router.with_state(state)
+    router
+        .layer(middleware::from_fn(security_headers))
+        .with_state(state)
 }
 
 #[cfg(test)]
