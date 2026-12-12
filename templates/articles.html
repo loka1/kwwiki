@@ -164,6 +164,134 @@
     color: var(--muted);
     font-size: 0.66rem;
   }
+  .articles-saved .filter-menu {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: none;
+  }
+  .articles-saved.filter[open] {
+    max-inline-size: 100%;
+  }
+  .saved-save {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-block-end: 0.45rem;
+  }
+  .saved-save input {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+    padding: 0.26rem 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 0.7rem;
+  }
+  .saved-save input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .saved-save .mini-tab {
+    flex: 0 1 auto;
+  }
+  .saved-list {
+    display: grid;
+    gap: 0.2rem;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .saved-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-inline-size: 0;
+  }
+  .saved-apply {
+    display: flex;
+    flex: 1 1 8rem;
+    align-items: center;
+    gap: 0.4rem;
+    min-inline-size: 0;
+    padding: 0.3rem 0.45rem;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--fg);
+    font-size: 0.72rem;
+    line-height: 1.5;
+    text-align: start;
+    text-decoration: none;
+  }
+  .saved-apply:hover,
+  .saved-apply:focus-visible {
+    background: var(--accent-soft);
+    border-color: rgb(79 156 249 / 35%);
+  }
+  .saved-name {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .saved-count {
+    flex: none;
+    min-inline-size: 1.25rem;
+    padding: 0.02rem 0.35rem;
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    text-align: center;
+  }
+  .saved-del {
+    flex: none;
+    padding: 0.08rem 0.4rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.66rem;
+    line-height: 1.5;
+    cursor: pointer;
+  }
+  .saved-del:hover,
+  .saved-del:focus-visible {
+    color: var(--fg);
+    border-color: var(--danger);
+  }
+  .saved-empty {
+    margin: 0.35rem 0 0;
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
+  .saved-empty[hidden] {
+    display: none;
+  }
+  .saved-error {
+    margin: 0.35rem 0 0;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--danger);
+    border-radius: 8px;
+    color: var(--danger);
+    font-size: 0.66rem;
+    line-height: 1.5;
+  }
+  .saved-error[hidden] {
+    display: none;
+  }
+  .saved-status {
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
 </style>
 {% endblock %}
 
@@ -310,6 +438,19 @@
 {% endif %}
 
 <div class="articles-actions">
+  <details class="filter articles-saved" id="articles-saved">
+    <summary><span class="filter-label">التصفيات المحفوظة</span> <span class="filter-value" id="saved-badge">0</span></summary>
+    <div class="filter-menu">
+      <div class="saved-save">
+        <input type="text" id="saved-name" maxlength="40" placeholder="اسم التصفية" aria-label="اسم التصفية المحفوظة" autocomplete="off">
+        <button type="button" class="mini-tab" id="saved-save">حفظ التصفية</button>
+      </div>
+      <ul class="saved-list" id="saved-list"></ul>
+      <p class="saved-empty" id="saved-empty">لا توجد تصفيات محفوظة بعد.</p>
+      <p class="saved-error" id="saved-error" role="alert" hidden></p>
+      <span class="saved-status" id="saved-status" role="status" aria-live="polite"></span>
+    </div>
+  </details>
   <a class="export-link" href="/articles.csv{{ csv_query|safe }}" download>تصدير CSV</a>
   <span class="export-note">يشمل كل الصفوف المطابقة حتى {{ csv_limit }} صفًا، بترميز UTF-8.</span>
 </div>
@@ -474,4 +615,182 @@
   })();
 </script>
 {% endif %}
+
+<script>
+  (function () {
+    var menu = document.getElementById("articles-saved");
+    var nameInput = document.getElementById("saved-name");
+    var saveButton = document.getElementById("saved-save");
+    var list = document.getElementById("saved-list");
+    var empty = document.getElementById("saved-empty");
+    var badge = document.getElementById("saved-badge");
+    var error = document.getElementById("saved-error");
+    var status = document.getElementById("saved-status");
+    if (!menu || !nameInput || !saveButton || !list || !empty || !badge) return;
+
+    var storageKey = "kwwiki.articles.filters.v1";
+    var saved = [];
+
+    function setError(text) {
+      if (!error) return;
+      error.textContent = text || "";
+      error.hidden = !text;
+    }
+
+    function setStatus(text) {
+      if (status) status.textContent = text || "";
+    }
+
+    function readSaved() {
+      var raw = null;
+      try {
+        raw = JSON.parse(localStorage.getItem(storageKey) || "null");
+      } catch (errorRead) {
+        raw = null;
+      }
+      var items = raw && Array.isArray(raw.filters) ? raw.filters : [];
+      return items.filter(function (item) {
+        return item &&
+          typeof item.id === "string" && item.id !== "" &&
+          typeof item.name === "string" && item.name !== "" &&
+          typeof item.filters === "string";
+      }).map(function (item) {
+        return { id: item.id, name: item.name, filters: item.filters };
+      });
+    }
+
+    function persist() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ version: 1, filters: saved }));
+        setError("");
+      } catch (errorWrite) {
+        setError("تعذّر الحفظ في هذا المتصفح.");
+      }
+    }
+
+    function currentFilters() {
+      var params = new URLSearchParams(window.location.search);
+      params.delete("page");
+      return params.toString();
+    }
+
+    function activeCount(raw) {
+      var params = new URLSearchParams(raw);
+      var count = 0;
+      ["q", "creator", "min_bytes", "min_refs", "min_images", "min_categories"].forEach(function (key) {
+        var value = params.get(key);
+        if (value && value.trim() !== "") count += 1;
+      });
+      ["has_langlinks", "has_infobox", "has_refs"].forEach(function (key) {
+        if (params.get(key) === "1") count += 1;
+      });
+      var sort = params.get("sort");
+      if (sort && sort !== "created") count += 1;
+      var dir = params.get("dir");
+      var naturalDir = sort === "title" ? "asc" : "desc";
+      if (dir && dir !== naturalDir) count += 1;
+      var perPage = params.get("per_page");
+      if (perPage && perPage !== "100") count += 1;
+      return count;
+    }
+
+    function applyHref(raw) {
+      var params = new URLSearchParams(raw);
+      params.delete("page");
+      var suffix = params.toString();
+      return "/articles?" + (suffix ? suffix + "&" : "") + "page=1";
+    }
+
+    function render() {
+      list.textContent = "";
+      saved.forEach(function (item) {
+        var row = document.createElement("li");
+        var link = document.createElement("a");
+        link.className = "saved-apply";
+        link.href = applyHref(item.filters);
+        link.title = "تطبيق التصفية المحفوظة";
+
+        var name = document.createElement("span");
+        name.className = "saved-name";
+        name.textContent = item.name;
+
+        var count = document.createElement("span");
+        count.className = "saved-count";
+        count.textContent = String(activeCount(item.filters));
+        count.title = "عدد عوامل التصفية النشطة";
+
+        link.appendChild(name);
+        link.appendChild(count);
+
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "saved-del";
+        remove.setAttribute("data-delete", item.id);
+        remove.title = "حذف التصفية";
+        remove.setAttribute("aria-label", "حذف التصفية " + item.name);
+        remove.textContent = "×";
+
+        row.appendChild(link);
+        row.appendChild(remove);
+        list.appendChild(row);
+      });
+      empty.hidden = saved.length > 0;
+      badge.textContent = String(saved.length);
+    }
+
+    function saveCurrent() {
+      var name = nameInput.value.trim();
+      if (!name) name = "تصفية " + (saved.length + 1);
+      if (name.length > 40) name = name.slice(0, 40);
+      var filters = currentFilters();
+      var existing = null;
+      saved.forEach(function (item) {
+        if (!existing && item.name === name) existing = item;
+      });
+      var id = existing ? existing.id : "f" + Date.now() + Math.random().toString(36).slice(2, 6);
+      saved = saved.filter(function (item) { return item.name !== name; });
+      saved.unshift({ id: id, name: name, filters: filters });
+      persist();
+      render();
+      nameInput.value = "";
+      setStatus(" · حُفظت التصفية");
+    }
+
+    saveButton.addEventListener("click", saveCurrent);
+    nameInput.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        saveCurrent();
+      }
+    });
+
+    list.addEventListener("click", function (event) {
+      var target = event.target;
+      var button = target && target.closest ? target.closest("[data-delete]") : null;
+      if (!button) return;
+      // The row is removed below, so the document handler would no longer see the
+      // click as inside the menu; keep the menu open for repeated deletes.
+      event.stopPropagation();
+      var id = button.getAttribute("data-delete");
+      saved = saved.filter(function (item) { return item.id !== id; });
+      persist();
+      render();
+      setStatus(" · حُذفت التصفية");
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || !menu.open) return;
+      menu.removeAttribute("open");
+      var summary = menu.querySelector("summary");
+      if (summary && menu.contains(document.activeElement)) summary.focus();
+    });
+
+    document.addEventListener("click", function (event) {
+      if (menu.open && !menu.contains(event.target)) menu.removeAttribute("open");
+    });
+
+    saved = readSaved();
+    render();
+  })();
+</script>
 {% endblock %}

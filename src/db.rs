@@ -4,7 +4,7 @@
 //! requests only read the snapshot (and, for lazy charts, the revision rows).
 
 use rusqlite::{params, Connection};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -18,6 +18,10 @@ pub const REFS_MAX_AGE_S: i64 = 6 * 3_600;
 /// A tombstone older than this is retried once: the page may have been
 /// restored, or the API may have reported it missing transiently.
 pub const MISSING_RETRY_S: i64 = 7 * 24 * 3_600;
+/// A never-filled `article_refs` row that dropped out of the snapshot's
+/// article set is retried after this long; the API then decides whether the
+/// page still exists.
+pub const ORPHAN_RETRY_S: i64 = 24 * 3_600;
 
 /// Shared handle to the SQLite connection. Clone is cheap; all clones use the
 /// same connection, so callers must not hold the guard across an `.await`.
@@ -356,6 +360,45 @@ impl Db {
         Ok(needed)
     }
 
+    /// Never-filled rows that fell out of the snapshot's article set are
+    /// otherwise never retried (`metadata_needed` only sees current articles).
+    /// Once such a row is older than `ORPHAN_RETRY_S`, return it with its last
+    /// stored title so the refresh can ask the API again: a live page is
+    /// refilled, a deleted one is tombstoned by `mark_missing`. Rows without a
+    /// stored title cannot be looked up and are left alone.
+    pub fn stale_orphan_refs(
+        &self,
+        current: &HashSet<i64>,
+        now: i64,
+    ) -> DbResult<Vec<(i64, String)>> {
+        let cutoff = now - ORPHAN_RETRY_S;
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT a.page_id,
+                    (SELECT r.title FROM revisions r WHERE r.page_id = a.page_id
+                     ORDER BY r.ts DESC, r.rev_id DESC LIMIT 1)
+             FROM article_refs a
+             WHERE a.missing_at IS NULL
+               AND (a.refs IS NULL OR a.langlinks IS NULL OR a.images IS NULL
+                    OR a.categories IS NULL OR a.infobox IS NULL)
+               AND a.updated_at <= ?1",
+        )?;
+        let rows = stmt.query_map(params![cutoff], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (page_id, title) = row?;
+            if current.contains(&page_id) {
+                continue;
+            }
+            if let Some(title) = title.filter(|title| !title.is_empty()) {
+                out.push((page_id, title));
+            }
+        }
+        Ok(out)
+    }
+
     /// Tombstone pages the API reported with `pageid: null` (deleted between
     /// the replica pass and the metadata query) so the five-minute refresh
     /// stops asking for them. Any cached metadata is cleared with them.
@@ -604,6 +647,69 @@ mod tests {
         db.save_metadata(7, &full_meta(), retry_at).unwrap();
         assert_eq!(needed_ids(&db, &pages, retry_at), Vec::<i64>::new());
         assert_eq!(db.metadata_map().unwrap().get(&7), Some(&full_meta()));
+    }
+
+    #[test]
+    fn stale_orphan_rows_are_retried_and_live_pages_never_tombstoned() {
+        let db = Db::in_memory().unwrap();
+        let now = 100 * 86_400;
+        let stale = now - ORPHAN_RETRY_S - 3_600;
+        let revision = |rev_id: i64, page_id: i64, title: &str, ts: i64| {
+            db.upsert_events(&[Event {
+                rev_id,
+                page_id,
+                title: title.into(),
+                ts,
+                ..event(rev_id, "Alpha", ts)
+            }])
+            .unwrap();
+        };
+        db.save_metadata(1, &full_meta(), now).unwrap();
+        for (page_id, updated_at) in [(2, stale), (3, now - 3_600), (4, stale), (5, stale)] {
+            db.conn()
+                .execute(
+                    "INSERT INTO article_refs(page_id, updated_at) VALUES(?1, ?2)",
+                    params![page_id, updated_at],
+                )
+                .unwrap();
+        }
+        db.mark_missing(&[5], stale).unwrap();
+        revision(200, 2, "ب-قديم", stale - 3_600);
+        revision(201, 2, "ب-محدث", stale - 1_800);
+        revision(202, 3, "ج", stale);
+        revision(203, 4, "د", stale);
+
+        // 2 is absent and stale; 3 is fresh; 4 is a current article; 5 is
+        // tombstoned already.
+        let current: HashSet<i64> = [1, 4].into_iter().collect();
+        assert_eq!(
+            db.stale_orphan_refs(&current, now).unwrap(),
+            [(2, "ب-محدث".to_string())]
+        );
+        // The current but still incomplete row stays with metadata_needed.
+        assert_eq!(needed_ids(&db, &[(4, "د".to_string())], now), [4]);
+        // Sweeping only queues the row: it is never tombstoned without the API.
+        let missing_at: Option<i64> = db
+            .conn()
+            .query_row(
+                "SELECT missing_at FROM article_refs WHERE page_id = 2",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(missing_at, None);
+
+        // A live page confirmed by the API is saved and leaves the sweep.
+        db.save_metadata(2, &full_meta(), now).unwrap();
+        assert!(db.stale_orphan_refs(&current, now).unwrap().is_empty());
+        // A row with no stored title cannot be looked up: skipped, not killed.
+        db.conn()
+            .execute(
+                "INSERT INTO article_refs(page_id, updated_at) VALUES(6, ?1)",
+                params![stale],
+            )
+            .unwrap();
+        assert!(db.stale_orphan_refs(&current, now).unwrap().is_empty());
     }
 
     #[test]

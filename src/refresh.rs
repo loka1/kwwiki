@@ -4,7 +4,7 @@
 //! the Wiki Replica (revision rows) -> SQLite -> one immutable snapshot. Web
 //! requests only read SQLite.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::arwiki::ArwikiClient;
 use crate::db::Db;
@@ -61,7 +61,11 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
         .collect();
 
     let mut articles_meta = db.metadata_map()?;
-    let needed = db.metadata_needed(&creations, started)?;
+    let mut needed = db.metadata_needed(&creations, started)?;
+    // Rows that were never filled and dropped out of the article list would
+    // otherwise never be retried; the API decides whether they still exist.
+    let current: HashSet<i64> = creations.iter().map(|(page_id, _)| *page_id).collect();
+    needed.extend(db.stale_orphan_refs(&current, started)?);
     let mut refs_count = 0;
     if !needed.is_empty() {
         match api.article_metadata(&needed).await {
