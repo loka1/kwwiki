@@ -21,15 +21,15 @@ rules below are assertions about `static/app.css` and the page templates.
 | `--accent-soft` | `rgb(79 156 249 / 12%)` | active chip fill |
 | `--success` / `--danger` | `#2ecc71` / `#ff5c5c` | semantic success/danger state and change colors only |
 | `--c1` / `--c2` | `#4f9cf9` / `#f0883e` | compare chart side أ/ب lines and legend swatches |
-| `--flame` | `#f0883e` | streak day-count emphasis |
+| `--flame` | `#f0883e` | caveat emphasis on `/compare` (`.compare-note`) |
 | `--radius` / `--radius-sm` | `6px` / `4px` | panels / inner cards and controls |
 | `--shadow` | `none` | no elevation; 1px borders carry separation |
 | `--fs-xs` … `--fs-xl` | `0.6875` / `0.75` / `0.8125` / `0.875` / `1` / `1.25rem` | the type scale below |
 | `--font-sans` | `Cairo, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif` | all text and chart fonts |
 
 `--accent` is the only interaction accent. `--success`, `--danger`, `--c1`,
-`--c2` and `--flame` are semantic data colors and must not be reused as a
-second accent for chrome, links or controls.
+`--c2` and `--flame` are semantic state/series colors and must not be reused as
+a second accent for chrome, links or controls.
 
 ### Type scale
 
@@ -62,9 +62,9 @@ carry a nearby rem value, but new work uses the tokens.
   `font-variant-numeric: tabular-nums`, and `.num` repeats it on numeric table
   cells. Monospace is reserved for LTR paths, URLs and timestamps.
 - **Status is a dot plus text.** `.status-chip::before`,
-  `.status-badge::before` and `.chart-status::before` draw a small
-  `currentColor` dot next to the Arabic label, so state never depends on color
-  alone. The footer «بيانات قديمة» chip is a danger-outlined text label.
+  `.status-badge::before` and `.chart-status::before` draw a small dot in the
+  state color next to the Arabic label, so state never depends on color alone.
+  The footer «بيانات قديمة» chip is a danger-outlined text label.
 
 ### Removed ornaments (deliberate constraints)
 
@@ -173,7 +173,7 @@ moves with every refresh.
 | `.help-row` | two-column grid holding «خلاصة اليوم مقابل الأمس»/«تحتاج اهتمامًا»; stacks under 900px |
 | `.feature-row` | two-column grid for «سلاسل النشاط»/«أرقام قياسية خلال المسابقة» and «وافدون جدد»/«مقالات تحتاج مراجعة»; stacks under 700px |
 | `.panel-links` | row of several panel links (the review panel's refs/categories shortcuts) |
-| `.streak-days` | day-count badge in a streak row (`--flame` on the emphasized count) |
+| `.streak-days` | day-count badge in a streak row (foreground text, not a flame icon) |
 | `.arrival-time` / `.record-sub` | tabular clock in an arrival row; muted or linked sub-line under a record card |
 | `.record-card` | compact record card inside `.quality-grid.record-grid` |
 | `.progress-panel` / `.progress-figures` | competition-progress panel: three figures (day, elapsed, remaining) above the bar |
