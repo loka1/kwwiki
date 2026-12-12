@@ -37,7 +37,11 @@ ones as removable chips, adds a «مريح/مكثف» density switch (stored und
 on `kwwiki.monitor.views.v4`. `/users` and `/indices` add a collapsible
 searchable sidebar and one loading/empty/error pill under the chart; `/status`
 groups its cards into snapshot and pipeline sections and shows the local
-last-check time.
+last-check time. The `/articles` table is a keyboard-scrollable named region
+with a screen-reader caption; `/compare`'s «تبديل» is a neutral transparent
+control between the two tinted pickers; the monitor's gap columns use tabular
+figures and its sticky rows are offset from measured chrome heights; the
+selected user/index row stays transparent (accent inline edge, not a fill).
 
 ### Time ranges
 
@@ -178,7 +182,7 @@ curl -sS https://quarry-documentation.toolforge.org/sitemap.xml | grep -c '<url>
 ## What is here
 
 - `src/main.rs` — `web` and `refresh` subcommands, SQLite open, gzip/brotli + `Cache-Control` middleware, listener.
-- `src/web.rs` — router, seven pages (the six nav sections plus `/status`), `/articles.csv`, `/api/*` lazy endpoints (including `/api/meta`, `/api/status` and `/api/user`), the crawl surface (`/robots.txt`, `/sitemap.xml`), snapshot cache, tests.
+- `src/web/` — the web surface split by responsibility: `mod.rs` (state, snapshot cache, query structs, router and the public surface that keeps `web::{AppState, SnapshotCache, router, *Template, *Query}` stable), `pages.rs` (seven pages and `/articles.csv`), `api.rs` (lazy `/api/*` JSON), `meta.rs` (crawl surface, `/healthz`, 404, `/status`), `format.rs` (Arabic/number/CSV formatting) and `tests/` (one test module per surface, shared fixtures in `support.rs`).
 - `src/refresh.rs`, `src/replica.rs`, `src/arwiki.rs` — the refresh pipeline.
 - `src/model.rs`, `src/series.rs`, `src/db.rs` — snapshot aggregation, OHLC
   series, SQLite schema and the 48-hour hourly-activity query.

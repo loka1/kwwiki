@@ -96,7 +96,7 @@ curl -sS -D- -o /dev/null https://quarry-documentation.toolforge.org/healthz | g
 ## Fallbacks and 404
 
 The router ends with `.fallback(not_found)` and
-`.method_not_allowed_fallback(not_found)` (`src/web.rs`):
+`.method_not_allowed_fallback(not_found)` (`src/web/meta.rs`):
 
 | Request | Response |
 |---|---|
@@ -127,7 +127,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$base/"
 
 ## Crawl surface (`/robots.txt`, `/sitemap.xml`)
 
-Both routes are served by `src/web.rs`; neither renders the HTML shell. Robots
+Both routes are served by `src/web/meta.rs`; neither renders the HTML shell. Robots
 is a constant string, and the sitemap only reads the snapshot cache (one
 integer version check, like every page) to stamp `lastmod`.
 
@@ -593,7 +593,7 @@ gh repo view loka1/kwwiki --json description,repositoryTopics,licenseInfo
 Release metadata is part of the deliverable: `LICENSE` carries GPL-3.0, and
 `Cargo.toml` declares `license = "GPL-3.0-or-later"` with the description,
 repository and homepage. The footer credits لوقا (developer), LokasBot (bot),
-`@lokas7755` (X), the repository, arwikistar and «الترخيص: GPL-3.0». The GitHub
+`@lokas7755` (X), the repository and «الترخيص: GPL-3.0». The GitHub
 repository description is «تحليلات مساهمات مسابقة ويكيبيديا العربية الكبرى —
 موقع Rust/axum للجنة التنظيم» with topics `analytics`, `arabic-wikipedia`,
 `axum`, `rust`, `toolforge`, `wikipedia`, and license GPL-3.0.
@@ -624,7 +624,7 @@ the first rollout or any change to the component definition.
 | `/favicon.ico` returns the 404 page | expected: the favicon is an inline data URI and there is no asset route; normal page loads never request the file |
 | `/robots.txt` still returns the Toolforge default | the app route ships with the web image, and the platform answers until the new pod is live; check the deploy run and retry after the rollout. The app's body starts with `User-agent: *` and ends with the `Sitemap:` line |
 | `/sitemap.xml` has no `<lastmod>` | no live snapshot (`source` empty or `demo`), so the tag is omitted by design; run `refresh` on Toolforge and re-check |
-| a public page is missing from `/sitemap.xml` | only `SITEMAP_PATHS` in `src/web.rs` is listed; add the route and its entry together, then update the sitemap test that counts seven |
+| a public page is missing from `/sitemap.xml` | only `SITEMAP_PATHS` in `src/web/meta.rs` is listed; add the route and its entry together, then update the sitemap test that counts seven |
 | `/sitemap.xml` URLs are wrong on localhost | expected: `SITE_ORIGIN` is a constant, so the sitemap always advertises the production origin |
 | `POST` or another method returns the HTML 404 | expected: `method_not_allowed_fallback` uses the same page as an unknown path; only `/api/*` yields JSON, and `HEAD` always has an empty body |
 | table/chart empty on mobile | scroll the section into view; sections load lazily |

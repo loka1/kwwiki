@@ -1,24 +1,90 @@
 # Design
 
-## Tokens (`static/app.css`)
+## Design system
+
+The visual language is authored, not a component kit: six type sizes, one
+interaction accent, flat bordered surfaces, and no decorative effects. The
+rules below are assertions about `static/app.css` and the page templates.
+
+### Tokens (`static/app.css`)
 
 | Token | Value | Use |
 |---|---|---|
-| `--bg` | `#0a0e13` | page background with two soft radial glows |
+| `--bg` | `#0a0e13` | flat page background |
 | `--surface` | `#111923` | header, cards, tables, chart frames |
-| `--surface-2` | `#17212d` | filter pills, hover state, totals row |
+| `--surface-2` | `#17212d` | filter controls, hover state, totals row |
 | `--fg` | `#e9eff7` | body text |
 | `--muted` | `#92a3b8` | secondary text, footer, `.lead`, `.note` |
-| `--border` | `#223041` | stronger borders (pills, buttons) |
+| `--border` | `#223041` | 1px borders on controls and framed surfaces |
 | `--border-soft` | `#1a2532` | card and table dividers |
-| `--accent` | `#4f9cf9` | links, active pills, accents |
-| `--accent-soft` | `rgb(79 156 249 / 12%)` | active pill fill |
-| `--success` / `--danger` | `#2ecc71` / `#ff5c5c` | green/red changes |
+| `--accent` | `#4f9cf9` | the single interaction accent: links, focus, active state |
+| `--accent-soft` | `rgb(79 156 249 / 12%)` | active chip fill |
+| `--success` / `--danger` | `#2ecc71` / `#ff5c5c` | semantic success/danger state and change colors only |
 | `--c1` / `--c2` | `#4f9cf9` / `#f0883e` | compare chart side أ/ب lines and legend swatches |
-| `--flame` | `#f0883e` | streak flame and streak day count |
-| `--radius` / `--radius-sm` | `14px` / `10px` | panels / inner cards |
-| `--shadow` | `0 12px 32px rgb(0 0 0 / 30%)` | panel elevation |
+| `--flame` | `#f0883e` | streak day-count emphasis |
+| `--radius` / `--radius-sm` | `6px` / `4px` | panels / inner cards and controls |
+| `--shadow` | `none` | no elevation; 1px borders carry separation |
+| `--fs-xs` … `--fs-xl` | `0.6875` / `0.75` / `0.8125` / `0.875` / `1` / `1.25rem` | the type scale below |
 | `--font-sans` | `Cairo, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif` | all text and chart fonts |
+
+`--accent` is the only interaction accent. `--success`, `--danger`, `--c1`,
+`--c2` and `--flame` are semantic data colors and must not be reused as a
+second accent for chrome, links or controls.
+
+### Type scale
+
+| Token | rem | px | Use |
+|---|---|---|---|
+| `--fs-xs` | `0.6875` | 11 | meta lines, badges, footnotes |
+| `--fs-sm` | `0.75` | 12 | dense table cells, secondary controls |
+| `--fs-base` | `0.8125` | 13 | compact chrome and labels |
+| `--fs-md` | `0.875` | 14 | body default (`body`) |
+| `--fs-lg` | `1` | 16 | section and panel headings |
+| `--fs-xl` | `1.25` | 20 | page title |
+
+Six `:root` steps and no other size tokens; page-scoped inline styles may still
+carry a nearby rem value, but new work uses the tokens.
+
+### Spacing and shape
+
+- **4px step, 8px rhythm.** `0.25` / `0.5` / `0.75` / `1` / `1.25rem`
+  (4/8/12/16/20px) carry most padding, margin and gap. Dense table and toolbar
+  internals may use half-steps (`0.1`–`0.6rem`) to keep rows compact.
+- **Radii are 6px and 4px only.** `--radius` frames panels; `--radius-sm`
+  frames controls, chips and inner cards. Controls the docs call «pills» are
+  4px-rounded rectangles, not fully rounded pills.
+- **Borders are 1px.** `--border` on controls and framed surfaces,
+  `--border-soft` on dividers. The 2px accent rules that remain are interaction
+  cues (focus ring, active-tab underline), not decoration.
+- **`--shadow: none`.** No panel elevation; surfaces are separated by borders,
+  not depth. Print drops shadows entirely.
+- **Tabular numerals are the body default.** `body` sets
+  `font-variant-numeric: tabular-nums`, and `.num` repeats it on numeric table
+  cells. Monospace is reserved for LTR paths, URLs and timestamps.
+- **Status is a dot plus text.** `.status-chip::before`,
+  `.status-badge::before` and `.chart-status::before` draw a small
+  `currentColor` dot next to the Arabic label, so state never depends on color
+  alone. The footer «بيانات قديمة» chip is a danger-outlined text label.
+
+### Removed ornaments (deliberate constraints)
+
+These are not missing styles; they were removed on purpose:
+
+- **No decorative gradients.** The only CSS `linear-gradient`s left are the
+  functional skeleton and progress-loading shimmer; the heatmap's blue scale is
+  a data encoding, not ornament.
+- **No glows or blur.** No `text-shadow`, `drop-shadow` or backdrop blur; the
+  sticky chrome is opaque.
+- **No decorative icons.** The only SVGs are data marks (sparklines, chart
+  internals) and the inline favicon.
+- **No oversized pill cards.** Panels stay at 6px/4px radii. Pill radii are not
+  part of the system: the remaining page-scoped `999px`/`8px` overrides in
+  `articles.html`, `monitor.html`, `stock.html` and `404.html` are legacy to
+  replace with `--radius-sm`, not a second sanctioned style.
+- **No second accent.** Success/danger/side colors mark data, never chrome.
+- **No `arwikistar` footer link.** The private repository is not linked from
+  the public footer; the footer links the repository, the GPL license and
+  `/status` only.
 
 `color-scheme: dark` is set in `:root`; `<meta name="color-scheme">` declares
 `dark light` so the dark page still renders before the stylesheet and print
@@ -38,14 +104,15 @@ browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مسا
 `templates/base.html` wraps the header strip and the six-tab nav in
 `.site-chrome`, a `position: sticky` band (`z-index: 40`) that keeps navigation
 reachable while the page scrolls; the header inside it is transparent and the
-blur/border live on the wrapper. The tab strip scrolls horizontally with a thin
+opaque `--bg` fill and 1px `--border-soft` edge live on the wrapper. The tab
+strip scrolls horizontally with a thin
 scrollbar on desktop and becomes an auto-fitting grid
 (`repeat(auto-fit, minmax(6.25rem, 1fr))`) at ≤700px, so every section is
 reachable without sideways scrolling. `<html>` carries
 `scroll-padding-block-start` (7.5rem, 9.75rem at ≤700px) so anchor and skip-link
 landings clear the sticky chrome. The active tab is marked by both `.active`
-and `aria-current="page"` and drawn as a filled accent pill with dark, bold
-text — never colour alone.
+and `aria-current="page"` and drawn as `--fg` bold text with a 2px inset accent
+underline — never colour alone.
 
 The skip link is the first focusable element; it targets `main#main-content`,
 which has `tabindex="-1"`. On mobile every tapped control meets a 44px
@@ -56,14 +123,15 @@ tabs, skip link, pagination and the page action links. The floor uses
 
 ## Footer credits and license
 
-`templates/base.html` renders two credit lines above the status links. The
-first is `p.footer-credits[aria-label="اعتمادات المشروع"]` with three labelled
+`templates/base.html` renders the footer status row first, then two credit
+lines. The first is `p.footer-credits[aria-label="اعتمادات المشروع"]` with three labelled
 links: «المطور: لوقا» to `https://ar.wikipedia.org/wiki/مستخدم:لوقا`, «البوت:
 LokasBot» to `مستخدم:LokasBot`, and «X: @lokas7755» to
 `https://x.com/lokas7755` (the X handle carries `dir="ltr"`). The second line
-reads «مشروع مفتوح المصدر» and links the repository, `arwikistar`, the license
+reads «مشروع مفتوح المصدر» and links the repository, the license
 («الترخيص: GPL-3.0» pointing at the repo's `LICENSE`) and «حالة النظام»
-(`/status`). All external links use `target="_blank"` with
+(`/status`). The private `arwikistar` repository is deliberately not linked.
+All external links use `target="_blank"` with
 `rel="noopener noreferrer"`. The site is `GPL-3.0-or-later`; the same license
 appears in `Cargo.toml` and the repository metadata, and the full text is in
 `LICENSE`. The credits are markup only: no JavaScript, storage or route is
@@ -103,14 +171,13 @@ moves with every refresh.
 | `.dual-row` | two-column grid holding «نبض المجموعات»/«مشاركة المستخدمين» and the daily/quality pair; stacks under 900px |
 | `.help-row` | two-column grid holding «خلاصة اليوم مقابل الأمس»/«تحتاج اهتمامًا»; stacks under 900px |
 | `.feature-row` | two-column grid for «سلاسل النشاط»/«أرقام قياسية خلال المسابقة» and «وافدون جدد»/«مقالات تحتاج مراجعة»; stacks under 700px |
-| `.panel-icon` | small accent SVG beside a feature-panel heading |
 | `.panel-links` | row of several panel links (the review panel's refs/categories shortcuts) |
-| `.streak-days` / `.streak-flame` | flame + day-count badge in a streak row (`--flame`) |
+| `.streak-days` | day-count badge in a streak row (`--flame` on the emphasized count) |
 | `.arrival-time` / `.record-sub` | tabular clock in an arrival row; muted or linked sub-line under a record card |
 | `.record-card` | compact record card inside `.quality-grid.record-grid` |
 | `.progress-panel` / `.progress-figures` | competition-progress panel: three figures (day, elapsed, remaining) above the bar |
 | `.progress-figure` / `.progress-value` | one progress figure card with a tabular value |
-| `.progress-track` / `.progress-fill` | pill track and accent→success fill whose `inline-size` is the elapsed percentage; the track's `aria-valuenow` mirrors it |
+| `.progress-track` / `.progress-fill` | 4px-rounded track and accent fill whose `inline-size` is the elapsed percentage; the track's `aria-valuenow` mirrors it |
 | `.progress-dates` | muted UTC window line under the progress bar |
 | `.progress.is-loading` / `.progress-track.is-loading` | skeleton shimmer for the progress values/track until `/api/home` resolves |
 | `.compare-wrap` / `.compare-table` | borderless metric table shared by the home today-vs-yesterday panel and `/compare` (metric, side أ, side ب, «ب − أ» delta); `.num` aligns values to the end |
@@ -202,7 +269,7 @@ moves with every refresh.
 | `.heatmap-chart` | ApexCharts treemap under «خريطة الحرارة»: of **today** by default, or of the selected `?range` window (tiles then come from `range_stats.users`, so zero-edit users drop out); tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient), with change coloring unavailable in a range. Labels scale 10–26px with tile area (weight 600 from 16px); each SVG label carries `data-heat-fit="full|name|none"`. Below 52×30, when the tile is too short for the label size, or when the name cannot fit at 10px the box stays blank (`none`); the count is shown only when the whole «name · count» string fits, and a name-only label is recentred on its tile. Only `visibility`/`opacity` change, so the label text stays intact for the exact-text tile pairing and every tile keeps its `aria-label`/`title`. |
 | `.heatmap-note` | muted explanation of tile size and color |
 | `.site-chrome` | sticky wrapper around the header strip and the tab nav; its runtime height feeds `--m-chrome-h` so the monitor selection bar can pin below it |
-| `.tabs` / `.tab` | six-tab nav: scrollable strip on desktop, auto-fitting grid at ≤700px; the active tab is a filled accent pill with `.active` + `aria-current="page"` |
+| `.tabs` / `.tab` | six-tab nav: scrollable strip on desktop, auto-fitting grid at ≤700px; the active tab is `--fg` bold with a 2px inset accent underline plus `.active` + `aria-current="page"` |
 | `.skip-link` | first focusable «تخطَّ إلى المحتوى» link, fixed above the chrome, 44px tall, sliding in on focus and targeting `main#main-content` |
 | `.site-header` | top band holding the compact metrics strip; no site name |
 | `.header-status` / `.refresh-count` | header countdown cell («التحديث القادم بعد mm:ss»), tabular and separated by a hairline |
@@ -211,7 +278,7 @@ moves with every refresh.
 | `.status` / `.status-head` / `.status-intro` / `.status-back` / `.status-chip` / `.status-group` / `.status-group-title` / `.status-grid` / `.status-grid-pipeline` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-check` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): back link, freshness chip (`.fresh`/`.stale`/`.wait`), two titled groups — «اللقطة الحالية» with an auto-fitting `minmax(11rem, 1fr)` grid and «التحديث والفحص» with three columns (one ≤700px) — tabular values, the last-run badge (`.ok`/`.error`/`.none`), the 1-second auto-refresh countdown, «آخر فحص للصفحة HH:MM:SS» in local time (updated on every render), `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails. The chip and badge each carry a colored dot via `::before`, so status is not colour-only |
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
-| `.site-footer` | bottom band: footer status row, developer/bot/X credits, then repo, arwikistar, GPL license and `/status` links |
+| `.site-footer` | bottom band: footer status row, developer/bot/X credits, then repository, GPL license and `/status` links |
 | `.nf` / `.nf-code` / `.nf-path` / `.nf-links` | 404 page frame (max 40rem): oversized accent «404», heading and explanation, the attempted path in an LTR monospace pill that wraps anywhere, and the six section pills; links stretch full width under 420px (styles inline in `404.html`) |
 | `.lead` | muted page lead paragraph (articles, users, indices, monitor, compare) |
 | `.note` | muted footnote (articles, users, indices, monitor, compare) |
@@ -227,7 +294,8 @@ moves with every refresh.
 
 - **Arabic-only.** `<html lang="ar" dir="rtl">`; no language switch, no `?lang=` parameter, no LTR variant. The only English text is Latin project names/URLs.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
-- **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
+- **Tokens, not literals.** No colors outside `:root`; spacing and type come from
+  the authored scale (4px step, six sizes) rather than ad-hoc values.
 - **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation, hourly activity) and Lightweight Charts 4.2 (stock and compare pages), both from jsDelivr. Cairo is the only font.
 - **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`,
   `templates/articles.html` (active-filter chips render server-side; the script
@@ -288,8 +356,12 @@ the no-horizontal-scroll contract at 360px.
 ## Accessibility
 
 - **Skip link + landmark.** `base.html` starts with `.skip-link` («تخطَّ إلى المحتوى») targeting `main#main-content`, which carries `tabindex="-1"` so focus moves there. The link is the first tab stop, is 44px tall, and the sticky chrome is cleared with `scroll-padding-block-start`.
-- **Current page.** Every nav tab sets `aria-current="page"` when active and is drawn as a filled accent pill with dark bold text — not colour alone; pagination does the same for the current page.
-- **Focus.** A global `:focus-visible` ring (2px `--accent`, 2px offset, plus a 4px dark halo so it survives accent-filled controls) covers links, buttons, tabs, filter summaries, stock links, pagination, pager buttons, monitor rows, and the saved-view controls; custom search/filter wrappers show a `:focus-within` ring. The active tab switches its ring to `--fg`.
+- **Current page.** Every nav tab sets `aria-current="page"` when active and is drawn with `--fg` bold text plus a 2px inset accent underline — not colour alone; pagination does the same for the current page.
+- **Focus.** `:focus-visible` is a 2px `--accent` ring at 2px offset on every keyboard target (links, buttons, tabs, filter summaries, stock links, pagination, monitor rows, saved-view controls and the skip link); custom search/filter wrappers show a `:focus-within` ring.
+- **Scrollable table region.** On `/articles` the `.table-wrap` is `role="region" aria-label="جدول المقالات" tabindex="0"` and the table carries a visually hidden `<caption>` («المقالات المنشأة خلال المسابقة»), so keyboard users can scroll the 12-column table horizontally and assistive tech announces both the region and the table's purpose.
+- **Neutral swap.** «تبديل» between the compare pickers is a transparent, muted anchor with a 1px `--border` edge; hover keeps the transparent fill and shifts the border to `--muted` with `--fg` text. It deliberately takes neither side colour (side أ accent, side ب orange), so it reads as a neutral action between the two tinted pickers; plain clicks swap in place while modifier/middle clicks follow the server-rendered swapped href.
+- **Tabular gaps and measured sticky offsets.** The monitor's two gap columns (`col-gaps`) are `.num` cells with tabular numerals, so «متوسط الفاصل (تعديل)» and «متوسط الفاصل (مقالة)» line up across rows. The second sticky header row is offset by the runtime-measured `--m-head-h` (font and density changes move the first row), and the comparison bar pins under `--m-chrome-h`.
+- **Transparent active row.** The selected `.stock-link` keeps a transparent background and is marked by the 2px accent inline-start border plus `--fg`/600 text; the compare picker adds `--surface-2` to fit its framed slot. Selection never shifts row height or turns the row into a filled button.
 - **Mobile targets.** At ≤700px every tapped control has a 44px (`2.75rem`) block-size floor: native buttons/selects/submit inputs/summaries plus the tabs, skip link, action links, pagination and filter/toolbar buttons.
 - **Reduced motion.** Three `prefers-reduced-motion: reduce` blocks make animation/transition durations 0.01 ms and iteration 1, disable smooth scrolling and the skip-link transition, freeze skeletons and progress shimmer, turn the load bar into a static full-width fill, and drop filter/search transitions.
 - **Print.** `@media print` switches to light tokens (`color-scheme: light`, no shadows), hides `.site-chrome` (header + tabs), footer, skip link, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.

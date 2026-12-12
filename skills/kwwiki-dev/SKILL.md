@@ -23,8 +23,12 @@ connect to MySQL or the wiki; only `refresh` does.
 ## Layout
 
 - `src/main.rs` — tracing, SQLite open, `refresh` subcommand, listener, shutdown.
-- `src/web.rs` — `AppState`, `SnapshotCache`, router, pages, `/api/home`,
-  `/api/monitor`, `/api/series`, `/api/user`, tests.
+- `src/web/` — split by responsibility: `mod.rs` (`AppState`,
+  `SnapshotCache`, router and the stable re-exports), `pages.rs` (seven pages
+  plus `/articles.csv`), `api.rs` (`/api/home`, `/api/monitor`, `/api/series`,
+  `/api/user`, `/api/meta`, `/api/status`), `meta.rs` (crawl surface, health,
+  404, `/status`), `format.rs`, and `tests/` (per-surface test modules plus
+  `support.rs` fixtures).
 - `src/model.rs` — snapshot/event/row types and aggregation.
 - `src/refresh.rs` — the five-minute pipeline.
 - `src/replica.rs` — MySQL participant revision query.

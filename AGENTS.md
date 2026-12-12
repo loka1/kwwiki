@@ -49,7 +49,7 @@ A change without its docs update is not done. A change that alters the route sur
 - **Analysis thresholds come from `docs/analysis-plan.md`.** Do not tune them without updating that doc and its calibration caveat.
 - **`ARABIC_WIKIPEDIA_GRAND_PLAN.md` is research input.** Never edit it; it is committed as-is.
 - **No secrets in the repo.** No tokens, cookies, or personal data in fixtures.
-- Tests belong next to the code they cover (unit tests in `src/web.rs` for the router).
+- Tests belong next to the code they cover; the router/page tests live in `src/web/tests/` (declared by `src/web/mod.rs`; one module per surface, shared fixtures in `tests/support.rs`).
 - **Rendered markup is pinned by tests.** The page tests assert exact rendered fragments — tab labels/hrefs, `id="m-search"`, `>التعديلات</th>`, `apexcharts@4`, the empty-state text, `!contains("?lang=")`. Keep those ids, labels and headers stable, or update the matching assertion in the same change when the UI intentionally moves; never delete or narrow a test to make a template edit pass.
 - **Keep the global chrome contract.** The skip link to `main#main-content`, `aria-current="page"` on the active tab, the visible `:focus-visible` ring, the 44px mobile target floor, and the reduced-motion/print rules are part of the UI. Do not remove them without an explicit request and a `docs/design.md` update.
 
@@ -59,7 +59,12 @@ A change without its docs update is not done. A change that alters the route sur
 |---|---|
 | `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, listener, shutdown |
 | `src/lib.rs` | `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
-| `src/web.rs` | `AppState`, `SnapshotCache`, router, pages, lazy JSON endpoints, tests |
+| `src/web/mod.rs` | `AppState`, `SnapshotCache`, `MetaStatus`, query structs, `router`, and the stable public surface `web::{AppState, SnapshotCache, router, *Template, *Query}` |
+| `src/web/pages.rs` | seven server-rendered pages plus `/articles.csv` and their view models |
+| `src/web/api.rs` | lazy JSON endpoints under `/api/*` |
+| `src/web/meta.rs` | crawl surface (`/robots.txt`, `/sitemap.xml`), `/healthz`, 404 fallback, `/status` page and data, debug reload version |
+| `src/web/format.rs` | Arabic counted phrases/gaps, number and CSV formatting, percent-encoding |
+| `src/web/tests/` | `#[cfg(test)]` router/page tests, one module per surface plus shared fixtures in `support.rs` |
 | `src/model.rs` | snapshot/event types, per-user aggregation, daily/groups, `HomeContent` builder |
 | `src/refresh.rs` | the five-minute API + replica → SQLite pipeline |
 | `src/replica.rs` | Wiki Replica MySQL client and participant revision query |

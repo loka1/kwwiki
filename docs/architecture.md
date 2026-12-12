@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-  client[Browser] --> axum["axum router<br/>src/web.rs"]
+  client[Browser] --> axum["axum router<br/>src/web/mod.rs"]
   axum --> pages["seven SSR pages<br/>+ /articles.csv"]
   axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series,<br/>/api/user, /api/meta, /api/status"]
   axum --> nf["fallback<br/>HTML 404; JSON 404 on /api/*"]
@@ -659,7 +659,7 @@ Askama template.
 | `/robots.txt` | `User-agent: *`, `Allow: /`, `Disallow: /api/`, `Disallow: /articles.csv`, `Disallow: /healthz`, a blank line and `Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml`; `text/plain; charset=utf-8` |
 | `/sitemap.xml` | sitemap.org 0.9 `urlset` with one `<url>` per public document; `application/xml; charset=utf-8` |
 
-`SITE_ORIGIN` and `SITEMAP_PATHS` are constants in `src/web.rs`. The sitemap
+`SITE_ORIGIN` and `SITEMAP_PATHS` are constants in `src/web/meta.rs`. The sitemap
 lists the seven public documents in navigation order — `/`, `/monitor`,
 `/articles`, `/users`, `/indices`, `/compare`, `/status` — so the footer-only
 `/status` is still a public document. `/api/*`, `/articles.csv`, `/healthz`,
@@ -841,11 +841,23 @@ and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled
 | `src/arwiki.rs` | Action API: participants, account metadata (`wiki_groups`), article metadata (refs, langlinks, images, categories, infobox) |
 | `src/series.rs` | lazy candlestick/volume aggregation |
 | `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, metadata cache/needs, `range_activity`/`edits_by_user`/`first_event_ts` window queries, the 24-hour orphan sweep, run log |
-| `src/web.rs` | `AppState`, `SnapshotCache`, router, seven pages, `/articles.csv`, JSON endpoints, the crawl surface (`/robots.txt`, `/sitemap.xml`), tests |
+| `src/web/mod.rs` | `AppState`, `SnapshotCache`, `MetaStatus`, query structs, `router`, and the public re-exports/view models (`NotFoundTemplate`, page templates, `PageQuery`/`RangeQuery`/`SymbolQuery`/`CompareQuery`/`SeriesQuery`) that keep `web::…` paths stable |
+| `src/web/pages.rs` | seven server-rendered pages, `/articles.csv`, and their Askama/view-model types |
+| `src/web/api.rs` | lazy JSON endpoints: `/api/home`, `/api/monitor`, `/api/series`, `/api/user`, `/api/meta`, `/api/status` |
+| `src/web/meta.rs` | crawl surface (`/robots.txt`, `/sitemap.xml`), `/healthz`, the 404 fallback, `/status` page/data and the debug reload version |
+| `src/web/format.rs` | formatting helpers: Arabic counted phrases and gaps, numbers, CSV cells and percent-encoding |
+| `src/web/tests/` | `#[cfg(test)]` router/page tests, split one module per surface with shared fixtures in `support.rs` |
 | `src/content.rs` | page labels + placeholder values (`data/home.json`) |
 | `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
 | `templates/` | base shell (skip link, nav, footer); home, monitor, articles, compare, stock pages + inline scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |
+
+`src/web/mod.rs` is the module root: `pages`, `api`, `meta` and `format` are
+private children and `tests` is `#[cfg(test)]`. The split changed no public
+path — `main.rs` and the tests still use `kwwiki::web::{router, AppState,
+SnapshotCache}` plus the re-exported `*Template` and `*Query` types — and the
+inlined stylesheet path is `../../static/app.css` from `pages.rs` and
+`meta.rs`.
 
 ## Deployment
 
@@ -864,7 +876,7 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
 
 ## Conventions
 
-- **Rendered markup is pinned by tests.** `src/web.rs` asserts substrings of
+- **Rendered markup is pinned by tests.** `src/web/tests/` asserts substrings of
   the rendered HTML (tab labels and hrefs, `id="m-search"`, `>التعديلات</th>`,
   `apexcharts@4`, the empty-state lines, `!contains("?lang=")`). Treat those
   fragments as a contract: keep the ids, labels, table headers and asset pins
@@ -875,6 +887,8 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
 - Arabic-only UI (`lang="ar"`, `dir="rtl"`), no language switch.
 - Server-rendered HTML; JavaScript is inline per page and progressive. No asset
   route: templates, CSS and the checked-in JSON are embedded with `include_str!`.
+  With the module split, `static/app.css` is included as
+  `../../static/app.css` from `src/web/pages.rs` and `src/web/meta.rs`.
 - Cairo is the only font; chart options set the same family.
 - The release route surface is the seven pages (`/`, `/monitor`, `/articles`,
   `/users`, `/indices`, `/compare`, and the footer-only `/status`), the
@@ -884,8 +898,9 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
   `/__dev/version`. Range query values come from `RangeKey` (`src/model.rs`);
   do not invent per-surface aliases or a second window parser.
 - **Credits and license.** The footer credits the developer (لوقا), the bot
-  (LokasBot) and X (@lokas7755), and links the repository, arwikistar, the
-  `GPL-3.0` license and `/status`. The license is `GPL-3.0-or-later`, with the
+  (LokasBot) and X (@lokas7755), and links the repository, the `GPL-3.0` license
+  and `/status`. The private `arwikistar` repository is deliberately not linked
+  from the public footer. The license is `GPL-3.0-or-later`, with the
   full text in `LICENSE` and matching Cargo/package metadata; keep all three in
   sync. Everything else hits the fallback: HTML 404 with the site
   shell, JSON 404 for `/api/*`, an empty body for `HEAD`, and the HTML 404 for

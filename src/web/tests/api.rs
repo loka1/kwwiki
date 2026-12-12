@@ -1,0 +1,293 @@
+use super::super::STALE_AFTER_S;
+use super::support::{get_json, get_with_state, live_state, test_event, test_state, test_user};
+use crate::model::{RangeKey, Snapshot};
+use axum::http::StatusCode;
+
+#[tokio::test]
+async fn api_reads_a_saved_snapshot() {
+    let state = test_state();
+    let snapshot = Snapshot {
+        generated_at: 100,
+        source: "replica+api".into(),
+        participants_total: 1,
+        users: vec![test_user("Alpha")],
+        ..Snapshot::default()
+    };
+    state.db.save_snapshot(&snapshot).unwrap();
+
+    let (status, body) = get_with_state(state, "/api/home").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("\"Alpha\""));
+    assert!(body.contains("replica+api"));
+}
+
+#[tokio::test]
+async fn api_meta_reports_fresh_and_stale_snapshots() {
+    let state = test_state();
+    let article = crate::model::ArticleRow {
+        page_id: 1,
+        title: "مقالة".into(),
+        creator: "Alpha".into(),
+        created_ts: 0,
+        created: "2026-12-11".into(),
+        bytes: 100,
+        edits: 1,
+        refs: None,
+        ..Default::default()
+    };
+    let fresh = Snapshot {
+        generated_at: crate::time::now() - 60,
+        source: "replica+api".into(),
+        participants_total: 2,
+        articles: vec![article],
+        ..Snapshot::default()
+    };
+    state.db.save_snapshot(&fresh).unwrap();
+
+    let (status, meta) = get_json(state.clone(), "/api/meta").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(meta["generated_at"].as_i64(), Some(fresh.generated_at));
+    assert_eq!(meta["source"].as_str(), Some("replica+api"));
+    assert_eq!(meta["participants_total"].as_i64(), Some(2));
+    assert_eq!(meta["articles_total"].as_i64(), Some(1));
+    assert_eq!(meta["stale"].as_bool(), Some(false));
+
+    let stale = Snapshot {
+        generated_at: crate::time::now() - STALE_AFTER_S - 1,
+        ..fresh
+    };
+    state.db.save_snapshot(&stale).unwrap();
+
+    let (status, meta) = get_json(state, "/api/meta").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(meta["generated_at"].as_i64(), Some(stale.generated_at));
+    assert_eq!(meta["stale"].as_bool(), Some(true));
+}
+
+#[tokio::test]
+async fn api_meta_without_snapshot_is_stale() {
+    let (status, meta) = get_json(test_state(), "/api/meta").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(meta["generated_at"].as_i64(), Some(0));
+    assert_eq!(meta["source"].as_str(), Some(""));
+    assert_eq!(meta["participants_total"].as_i64(), Some(0));
+    assert_eq!(meta["articles_total"].as_i64(), Some(0));
+    assert_eq!(meta["stale"].as_bool(), Some(true));
+}
+
+#[tokio::test]
+async fn api_user_returns_one_row() {
+    let state = live_state();
+    let (status, body) = get_with_state(state.clone(), "/api/user?u=Alpha").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("\"Alpha\""));
+    assert!(body.contains("\"bytes_total\":300"));
+    let (status, _) = get_with_state(state, "/api/user?u=Nope").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn api_home_reports_hourly_activity() {
+    let state = test_state();
+    let now = crate::time::now();
+    let current = now.div_euclid(3_600) * 3_600;
+    let event = |rev_id: i64, user: &str, ts: i64, creation: bool| crate::model::Event {
+        rev_id,
+        user: user.into(),
+        ts,
+        page_id: 7,
+        title: "t".into(),
+        parent_id: 0,
+        size: 1_000,
+        prev_size: 0,
+        delta: 1_000,
+        creation,
+        minor: false,
+    };
+    state
+        .db
+        .upsert_events(&[
+            event(21, "Alpha", now, true),
+            event(22, "Beta", now, false),
+            event(23, "Alpha", current, true),
+        ])
+        .unwrap();
+
+    let (status, body) = get_with_state(state, "/api/home").await;
+    assert_eq!(status, StatusCode::OK);
+    let value: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let hours = value["hours"].as_array().expect("hours array");
+    assert_eq!(hours.len(), 48);
+    assert!(hours
+        .windows(2)
+        .all(|pair| { pair[1]["t"].as_i64().unwrap() - pair[0]["t"].as_i64().unwrap() == 3_600 }));
+
+    let sum = |field: &str| -> i64 { hours.iter().map(|row| row[field].as_i64().unwrap()).sum() };
+    assert_eq!(sum("edits"), 3);
+    assert_eq!(sum("articles"), 2);
+
+    // The bucket holding the captured `now` holds all three revisions:
+    // one new page by Alpha, one plain edit by Beta, one creation by Alpha.
+    let bucket = hours
+        .iter()
+        .find(|row| {
+            let t = row["t"].as_i64().unwrap();
+            t <= now && now < t + 3_600
+        })
+        .expect("bucket containing now");
+    assert_eq!(bucket["edits"].as_i64(), Some(3));
+    assert_eq!(bucket["articles"].as_i64(), Some(2));
+    assert_eq!(bucket["editors"].as_i64(), Some(2));
+}
+
+#[test]
+fn range_bounds_are_utc_aligned() {
+    // 2026-12-12T12:34:56Z, so rolling and calendar windows differ.
+    let now: i64 = 1_797_078_896;
+    let midnight = now.div_euclid(86_400) * 86_400;
+    assert_eq!(RangeKey::Hour1.bounds(now, None), (now - 3_600, now));
+    assert_eq!(RangeKey::Hour6.bounds(now, None), (now - 21_600, now));
+    assert_eq!(RangeKey::Day1.bounds(now, None), (now - 86_400, now));
+    assert_eq!(RangeKey::Day3.bounds(now, None), (now - 3 * 86_400, now));
+    assert_eq!(RangeKey::Week1.bounds(now, None), (now - 7 * 86_400, now));
+    assert_eq!(RangeKey::Month1.bounds(now, None), (now - 30 * 86_400, now));
+    assert_eq!(
+        RangeKey::Yesterday.bounds(now, None),
+        (midnight - 86_400, midnight - 1)
+    );
+    assert_eq!(RangeKey::All.bounds(now, Some(42)), (42, now));
+    assert_eq!(RangeKey::All.bounds(now, None), (now, now));
+
+    for key in [
+        RangeKey::Hour1,
+        RangeKey::Hour6,
+        RangeKey::Day1,
+        RangeKey::Day3,
+        RangeKey::Yesterday,
+        RangeKey::Week1,
+        RangeKey::Month1,
+        RangeKey::All,
+    ] {
+        assert_eq!(RangeKey::parse(Some(key.key())), Some(key));
+        assert_eq!(
+            RangeKey::parse(Some(&format!(" {} ", key.key()))),
+            Some(key)
+        );
+    }
+    // Unset, `today` and unknown values all keep the surface default.
+    for raw in [None, Some(""), Some("today"), Some("2d"), Some("72h")] {
+        assert_eq!(RangeKey::parse(raw), None);
+    }
+}
+
+#[tokio::test]
+async fn api_home_range_stats_sum_users_and_match_db() {
+    let state = test_state();
+    let now = crate::time::now();
+    state
+        .db
+        .upsert_events(&[
+            test_event(1, "Alpha", now - 3_600, true, 400),
+            test_event(2, "Alpha", now - 7_200, false, -100),
+            test_event(3, "Beta", now - 2 * 86_400, false, 500),
+            test_event(4, "Beta", now - 10 * 86_400, true, 900),
+        ])
+        .unwrap();
+
+    // The default payload keeps every existing field and adds no range.
+    let (status, default) = get_json(state.clone(), "/api/home").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(default.get("range").is_none());
+    assert!(default.get("range_stats").is_none());
+    assert!(default["hours"].is_array());
+
+    let (status, value) = get_json(state.clone(), "/api/home?range=3d").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["range"], "3d");
+    let stats = &value["range_stats"];
+    assert_eq!(stats["key"], "3d");
+    let since = stats["since"].as_i64().unwrap();
+    let until = stats["until"].as_i64().unwrap();
+    assert_eq!(since, until - 3 * 86_400);
+    assert!((until - now).abs() <= 5);
+    // 30 days back excludes the creation 10 days ago.
+    assert_eq!(stats["totals"]["edits"].as_i64(), Some(3));
+    assert_eq!(stats["totals"]["articles"].as_i64(), Some(1));
+    assert_eq!(stats["totals"]["bytes"].as_i64(), Some(900));
+    assert_eq!(stats["totals"]["net"].as_i64(), Some(800));
+
+    let users = stats["users"].as_array().unwrap();
+    assert_eq!(users.len(), 2);
+    for field in ["edits", "articles", "bytes", "net"] {
+        let sum: i64 = users.iter().map(|row| row[field].as_i64().unwrap()).sum();
+        assert_eq!(stats["totals"][field].as_i64(), Some(sum), "{field}");
+    }
+
+    // The same window read straight from SQLite agrees with the payload.
+    let activity = state.db.range_activity(since, until).unwrap();
+    assert_eq!(activity.totals.edits, 3);
+    assert_eq!(activity.totals.articles, 1);
+    assert_eq!(activity.totals.bytes, 900);
+    assert_eq!(activity.totals.net, 800);
+
+    // `all` starts at the first stored event, one handler call later.
+    let (_, all) = get_json(state.clone(), "/api/home?range=all").await;
+    assert_eq!(all["range"], "all");
+    assert_eq!(all["range_stats"]["totals"]["edits"].as_i64(), Some(4));
+    assert_eq!(
+        all["range_stats"]["since"].as_i64(),
+        Some(now - 10 * 86_400)
+    );
+
+    // `today` and unknown values are the default view, not a window.
+    for path in ["/api/home?range=today", "/api/home?range=2d"] {
+        let (status, value) = get_json(state.clone(), path).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(value.get("range_stats").is_none(), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn api_monitor_exposes_window_counts() {
+    let (status, value) = get_json(live_state(), "/api/monitor").await;
+    assert_eq!(status, StatusCode::OK);
+    let row = &value["rows"][0];
+    assert_eq!(row["edits_72h"], 3);
+    assert_eq!(row["edits_yesterday"], 1);
+}
+
+#[tokio::test]
+async fn api_series_reads_stored_events() {
+    let state = test_state();
+    let now = crate::time::now();
+    state
+        .db
+        .upsert_events(&[crate::model::Event {
+            rev_id: 1,
+            user: "Alpha".into(),
+            ts: now - 30,
+            page_id: 7,
+            title: "t".into(),
+            parent_id: 0,
+            size: 1_000,
+            prev_size: 0,
+            delta: 1_000,
+            creation: true,
+            minor: false,
+        }])
+        .unwrap();
+    let (status, body) = get_with_state(
+        state.clone(),
+        "/api/series?mode=user&symbol=Alpha&interval=1h&metric=edits",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("\"candles\""));
+    assert!(body.contains("\"meta\""));
+
+    // No metric parameter: the server default is created-article candles.
+    let (status, body) =
+        get_with_state(state, "/api/series?mode=user&symbol=Alpha&interval=1h").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("\"metric\":\"articles\""));
+}
