@@ -332,7 +332,7 @@ a second dropdown chrome or recolor these controls.
   `position-anchor`) and flips to the other inline edge via a `@position-try`
   rule instead of leaving the viewport; the fixed overlay also escapes parent
   `overflow` clipping.
-- The panel supplies its own 1px `--border-soft` frame, 6px radius on all
+- The panel supplies its own 1px `--border` frame, 6px radius on all
   corners and a single soft `--shadow-pop`; `z-index: 50` keeps it above
   tables and sticky chrome.
 - Single-column option list with `padding-block-start: 0.35rem`; sticky
@@ -352,18 +352,20 @@ a second dropdown chrome or recolor these controls.
   a `::before` inside the row). Hover fills `--surface-2`; a checked input
   tints the row with `--accent-soft`, turns the rail accent (row height only)
   and the text 600.
-- Checkbox/radio is 1rem with `accent-color: --accent`; the input's own
-  outline is suppressed and the row draws a 2px accent ring through
+- Checkbox/radio is a custom 1rem box (`appearance: none`) with a 1px
+  `--border` edge; checked fills `--accent` with a white tick/dot. The input's
+  own outline is suppressed and the row draws a 2px accent ring through
   `:has(input:focus-visible)`. Disabled inputs dim the row to 45%.
 - `data-single` on a menu makes checkbox rows behave like radios: the page
   script unchecks siblings on `change` (CSS cannot enforce this).
 - `.filter-caption`, `.filter-menu h3/h4` and `.filter-section-label` are
   full-row muted captions; `.filter-menu hr` is a full-row divider;
-  `.check-group` lays options out in a wrapping flex row with a 10rem basis.
-- `.subfilter` is a nested `<details>` inside the panel: same 2.25rem summary,
-  its own chevron, accent inline-start rule when open, a top divider, and a
-  nested `.filter-menu` with no height cap or animation. It hides when its
-  parent scope is not the rules scope (`.subfilter[hidden]`).
+  `.check-group` stacks rows in one column (opt into `[data-columns="2|3"]`
+  for a grid).
+- `.subfilter` is a nested `<details>` inside the panel: 2rem summary, its own
+  chevron, a 1px `--border-soft` inset block with `--radius-sm`, and a nested
+  `.filter-menu` with no height cap or animation. It hides when its parent
+  scope is not the rules scope (`.subfilter[hidden]`).
 - `.filter-field` + `.filter-number` is the labelled numeric row (5rem input,
   start-aligned tabular value); `.filter-hint` is the muted helper line.
   `.filter-menu-head` pins a search/heading to the panel top, and

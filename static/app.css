@@ -925,14 +925,14 @@ details.fold > summary {
 
     @position-try --filter-up {
       inset-block-start: auto;
-      inset-block-end: calc(100vh - anchor(start) + 0.35rem);
+      inset-block-end: calc(anchor(start) + 0.35rem);
     }
 
     @position-try --filter-up-flip {
       inset-inline-start: auto;
       inset-inline-end: anchor(end);
       inset-block-start: auto;
-      inset-block-end: calc(100vh - anchor(start) + 0.35rem);
+      inset-block-end: calc(anchor(start) + 0.35rem);
     }
   }
 }

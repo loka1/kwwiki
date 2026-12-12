@@ -268,6 +268,26 @@
         var open = document.querySelectorAll("details.filter[open], details.subfilter[open]");
         for (var i = 0; i < open.length; i++) open[i].open = false;
       });
+
+      document.addEventListener("toggle", function (e) {
+        var d = e.target;
+        if (!d.matches || !d.matches("details.filter, details.subfilter")) return;
+        var menu = d.querySelector(":scope > .filter-menu");
+        if (!menu) return;
+        menu.style.translate = "";
+        if (!d.open) return;
+        requestAnimationFrame(function () {
+          if (window.matchMedia("(max-width: 700px)").matches) return;
+          var r = menu.getBoundingClientRect();
+          var dx = 0;
+          var dy = 0;
+          if (r.left < 8) dx = 8 - r.left;
+          if (r.right > window.innerWidth - 8) dx = window.innerWidth - 8 - r.right;
+          if (r.bottom > window.innerHeight - 8) dy = window.innerHeight - 8 - r.bottom;
+          if (r.top < 8) dy = 8 - r.top;
+          if (dx || dy) menu.style.translate = dx + "px " + dy + "px";
+        });
+      }, true);
     })();
   </script>
 
