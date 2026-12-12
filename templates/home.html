@@ -504,6 +504,36 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  #participation-chart {
+    position: relative;
+  }
+  .participation-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+    overflow: visible;
+  }
+  .participation-overlay .ind-sma,
+  .participation-overlay .ind-bollinger {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    vector-effect: non-scaling-stroke;
+  }
+  .participation-overlay .ind-sma {
+    stroke: var(--c2);
+  }
+  .participation-overlay .ind-bollinger {
+    stroke: var(--muted);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+  }
+  .participation-overlay .ind-band {
+    fill: var(--muted);
+    opacity: 0.12;
+    stroke: none;
+  }
 </style>
 {% endblock %}
 
