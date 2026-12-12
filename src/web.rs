@@ -2238,6 +2238,86 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn robots_txt_allows_crawlers_and_points_at_the_sitemap() {
+        let (status, headers, body) = get_full(test_state(), "/robots.txt").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(content_type(&headers), "text/plain; charset=utf-8");
+        assert!(body.contains("User-agent: *\nAllow: /\n"));
+        assert!(body.contains("Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml\n"));
+        assert!(!body.contains("Disallow"));
+    }
+
+    #[tokio::test]
+    async fn sitemap_lists_the_seven_public_pages_with_a_snapshot_lastmod() {
+        let (status, headers, body) = get_full(live_state(), "/sitemap.xml").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(content_type(&headers), "application/xml; charset=utf-8");
+        assert!(body.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"));
+        assert!(body.contains("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">"));
+        assert!(body.trim_end().ends_with("</urlset>"));
+
+        // Exactly the seven documents, each once.
+        assert_eq!(body.matches("<url>").count(), SITEMAP_PATHS.len());
+        assert_eq!(body.matches("</url>").count(), SITEMAP_PATHS.len());
+        for path in SITEMAP_PATHS {
+            let loc = format!("<loc>{SITE_ORIGIN}{path}</loc>");
+            assert_eq!(body.matches(&loc).count(), 1, "{path}");
+        }
+
+        // `live_state` stores generated_at = 1_000.
+        let lastmod = format!("<lastmod>{}</lastmod>", time::format_iso(1_000));
+        assert_eq!(lastmod, "<lastmod>1970-01-01T00:16:40Z</lastmod>");
+        assert_eq!(body.matches(&lastmod).count(), SITEMAP_PATHS.len());
+
+        // Non-document routes stay out.
+        for excluded in ["/api/", "/articles.csv", "/healthz", "/robots.txt"] {
+            assert!(!body.contains(excluded), "{excluded}");
+        }
+    }
+
+    #[tokio::test]
+    async fn sitemap_without_a_snapshot_is_valid_and_omits_lastmod() {
+        let (status, _, body) = get_full(test_state(), "/sitemap.xml").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(body.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"));
+        assert!(body.trim_end().ends_with("</urlset>"));
+        assert_eq!(body.matches("<url>").count(), SITEMAP_PATHS.len());
+        assert_eq!(body.matches("<loc>").count(), SITEMAP_PATHS.len());
+        assert!(!body.contains("<lastmod>"));
+        assert!(body.contains("<loc>https://quarry-documentation.toolforge.org/</loc>"));
+    }
+
+    #[tokio::test]
+    async fn crawl_routes_are_head_safe_and_leave_existing_routes_alone() {
+        for path in ["/robots.txt", "/sitemap.xml"] {
+            let res = router(test_state())
+                .oneshot(Request::head(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK, "{path}");
+            let body = axum::body::to_bytes(res.into_body(), 64 * 1024)
+                .await
+                .unwrap();
+            assert!(body.is_empty(), "{path}");
+        }
+
+        for path in [
+            "/",
+            "/monitor",
+            "/articles",
+            "/users",
+            "/indices",
+            "/compare",
+            "/status",
+        ] {
+            let (status, _) = get_html(path).await;
+            assert_eq!(status, StatusCode::OK, "{path}");
+        }
+        let (status, _) = get_html("/no-such-page").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
     async fn monitor_page_renders_with_tabs() {
         let (status, html) = get_html("/monitor").await;
         assert_eq!(status, StatusCode::OK);
