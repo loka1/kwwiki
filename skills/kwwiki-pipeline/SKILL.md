@@ -13,7 +13,9 @@ description: Operate and debug kwwiki's five-minute data pipeline: refresh job, 
 2. Replica `arwiki_p` revision rows for those participants (namespace 0, window).
 3. Upsert into SQLite (`revisions`), fetch missing/stale article refs.
 4. Build one snapshot in `src/model/` (`build_snapshot`), write `snapshot`
-   (version + JSON).
+   (version + JSON). It carries per-user rolling windows (including
+   `edits_month`) and the seven-day `daily_top` leaderboard, both serde-defaulted
+   for older payloads.
 5. Web handlers read `SnapshotCache`; `/api/*` reads snapshot/revisions.
 
 No snapshot? Pages show placeholders («—») and empty states; nothing is faked.

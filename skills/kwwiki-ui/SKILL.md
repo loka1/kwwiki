@@ -21,7 +21,8 @@ description: Restyle or extend the kwwiki page while keeping the Arabic-only RTL
 - Colors and spacing come from `:root` tokens in `static/app.css`.
 - CSS is inlined with `{{ css|safe }}`; Google Fonts Cairo is the only external stylesheet; never add an asset route or another stylesheet.
 - **Cairo is the only font:** text inherits `--font-sans`, charts set `fontFamily: "Cairo, sans-serif"`. Do not add another family.
-- Inline app JavaScript exists only in `templates/home.html` (charts, filters, rankings), `templates/monitor.html` (filters, search, sort, totals), and `templates/stock.html` (chart controls); keep it progressive and UI-local.
+- Inline app JavaScript exists in `templates/home.html` (immediate `/api/home` load, range selector, heatmap filters, participation tablist with SMA/Bollinger overlays and seven-day trend, daily top list, charts, rankings), `templates/monitor.html` (filters, search, header sorting with `aria-sort`, totals, saved views), `templates/stock.html` (chart controls and `#stock-summary`), plus the chips/saved filters on `/articles`, the pickers on `/compare`, and the status poller; keep it progressive and UI-local.
+- Accessibility follows `docs/design.md`: named table regions with sr-only captions and `scope`, radio sets in `role="group"`, a real tablist for the participation switch, masked decorative chevrons, the `--control-border` token for control edges, and the mobile sheet closing when focus leaves it.
 - Chrome (header, main wrapper, footer) comes from `base.html`. Do not add a second `<header>`/`<nav>`.
 
 ## Verifying

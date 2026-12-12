@@ -41,14 +41,15 @@ connect to MySQL or the wiki; only `refresh` does.
   `SCHEMA_VERSION`, `events.rs`, `ranges.rs`, `metadata.rs`, `snapshots.rs`).
 - `src/series/` — lazy candles/volume from `revisions`: `mod.rs` (types;
   re-exports `compute`), `aggregate.rs` (bucketing), `tests.rs`.
-- `templates/` — base + pages; lazy scripts fetch JSON on visibility.
+- `templates/` — base + pages; the overview loads `/api/home` immediately, the monitor table and stock/compare charts fetch on visibility or control changes.
 - `static/app.css` — dark tokens, Cairo, inlined by `base.html`.
 
 ## Adding code
 
-1. Keep the release route set: five pages, `/healthz`, `/api/home`,
-   `/api/monitor`, `/api/series`, `/api/user`; debug adds `/__dev/version`. Ask before adding
-   another page.
+1. Keep the release route set: the seven pages (`/`, `/monitor`, `/articles`,
+   `/users`, `/indices`, `/compare`, `/status`), `/articles.csv`, `/healthz`,
+   `/robots.txt`, `/sitemap.xml`, and `/api/{home,monitor,series,user,meta,status}`;
+   debug adds `/__dev/version`. Ask before adding another page.
 2. New page = Askama struct + handler + route + `oneshot` test asserting status,
    Arabic text, and `dir="rtl"`.
 3. Handlers read only `SnapshotCache` / SQLite. Computation belongs in a pure

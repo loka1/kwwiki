@@ -14,7 +14,7 @@ PORT=8080 cargo run
 
 The web process opens SQLite but never connects to MySQL or the wiki. With no
 snapshot row it renders placeholder values («—») and empty states; nothing is
-invented. The lazy sections report that no data is available yet.
+invented. The data sections report that no data is available yet.
 
 ## Header status and `/api/meta`
 
@@ -343,11 +343,13 @@ Never commit `data/*.db*`.
 - `/` — header metrics, today cards and the today-scoped index cards
   («مقالات أُنشئت اليوم», «تعديلات اليوم», «تعديلات اليوم على المقالات
   القائمة», «مستخدمون نشطون اليوم», each change labelled «مقارنة بالأمس») are
-  server-rendered from the snapshot; progress,
-  the today-vs-yesterday table, needs-attention, «خريطة الحرارة» (with its inline
-  filter tray), pulse, participation, rankings, daily chart, quality, best/new,
+  server-rendered from the snapshot; the page fetches `/api/home` immediately
+  on script start and fills progress, the today-vs-yesterday table,
+  needs-attention, «خريطة الحرارة» (with its inline filter tray), pulse,
+  participation (bars, SMA/Bollinger chips and the «اتجاه آخر 7 أيام» trend),
+  rankings, the daily-only «أفضل المشاركين» table, daily chart, quality,
   recent articles and the feature rows (streaks, records, arrivals, review
-  flags) fetch `/api/home` when they approach the viewport. The tray's search,
+  flags); the visibility observers only re-call the guarded loader. The tray's search,
   minimum today's edits, change threshold, scope/size/metric/color and
   wiki-group filters repaint client-side without a refetch; the scope pill is
   الكل/حسب القواعد/«الأكثر تغيرًا» (top three by absolute percent change of
@@ -378,9 +380,15 @@ Never commit `data/*.db*`.
   `all`→`edits_total`; a non-`all` choice keeps counts > 0),
   «أدنى تعديلات/ساعة» thresholds `edits_1h` (0 = off), and all of them compose
   with search, the presets and each other; footer totals/count and CSV export
-  follow the filtered rows. `edits_month` is not in the snapshot: the page fills
-  it from `/api/home?range=1m` `range_stats.users` and repairs an all-zero
-  legacy 72-hour column from `/api/home?range=3d`. The scope pill offers الكل/حسب القواعد/«الأكثر
+  follow the filtered rows. Sorting uses a real button inside each
+  `th[data-key]`; the active column toggles direction and carries `aria-sort`
+  (name/group ascending, numeric descending). The table wrapper is a named
+  `role="region"` scroll area with a screen-reader caption and scoped header
+  cells, radio sets sit in `role="group"` blocks, and each saved-view delete
+  carries «حذف العرض: <name>». The month option reads the snapshot's rolling
+  `edits_month`; a missing value (or a zero beside a positive seven-day count)
+  is filled from `/api/home?range=1m` `range_stats.users`, and an all-zero
+  legacy 72-hour column is repaired from `/api/home?range=3d`. The scope pill offers الكل/حسب القواعد/«الأكثر
   تغيرًا» (stored key `observer`, top five by absolute `change_24h`)/«الأكثر
   نشاطًا»/«الأقل نشاطًا» (top five by `edits_24h`); there is no watchlist
   scope, and an older stored `watch` or any unknown value falls back to
@@ -417,7 +425,14 @@ Never commit `data/*.db*`.
   from last-hour edits / (24-hour edits ÷ 24): ≥1.5 صاعدة, ≤0.5 هادئة, else
   مستقرة.
 - `/users`, `/indices` — sidebar is server-rendered; `/api/series` is fetched
-  for the selected user/index at the 5-minute default interval. `?i=` selects
+  for the selected user/index at the 5-minute default interval. Both open on
+  the «المقالات المنشأة» (`articles`) user metric; the time and indicator
+  controls sit above the chart and the sidebar search is a compact 18rem-max
+  field. An `#stock-summary` strip above the chart derives total edits from the
+  summed `volume`, created articles from the cumulative `articles` series
+  (last close − the balance before the first visible bucket) and the average
+  edits per bucket; when the chart shows another metric the page fetches
+  `/api/series?metric=articles` once and caches it. `?i=` selects
   1m/5m/10m/15m/1h/2h/1d/1w/1M; `?r=1h|1d|3d|1w|1M|all` applies a range preset
   (1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with every
   loaded bar), «ملاءمة» clears it, «نسخ رابط العرض» copies the canonical
@@ -580,10 +595,14 @@ anchor positioning the panel flips above the trigger (`--filter-up`, 0.35rem
 clear of the summary); in an engine without it the panel shifts up via the
 `toggle` clamp and stays 8px inside the viewport. Then, with the tray still
 open, resize 1280 → 360: crossing 700px closes every open
-`details.filter`/`details.subfilter`. Reopen at 360 and confirm the sheet keeps
-12px insets, stays inside the layout viewport (`max-inline-size:
-calc(100% - 1.5rem)`, so a classic scrollbar cannot push it off-screen) and
-adds no horizontal document scrollbar.
+`details.filter`/`details.subfilter`. On desktop also open a nested subfilter
+(«حسب القواعد» → «المجموعات», or «حد التغير») and confirm its menu opens as a
+side flyout beside the parent panel, flips to the side with room, and points
+its chevron at that side; below 701px the same subfilter must stay inline under
+its summary. Reopen a tray at 360 and confirm the sheet keeps 12px insets,
+stays inside the layout viewport (`max-inline-size:
+calc(100% - 1.5rem)`, so a classic scrollbar cannot push it off-screen), adds
+no horizontal document scrollbar, and closes as soon as focus tabs outside it.
 
 ## Deploy
 
@@ -650,10 +669,10 @@ the first rollout or any change to the component definition.
 | a public page is missing from `/sitemap.xml` | only `SITEMAP_PATHS` in `src/web/meta.rs` is listed; add the route and its entry together, then update the sitemap test that counts seven |
 | `/sitemap.xml` URLs are wrong on localhost | expected: `SITE_ORIGIN` is a constant, so the sitemap always advertises the production origin |
 | `POST` or another method returns the HTML 404 | expected: `method_not_allowed_fallback` uses the same page as an unknown path; only `/api/*` yields JSON, and `HEAD` always has an empty body |
-| table/chart empty on mobile | scroll the section into view; sections load lazily |
+| table/chart empty on mobile | the overview loads `/api/home` immediately, but the monitor table and stock charts load when their panel approaches the viewport; scroll the section into view |
 | article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
 | «تنزيل CSV» says «البيانات لم تُحمَّل بعد» | rows have not arrived from `/api/monitor`; wait for the table or press «تحديث» |
-| monitor «الفترة» hides every row | the chosen window has a zero count for all loaded rows; a snapshot older than the 72-hour/yesterday fields can lag by one refresh, and «آخر 30 يومًا» falls back to zero if `/api/home?range=1m` fails; choose «الكل» or press «تحديث» |
+| monitor «الفترة» hides every row | the chosen window has a zero count for all loaded rows; snapshots older than the 72-hour/yesterday fields can lag by one refresh, and «آخر 30 يومًا» is the snapshot's rolling `edits_month` with a `/api/home?range=1m` fallback that reads zero if that request fails; choose «الكل» or press «تحديث» |
 | `/api/home?range=…` has no `range_stats` | the value was absent, blank, `today` or unknown (the default payload deliberately omits both fields); use one of the eight documented keys |
 | `/api/home?range=…` returns zero totals | the rows in that window have no stored revisions yet (common right after a refresh), or the SQLite range query failed and was logged; compare `/api/meta` and the refresh run |
 | third «تحديد» click unchecks itself | comparison picks are capped at two; uncheck one user first — «قارن المحددين» appears only with exactly two picks |

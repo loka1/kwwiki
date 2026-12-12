@@ -8,8 +8,8 @@ A contribution-analysis site for the Arabic Wikipedia Grand Competition. Current
 
 - **Seven pages plus machine routes in release:** `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), `/indices` (المؤشرات), `/compare` (مقارنة), and the footer-only `/status`, sharing `templates/base.html`; plus `/articles.csv`, `/healthz`, `/robots.txt`, `/sitemap.xml` and the six `/api/*` endpoints. Debug builds also serve `/__dev/version` for live reload.
 - **Real data from three sources:** the Wiki Replica supplies participant revisions (MySQL), the Action API supplies participants/account metadata/reference counts, and SQLite stores everything. The web process reads SQLite only; it never calls MySQL or the wiki.
-- **Five-minute refresh:** `kwwiki refresh` (Toolforge scheduled job, `src/refresh.rs`) writes revisions, refs and one snapshot row. `/api/home`, `/api/monitor`, `/api/series`, and `/api/user` serve lazy JSON; pages render the snapshot through `SnapshotCache`. With no snapshot, pages show placeholders and empty states, never demo numbers.
-- Inline app JavaScript exists on `/` (range selector, jump nav/folds, heatmap, filters, rankings), `/monitor` (grouped filters, chips, density, search, sort, totals, saved views), `/articles` (chips copy and saved filters), `/users`/`/indices` (sidebar drawer/search, chart controls and status), `/compare` (two-slot pickers, side swapping and CSV), and `/status` (polling). Debug builds add the reload poller described below.
+- **Five-minute refresh:** `kwwiki refresh` (Toolforge scheduled job, `src/refresh.rs`) writes revisions, refs and one snapshot row. `/api/home`, `/api/monitor`, `/api/series`, and `/api/user` serve JSON to the page scripts (the overview fetches `/api/home` immediately, the monitor table on visibility); pages render the snapshot through `SnapshotCache`. With no snapshot, pages show placeholders and empty states, never demo numbers.
+- Inline app JavaScript exists on `/` (immediate `/api/home` load, range selector, folds, heatmap filters, participation tablist and SMA/Bollinger indicators with the seven-day trend, daily top list, rankings), `/monitor` (grouped filters, chips, density, search, header sorting, totals, saved views), `/articles` (chips copy and saved filters), `/users`/`/indices` (sidebar drawer/search, chart controls, `#stock-summary` and status), `/compare` (two-slot pickers, side swapping and CSV), and `/status` (polling). Debug builds add the reload poller described below.
 - **Public GitHub repo:** `loka1/kwwiki`. The Toolforge build service clones it anonymously, so it must stay public.
 
 ## Read order
@@ -67,7 +67,7 @@ A change without its docs update is not done. A change that alters the route sur
 | `src/web/tests/` | `#[cfg(test)]` router/page tests, one module per surface plus shared fixtures in `support.rs` |
 | `src/model/mod.rs` | model root: re-exports `build_snapshot`, `ui_group`, `RangeKey`/`RangeActivity`/`RangeTotals`/`RangeUser` and every snapshot type; competition window constants |
 | `src/model/snapshot.rs` | serializable `Snapshot`, user/article/event/daily/hour/group types and `Snapshot` helpers |
-| `src/model/build.rs` | `build_snapshot` aggregation and `ui_group` precedence |
+| `src/model/build.rs` | `build_snapshot` aggregation (per-user windows including `edits_month`, daily rows, the seven-day `daily_top` leaders) and `ui_group` precedence |
 | `src/model/range.rs` | `RangeKey` parse/label/UTC bounds and range result shapes |
 | `src/model/home.rs` | `Snapshot::home_content` builder |
 | `src/model/tests.rs` | `#[cfg(test)]` snapshot/aggregation tests |

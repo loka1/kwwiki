@@ -79,17 +79,18 @@ band whose runtime height is exposed as `--m-chrome-h` (the monitor selection
 bar pins below it). At ≤700px the tabs become an auto-fitting 3-column grid
 (no sideways page scroll) and every tapped control gets a 44px floor. The skip
 link targets `main#main-content`; the active tab carries `aria-current="page"`;
-`<html>` sets `scroll-padding-block-start` so anchor and jump landings clear the
-chrome. The visual/token contract is in `docs/design.md`.
+`<html>` sets `scroll-padding-block-start` so anchor and skip-link landings
+clear the chrome. The visual/token contract is in `docs/design.md`.
 
-The overview's secondary sections (competition progress, today vs yesterday,
-needs-attention articles, «خريطة الحرارة», groups, participation, four rankings, daily
-activity, article quality, recent articles) and the monitor table are **lazy**:
-the HTML ships headings and controls, then an `IntersectionObserver` fetches
-`/api/home` or `/api/monitor` with `rootMargin: 200px`. One memoized
-`/api/home` fetch feeds every overview section and starts from whichever
-observed section (`.progress-panel`, `.heatmap`, `.dual-row`, `.help-row`,
-`.triple-row`) becomes visible first. `/users` and `/indices` fetch `/api/series`
+The overview and the monitor table have different load paths. The overview
+starts its one memoized `/api/home` fetch as soon as the inline script runs, so
+the charts and the daily leaderboard leave their skeletons without waiting for
+a scroll; later `IntersectionObserver` hooks (`.progress-panel`, `.heatmap`,
+`.dual-row`, `.help-row`, `.triple-row`, `#sec-top`) re-call the same guarded
+loader and are no-ops after the first fetch. The monitor table stays **lazy**:
+its HTML ships the headings, filters and controls, then an
+`IntersectionObserver` fetches `/api/monitor` with `rootMargin: 200px`.
+`/users` and `/indices` fetch `/api/series`
 for the selected symbol/interval/metric; `/users` also fetches `/api/user` for
 the summary cards and `/api/home` once for the sidebar sort counts and the
 latest-articles table. `/compare` fetches `/api/series` twice in parallel (one
@@ -107,7 +108,7 @@ the four index cards, heatmap and participation chart then read the window's
 `range_stats`, while the today-only sections keep their server-rendered
 snapshot and say «هذا القسم يعرض بيانات اليوم فقط» and the other fixed
 sections say «هذا القسم لا يتغير مع المدة المختارة» (full contract under
-[Time ranges](#time-ranges)). The rest is lazy from `/api/home`. «تقدم المسابقة» derives the
+[Time ranges](#time-ranges)). The rest loads from `/api/home` immediately. «تقدم المسابقة» derives the
 day number, elapsed percent and remaining days from `window_start`,
 `window_end` (snapshot time clamped to `COMPETITION_END`, 2027-01-30) and the
 fixed deadline. «خلاصة اليوم مقابل الأمس» compares the last two `daily` rows on
@@ -115,14 +116,19 @@ edits, created articles, active editors and added bytes, showing `—` when
 yesterday has no row. «تحتاج اهتمامًا» lists up to eight created articles with a
 known ref count, fewest refs first then smallest size, as a human-review hint,
 not an automated verdict. «نبض المجموعات» lists the real MediaWiki groups
-aggregated from each participant's `wiki_groups`.
+aggregated from each participant's `wiki_groups`. «أفضل المشاركين» is daily-only:
+a table of up to seven rows from the snapshot's `daily_top` (newest first), one row per
+UTC day with that day's top editor and edit count and its top article creator
+and creation count. A quiet day stays in the list with «—» in both leader cells,
+and equal counts break ties by name. The participation panel pairs its ranked
+bars with two indicator chips — a moving-average overlay (7-period by default;
+a stored 14-period preference is honored) and a Bollinger 20-period ±2σ band,
+persisted in `localStorage` —
+and a «اتجاه آخر 7 أيام» chart drawn from the `daily` series; the trend
+re-renders on load, participation-tab switches, range changes and indicator
+toggles rather than keeping its loading placeholder.
 
-Above the cards, a muted orientation line explains what the page contains, and
-an eight-link jump nav targets the `#sec-*` landmarks (overview, progress,
-heatmap, pulse, comparisons, rankings, charts, recent). A jump click is
-intercepted to own the scroll: it writes the hash with `history.pushState` and
-re-applies the landing for up to 8 s while lazy sections change the page
-height, stopping once the target has been stable or the reader scrolls away.
+Above the cards, a muted orientation line explains what the page contains.
 Secondary blocks — اليوم مقابل الأمس والمراجعة, سلاسل النشاط والأرقام القياسية,
 الوافدون الجدد والمراجعات and لوحات التصنيف — are native
 `<details class="fold">` open in the server markup, so they work without
@@ -186,7 +192,7 @@ message on failure. A failing hourly SQL query is logged and yields an empty
 `hours` array, which renders that same empty state instead of failing the whole
 payload.
 
-Every lazy panel ships a loading placeholder (`progress.is-loading` or
+Every data panel ships a loading placeholder (`progress.is-loading` or
 `.skeleton` blocks) and `aria-busy="true"`, and a failed `/api/home` replaces
 each panel with one shared error message. `aria-busy` is cleared as each panel
 paints; a pending range request keeps the heatmap/participation placeholders
@@ -203,7 +209,12 @@ subfilter (`accepted|new|admin|reviewer`, shown only under «حسب القواع
 group (distinct `wiki_groups` keys across loaded rows, labelled in Arabic), a
 «الفترة» period filter, pace bucket (صاعدة/مستقرة/هادئة), a minimum
 last-hour edit count (`edits_1h`, 0 = off), size bucket, 24-hour change and
-name, and sorts by any column. «الأكثر نشاطًا» and «الأقل نشاطًا» keep the top
+name, and sorts by any column through a real `.sort-btn` inside each sortable
+`th[data-key]`. The active header toggles ascending/descending and carries
+`aria-sort`; name/group start ascending while numeric columns start descending.
+The table is a named scroll region (`role="region"`, `aria-label`, `tabindex="0"`)
+with a screen-reader `<caption>` and `scope="col|colgroup"` header cells.
+«الأكثر نشاطًا» and «الأقل نشاطًا» keep the top
 five by `edits_24h`; «الأكثر تغيرًا» keeps the top five by absolute
 `change_24h`. Filters compose; the footer totals and count
 reflect the filtered set. The leading «تحديد» selection column and the base
@@ -219,13 +230,16 @@ shows «صاعدة» when the last hour has activity and «هادئة» otherwis
 `yesterday`→`edits_yesterday`, `1w`→`edits_7d`, `1m`→`edits_month`, and
 `all`→`edits_total` (no filter). A non-`all` selection keeps only rows with a
 positive count in that field, composes with every other filter, and feeds the
-totals/CSV/«نسخ أسماء المعروضين». `edits_72h` and `edits_yesterday` ship in
-`/api/monitor`; `edits_month` has no snapshot column, so the page fills it from
-`/api/home?range=1m`'s `range_stats.users` when any row lacks it (zero on
-failure), and it repairs a legacy snapshot whose 72-hour counts are all zero
-but whose seven-day counts are not from `/api/home?range=3d`. The monitor
-counters therefore lag by up to one refresh, unlike the request-time range
-statistics above.
+totals/CSV/«نسخ أسماء المعروضين». `edits_72h`, `edits_yesterday` and
+`edits_month` ship in `/api/monitor`; `edits_month` is the rolling 30-day count
+on `UserRow` (serde-defaulted, so older snapshots deserialize it as 0). A missing
+month count — or a zero month count attached to a positive seven-day count,
+which can only come from a stale snapshot — triggers a
+`/api/home?range=1m` fetch that fills the row's 30-day window (zero on
+failure). The page likewise repairs a legacy snapshot whose 72-hour counts are
+all zero but whose seven-day counts are not from `/api/home?range=3d`. The
+monitor counters therefore lag by up to one refresh, unlike the request-time
+range statistics above.
 
 Each row starts with a «تحديد» checkbox that is not a data column: it is absent
 from «الأعمدة», «تنزيل CSV» and saved views. At most two users can be picked; a
@@ -249,8 +263,12 @@ re-renders. A «مريح/مكثف» density switch (`aria-pressed`) adds/removes
 is offset by the runtime-measured `--m-head-h`, so font/density changes cannot
 leave a gap. The selection bar is sticky below the measured chrome
 (`--m-chrome-h`), keeping «قارن المحددين» reachable while a long table scrolls.
-This is presentation-only: saved views keep the same `kwwiki.monitor.views.v4`
-schema and no migration or version bump ships with the wave.
+Grouped radio rows live in `.check-group` elements with `role="group"` and an
+Arabic label (the import mode is a `role="radiogroup"`), and every saved-view
+delete button carries a per-view `aria-label` («حذف العرض: <name>») beside its
+title. This is presentation-only: saved views keep the same
+`kwwiki.monitor.views.v4` schema and no migration or version bump ships with
+the wave.
 
 «العروض المحفوظة» stores named views (search text, active preset, the
 per-group column checkboxes, the user scope and its contest groups,
@@ -316,7 +334,17 @@ plus Bollinger/RSI/ATR cells that appear only when enabled) and a
 visible-range high/low row. «نسخ رابط العرض» copies the canonical `u/i/r/m`
 URL (with a readonly fallback input); `m` is the user metric — `articles`
 (default), `edits`, `bytes`, `net` or `perArticle` — and index pages omit it
-because the symbol is the metric. `R` refetches the current series unless a
+because the symbol is the metric. Both pages open on «المقالات المنشأة»
+(`articles`); the time and indicator controls sit above the chart and the
+sidebar search is a compact 2.25rem control capped at 18rem. An
+`#stock-summary` strip above the chart reports the active range's total edits
+(summed `volume`), created articles (last close minus the close/open balance
+before the first visible bucket on the cumulative `articles` series) and average
+edits per bucket. The summary always needs `articles`, so when the chart shows
+another metric the page issues one extra
+`/api/series?metric=articles` request for the same symbol/interval and caches
+it; if that auxiliary request fails the article count reads «—» and the caption
+adds «تعذّر جلب عدّاد المقالات». `R` refetches the current series unless a
 field is focused. A failed fetch hides the legend and leaves
 `#chart-status` with the error; the same pill carries `is-loading`,
 `is-empty` or `is-error` (accent pulse / dashed / danger border), while a thin
@@ -648,10 +676,10 @@ previous shape. `all` looks up `MIN(ts)` first; if that query or the range query
 fails the handler logs it and serves a zero/empty window rather than failing
 the whole payload. Range statistics are computed per request from SQLite, not
 read from the snapshot, and therefore do not wait for the next five-minute
-refresh. The monitor's fixed 1h/6h/24h/72h/yesterday/7d counters instead come
-from the snapshot and are anchored to its build time; it fills only the
-snapshot-less `edits_month` (and stale 72-hour counts) from these range
-endpoints.
+refresh. The monitor's fixed 1h/6h/24h/72h/yesterday/7d/month counters instead
+come from the snapshot and are anchored to its build time; a missing month
+count — or a zero month count next to a positive week count — and an all-zero
+72-hour column are backfilled from these range endpoints.
 
 The stock and compare chart preset `?r=` (`1h|1d|3d|1w|1M|all`) is a separate
 vocabulary: it chooses an interval and bar cap inside `/api/series`, not a
@@ -797,11 +825,18 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 
 - `users[]` carries the contest status and a UI `group`, the raw
   `wiki_groups` from `usprop=groups`, the windowed counters (1h/6h/24h/72h/7d
-  edits, 24h `edits_prev_24h`, per-window creations) and today/yesterday
-  aggregates. Those counters are anchored to the snapshot's build time, not to
-  the request, so a page can show a value up to one refresh interval old.
-  The `all`/`1m`/`3d` request-time windows come from `Db::range_activity`
-  instead and are not snapshot fields.
+  and rolling 30-day `edits_month` edits, 24h `edits_prev_24h`, per-window
+  creations) and today/yesterday aggregates. Those counters are anchored to the
+  snapshot's build time, not to the request, so a page can show a value up to
+  one refresh interval old. Request-time windows (`all`, `1m`, `3d`) still come
+  from `Db::range_activity`; they are not snapshot fields, and the monitor uses
+  them only to backfill a stale month or 72-hour counter.
+- `daily_top[]` is the home leaderboard: the last seven UTC days clamped to the
+  competition window, newest first. Each entry is `{date, edits:{name,count},
+  articles:{name,count}}`; a quiet day keeps its `date` with an empty entry
+  (`name: ""`, `count: 0`), and equal counts break ties on the lexicographically
+  smaller name so a rebuild is stable. The field is `#[serde(default)]`, so
+  snapshots written before it existed deserialize an empty list.
 - `groups[]` is no longer contest status: it aggregates real MediaWiki groups
   across participants. Implicit `*`/`user` are skipped; known groups appear in
   `WIKI_GROUP_LABELS` precedence (إداريون، بيروقراطيون، مراجعون، …) with summed
@@ -827,7 +862,7 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 |---|---|
 | `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract; `stale` uses the shell's 900 s window |
 | `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `articles_total`, `participants_total`, `schema_version`, and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
-| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel. `?range=<key>` additionally returns `range` and `range_stats` (key, inclusive `since`/`until`, `totals`, per-user rows), computed from `revisions` per request; absent/blank/`today`/unknown keeps the plain payload |
+| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups` and the rolling `edits_month`), wiki groups, daily rows, `daily_top` (up to seven newest-first day leaders with `date`, `edits` and `articles` name/count pairs), article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel. `?range=<key>` additionally returns `range` and `range_stats` (key, inclusive `since`/`until`, `totals`, per-user rows), computed from `revisions` per request; absent/blank/`today`/unknown keeps the plain payload |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
 | `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume, computed from `revisions` on demand; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |
@@ -836,8 +871,9 @@ All six return JSON, never HTML, and read only SQLite (the snapshot or revision
 rows). `/api/home` is the only one that also accepts a query parameter
 (`range`); the others are fixed contracts. They carry `Cache-Control: no-cache`
 and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled by the shell every 60 s and
-`/api/status` by `/status` every 60 s; page sections fetch on visibility, and
-`/api/series` again after a symbol/interval/metric change.
+`/api/status` by `/status` every 60 s; the overview fetches `/api/home`
+immediately and the monitor table on visibility, and `/api/series` refetches
+after a symbol/interval/metric change.
 
 ## Module map
 
@@ -846,7 +882,7 @@ and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled
 | `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` middleware, listener, shutdown |
 | `src/lib.rs` | modules: `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
 | `src/model/mod.rs` | model module root: declares `build`, `home`, `range`, `snapshot` private and `tests` under `#[cfg(test)]`; re-exports `build_snapshot`, `ui_group`, `RangeKey`/`RangeActivity`/`RangeTotals`/`RangeUser` and every snapshot type; defines `COMPETITION_START`/`COMPETITION_END` |
-| `src/model/snapshot.rs` | serializable `Snapshot`, `UserRow`, `ArticleRow`, `ArticleMeta`, `DailyRow`, `HourRow`, `GroupRow`, `Event`, `Participant`, `UserMeta`; `Snapshot::{is_live, top}` |
+| `src/model/snapshot.rs` | serializable `Snapshot`, `UserRow`, `ArticleRow`, `ArticleMeta`, `DailyRow`, `DayTop`/`DayTopEntry`, `HourRow`, `GroupRow`, `Event`, `Participant`, `UserMeta`; `Snapshot::{is_live, top}` |
 | `src/model/build.rs` | `build_snapshot` (API rows → users/articles/daily/groups) and `ui_group` precedence (admin → reviewer → new → accepted) |
 | `src/model/range.rs` | `RangeKey` parse/label/UTC bounds and the `RangeActivity`/`RangeTotals`/`RangeUser` shapes |
 | `src/model/home.rs` | `Snapshot::home_content` (`data/home.json` labels plus snapshot numbers) |
