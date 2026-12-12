@@ -1354,7 +1354,7 @@ select:disabled {
     inset-inline-end: 0.75rem;
     inline-size: calc(100vw - 1.5rem);
     min-inline-size: 0;
-    max-inline-size: calc(100vw - 1.5rem);
+    max-inline-size: calc(100% - 1.5rem);
     max-block-size: 70vh;
     z-index: 60;
     border-radius: var(--radius);
