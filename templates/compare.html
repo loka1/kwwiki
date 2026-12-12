@@ -257,7 +257,7 @@
 
 {% block content %}
 {% if insufficient %}
-<p class="panel-note">{% if mode == "user" %}لا يوجد مستخدمون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.{% else %}لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.{% endif %}</p>
+<p class="panel-note">{% if mode == "user" %}لا يوجد مشاركون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.{% else %}لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.{% endif %}</p>
 {% endif %}
 <div class="load-bar" id="load-bar" aria-hidden="true" hidden></div>
 <h1>مقارنة</h1>
@@ -280,7 +280,7 @@
      data-insufficient="{% if insufficient %}true{% else %}false{% endif %}">
 
   <div class="compare-mode" role="group" aria-label="نوع المقارنة">
-    <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user">المستخدمون</a>
+    <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user">المشاركون</a>
     <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index">المؤشرات</a>
   </div>
 
@@ -301,7 +301,7 @@
       </header>
       <label class="stock-search">
         <span>بحث</span>
-        <input type="search" class="compare-filter" data-side="a" placeholder="ابحث في {% if mode == "user" %}المستخدمين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف أ">
+        <input type="search" class="compare-filter" data-side="a" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف أ">
       </label>
       <ul class="compare-list" data-side="a">
         {% for item in items %}
@@ -319,7 +319,7 @@
       </header>
       <label class="stock-search">
         <span>بحث</span>
-        <input type="search" class="compare-filter" data-side="b" placeholder="ابحث في {% if mode == "user" %}المستخدمين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف ب">
+        <input type="search" class="compare-filter" data-side="b" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف ب">
       </label>
       <ul class="compare-list" data-side="b">
         {% for item in items %}
@@ -469,7 +469,7 @@
     // An empty snapshot has no valid pair at all; that is not the same as a
     // period without points, so the wording never mentions a period.
     var noPairMessage = mode === "user"
-      ? "لا يوجد مستخدمون صالحون للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث."
+      ? "لا يوجد مشاركون صالحون للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث."
       : "لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.";
     var NO_DATA_MESSAGE = "لا توجد بيانات كافية للمقارنة بعد؛ لم تُسجَّل أي تعديلات لأي من الطرفين.";
 

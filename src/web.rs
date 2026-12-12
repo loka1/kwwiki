@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use crate::articles;
 use crate::content::{self, HomeContent};
 use crate::db::Db;
-use crate::model::{Snapshot, UserRow};
+use crate::model::{RangeKey, Snapshot, UserRow};
 use crate::time;
 
 #[derive(Template, WebTemplate)]
@@ -82,6 +82,9 @@ pub struct ArticlesTemplate {
     pub page: usize,
     pub total_pages: usize,
     pub total: usize,
+    /// `total` with Arabic counted-noun agreement: «مقالة واحدة»، «مقالتين»،
+    /// «3 مقالات»، «344 مقالة».
+    pub total_label: String,
     pub start_index: usize,
     pub end_index: usize,
     pub pages: Vec<PageLink>,
@@ -122,14 +125,14 @@ const CSV_HEADERS: [&str; 13] = [
     "العنوان",
     "المنشئ",
     "تاريخ الإنشاء",
-    "البايتات",
+    "الحجم (بايت)",
     "التعديلات",
     "المراجع",
     "الويكيات الأخرى",
     "الصور",
     "التصنيفات",
     "معلومات",
-    "الفاصل عن السابق (ثانية)",
+    "الفاصل عن المقالة السابقة (ثانية)",
     "معرف الصفحة",
     "الرابط",
 ];
@@ -226,6 +229,7 @@ pub struct PageQuery {
     page: Option<String>,
     q: Option<String>,
     creator: Option<String>,
+    range: Option<String>,
     min_bytes: Option<String>,
     min_refs: Option<String>,
     has_langlinks: Option<String>,
@@ -236,6 +240,11 @@ pub struct PageQuery {
     sort: Option<String>,
     dir: Option<String>,
     per_page: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct RangeQuery {
+    range: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1184,6 +1193,7 @@ async fn compare_page(
 struct ArticleSelection<'a> {
     q: Option<&'a str>,
     creator: Option<&'a str>,
+    range: Option<RangeKey>,
     min_bytes: Option<i64>,
     min_refs: Option<i64>,
     has_langlinks: bool,
@@ -1213,6 +1223,7 @@ impl ArticleSelection<'_> {
         let kept = [
             ("q", self.q.map(str::to_string)),
             ("creator", self.creator.map(str::to_string)),
+            ("range", self.range.map(|key| key.key().to_string())),
             ("min_bytes", self.min_bytes.map(|value| value.to_string())),
             ("min_refs", self.min_refs.map(|value| value.to_string())),
             ("has_langlinks", self.has_langlinks.then(|| "1".to_string())),
@@ -1255,6 +1266,10 @@ impl ArticleSelection<'_> {
 fn select_articles<'a>(snapshot: &'a Snapshot, params: &'a PageQuery) -> ArticleSelection<'a> {
     let q = query_value(&params.q);
     let creator = query_value(&params.creator);
+    // `all` is the article default, so it filters nothing; an unknown value
+    // falls back to it through `RangeKey::parse`.
+    let range = RangeKey::parse(query_value(&params.range)).filter(|key| *key != RangeKey::All);
+    let range_bounds = range.map(|key| key.bounds(time::now(), None));
     let min_bytes = parse_minimum(&params.min_bytes);
     let min_refs = parse_minimum(&params.min_refs);
     let has_langlinks = parse_flag(&params.has_langlinks);
@@ -1299,6 +1314,9 @@ fn select_articles<'a>(snapshot: &'a Snapshot, params: &'a PageQuery) -> Article
             };
             matches_q
                 && matches_creator
+                && range_bounds.is_none_or(|(since, until)| {
+                    article.created_ts >= since && article.created_ts <= until
+                })
                 && min_bytes.is_none_or(|minimum| article.bytes >= minimum)
                 && min_refs.is_none_or(|minimum| article.refs.is_some_and(|refs| refs >= minimum))
                 && (!has_langlinks || article.langlinks.is_some_and(|count| count > 0))
@@ -1337,6 +1355,7 @@ fn select_articles<'a>(snapshot: &'a Snapshot, params: &'a PageQuery) -> Article
     ArticleSelection {
         q,
         creator,
+        range,
         min_bytes,
         min_refs,
         has_langlinks,
@@ -1573,6 +1592,7 @@ async fn article_list(
         page,
         total_pages,
         total,
+        total_label: arabic_count(total as i64, "مقالة واحدة", "مقالتين", "مقالات", "مقالة"),
         start_index: if total == 0 { 0 } else { start + 1 },
         end_index: end,
         pages: (1..=total_pages)
@@ -1690,7 +1710,7 @@ fn user_stats(user: &UserRow) -> Vec<StockMetric> {
             value: gap,
         },
         StockMetric {
-            label: "المتوسط المتحرك".into(),
+            label: "المتوسط المتحرك (7 أيام)".into(),
             value: format!("{:.1}", user.moving_7d),
         },
         StockMetric {
@@ -1788,16 +1808,20 @@ async fn indices_page(
 /// caps the window at a week independently.
 const HOME_ACTIVITY_HOURS: i64 = 48;
 
-async fn api_home(State(state): State<AppState>) -> Json<serde_json::Value> {
+async fn api_home(
+    State(state): State<AppState>,
+    Query(query): Query<RangeQuery>,
+) -> Json<serde_json::Value> {
     let snapshot = state.cache.get();
+    let now = time::now();
     let hours = state
         .db
-        .hourly_activity(time::now(), HOME_ACTIVITY_HOURS)
+        .hourly_activity(now, HOME_ACTIVITY_HOURS)
         .unwrap_or_else(|error| {
             tracing::warn!(%error, "hourly activity query failed");
             Vec::new()
         });
-    Json(serde_json::json!({
+    let mut value = serde_json::json!({
         "generated_at": snapshot.generated_at,
         "source": snapshot.source,
         "window_start": snapshot.window_start,
@@ -1939,6 +1963,7 @@ mod tests {
             edits_1h: 0,
             edits_6h: 0,
             edits_24h: 2,
+            edits_72h: 3,
             edits_7d: 3,
             edits_prev_24h: 1,
             articles_1h: 0,
@@ -1957,6 +1982,28 @@ mod tests {
 
     fn live_state() -> AppState {
         state_with_articles(12)
+    }
+
+    fn test_event(
+        rev_id: i64,
+        user: &str,
+        ts: i64,
+        creation: bool,
+        delta: i64,
+    ) -> crate::model::Event {
+        crate::model::Event {
+            rev_id,
+            user: user.into(),
+            ts,
+            page_id: 10,
+            title: "t".into(),
+            parent_id: 0,
+            size: 0,
+            prev_size: 0,
+            delta,
+            creation,
+            minor: false,
+        }
     }
 
     fn state_with_articles(count: usize) -> AppState {
@@ -2418,14 +2465,14 @@ mod tests {
         assert!(html.contains("قسم دالتا"));
         assert!(!html.contains("مقدمة ألفا"));
         assert!(!html.contains("صفحة جيما"));
-        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("عرض 1–2 من مقالتين"));
         assert!(html.contains("value=\"ALPHA\""));
 
         let (status, html) = get_with_state(state.clone(), "/articles?q=دالتا").await;
         assert_eq!(status, StatusCode::OK);
         assert!(html.contains("قسم دالتا"));
         assert!(!html.contains("كتاب باءا"));
-        assert!(html.contains("عرض 1–1 من 1 مقالة"));
+        assert!(html.contains("عرض 1–1 من مقالة واحدة"));
 
         let (status, html) = get_with_state(state.clone(), "/articles?creator=beta").await;
         assert_eq!(status, StatusCode::OK);
@@ -2440,7 +2487,7 @@ mod tests {
         assert!(html.contains("قسم دالتا"));
         assert!(!html.contains("مقدمة ألفا"));
         assert!(!html.contains("صفحة جيما"));
-        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("عرض 1–2 من مقالتين"));
 
         // An unknown ref count (—) never satisfies a minimum.
         let (status, html) = get_with_state(state.clone(), "/articles?min_refs=5").await;
@@ -2448,12 +2495,12 @@ mod tests {
         assert!(html.contains("كتاب باءا"));
         assert!(html.contains("قسم دالتا"));
         assert!(!html.contains("صفحة جيما"));
-        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("عرض 1–2 من مقالتين"));
 
         // Invalid minima are ignored and not echoed back.
         let (status, html) = get_with_state(state, "/articles?min_bytes=abc&min_refs=-3").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(html.contains("عرض 1–4 من 4 مقالة"));
+        assert!(html.contains("عرض 1–4 من 4 مقالات"));
         assert!(html.contains("name=\"min_bytes\" min=\"1\" inputmode=\"numeric\" value=\"\""));
     }
 
@@ -2505,13 +2552,13 @@ mod tests {
 
         let (status, html) = get_with_state(state.clone(), "/articles?has_langlinks=1").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(html.contains("عرض 1–3 من 3 مقالة"));
+        assert!(html.contains("عرض 1–3 من 3 مقالات"));
         assert!(!html.contains("صفحة جيما"));
         assert!(html.contains("name=\"has_langlinks\" value=\"1\" checked"));
 
         let (status, html) = get_with_state(state.clone(), "/articles?has_infobox=1").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("عرض 1–2 من مقالتين"));
         assert!(html.contains("مقدمة ألفا"));
         assert!(html.contains("قسم دالتا"));
         assert!(!html.contains("كتاب باءا"));
@@ -2519,25 +2566,25 @@ mod tests {
 
         let (status, html) = get_with_state(state.clone(), "/articles?has_refs=1").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(html.contains("عرض 1–3 من 3 مقالة"));
+        assert!(html.contains("عرض 1–3 من 3 مقالات"));
         assert!(!html.contains("صفحة جيما"));
 
         // An unknown count («—») never satisfies a numeric minimum.
         let (status, html) = get_with_state(state.clone(), "/articles?min_images=10").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(html.contains("عرض 1–1 من 1 مقالة"));
+        assert!(html.contains("عرض 1–1 من مقالة واحدة"));
         assert!(html.contains("مقدمة ألفا"));
         assert!(html.contains("value=\"10\""));
 
         let (status, html) = get_with_state(state.clone(), "/articles?min_images=5").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("عرض 1–2 من مقالتين"));
         assert!(html.contains("مقدمة ألفا"));
         assert!(html.contains("قسم دالتا"));
 
         let (status, html) = get_with_state(state.clone(), "/articles?min_categories=2").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("عرض 1–2 من مقالتين"));
         assert!(html.contains("مقدمة ألفا"));
         assert!(html.contains("كتاب باءا"));
         assert!(!html.contains("قسم دالتا"));
@@ -2545,7 +2592,7 @@ mod tests {
         // Quality filters compose with the search box.
         let (status, html) = get_with_state(state, "/articles?q=alpha&has_langlinks=1").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(html.contains("عرض 1–2 من 2 مقالة"));
+        assert!(html.contains("عرض 1–2 من مقالتين"));
         assert!(html.contains("كتاب باءا"));
         assert!(html.contains("قسم دالتا"));
         assert!(!html.contains("مقدمة ألفا"));
@@ -2560,7 +2607,7 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::OK);
-        assert!(html.contains("عرض 1–4 من 4 مقالة"));
+        assert!(html.contains("عرض 1–4 من 4 مقالات"));
         assert!(!html.contains("name=\"has_langlinks\" value=\"1\" checked"));
         assert!(!html.contains("name=\"has_infobox\" value=\"1\" checked"));
         assert!(!html.contains("<input type=\"hidden\" name=\"has_langlinks\""));
@@ -2808,7 +2855,8 @@ mod tests {
         let header_line = header_line.strip_prefix('\u{feff}').unwrap();
         assert_eq!(header_line, CSV_HEADERS.join(","));
         assert!(header_line.contains("المنشئ"));
-        assert!(header_line.contains("الفاصل عن السابق (ثانية)"));
+        assert!(header_line.contains("الحجم (بايت)"));
+        assert!(header_line.contains("الفاصل عن المقالة السابقة (ثانية)"));
         assert!(header_line.contains("الرابط"));
     }
 
@@ -2893,7 +2941,8 @@ mod tests {
             assert_eq!(status, StatusCode::OK, "{filter}");
             assert_eq!(
                 csv.lines().count() - 1,
-                html.matches("https://ar.wikipedia.org/wiki/").count(),
+                html.matches("<td><a href=\"https://ar.wikipedia.org/wiki/")
+                    .count(),
                 "{filter}"
             );
         }
@@ -3415,6 +3464,153 @@ mod tests {
         assert_eq!(bucket["edits"].as_i64(), Some(3));
         assert_eq!(bucket["articles"].as_i64(), Some(2));
         assert_eq!(bucket["editors"].as_i64(), Some(2));
+    }
+
+    #[tokio::test]
+    async fn api_home_range_stats_sum_users_and_match_db() {
+        let state = test_state();
+        let now = crate::time::now();
+        state
+            .db
+            .upsert_events(&[
+                test_event(1, "Alpha", now - 3_600, true, 400),
+                test_event(2, "Alpha", now - 7_200, false, -100),
+                test_event(3, "Beta", now - 2 * 86_400, false, 500),
+                test_event(4, "Beta", now - 10 * 86_400, true, 900),
+            ])
+            .unwrap();
+
+        // The default payload keeps every existing field and adds no range.
+        let (status, default) = get_json(state.clone(), "/api/home").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(default.get("range").is_none());
+        assert!(default.get("range_stats").is_none());
+        assert!(default["hours"].is_array());
+
+        let (status, value) = get_json(state.clone(), "/api/home?range=3d").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(value["range"], "3d");
+        let stats = &value["range_stats"];
+        assert_eq!(stats["key"], "3d");
+        let since = stats["since"].as_i64().unwrap();
+        let until = stats["until"].as_i64().unwrap();
+        assert_eq!(since, until - 3 * 86_400);
+        assert!((until - now).abs() <= 5);
+        // 30 days back excludes the creation 10 days ago.
+        assert_eq!(stats["totals"]["edits"].as_i64(), Some(3));
+        assert_eq!(stats["totals"]["articles"].as_i64(), Some(1));
+        assert_eq!(stats["totals"]["bytes"].as_i64(), Some(900));
+        assert_eq!(stats["totals"]["net"].as_i64(), Some(800));
+
+        let users = stats["users"].as_array().unwrap();
+        assert_eq!(users.len(), 2);
+        for field in ["edits", "articles", "bytes", "net"] {
+            let sum: i64 = users.iter().map(|row| row[field].as_i64().unwrap()).sum();
+            assert_eq!(stats["totals"][field].as_i64(), Some(sum), "{field}");
+        }
+
+        // The same window read straight from SQLite agrees with the payload.
+        let activity = state.db.range_activity(since, until).unwrap();
+        assert_eq!(activity.totals.edits, 3);
+        assert_eq!(activity.totals.articles, 1);
+        assert_eq!(activity.totals.bytes, 900);
+        assert_eq!(activity.totals.net, 800);
+
+        // `all` starts at the first stored event, one handler call later.
+        let (_, all) = get_json(state.clone(), "/api/home?range=all").await;
+        assert_eq!(all["range"], "all");
+        assert_eq!(all["range_stats"]["totals"]["edits"].as_i64(), Some(4));
+        assert_eq!(
+            all["range_stats"]["since"].as_i64(),
+            Some(now - 10 * 86_400)
+        );
+
+        // `today` and unknown values are the default view, not a window.
+        for path in ["/api/home?range=today", "/api/home?range=2d"] {
+            let (status, value) = get_json(state.clone(), path).await;
+            assert_eq!(status, StatusCode::OK);
+            assert!(value.get("range_stats").is_none(), "{path}");
+        }
+    }
+
+    /// Four creations spread over an hour, five hours, two days and ten days.
+    fn ranged_articles_state() -> AppState {
+        let state = test_state();
+        let now = crate::time::now();
+        let article = |page_id: i64, title: &str, created_ts: i64| crate::model::ArticleRow {
+            page_id,
+            title: title.into(),
+            creator: "Alpha".into(),
+            created_ts,
+            created: "2026-12-11".into(),
+            bytes: 1_000,
+            edits: 1,
+            ..Default::default()
+        };
+        let snapshot = Snapshot {
+            generated_at: now,
+            source: "replica+api".into(),
+            window_start: 0,
+            window_end: now,
+            participants_total: 1,
+            accepted_total: 1,
+            new_total: 0,
+            users: vec![test_user("Alpha")],
+            articles: vec![
+                article(1, "أحدث مقالة", now - 60),
+                article(2, "قبل خمس ساعات", now - 5 * 3_600),
+                article(3, "قبل يومين", now - 2 * 86_400),
+                article(4, "قبل عشرة أيام", now - 10 * 86_400),
+            ],
+            daily: Vec::new(),
+            groups: Vec::new(),
+        };
+        state.db.save_snapshot(&snapshot).unwrap();
+        state
+    }
+
+    #[tokio::test]
+    async fn articles_range_filters_creations_and_csv_matches() {
+        let state = ranged_articles_state();
+        for (range, count) in [
+            ("1h", 1),
+            ("1d", 2),
+            ("3d", 3),
+            ("1w", 3),
+            ("1m", 4),
+            ("all", 4),
+            ("bogus", 4),
+        ] {
+            let (status, html) =
+                get_with_state(state.clone(), &format!("/articles?range={range}")).await;
+            assert_eq!(status, StatusCode::OK);
+            let (status, _, csv) =
+                get_full(state.clone(), &format!("/articles.csv?range={range}")).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(csv.lines().count() - 1, count, "csv {range}");
+            assert_eq!(
+                html.matches("<td><a href=\"https://ar.wikipedia.org/wiki/")
+                    .count(),
+                count,
+                "html {range}"
+            );
+        }
+
+        // The export link carries the active window; `all` is the default and
+        // adds nothing.
+        let (_, html) = get_with_state(state.clone(), "/articles?range=1d&sort=bytes").await;
+        assert!(html.contains("href=\"/articles.csv?range=1d&sort=bytes\" download"));
+        let (_, plain) = get_with_state(state, "/articles?range=all").await;
+        assert!(plain.contains("href=\"/articles.csv\" download"));
+    }
+
+    #[tokio::test]
+    async fn api_monitor_exposes_window_counts() {
+        let (status, value) = get_json(live_state(), "/api/monitor").await;
+        assert_eq!(status, StatusCode::OK);
+        let row = &value["rows"][0];
+        assert_eq!(row["edits_72h"], 3);
+        assert_eq!(row["edits_yesterday"], 1);
     }
 
     #[tokio::test]

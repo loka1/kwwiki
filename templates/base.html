@@ -61,6 +61,28 @@
     .footer-status:hover {
       color: var(--accent);
     }
+    .footer-credits {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.15rem 0.7rem;
+      margin: 0 0 0.4rem;
+      overflow-wrap: anywhere;
+    }
+    .footer-credits .credit-label {
+      color: var(--fg);
+      font-weight: 600;
+    }
+    .footer-credits a {
+      text-underline-offset: 0.15em;
+    }
+    .footer-credits a:hover {
+      text-decoration: underline;
+    }
+    .footer-sep {
+      color: var(--border-soft);
+      user-select: none;
+    }
   </style>
   {% block head %}{% endblock %}
 </head>
@@ -103,7 +125,12 @@
       <span class="meta-item" id="meta-wait"{% if meta.has_snapshot %} hidden{% endif %}>بانتظار أول تحديث</span>
       <span class="meta-chip" id="meta-chip"{% if !(meta.has_snapshot && meta.stale) %} hidden{% endif %}>بيانات قديمة</span>
     </div>
-    <p>مشروع مفتوح المصدر · <a href="https://github.com/loka1/kwwiki">المستودع</a> · <a href="https://github.com/loka1/arwikistar">arwikistar</a> · <a class="footer-status" href="/status">حالة النظام</a></p>
+    <p class="footer-credits" aria-label="اعتمادات المشروع">
+      <span><span class="credit-label">المطور:</span> <a href="https://ar.wikipedia.org/wiki/مستخدم:لوقا" target="_blank" rel="noopener noreferrer">لوقا</a></span>
+      <span><span class="credit-label">البوت:</span> <a href="https://ar.wikipedia.org/wiki/مستخدم:LokasBot" target="_blank" rel="noopener noreferrer">LokasBot</a></span>
+      <span><span class="credit-label">X:</span> <a href="https://x.com/lokas7755" target="_blank" rel="noopener noreferrer" dir="ltr">@lokas7755</a></span>
+    </p>
+    <p>مشروع مفتوح المصدر · <a href="https://github.com/loka1/kwwiki" target="_blank" rel="noopener noreferrer">المستودع</a> · <a href="https://github.com/loka1/arwikistar" target="_blank" rel="noopener noreferrer">arwikistar</a> · <a href="https://github.com/loka1/kwwiki/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">الترخيص: GPL-3.0</a> · <a class="footer-status" href="/status">حالة النظام</a></p>
   </footer>
 
   <script>

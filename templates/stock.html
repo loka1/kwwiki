@@ -554,8 +554,8 @@
             ["البايتات المضافة", fmt(user.bytes_total)],
             ["صافي البايتات", fmt(user.net_total)],
             ["تعديلات اليوم", fmt(user.edits_today)],
-            ["متوسط الفاصل", gap],
-            ["المتوسط المتحرك", Number(user.moving_7d || 0).toFixed(1)],
+            ["متوسط الفاصل بين التعديلات", gap],
+            ["المتوسط المتحرك (7 أيام)", Number(user.moving_7d || 0).toFixed(1)],
             ["آخر تعديل", last],
           ];
           statsBox.innerHTML = "";

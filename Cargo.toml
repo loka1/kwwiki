@@ -2,6 +2,10 @@
 name = "kwwiki"
 version = "0.1.0"
 edition = "2021"
+license = "GPL-3.0-or-later"
+description = "تحليلات مساهمات مسابقة ويكيبيديا العربية الكبرى"
+repository = "https://github.com/loka1/kwwiki"
+homepage = "https://quarry-documentation.toolforge.org"
 
 [dependencies]
 axum = "0.8"

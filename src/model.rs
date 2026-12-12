@@ -26,6 +26,100 @@ pub struct UserMeta {
     pub groups: Vec<String>,
 }
 
+/// Selectable activity window shared by the home, article and monitoring
+/// surfaces. Each surface keeps its own default when `?range=` is absent:
+/// the home page keeps today's numbers, the article list keeps everything
+/// (the snapshot's competition window), and the monitor keeps its fixed
+/// rolling columns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RangeKey {
+    Hour1,
+    Hour6,
+    Day1,
+    Day3,
+    Yesterday,
+    Week1,
+    Month1,
+    All,
+}
+
+impl RangeKey {
+    /// Parse a `?range=` value. `None` means "keep the surface default": the
+    /// value is absent, blank, `today`, or not one of the documented keys, so
+    /// a malformed link can never produce an empty or surprising window.
+    pub fn parse(raw: Option<&str>) -> Option<Self> {
+        match raw.map(str::trim) {
+            Some("1h") => Some(Self::Hour1),
+            Some("6h") => Some(Self::Hour6),
+            Some("1d") => Some(Self::Day1),
+            Some("3d") => Some(Self::Day3),
+            Some("yesterday") => Some(Self::Yesterday),
+            Some("1w") => Some(Self::Week1),
+            Some("1m") => Some(Self::Month1),
+            Some("all") => Some(Self::All),
+            _ => None,
+        }
+    }
+
+    /// The canonical spelling used in links and JSON.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Hour1 => "1h",
+            Self::Hour6 => "6h",
+            Self::Day1 => "1d",
+            Self::Day3 => "3d",
+            Self::Yesterday => "yesterday",
+            Self::Week1 => "1w",
+            Self::Month1 => "1m",
+            Self::All => "all",
+        }
+    }
+
+    /// Inclusive UTC bounds. Rolling windows end at `now`; `yesterday` is the
+    /// previous UTC calendar day; `all` starts at `first_ts` (the first stored
+    /// event) and an empty store collapses to `now`.
+    pub fn bounds(self, now: i64, first_ts: Option<i64>) -> (i64, i64) {
+        let today = time::midnight(now);
+        match self {
+            Self::Hour1 => (now - 3_600, now),
+            Self::Hour6 => (now - 6 * 3_600, now),
+            Self::Day1 => (now - 86_400, now),
+            Self::Day3 => (now - 3 * 86_400, now),
+            Self::Week1 => (now - 7 * 86_400, now),
+            Self::Month1 => (now - 30 * 86_400, now),
+            Self::Yesterday => (today - 86_400, today - 1),
+            Self::All => (first_ts.unwrap_or(now), now),
+        }
+    }
+}
+
+/// Window totals for one activity range.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct RangeTotals {
+    pub edits: i64,
+    pub articles: i64,
+    pub bytes: i64,
+    pub net: i64,
+}
+
+/// One participant's activity inside a range. `articles` counts creations,
+/// which are also edits; `bytes` sums positive growth only, `net` is signed.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct RangeUser {
+    pub name: String,
+    pub edits: i64,
+    pub articles: i64,
+    pub bytes: i64,
+    pub net: i64,
+}
+
+/// Per-user rows plus their sums for one range.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct RangeActivity {
+    pub totals: RangeTotals,
+    pub users: Vec<RangeUser>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Event {
     pub rev_id: i64,
@@ -72,6 +166,9 @@ pub struct UserRow {
     pub edits_1h: i64,
     pub edits_6h: i64,
     pub edits_24h: i64,
+    /// Rolling 72-hour edit count used by the monitor's window columns.
+    #[serde(default)]
+    pub edits_72h: i64,
     pub edits_7d: i64,
     pub edits_prev_24h: i64,
     pub articles_1h: i64,
@@ -577,6 +674,7 @@ pub fn build_snapshot(
         let mut edits_1h = 0;
         let mut edits_6h = 0;
         let mut edits_24h = 0;
+        let mut edits_72h = 0;
         let mut edits_7d = 0;
         let mut edits_prev_24h = 0;
         let mut articles_1h = 0;
@@ -622,6 +720,9 @@ pub fn build_snapshot(
             } else if event.ts >= now - 2 * 86_400 {
                 edits_prev_24h += 1;
             }
+            if event.ts >= now - 72 * 3_600 {
+                edits_72h += 1;
+            }
             if event.ts >= now - 7 * 86_400 {
                 edits_7d += 1;
                 articles_7d += articles;
@@ -656,6 +757,7 @@ pub fn build_snapshot(
             edits_1h,
             edits_6h,
             edits_24h,
+            edits_72h,
             edits_7d,
             edits_prev_24h,
             articles_1h,
@@ -875,6 +977,31 @@ mod tests {
         let today = snapshot.daily.last().unwrap();
         assert_eq!(today.edits, 2);
         assert_eq!(today.editors, 2);
+    }
+
+    #[test]
+    fn counts_edits_in_the_72_hour_window() {
+        let now = COMPETITION_START + 5 * 86_400;
+        let participants = vec![Participant {
+            name: "Alpha".into(),
+            status: "مقبول".into(),
+        }];
+        let events = vec![
+            event(1, "Alpha", now - 72 * 3_600, 10, false),
+            event(2, "Alpha", now - 72 * 3_600 - 1, 11, false),
+            event(3, "Alpha", now - 1, 12, false),
+        ];
+        let snapshot = build_snapshot(
+            now,
+            &participants,
+            &HashMap::new(),
+            &events,
+            &HashMap::new(),
+        );
+        let alpha = &snapshot.users[0];
+        // The window includes exactly 72 hours back; one second older is out.
+        assert_eq!(alpha.edits_72h, 2);
+        assert_eq!(alpha.edits_7d, 3);
     }
 
     #[test]

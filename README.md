@@ -149,6 +149,18 @@ curl -sS https://quarry-documentation.toolforge.org/sitemap.xml | grep -c '<url>
 `ARABIC_WIKIPEDIA_GRAND_PLAN.md` at the repo root is the research snapshot; do
 not edit it.
 
+## Credits
+
+- **Developer:** لوقا — <https://ar.wikipedia.org/wiki/مستخدم:لوقا>
+- **Bot:** LokasBot — <https://ar.wikipedia.org/wiki/مستخدم:LokasBot>
+- **X:** [@lokas7755](https://x.com/lokas7755)
+- **Repository:** <https://github.com/loka1/kwwiki>
+
+## License
+
+kwwiki is free software, licensed under the **GNU General Public License v3.0
+or later** (`GPL-3.0-or-later`). The full text is in [`LICENSE`](LICENSE).
+
 ## Docs
 
 - [`docs/architecture.md`](docs/architecture.md)

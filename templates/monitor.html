@@ -350,6 +350,20 @@
     </div>
   </details>
 
+  <details class="filter" id="m-rangef">
+    <summary><span class="filter-label">الفترة</span> <span class="filter-value" id="mv-range">الكل</span></summary>
+    <div class="filter-menu" data-single>
+      <label><input type="checkbox" name="m-range" value="1h"> آخر ساعة</label>
+      <label><input type="checkbox" name="m-range" value="6h"> آخر 6 ساعات</label>
+      <label><input type="checkbox" name="m-range" value="1d"> آخر 24 ساعة</label>
+      <label><input type="checkbox" name="m-range" value="3d"> آخر 3 أيام</label>
+      <label><input type="checkbox" name="m-range" value="yesterday"> أمس</label>
+      <label><input type="checkbox" name="m-range" value="1w"> آخر 7 أيام</label>
+      <label><input type="checkbox" name="m-range" value="1m"> آخر 30 يومًا</label>
+      <label><input type="checkbox" name="m-range" value="all" checked> الكل</label>
+    </div>
+  </details>
+
   <details class="filter" id="m-size">
     <summary><span class="filter-label">الحجم</span> <span class="filter-value" id="mv-size">الكل</span></summary>
     <div class="filter-menu">
@@ -414,7 +428,7 @@
       <label><input type="checkbox" name="m-col" value="pace" checked> الوتيرة</label>
       <label><input type="checkbox" name="m-col" value="edits" checked> التعديلات</label>
       <label><input type="checkbox" name="m-col" value="articles" checked> المقالات</label>
-      <label><input type="checkbox" name="m-col" value="gaps" checked> الفوارق</label>
+      <label><input type="checkbox" name="m-col" value="gaps" checked> متوسط الفاصل</label>
       <label><input type="checkbox" name="m-col" value="summary" checked> المتوسط/آخر تعديل/التغيير/الحصة</label>
     </div>
   </details>
@@ -514,6 +528,29 @@
     var activePreset = null;
     var groupNames = { accepted: "مقبول", new: "جديد", admin: "إداريون", reviewer: "مراجعون" };
     var sizeNames = { big: "كبير", small: "صغير", idle: "بلا نشاط اليوم" };
+    // The period filter reads one rolling count per row. «الكل» uses the
+    // competition total; «آخر 30 يومًا» prefers a backend `edits_month` field
+    // and otherwise fills it from `/api/home?range=1m` below.
+    var rangeFields = {
+      "1h": "edits_1h",
+      "6h": "edits_6h",
+      "1d": "edits_24h",
+      "3d": "edits_72h",
+      yesterday: "edits_yesterday",
+      "1w": "edits_7d",
+      "1m": "edits_month",
+      all: "edits_total",
+    };
+    var rangeNames = {
+      "1h": "آخر ساعة",
+      "6h": "آخر 6 ساعات",
+      "1d": "آخر 24 ساعة",
+      "3d": "آخر 3 أيام",
+      yesterday: "أمس",
+      "1w": "آخر 7 أيام",
+      "1m": "آخر 30 يومًا",
+      all: "الكل",
+    };
     // Arabic labels for raw `wiki_groups` keys, in display precedence order.
     // Keys without a label are dropped: the UI never shows English group names.
     var wikiGroupLabels = {
@@ -580,6 +617,18 @@
     function currentPace() {
       var mode = one("m-pace", "all");
       return mode === "up" || mode === "flat" || mode === "quiet" ? mode : "all";
+    }
+    function validRange(value) {
+      return typeof value === "string" && Object.prototype.hasOwnProperty.call(rangeFields, value)
+        ? value
+        : "all";
+    }
+    function currentRange() {
+      return validRange(one("m-range", "all"));
+    }
+    function rangeCount(row, range) {
+      var field = rangeFields[validRange(range)];
+      return field ? Number(row[field] || 0) : 0;
     }
     function currentMin1h() {
       var input = document.getElementById("m-min-1h");
@@ -651,7 +700,8 @@
       var info = paceInfo(row);
       if (info.base === 0) {
         return "لا تعديلات في آخر 24 ساعة؛ " +
-          (info.hour > 0 ? "لكن الساعة الأخيرة شهدت " + fmt(info.hour) + " تعديلًا." : "ولا تعديلات في الساعة الأخيرة.");
+          (info.hour > 0 ? "لكن الساعة الأخيرة شهدت " +
+            arabicCount(info.hour, "تعديل واحد", "تعديلين", "تعديلات", "تعديلًا") + "." : "ولا تعديلات في الساعة الأخيرة.");
       }
       return "الوتيرة: تعديلات الساعة الأخيرة (" + fmt(info.hour) + ") مقابل متوسط الساعة خلال 24 ساعة (" +
         info.base.toFixed(1) + " تعديل/ساعة) — النسبة " + Math.round(info.ratio * 100) + "٪.";
@@ -679,6 +729,55 @@
       var days = Math.round(hours / 24);
       return "منذ " + arabicCount(days, "يوم", "يومين", "أيام", "يومًا");
     }
+    function monthEditsMap(payload) {
+      var stats = payload && payload.range_stats;
+      var users = stats && Array.isArray(stats.users) ? stats.users : [];
+      var map = {};
+      users.forEach(function (item) {
+        if (item && typeof item.name === "string") map[item.name] = Number(item.edits || 0);
+      });
+      return map;
+    }
+    function fetchRangeEdits(range) {
+      return fetch("/api/home?range=" + range, { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("http " + response.status);
+          return response.json();
+        })
+        .then(monthEditsMap);
+    }
+    function needsMonthCounts(list) {
+      for (var i = 0; i < list.length; i += 1) {
+        if (typeof list[i].edits_month !== "number") return true;
+      }
+      return false;
+    }
+    // Older backend snapshots have no `edits_month` and can predate the 72-hour
+    // field, which then reads zero. The documented range API exposes both
+    // windows per user, so fill them there instead of showing empty filters.
+    function ensureWindowCounts(list) {
+      var jobs = [];
+      if (needsMonthCounts(list)) {
+        jobs.push(fetchRangeEdits("1m").then(function (map) {
+          list.forEach(function (row) {
+            if (typeof row.edits_month !== "number") row.edits_month = Number(map[row.name] || 0);
+          });
+        }).catch(function () {
+          list.forEach(function (row) {
+            if (typeof row.edits_month !== "number") row.edits_month = 0;
+          });
+        }));
+      }
+      var stale72h = list.length > 0 &&
+        list.every(function (row) { return Number(row.edits_72h || 0) === 0; }) &&
+        list.some(function (row) { return Number(row.edits_7d || 0) > 0; });
+      if (stale72h) {
+        jobs.push(fetchRangeEdits("3d").then(function (map) {
+          list.forEach(function (row) { row.edits_72h = Number(map[row.name] || 0); });
+        }).catch(function () { /* keep the stored zeros */ }));
+      }
+      return Promise.all(jobs);
+    }
     function loadData(force) {
       if (loading && !force) return loading;
       var seq = ++requestSeq;
@@ -700,13 +799,16 @@
         .then(function (data) {
           if (seq !== requestSeq) return;
           rows = data.rows || [];
-          rows.forEach(function (row) { row.pace_ratio = paceInfo(row).ratio; });
-          loaded = true;
-          setUpdated(data.generated_at);
-          updatedNote.textContent = "";
-          renderGroupMenu();
-          syncSummaries();
-          render();
+          return ensureWindowCounts(rows).then(function () {
+            if (seq !== requestSeq) return;
+            rows.forEach(function (row) { row.pace_ratio = paceInfo(row).ratio; });
+            loaded = true;
+            setUpdated(data.generated_at);
+            updatedNote.textContent = "";
+            renderGroupMenu();
+            syncSummaries();
+            render();
+          });
         })
         .catch(function () {
           if (seq !== requestSeq) return;
@@ -775,6 +877,10 @@
       var min1h = currentMin1h();
       if (min1h > 0) {
         list = list.filter(function (row) { return Number(row.edits_1h || 0) >= min1h; });
+      }
+      var range = currentRange();
+      if (range !== "all") {
+        list = list.filter(function (row) { return rangeCount(row, range) > 0; });
       }
       if (query) list = list.filter(function (row) { return row.name.toLowerCase().indexOf(query) !== -1; });
 
@@ -1085,7 +1191,9 @@
       link.click();
       link.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      flashNote(" · تم تصدير " + list.length + " صفًا");
+      flashNote(" · تم تصدير " + (list.length === 0
+        ? "0 صفوف"
+        : arabicCount(list.length, "صف واحد", "صفين", "صفوف", "صفًا")));
     }
 
     function copyNames() {
@@ -1190,6 +1298,7 @@
       // Presets restart from the neutral new filters so the view is predictable.
       setWikiGroups([]);
       setChecked("m-pace", ["all"]);
+      setChecked("m-range", ["all"]);
       document.getElementById("m-min-1h").value = "0";
       activePreset = preset;
       presetButtons.forEach(function (button) {
@@ -1207,8 +1316,8 @@
       });
     });
 
-    var viewsKey = "kwwiki.monitor.views.v3";
-    var legacyViewKeys = ["kwwiki.monitor.views.v2", "kwwiki.monitor.views.v1"];
+    var viewsKey = "kwwiki.monitor.views.v4";
+    var legacyViewKeys = ["kwwiki.monitor.views.v3", "kwwiki.monitor.views.v2", "kwwiki.monitor.views.v1"];
     var views = [];
     var defaultViewId = null;
     function readStoredViews(key) {
@@ -1221,6 +1330,7 @@
     function normalizeView(view) {
       // v1 views carried search/preset/columns; v2 added wiki group/pace/min.
       // v3 adds the population filters, whose absence falls back to the preset.
+      // v4 adds the period filter; older views open on «الكل».
       var pace = view.pace === "up" || view.pace === "flat" || view.pace === "quiet" ? view.pace : "all";
       var min1h = Number(view.min1h);
       return {
@@ -1232,6 +1342,7 @@
         groups: Array.isArray(view.groups) ? view.groups.filter(function (key) { return typeof key === "string"; }) : [],
         pace: pace,
         min1h: isFinite(min1h) && min1h > 0 ? Math.floor(min1h) : 0,
+        range: validRange(view.range),
         scope: typeof view.scope === "string" ? view.scope : null,
         scopeGroups: Array.isArray(view.scopeGroups) ? view.scopeGroups.filter(function (key) { return typeof key === "string"; }) : null,
         size: Array.isArray(view.size) ? view.size.filter(function (key) { return typeof key === "string"; }) : null,
@@ -1256,7 +1367,7 @@
     }
     function storeViews() {
       try {
-        localStorage.setItem(viewsKey, JSON.stringify({ version: 3, views: views, defaultId: defaultViewId }));
+        localStorage.setItem(viewsKey, JSON.stringify({ version: 4, views: views, defaultId: defaultViewId }));
       } catch (error) {
         /* التخزين المحلي غير متاح */
       }
@@ -1312,6 +1423,7 @@
       // Restore the v2+ filters after any preset reset so they survive the round-trip.
       setWikiGroups(view.groups || []);
       setChecked("m-pace", [view.pace === "up" || view.pace === "flat" || view.pace === "quiet" ? view.pace : "all"]);
+      setChecked("m-range", [validRange(view.range)]);
       var minInput = document.getElementById("m-min-1h");
       var minValue = Number(view.min1h);
       minInput.value = isFinite(minValue) && minValue > 0 ? String(Math.floor(minValue)) : "0";
@@ -1323,6 +1435,7 @@
       return {
         groups: selectedWikiGroups.slice(),
         pace: currentPace(),
+        range: currentRange(),
         min1h: currentMin1h(),
         scope: one("m-scope", "all"),
         scopeGroups: values("m-group"),
@@ -1343,6 +1456,7 @@
         existing.preset = activePreset;
         existing.groups = filters.groups;
         existing.pace = filters.pace;
+        existing.range = filters.range;
         existing.min1h = filters.min1h;
         existing.scope = filters.scope;
         existing.scopeGroups = filters.scopeGroups;
@@ -1357,6 +1471,7 @@
           columns: currentColumns(),
           groups: filters.groups,
           pace: filters.pace,
+          range: filters.range,
           min1h: filters.min1h,
           scope: filters.scope,
           scopeGroups: filters.scopeGroups,
@@ -1429,6 +1544,7 @@
       if (view.wikiGroups !== undefined && !stringArray(view.wikiGroups)) return false;
       if (view.groups !== undefined && !stringArray(view.groups)) return false;
       if (view.pace !== undefined && ["all", "up", "flat", "quiet"].indexOf(view.pace) === -1) return false;
+      if (view.range !== undefined && validRange(view.range) !== view.range) return false;
       if (view.min1h !== undefined && (typeof view.min1h !== "number" || !isFinite(view.min1h) || view.min1h < 0)) return false;
       return true;
     }
@@ -1440,7 +1556,7 @@
     }
     function exportViews() {
       var payload = {
-        version: 3,
+        version: 4,
         exported_at: new Date().toISOString(),
         views: views.map(function (view) {
           return {
@@ -1455,6 +1571,7 @@
             change: view.change,
             wikiGroups: view.groups,
             pace: view.pace,
+            range: view.range,
             min1h: view.min1h,
           };
         }),
@@ -1531,8 +1648,8 @@
           showViewError("بنية الملف غير صحيحة: لا توجد قائمة عروض.");
           return;
         }
-        if (payload.version !== 3) {
-          showViewError("إصدار الملف غير مدعوم؛ المطلوب الإصدار 3.");
+        if (payload.version !== 3 && payload.version !== 4) {
+          showViewError("إصدار الملف غير مدعوم؛ المطلوب الإصدار 4 (أو 3 للترحيل).");
           return;
         }
         if (!Array.isArray(payload.views)) {
@@ -1673,6 +1790,12 @@
       if (paceBadge) {
         paceBadge.textContent = { all: "الكل", up: "صاعدة", flat: "مستقرة", quiet: "هادئة" }[pace];
         paceBadge.classList.toggle("is-active", pace !== "all");
+      }
+      var range = currentRange();
+      var rangeBadge = document.getElementById("mv-range");
+      if (rangeBadge) {
+        rangeBadge.textContent = rangeNames[range];
+        rangeBadge.classList.toggle("is-active", range !== "all");
       }
       var min1h = currentMin1h();
       var minBadge = document.getElementById("mv-min1h");

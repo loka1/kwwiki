@@ -292,6 +292,40 @@
     color: var(--muted);
     font-size: 0.66rem;
   }
+  .articles-range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    margin-block: 0.65rem 0.35rem;
+  }
+  .range-caption {
+    color: var(--muted);
+    font-size: 0.62rem;
+    white-space: nowrap;
+  }
+  .range-option {
+    padding: 0.22rem 0.68rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.66rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .range-option:hover,
+  .range-option:focus-visible {
+    color: var(--fg);
+    border-color: var(--accent);
+  }
+  .range-option.is-active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--fg);
+  }
 </style>
 {% endblock %}
 
@@ -299,7 +333,42 @@
 <h1>المقالات</h1>
 <p class="lead">المقالات المنشأة خلال المسابقة، مع التصفية والفرز وترقيم الصفحات.</p>
 
+{% let range_1h = query.contains("&range=1h") %}
+{% let range_6h = query.contains("&range=6h") %}
+{% let range_1d = query.contains("&range=1d") %}
+{% let range_3d = query.contains("&range=3d") %}
+{% let range_yesterday = query.contains("&range=yesterday") %}
+{% let range_1w = query.contains("&range=1w") %}
+{% let range_1m = query.contains("&range=1m") %}
+{% let range_some = query.contains("&range=") %}
+{% let range_key = query.split("&range=").nth(1).unwrap_or("").split('&').next().unwrap_or("") %}
+
+<form class="articles-range" method="get" action="/articles" aria-label="اختيار الفترة الزمنية">
+  <span class="range-caption">الفترة</span>
+  {% if q != "" %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+  {% if creator != "" %}<input type="hidden" name="creator" value="{{ creator }}">{% endif %}
+  {% if min_bytes != "" %}<input type="hidden" name="min_bytes" value="{{ min_bytes }}">{% endif %}
+  {% if min_refs != "" %}<input type="hidden" name="min_refs" value="{{ min_refs }}">{% endif %}
+  {% if min_images != "" %}<input type="hidden" name="min_images" value="{{ min_images }}">{% endif %}
+  {% if min_categories != "" %}<input type="hidden" name="min_categories" value="{{ min_categories }}">{% endif %}
+  {% if has_langlinks %}<input type="hidden" name="has_langlinks" value="1">{% endif %}
+  {% if has_infobox %}<input type="hidden" name="has_infobox" value="1">{% endif %}
+  {% if has_refs %}<input type="hidden" name="has_refs" value="1">{% endif %}
+  {% if sort != "created" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+  {% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}<input type="hidden" name="dir" value="{{ dir }}">{% endif %}
+  {% if per_page != 100 %}<input type="hidden" name="per_page" value="{{ per_page }}">{% endif %}
+  <button type="submit" name="range" value="1h" class="range-option{% if range_1h %} is-active{% endif %}"{% if range_1h %} aria-current="true"{% endif %}>آخر ساعة</button>
+  <button type="submit" name="range" value="6h" class="range-option{% if range_6h %} is-active{% endif %}"{% if range_6h %} aria-current="true"{% endif %}>آخر 6 ساعات</button>
+  <button type="submit" name="range" value="1d" class="range-option{% if range_1d %} is-active{% endif %}"{% if range_1d %} aria-current="true"{% endif %}>اليوم</button>
+  <button type="submit" name="range" value="3d" class="range-option{% if range_3d %} is-active{% endif %}"{% if range_3d %} aria-current="true"{% endif %}>3 أيام</button>
+  <button type="submit" name="range" value="yesterday" class="range-option{% if range_yesterday %} is-active{% endif %}"{% if range_yesterday %} aria-current="true"{% endif %}>أمس</button>
+  <button type="submit" name="range" value="1w" class="range-option{% if range_1w %} is-active{% endif %}"{% if range_1w %} aria-current="true"{% endif %}>أسبوع</button>
+  <button type="submit" name="range" value="1m" class="range-option{% if range_1m %} is-active{% endif %}"{% if range_1m %} aria-current="true"{% endif %}>شهر</button>
+  <button type="submit" name="range" value="all" class="range-option{% if !range_some %} is-active{% endif %}"{% if !range_some %} aria-current="true"{% endif %}>الكل</button>
+</form>
+
 <form class="monitor-controls articles-controls" method="get" action="/articles" role="search" aria-label="تصفية المقالات">
+  {% if range_some %}<input type="hidden" name="range" value="{{ range_key }}">{% endif %}
   <label class="search-box">
     <span>بحث</span>
     <input type="search" name="q" value="{{ q }}" placeholder="عنوان أو منشئ">
@@ -370,63 +439,68 @@
 
 {% if !query.is_empty() %}
 <div class="filter-chips" role="group" aria-label="التصفية النشطة">
+  {% if range_some %}
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية الفترة">
+    <span class="chip-label">الفترة</span><span class="chip-value">{% if range_1h %}آخر ساعة{% else if range_6h %}آخر 6 ساعات{% else if range_1d %}اليوم{% else if range_3d %}3 أيام{% else if range_yesterday %}أمس{% else if range_1w %}أسبوع{% else if range_1m %}شهر{% else %}الكل{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
+  </a>
+  {% endif %}
   {% if q != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية البحث">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية البحث">
     <span class="chip-label">بحث</span><span class="chip-value">{{ q }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if creator != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية المنشئ">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية المنشئ">
     <span class="chip-label">المنشئ</span><span class="chip-value">{{ creator }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if min_bytes != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى حجم">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى حجم">
     <span class="chip-label">أدنى حجم</span><span class="chip-value">{{ min_bytes }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if min_refs != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى مراجع">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى مراجع">
     <span class="chip-label">أدنى مراجع</span><span class="chip-value">{{ min_refs }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if has_langlinks %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية ويكي أخرى">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية ويكي أخرى">
     <span class="chip-label">ويكي أخرى</span><span class="chip-value">مفعّل</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if has_infobox %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية معلومات">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية معلومات">
     <span class="chip-label">معلومات</span><span class="chip-value">مفعّل</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if min_images != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى صور">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى صور">
     <span class="chip-label">أدنى صور</span><span class="chip-value">{{ min_images }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if min_categories != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى تصنيفات">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية أدنى تصنيفات">
     <span class="chip-label">أدنى تصنيفات</span><span class="chip-value">{{ min_categories }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if has_refs %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية مراجع">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية مراجع">
     <span class="chip-label">مراجع</span><span class="chip-value">مفعّل</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if sort != "created" %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية الترتيب">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية الترتيب">
     <span class="chip-label">الترتيب</span><span class="chip-value">{% if sort == "title" %}العنوان{% else if sort == "bytes" %}الحجم{% else if sort == "edits" %}التعديلات{% else if sort == "refs" %}المراجع{% else if sort == "langlinks" %}ويكيات أخرى{% else if sort == "images" %}الصور{% else if sort == "categories" %}التصنيفات{% else %}تاريخ الإنشاء{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية الاتجاه">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية الاتجاه">
     <span class="chip-label">الاتجاه</span><span class="chip-value">{% if dir == "asc" %}تصاعدي{% else %}تنازلي{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if per_page != 100 %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}" aria-label="إزالة تصفية عدد الصفوف">
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}" aria-label="إزالة تصفية عدد الصفوف">
     <span class="chip-label">لكل صفحة</span><span class="chip-value">{{ per_page }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
@@ -459,7 +533,7 @@
   <div class="summary-item"><span class="summary-label">عدد المقالات</span><strong class="summary-value">{{ summary.articles }}</strong></div>
   <div class="summary-item"><span class="summary-label">مجموع البايتات</span><strong class="summary-value">{{ summary.bytes }}</strong></div>
   <div class="summary-item"><span class="summary-label">متوسط المراجع</span><strong class="summary-value">{{ summary.avg_refs }}</strong></div>
-  <div class="summary-item"><span class="summary-label">متوسط الفاصل</span><strong class="summary-value">{{ summary.avg_gap }}</strong></div>
+  <div class="summary-item"><span class="summary-label">متوسط الفاصل بين المقالات</span><strong class="summary-value">{{ summary.avg_gap }}</strong></div>
 </section>
 
 <p class="scroll-hint articles-hint">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
@@ -541,9 +615,10 @@
 {% endif %}
 
 <div class="pager-meta">
-  <p class="pagination-info">عرض {{ start_index }}–{{ end_index }} من {{ total }} مقالة</p>
+  <p class="pagination-info">عرض {{ start_index }}–{{ end_index }} من {{ total_label }}</p>
   <p class="pagination-info">الصفحة {{ page }} من {{ total_pages }}</p>
   <form class="pager-jump" method="get" action="/articles">
+    {% if range_some %}<input type="hidden" name="range" value="{{ range_key }}">{% endif %}
     <input type="hidden" name="q" value="{{ q }}">
     <input type="hidden" name="creator" value="{{ creator }}">
     <input type="hidden" name="min_bytes" value="{{ min_bytes }}">
@@ -691,6 +766,8 @@
       if (dir && dir !== naturalDir) count += 1;
       var perPage = params.get("per_page");
       if (perPage && perPage !== "100") count += 1;
+      var range = params.get("range");
+      if (range && range !== "all") count += 1;
       return count;
     }
 

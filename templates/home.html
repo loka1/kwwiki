@@ -135,11 +135,78 @@
       max-inline-size: none;
     }
   }
+  .range-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.7rem;
+    padding-block: 0.5rem;
+    padding-inline: 0.8rem;
+    margin-block-end: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+  }
+  .range-label {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .range-select {
+    max-inline-size: 100%;
+    padding-block: 0.3rem;
+    padding-inline: 0.6rem 1.8rem;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 0.78rem;
+  }
+  .range-status {
+    color: var(--muted);
+    font-size: 0.7rem;
+  }
+  .range-status.is-loading {
+    color: var(--accent);
+  }
+  .range-status.is-error {
+    color: var(--danger);
+  }
+  .range-today-note {
+    margin-block: 0.1rem 0.45rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+  }
+  .range-today-note[hidden] {
+    display: none;
+  }
+  .filter[aria-disabled="true"] > summary {
+    color: var(--muted);
+  }
+  .filter[aria-disabled="true"] > summary::after {
+    content: " · غير متاح";
+    color: var(--muted);
+    font-size: 0.62rem;
+  }
 </style>
 {% endblock %}
 
 {% block content %}
 <h1 class="sr-only">تحليل مساهمات مسابقة ويكيبيديا العربية الكبرى</h1>
+<div class="range-bar" role="group" aria-label="المدة الزمنية">
+  <label class="range-label" for="range-select">المدة</label>
+  <select class="range-select" id="range-select">
+    <option value="" selected>اليوم (افتراضي)</option>
+    <option value="1h">آخر ساعة</option>
+    <option value="6h">6 ساعات</option>
+    <option value="3d">3 أيام</option>
+    <option value="yesterday">أمس</option>
+    <option value="1w">أسبوع</option>
+    <option value="1m">شهر</option>
+    <option value="all">الكل</option>
+  </select>
+  <span class="range-status" id="range-status" role="status" aria-live="polite">يعرض بيانات اليوم الافتراضية.</span>
+</div>
 <div class="top-row">
   <section class="today" aria-label="{{ content.today_title }}">
     <h2 class="today-title">{{ content.today_title }}</h2>
@@ -152,11 +219,12 @@
       </article>
       {% endfor %}
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
   </section>
 
   <section class="indices" aria-label="المؤشرات">
     <h2 class="today-title">المؤشرات</h2>
-    <div class="index-cards">
+    <div class="index-cards" id="indices-cards">
       {% for index in content.indices %}
       <article class="index-card">
         <span class="index-name">{{ index.name }}</span>
@@ -262,12 +330,12 @@
       </details>
 
       <details class="filter" id="f-edits">
-        <summary><span class="filter-label">أقل تعديلات اليوم</span> <span class="filter-value" id="v-edits">بدون</span></summary>
+        <summary><span class="filter-label" id="f-edits-label">أقل تعديلات اليوم</span> <span class="filter-value" id="v-edits">بدون</span></summary>
         <div class="filter-menu">
           <label class="filter-field">الحد الأدنى
             <input type="number" id="f-minedits" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
           </label>
-          <p class="filter-hint">يُطبَّق على عدد تعديلات اليوم لكل مستخدم.</p>
+          <p class="filter-hint" id="edits-hint">يُطبَّق على عدد تعديلات اليوم لكل مستخدم.</p>
         </div>
       </details>
 
@@ -300,7 +368,7 @@
       <span class="load-note">جارٍ تحميل البيانات…</span>
     </div>
   </div>
-  <p class="heatmap-note">بيانات اليوم: مساحة البطاقة بحسب المقياس المختار، واللون بحسب التغير (أخضر ارتفاع، أحمر انخفاض) أو الحجم النسبي (تدرج أزرق).</p>
+  <p class="heatmap-note" id="heatmap-note">بيانات اليوم: مساحة البطاقة بحسب المقياس المختار، واللون بحسب التغير (أخضر ارتفاع، أحمر انخفاض) أو الحجم النسبي (تدرج أزرق).</p>
 </section>
 
 <div class="dual-row">
@@ -309,6 +377,7 @@
       <h2>نبض المجموعات</h2>
       <span class="panel-note">التغير مقارنة بالأمس</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <div id="pulse-summary" role="group" tabindex="0" aria-label="نبض المجموعات: جارٍ تحميل البيانات">
       <ul class="pulse-list" id="pulse-list">
         <li class="load-placeholder">
@@ -379,6 +448,7 @@
       <h2>خلاصة اليوم مقابل الأمس</h2>
       <span class="panel-note" id="compare-note">التغير بالنسبة المئوية</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <div class="table-wrap compare-wrap">
       <table class="compare-table">
         <thead>
@@ -422,6 +492,7 @@
       </h2>
       <span class="panel-note">أيام متتالية فيها إنشاء مقال واحد على الأقل</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <ol class="rank-list" id="streak-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -436,6 +507,7 @@
       </h2>
       <span class="panel-note">أعلى قيمة مسجلة خلال فترة المسابقة</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <div class="quality-grid record-grid" id="records-grid">
       <div class="load-placeholder quality-load">
         <span class="skeleton"></span>
@@ -455,6 +527,7 @@
       </h2>
       <span class="panel-note" id="arrivals-note">أول مساهمة لهم في آخر يوم بيانات</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <ul class="rank-list" id="arrivals-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ul>
@@ -521,6 +594,7 @@
       <h2>أكثر المنشئين للمقالات</h2>
       <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <ol class="rank-list" id="rank-creators">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -531,6 +605,7 @@
       <h2>أكثر المحررين تعديلًا</h2>
       <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <ol class="rank-list" id="rank-editors">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -541,6 +616,7 @@
       <h2>الأكثر نشاطًا اليوم</h2>
       <span class="panel-note">الفاصل، الحصة، التغير</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <ol class="rank-list" id="rank-active">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -551,6 +627,7 @@
       <h2>الأكثر إضافة للبايتات</h2>
       <span class="panel-note">البايتات المضافة، اليوم، الحصة</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <ol class="rank-list" id="rank-bytes">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -563,6 +640,7 @@
       <h2>نشاط المسابقة اليومي</h2>
       <span class="panel-note">التعديلات والمقالات حسب اليوم (UTC)</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
     <div id="daily-chart" class="panel-chart">
       <div class="load-placeholder">
         <span class="skeleton"></span>
@@ -702,6 +780,22 @@
     // is the only fixed point the progress section needs beyond window_start.
     var COMPETITION_END = 1801353599;
     var filterTimer = null;
+    // Range selector state. An empty key is the today view: it fetches the
+    // payload with no `range` query and keeps every existing section intact.
+    var rangeKey = "";
+    var rangeCache = {};
+    var wikiUsers = {};
+    var loadSeq = 0;
+    var savedColor = null;
+    var savedScope = null;
+    var savedChange = null;
+    var heatmapNoteDefault = "";
+    var indicesDefaultHTML = "";
+    var RANGE_KEYS = ["1h", "6h", "3d", "yesterday", "1w", "1m", "all"];
+    var RANGE_NAMES = {
+      "1h": "آخر ساعة", "6h": "6 ساعات", "3d": "3 أيام",
+      yesterday: "أمس", "1w": "أسبوع", "1m": "شهر", all: "الكل",
+    };
 
     function checkedValues(name) {
       return Array.prototype.map.call(
@@ -795,7 +889,7 @@
       if (scope === "rules" && checkedValues("group").length) count++;
       if (checkedValues("size").length) count++;
       if (oneValue("metric", "articles") !== "articles") count++;
-      if (oneValue("color", "change") !== "change") count++;
+      if (!rangeActive() && oneValue("color", "change") !== "change") count++;
       if (searchValue()) count++;
       if (Math.max(0, numberValue("f-minedits")) > 0) count++;
       if (changeFilter().mode !== "all") count++;
@@ -817,7 +911,10 @@
       });
     }
     function resetFilters() {
-      var defaults = { scope: "all", metric: "articles", color: "change", change: "all" };
+      var defaults = {
+        scope: "all", metric: "articles",
+        color: rangeActive() ? "size" : "change", change: "all",
+      };
       document.querySelectorAll('.heatmap-controls input[type="checkbox"]').forEach(function (input) {
         input.checked = defaults[input.name] !== undefined && input.value === defaults[input.name];
       });
@@ -826,6 +923,7 @@
         if (el) el.value = id === "f-search" ? "" : "0";
       });
       closeTrays();
+      applyRangeControlState(rangeActive());
       syncSummaries();
       if (loaded) paintHeatmap();
     }
@@ -1081,28 +1179,337 @@
       return band >= 0 ? band : fallback;
     }
 
-    function loadData() {
-      if (loading) return loading;
-      if (loaded) return loading;
-      loading = fetch("/api/home", { cache: "no-store" })
-        .then(function (response) {
-          if (!response.ok) throw new Error("http " + response.status);
-          return response.json();
-        })
+    function rangeActive() {
+      return rangeKey !== "";
+    }
+    function rangeName(key) {
+      return RANGE_NAMES[key] || "اليوم";
+    }
+    function currentRangeStats() {
+      return rangeActive() ? rangeCache[rangeKey] || null : null;
+    }
+    function homeUrl(key) {
+      return key ? "/api/home?range=" + encodeURIComponent(key) : "/api/home";
+    }
+    function fetchPayload(key) {
+      return fetch(homeUrl(key), { cache: "no-store" }).then(function (response) {
+        if (!response.ok) throw new Error("http " + response.status);
+        return response.json();
+      });
+    }
+    function absorbPayload(data) {
+      users = data.users || [];
+      groups = data.groups || [];
+      daily = data.daily || [];
+      hours = data.hours || [];
+      articles = data.articles || [];
+      windowStart = Number(data.window_start || 0);
+      windowEnd = Number(data.window_end || 0);
+      wikiUsers = {};
+      users.forEach(function (user) { wikiUsers[user.name] = user; });
+      if (data.range_stats && data.range_stats.key) {
+        rangeCache[data.range_stats.key] = data.range_stats;
+      }
+    }
+    function setRangeStatus(text, state) {
+      var el = document.getElementById("range-status");
+      if (!el) return;
+      el.textContent = text;
+      el.classList.toggle("is-loading", state === "loading");
+      el.classList.toggle("is-error", state === "error");
+    }
+    function persistRange(key) {
+      if (!window.history || !history.replaceState) return;
+      var url = location.pathname + (key ? "?range=" + key : "") + location.hash;
+      try {
+        history.replaceState(null, "", url);
+      } catch (error) {
+        /* file: URLs refuse replaceState */
+      }
+    }
+    function rangeWindowText(since, until) {
+      return "من " + dateText(since) + " " + clockText(since) +
+        " إلى " + dateText(until) + " " + clockText(until);
+    }
+    function activeMode() {
+      var tab = document.querySelector(".mini-tab.active");
+      return tab ? tab.getAttribute("data-mode") : "articles";
+    }
+    function setBusy(target, busy) {
+      var el = typeof target === "string" ? document.querySelector(target) : target;
+      if (!el) return;
+      el.setAttribute("aria-busy", busy ? "true" : "false");
+    }
+    function discardHeatmap() {
+      if (!heatmapChart) return;
+      try { heatmapChart.destroy(); } catch (error) { /* already detached */ }
+      heatmapChart = null;
+    }
+    function discardParticipation() {
+      if (!partChart) return;
+      try { partChart.destroy(); } catch (error) { /* already detached */ }
+      partChart = null;
+    }
+    function setTodayNotes() {
+      var on = rangeActive();
+      document.querySelectorAll("[data-range-today]").forEach(function (el) {
+        el.hidden = !on;
+      });
+    }
+    function setFilterHints(ranged) {
+      var label = document.getElementById("f-edits-label");
+      if (label) label.textContent = ranged ? "أقل تعديلات النطاق" : "أقل تعديلات اليوم";
+      var hint = document.getElementById("edits-hint");
+      if (hint) {
+        hint.textContent = ranged
+          ? "يُطبَّق على عدد التعديلات داخل النطاق المختار لكل مستخدم."
+          : "يُطبَّق على عدد تعديلات اليوم لكل مستخدم.";
+      }
+    }
+    function forceChoice(name, value) {
+      document.querySelectorAll('.heatmap-controls input[name="' + name + '"]').forEach(function (input) {
+        input.checked = input.value === value;
+      });
+    }
+    // Change-based views compare with yesterday, which a range payload does not
+    // carry. In a range the color is always relative size and the change filters
+    // are disabled instead of silently producing fake percentages.
+    function applyRangeControlState(on) {
+      var controls = document.querySelector(".heatmap-controls");
+      if (!controls) return;
+      var changed = controls.querySelector('input[name="scope"][value="changed"]');
+      var colorInputs = controls.querySelectorAll('input[name="color"]');
+      var changeInputs = controls.querySelectorAll('input[name="change"]');
+      if (on) {
+        if (savedColor === null) savedColor = oneValue("color", "change");
+        if (savedScope === null) savedScope = oneValue("scope", "all");
+        if (savedChange === null) savedChange = changeFilter().mode;
+        if (savedScope === "changed") forceChoice("scope", "all");
+        forceChoice("color", "size");
+        if (savedChange !== "all") forceChoice("change", "all");
+      } else if (savedColor !== null) {
+        forceChoice("color", savedColor);
+        if (savedScope === "changed") forceChoice("scope", "changed");
+        if (savedChange !== "all") forceChoice("change", savedChange);
+        savedColor = null;
+        savedScope = null;
+        savedChange = null;
+      }
+      if (changed) changed.disabled = on;
+      Array.prototype.forEach.call(colorInputs, function (input) { input.disabled = on; });
+      Array.prototype.forEach.call(changeInputs, function (input) { input.disabled = on; });
+      var threshold = document.getElementById("f-threshold");
+      if (threshold) threshold.disabled = on;
+      ["f-color", "f-change"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (on) {
+          el.setAttribute("aria-disabled", "true");
+          if (el.open) el.removeAttribute("open");
+        } else {
+          el.removeAttribute("aria-disabled");
+        }
+      });
+    }
+    function rangeLoadingMarkup() {
+      return '<div class="load-placeholder">' +
+        '<span class="skeleton"></span><span class="skeleton skeleton-short"></span>' +
+        '<span class="load-note">جارٍ تحميل بيانات النطاق…</span></div>';
+    }
+    function showRangeLoading() {
+      setRangeStatus("جارٍ تحميل بيانات " + rangeName(rangeKey) + "…", "loading");
+      var cards = document.getElementById("indices-cards");
+      if (cards) {
+        cards.innerHTML = "";
+        for (var index = 0; index < 4; index++) {
+          var card = document.createElement("article");
+          card.className = "index-card is-loading";
+          card.innerHTML = '<span class="skeleton skeleton-short"></span>' +
+            '<span class="load-note">جارٍ تحميل بيانات النطاق…</span>';
+          cards.appendChild(card);
+        }
+        setBusy(cards.closest("section"), true);
+      }
+      var heat = document.getElementById("heatmap");
+      if (heat) {
+        discardHeatmap();
+        heat.innerHTML = rangeLoadingMarkup();
+        heat.setAttribute("aria-busy", "true");
+        heat.setAttribute("aria-label", "خريطة الحرارة — جارٍ تحميل بيانات النطاق");
+      }
+      var part = document.getElementById("participation-chart");
+      if (part) {
+        discardParticipation();
+        part.innerHTML = rangeLoadingMarkup();
+        part.setAttribute("aria-busy", "true");
+        part.setAttribute("aria-label", "مشاركة المستخدمين — جارٍ تحميل بيانات النطاق");
+      }
+      var body = document.getElementById("participation-data-body");
+      if (body) {
+        body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">جارٍ تحميل بيانات النطاق…</td></tr>';
+      }
+      var caption = document.getElementById("participation-data-caption");
+      if (caption) caption.textContent = "مشاركة المستخدمين — جارٍ تحميل بيانات النطاق.";
+      var count = document.getElementById("participation-data-count");
+      if (count) count.textContent = "";
+    }
+    function showRangeError() {
+      var message = "تعذّر تحميل بيانات النطاق. اختر مدة أخرى للمحاولة.";
+      setRangeStatus(message, "error");
+      var cards = document.getElementById("indices-cards");
+      if (cards) {
+        cards.innerHTML = '<article class="index-card"><span class="index-name">المؤشرات</span>' +
+          '<strong class="index-value">—</strong><span class="stat-label">' + message + '</span></article>';
+        setBusy(cards.closest("section"), false);
+      }
+      var heat = document.getElementById("heatmap");
+      if (heat) {
+        discardHeatmap();
+        heat.textContent = message;
+        heat.setAttribute("aria-busy", "false");
+        heat.setAttribute("aria-label", "خريطة الحرارة — " + message);
+      }
+      var part = document.getElementById("participation-chart");
+      if (part) {
+        discardParticipation();
+        part.textContent = message;
+        part.setAttribute("aria-busy", "false");
+        part.setAttribute("aria-label", "مشاركة المستخدمين — " + message);
+      }
+      var body = document.getElementById("participation-data-body");
+      if (body) {
+        body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">' + message + '</td></tr>';
+      }
+      var caption = document.getElementById("participation-data-caption");
+      if (caption) caption.textContent = "مشاركة المستخدمين — " + message;
+    }
+    function renderRangeIndices(stats) {
+      var cards = document.getElementById("indices-cards");
+      if (!cards) return;
+      var totals = stats.totals || {};
+      var note = "مقارنة: " + rangeName(rangeKey);
+      var entries = [
+        ["التعديلات", fmt(totals.edits)],
+        ["المقالات المنشأة", fmt(totals.articles)],
+        ["حجم الإضافات", fmt(totals.bytes) + " بايت"],
+        ["صافي البايتات", (Number(totals.net) > 0 ? "+" : "") + fmt(totals.net) + " بايت"],
+      ];
+      cards.innerHTML = "";
+      entries.forEach(function (entry) {
+        var card = document.createElement("article");
+        card.className = "index-card";
+        var name = document.createElement("span");
+        name.className = "index-name";
+        name.textContent = entry[0];
+        var main = document.createElement("div");
+        main.className = "index-main";
+        var value = document.createElement("strong");
+        value.className = "index-value";
+        value.textContent = entry[1];
+        main.appendChild(value);
+        var label = document.createElement("span");
+        label.className = "stat-label";
+        label.textContent = note;
+        card.appendChild(name);
+        card.appendChild(main);
+        card.appendChild(label);
+        cards.appendChild(card);
+      });
+      setBusy(cards.closest("section"), false);
+    }
+    function applyRangeView() {
+      var stats = currentRangeStats();
+      if (!stats) return;
+      renderRangeIndices(stats);
+      paintHeatmap();
+      setBusy("#participation-chart", false);
+      renderParticipation(activeMode());
+      var note = document.getElementById("heatmap-note");
+      if (note) {
+        note.textContent = "بيانات " + rangeName(rangeKey) +
+          ": مساحة البطاقة بحسب المقياس المختار، واللون بحسب الحجم النسبي (التغير غير متاح لهذا النطاق).";
+      }
+      setRangeStatus(rangeName(rangeKey) + " — " + rangeWindowText(stats.since, stats.until), "");
+      syncSummaries();
+    }
+    function restoreTodayView() {
+      var cards = document.getElementById("indices-cards");
+      if (cards) {
+        cards.innerHTML = indicesDefaultHTML;
+        setBusy(cards.closest("section"), false);
+      }
+      var note = document.getElementById("heatmap-note");
+      if (note) note.textContent = heatmapNoteDefault;
+      paintHeatmap();
+      renderParticipation(activeMode());
+      setRangeStatus("يعرض بيانات اليوم الافتراضية.", "");
+    }
+    function fetchRange(key) {
+      var seq = loadSeq;
+      loading = fetchPayload(key)
         .then(function (data) {
-          users = data.users || [];
-          groups = data.groups || [];
-          daily = data.daily || [];
-          hours = data.hours || [];
-          articles = data.articles || [];
-          windowStart = Number(data.window_start || 0);
-          windowEnd = Number(data.window_end || 0);
+          if (seq !== loadSeq) return;
+          absorbPayload(data);
+          var firstLoad = !loaded;
           loaded = true;
-          renderAll();
+          if (firstLoad) renderAll();
+          if (rangeActive() && rangeCache[rangeKey]) applyRangeView();
         })
         .catch(function () {
-          loading = null;
+          if (seq !== loadSeq) return;
+          if (!loaded) showLoadError();
+          showRangeError();
+        })
+        .then(function () {
+          if (seq === loadSeq) loading = null;
+        });
+      return loading;
+    }
+    function changeRange(key) {
+      var next = RANGE_KEYS.indexOf(key) === -1 ? "" : key;
+      if (next === rangeKey) return;
+      rangeKey = next;
+      persistRange(rangeKey);
+      loadSeq++;
+      loading = null;
+      setTodayNotes();
+      setFilterHints(rangeActive());
+      applyRangeControlState(rangeActive());
+      syncSummaries();
+      if (!rangeActive()) {
+        setRangeStatus("يعرض بيانات اليوم الافتراضية.", "");
+        if (loaded) restoreTodayView();
+        else loadData();
+        return;
+      }
+      if (loaded && rangeCache[rangeKey]) {
+        applyRangeView();
+        return;
+      }
+      showRangeLoading();
+      fetchRange(rangeKey);
+    }
+
+    function loadData() {
+      if (loading || loaded) return loading;
+      var key = rangeKey;
+      var seq = ++loadSeq;
+      if (key) showRangeLoading();
+      loading = fetchPayload(key)
+        .then(function (data) {
+          if (seq !== loadSeq) return;
+          absorbPayload(data);
+          loaded = true;
+          renderAll();
+          if (rangeActive() && rangeCache[rangeKey]) applyRangeView();
+        })
+        .catch(function () {
+          if (seq !== loadSeq) return;
           showLoadError();
+          if (rangeActive()) showRangeError();
+        })
+        .then(function () {
+          if (seq === loadSeq) loading = null;
         });
       return loading;
     }
@@ -1131,19 +1538,36 @@
       var selectedGroups = checkedValues("group");
       var sizes = checkedValues("size");
       var metric = oneValue("metric", "articles");
-      var list = users.map(function (user) {
-        var today = metricValue(user, metric, "today");
-        var yesterday = metricValue(user, metric, "yesterday");
-        return {
-          name: user.name,
-          group: user.group,
-          wikiGroups: user.wiki_groups || [],
-          total: today,
-          pct: pct(today, yesterday),
-          editsToday: Number(user.edits_today || 0),
-          empty: false,
-        };
-      });
+      var ranged = currentRangeStats();
+      var list;
+      if (ranged) {
+        list = ranged.users.map(function (user) {
+          var meta = wikiUsers[user.name];
+          return {
+            name: user.name,
+            group: meta ? meta.group : "",
+            wikiGroups: meta && meta.wiki_groups ? meta.wiki_groups : [],
+            total: Number(user[metric] || 0),
+            pct: 0,
+            editsToday: Number(user.edits || 0),
+            empty: false,
+          };
+        });
+      } else {
+        list = users.map(function (user) {
+          var today = metricValue(user, metric, "today");
+          var yesterday = metricValue(user, metric, "yesterday");
+          return {
+            name: user.name,
+            group: user.group,
+            wikiGroups: user.wiki_groups || [],
+            total: today,
+            pct: pct(today, yesterday),
+            editsToday: Number(user.edits_today || 0),
+            empty: false,
+          };
+        });
+      }
       if (scope === "rules" && selectedGroups.length) {
         list = list.filter(function (tile) {
           return selectedGroups.some(function (key) {
@@ -1172,12 +1596,14 @@
         list = list.slice().sort(function (a, b) { return b.total - a.total; }).slice(0, 3);
       } else if (scope === "low") {
         list = list.slice().sort(function (a, b) { return a.total - b.total; }).slice(0, 3);
-      } else if (scope === "changed") {
+      } else if (scope === "changed" && !ranged) {
         list = list.slice().sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); }).slice(0, 3);
       }
       if (!list.length) {
         return [{
-          name: activeFilterCount() ? "لا نتائج مطابقة للفلاتر" : "لا بيانات",
+          name: activeFilterCount()
+            ? "لا نتائج مطابقة للفلاتر"
+            : (ranged ? "لا بيانات في هذا النطاق" : "لا بيانات"),
           total: 1,
           pct: 0,
           empty: true,
@@ -1220,8 +1646,12 @@
     // Text exposed to assistive tech for each focusable heatmap tile.
     function heatTileLabel(tile, metric) {
       if (tile.empty) return tile.name;
-      var label = tile.name + " — " + valueText(metric, tile.total) +
-        " — التغير " + signedPct(tile.pct) + " مقارنة بالأمس";
+      var label = tile.name + " — " + valueText(metric, tile.total);
+      if (rangeActive()) {
+        label += " — النطاق: " + rangeName(rangeKey);
+      } else {
+        label += " — التغير " + signedPct(tile.pct) + " مقارنة بالأمس";
+      }
       if (tile.group) label += " — المجموعة: " + groupName(tile.group);
       return label;
     }
@@ -1278,11 +1708,12 @@
       document.getElementById("v-metric").textContent =
         metricNames[oneValue("metric", "articles")] || "عدد المقالات";
       document.getElementById("v-color").textContent =
-        oneValue("color", "change") === "size" ? "حجم نسبي" : "حسب التغير";
+        rangeActive() || oneValue("color", "change") === "size" ? "حجم نسبي" : "حسب التغير";
       document.getElementById("v-edits").textContent =
         minEdits > 0 ? ltr("≥ " + fmt(minEdits)) : "بدون";
-      document.getElementById("v-change").textContent =
-        change.mode === "up"
+      document.getElementById("v-change").textContent = rangeActive()
+        ? "غير متاح"
+        : change.mode === "up"
           ? (change.threshold > 0 ? ltr("ارتفاع ≥ " + change.threshold + "%") : "المرتفعون")
           : change.mode === "down"
             ? (change.threshold > 0 ? ltr("انخفاض > " + change.threshold + "%") : "المنخفضون")
@@ -1528,18 +1959,26 @@
     function paintHeatmap() {
       var target = document.getElementById("heatmap");
       if (!target) return;
+      var ranged = currentRangeStats();
+      if (rangeActive() && !ranged) return;
       if (typeof ApexCharts === "undefined") {
+        discardHeatmap();
         target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
         target.setAttribute("aria-label", "خريطة الحرارة — تعذّر تحميل مكتبة الرسم البياني.");
         return;
       }
-      if (!users.length) {
-        target.textContent = "لا بيانات بعد.";
-        target.setAttribute("aria-label", "خريطة الحرارة — لا بيانات بعد.");
+      var sourceCount = ranged ? ranged.users.length : users.length;
+      if (!sourceCount) {
+        var emptyText = ranged ? "لا بيانات في هذا النطاق." : "لا بيانات بعد.";
+        discardHeatmap();
+        target.textContent = emptyText;
+        target.setAttribute("aria-label", "خريطة الحرارة — " + emptyText);
         return;
       }
       var metric = oneValue("metric", "articles");
-      var colorMode = oneValue("color", "change");
+      // A range payload has no yesterday columns, so change coloring would be
+      // fabricated; the tiles always use relative size there.
+      var colorMode = rangeActive() ? "size" : oneValue("color", "change");
       var tiles = buildTiles();
       heatTiles = tiles;
       heatRoving = 0;
@@ -1585,17 +2024,22 @@
       var countEl = document.getElementById("participation-data-count");
       var caption = document.getElementById("participation-data-caption");
       var head = document.getElementById("participation-data-head");
+      var ranged = currentRangeStats();
+      var totalUsers = ranged ? ranged.users.length : users.length;
+      var scopeSuffix = ranged ? " خلال " + rangeName(rangeKey) : "";
+      var emptyText = ranged ? "لا بيانات في هذا النطاق." : "لا بيانات بعد.";
       var metricLabel = mode === "edits" ? "عدد التعديلات" : "عدد المقالات";
       if (head) head.textContent = metricLabel;
       if (!rows.length) {
-        if (caption) caption.textContent = "مشاركة المستخدمين — لا بيانات بعد.";
+        if (caption) caption.textContent = "مشاركة المستخدمين — " + emptyText;
         if (countEl) countEl.textContent = "";
-        if (body) body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">لا بيانات بعد.</td></tr>';
-        target.setAttribute("aria-label", "مشاركة المستخدمين — " + metricLabel + ": لا بيانات بعد.");
+        if (body) body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">' + emptyText + "</td></tr>";
+        target.setAttribute("aria-label", "مشاركة المستخدمين — " + metricLabel + ": " + emptyText);
         return;
       }
       if (caption) {
-        caption.textContent = "مشاركة المستخدمين — " + metricLabel + " لكل مستخدم، تنازليًا (" + arCount(rows.length, AR_COUNT_FORMS.rows) + ").";
+        caption.textContent = "مشاركة المستخدمين — " + metricLabel + " لكل مستخدم، تنازليًا" +
+          scopeSuffix + " (" + arCount(rows.length, AR_COUNT_FORMS.rows) + ").";
       }
       if (countEl) countEl.textContent = "(" + rows.length + ")";
       if (body) {
@@ -1616,27 +2060,36 @@
       var top = rows[0];
       var low = rows[rows.length - 1];
       target.setAttribute("aria-label",
-        "مشاركة المستخدمين — " + metricLabel +
+        "مشاركة المستخدمين — " + metricLabel + scopeSuffix +
         " · الأعلى: " + top.name + " (" + valueText(mode, top.value) + ")" +
         " · النطاق: " + fmt(low.value) + "–" + fmt(top.value) +
-        " · " + arCount(rows.length, AR_COUNT_FORMS.rows) + " من " + usersText(users.length));
+        " · " + arCount(rows.length, AR_COUNT_FORMS.rows) + " من " + usersText(totalUsers));
     }
 
     function renderParticipation(mode) {
       var target = document.getElementById("participation-chart");
       if (!target) return;
-      var rows = users.map(function (user) {
+      var ranged = currentRangeStats();
+      var source = ranged ? ranged.users : users;
+      var rows = source.map(function (user) {
         return {
           name: user.name,
-          value: mode === "edits" ? user.edits_today : user.articles_today,
+          value: mode === "edits"
+            ? (ranged ? user.edits : user.edits_today)
+            : (ranged ? user.articles : user.articles_today),
         };
       }).sort(function (a, b) { return b.value - a.value; }).slice(0, 20);
       renderParticipationTable(mode, rows, target);
       if (typeof ApexCharts === "undefined") {
+        discardParticipation();
         target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
         return;
       }
-      if (!users.length) { target.textContent = "لا بيانات بعد."; return; }
+      if (!source.length) {
+        discardParticipation();
+        target.textContent = ranged ? "لا بيانات في هذا النطاق." : "لا بيانات بعد.";
+        return;
+      }
       var options = {
         chart: {
           type: "bar", height: 520, background: "transparent",
@@ -2602,7 +3055,29 @@
       });
     }
 
+    var selectEl = document.getElementById("range-select");
+    var initialRange = new URLSearchParams(window.location.search).get("range");
+    if (initialRange && RANGE_KEYS.indexOf(initialRange) !== -1) rangeKey = initialRange;
+    else if (initialRange) persistRange("");
+    var heatmapNoteEl = document.getElementById("heatmap-note");
+    heatmapNoteDefault = heatmapNoteEl ? heatmapNoteEl.textContent : "";
+    var indicesEl = document.getElementById("indices-cards");
+    indicesDefaultHTML = indicesEl ? indicesEl.innerHTML : "";
+    if (selectEl) {
+      selectEl.value = rangeKey;
+      selectEl.addEventListener("change", function () {
+        changeRange(selectEl.value);
+      });
+    }
+    setTodayNotes();
+    setFilterHints(rangeActive());
+    applyRangeControlState(rangeActive());
+    setRangeStatus(
+      rangeActive() ? "جارٍ تحميل بيانات " + rangeName(rangeKey) + "…" : "يعرض بيانات اليوم الافتراضية.",
+      rangeActive() ? "loading" : "",
+    );
     syncSummaries();
+    if (rangeActive()) loadData();
     whenVisible(document.querySelector(".progress-panel"), loadData);
     whenVisible(document.querySelector(".heatmap"), loadData);
     whenVisible(document.querySelector(".dual-row"), loadData);
