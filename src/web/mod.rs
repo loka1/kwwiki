@@ -10,6 +10,7 @@ use axum::routing::get;
 use axum::Router;
 use serde::Deserialize;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::db::Db;
 use crate::model::Snapshot;
@@ -86,13 +87,39 @@ pub struct AppState {
     pub cache: SnapshotCache,
 }
 
+/// How long a version check is trusted before the next one. Pages may therefore
+/// point at a snapshot version up to a second older than the stored row; that
+/// costs nothing visible because the data itself is only rewritten every five
+/// minutes, while it removes one integer query per request.
+const VERSION_REVALIDATE_EVERY: Duration = Duration::from_secs(1);
+
+/// The cached snapshot plus the instant its version was last checked against
+/// the database. Kept in one structure so a check and the reload it triggers
+/// cannot interleave with another reader.
+struct CachedSnapshot {
+    version: i64,
+    snapshot: Arc<Snapshot>,
+    /// `None` means nothing has been verified yet: the next read queries the
+    /// stored version instead of trusting the window. Set when the cache is
+    /// born without a snapshot, and by tests that need to force a check.
+    checked_at: Option<Instant>,
+}
+
 #[derive(Clone)]
 pub struct SnapshotCache {
     db: Db,
-    inner: Arc<Mutex<(i64, Arc<Snapshot>)>>,
+    cached: Arc<Mutex<CachedSnapshot>>,
 }
 
 impl SnapshotCache {
+    /// Loads the stored snapshot immediately, then starts the revalidation
+    /// window; the first request inside that window already has real data.
+    ///
+    /// If no snapshot exists yet, the window starts expired: there is no
+    /// version worth trusting, so the first request checks once and picks up a
+    /// snapshot written between boot and first traffic instead of holding the
+    /// empty placeholder for a second. The check is stamped like any other, so
+    /// this still queries at most once per window.
     pub fn new(db: &Db) -> Self {
         let version = match db.try_snapshot_version() {
             Ok(Some(version)) => version,
@@ -102,50 +129,80 @@ impl SnapshotCache {
                 0
             }
         };
-        let snapshot = match db.load_snapshot() {
-            Ok(Some((_, snapshot))) => Arc::new(snapshot),
-            Ok(None) => Arc::default(),
+        let (snapshot, checked_at) = match db.load_snapshot() {
+            Ok(Some((_, snapshot))) => (Arc::new(snapshot), Some(Instant::now())),
+            Ok(None) => (Arc::default(), None),
             Err(error) => {
                 tracing::warn!(%error, "snapshot load failed; starting empty");
-                Arc::default()
+                (Arc::default(), None)
             }
         };
         Self {
             db: db.clone(),
-            inner: Arc::new(Mutex::new((version, snapshot))),
+            cached: Arc::new(Mutex::new(CachedSnapshot {
+                version,
+                snapshot,
+                checked_at,
+            })),
         }
     }
 
-    /// Read the snapshot for one request. One integer read normally; the JSON
-    /// is deserialized only when the refresh job has written a new version.
+    /// Read the snapshot for one request. Within [`VERSION_REVALIDATE_EVERY`]
+    /// of the last check this is a pure in-memory read; when the window expires
+    /// the version is read once and, if it changed, the JSON is deserialized.
     /// A failed read keeps the last good snapshot: a transient database error
     /// must not blank the site until the next refresh.
+    ///
+    /// The lock covers at most one indexed integer read per second, plus the
+    /// reload (as before) only on an actual version change.
     pub fn get(&self) -> Arc<Snapshot> {
+        let mut cached = self.cached.lock().expect("snapshot mutex poisoned");
+        if cached
+            .checked_at
+            .is_some_and(|checked_at| checked_at.elapsed() < VERSION_REVALIDATE_EVERY)
+        {
+            return cached.snapshot.clone();
+        }
+        // Stamp the attempt before querying: a database outage must not turn
+        // every request into a retry, and the data is unchanged by definition.
+        cached.checked_at = Some(Instant::now());
         let version = match self.db.try_snapshot_version() {
             Ok(Some(version)) => version,
             Ok(None) => 0,
             Err(error) => {
                 tracing::warn!(%error, "snapshot version read failed; serving cached snapshot");
-                return self
-                    .inner
-                    .lock()
-                    .expect("snapshot mutex poisoned")
-                    .1
-                    .clone();
+                return cached.snapshot.clone();
             }
         };
-        let mut guard = self.inner.lock().expect("snapshot mutex poisoned");
-        if guard.0 != version {
+        if cached.version != version {
             match self.db.load_snapshot() {
-                Ok(Some((new_version, snapshot))) => *guard = (new_version, Arc::new(snapshot)),
+                Ok(Some((new_version, snapshot))) => {
+                    cached.version = new_version;
+                    cached.snapshot = Arc::new(snapshot);
+                }
                 // The row is gone: there is no snapshot to serve.
-                Ok(None) => *guard = (version, Arc::default()),
+                Ok(None) => {
+                    cached.version = version;
+                    cached.snapshot = Arc::default();
+                }
                 Err(error) => {
                     tracing::warn!(%error, version, "snapshot reload failed; keeping last good snapshot");
                 }
             }
         }
-        guard.1.clone()
+        cached.snapshot.clone()
+    }
+}
+
+#[cfg(test)]
+impl SnapshotCache {
+    /// Test hook: drop the verified stamp so the next read queries the stored
+    /// version, without waiting out [`VERSION_REVALIDATE_EVERY`].
+    pub(crate) fn expire_revalidation(&self) {
+        self.cached
+            .lock()
+            .expect("snapshot mutex poisoned")
+            .checked_at = None;
     }
 }
 
@@ -247,6 +304,52 @@ mod cache_tests {
     }
 
     #[test]
+    fn rapid_gets_reuse_the_cached_version_without_querying() {
+        let db = Db::in_memory().unwrap();
+        db.save_snapshot(&snapshot(7)).unwrap();
+        let cache = SnapshotCache::new(&db);
+
+        // The constructor already loaded the row. Deleting it is observable:
+        // a request that queried the version would see no snapshot and swap
+        // in the empty one, so 25 reads inside the window must all see 7.
+        db.conn().execute("DELETE FROM snapshot", []).unwrap();
+        for _ in 0..25 {
+            assert_eq!(cache.get().participants_total, 7);
+        }
+
+        // Once the window is over the check runs and the missing row is
+        // reflected like before.
+        cache.expire_revalidation();
+        assert_eq!(cache.get().participants_total, 0);
+    }
+
+    #[test]
+    fn version_change_after_the_window_is_picked_up() {
+        let db = Db::in_memory().unwrap();
+        db.save_snapshot(&snapshot(3)).unwrap();
+        let cache = SnapshotCache::new(&db);
+        assert_eq!(cache.get().participants_total, 3);
+
+        // A changed payload under the same version is not reloaded.
+        let payload = serde_json::to_string(&snapshot(8)).unwrap();
+        db.conn()
+            .execute("UPDATE snapshot SET payload = ?1 WHERE id = 1", [&payload])
+            .unwrap();
+        cache.expire_revalidation();
+        assert_eq!(cache.get().participants_total, 3);
+
+        // A version bump after the window is applied by the next request.
+        db.conn()
+            .execute(
+                "UPDATE snapshot SET version = version + 1, payload = ?1 WHERE id = 1",
+                [&payload],
+            )
+            .unwrap();
+        cache.expire_revalidation();
+        assert_eq!(cache.get().participants_total, 8);
+    }
+
+    #[test]
     fn failed_reload_keeps_the_last_good_snapshot() {
         let db = Db::in_memory().unwrap();
         db.save_snapshot(&snapshot(7)).unwrap();
@@ -261,10 +364,12 @@ mod cache_tests {
                 [],
             )
             .unwrap();
+        cache.expire_revalidation();
         assert_eq!(cache.get().participants_total, 7);
 
         // The next readable version is picked up normally.
         db.save_snapshot(&snapshot(9)).unwrap();
+        cache.expire_revalidation();
         assert_eq!(cache.get().participants_total, 9);
     }
 
@@ -276,6 +381,7 @@ mod cache_tests {
         assert_eq!(cache.get().participants_total, 4);
 
         db.conn().execute("DELETE FROM snapshot", []).unwrap();
+        cache.expire_revalidation();
         assert_eq!(cache.get().participants_total, 0);
     }
 }

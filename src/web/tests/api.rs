@@ -57,6 +57,7 @@ async fn api_meta_reports_fresh_and_stale_snapshots() {
         ..fresh
     };
     state.db.save_snapshot(&stale).unwrap();
+    state.cache.expire_revalidation();
 
     let (status, meta) = get_json(state, "/api/meta").await;
     assert_eq!(status, StatusCode::OK);

@@ -48,6 +48,7 @@ async fn api_status_marks_a_snapshot_stale_after_five_minutes() {
         ..fresh
     };
     state.db.save_snapshot(&old).unwrap();
+    state.cache.expire_revalidation();
 
     let (_, json) = get_json(state, "/api/status").await;
     let age = json["age_s"].as_i64().unwrap();
