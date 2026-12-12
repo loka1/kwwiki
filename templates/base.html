@@ -264,9 +264,40 @@
   <script>
     (function () {
       var mq = window.matchMedia("(max-width: 700px)");
+
+      // On a phone the filter panel is a bottom sheet over the page. Locking the
+      // page behind it keeps a touch drag inside the sheet from scrolling the
+      // document; the scrollbar width is compensated so nothing shifts.
+      var sheetLock = (function () {
+        var locked = false;
+        function unlock() {
+          if (!locked) return;
+          locked = false;
+          document.documentElement.classList.remove("sheet-open");
+          document.documentElement.style.removeProperty("--sheet-scrollbar");
+        }
+        function lock() {
+          if (locked) return;
+          locked = true;
+          var gap = window.innerWidth - document.documentElement.clientWidth;
+          document.documentElement.style.setProperty("--sheet-scrollbar", (gap > 0 ? gap : 0) + "px");
+          document.documentElement.classList.add("sheet-open");
+        }
+        function sync() {
+          if (!mq.matches) {
+            unlock();
+            return;
+          }
+          if (document.querySelector("details.filter[open], details.subfilter[open]")) lock();
+          else unlock();
+        }
+        return { sync: sync, unlock: unlock };
+      })();
+
       mq.addEventListener("change", function () {
         var open = document.querySelectorAll("details.filter[open], details.subfilter[open]");
         for (var i = 0; i < open.length; i++) open[i].open = false;
+        sheetLock.unlock();
       });
 
       // On the mobile sheet a panel covers the page, so tabbing out of it
@@ -285,6 +316,7 @@
       document.addEventListener("toggle", function (e) {
         var d = e.target;
         if (!d.matches || !d.matches("details.filter, details.subfilter")) return;
+        sheetLock.sync();
         var menu = d.querySelector(":scope > .filter-menu");
         if (!menu) return;
         menu.style.translate = "";

@@ -362,6 +362,26 @@
     .filter-cluster {
       inline-size: 100%;
     }
+    /* The checkbox keeps its 1rem visual but fills a 44px tap target. */
+    #monitor-table .row-select,
+    #monitor-table.dense .row-select {
+      appearance: none;
+      -webkit-appearance: none;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      margin: 0;
+      padding: 0;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.25' y='1.25' width='13.5' height='13.5' rx='3' fill='%23111923' stroke='%23607085' stroke-width='1.5'/%3E%3C/svg%3E") center / 1rem 1rem no-repeat;
+    }
+    #monitor-table .row-select:checked,
+    #monitor-table.dense .row-select:checked {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.25' y='1.25' width='13.5' height='13.5' rx='3' fill='%234f9cf9'/%3E%3Cpath d='M4.4 8.4 6.7 10.7 11.7 5.2' fill='none' stroke='%230a0e13' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+    #monitor-table .select-col,
+    #monitor-table .select-cell {
+      inline-size: 3.25rem;
+      padding-inline: 0.2rem;
+    }
   }
 </style>
 {% endblock %}
@@ -2061,6 +2081,24 @@
       filters.forEach(function (item) {
         if (item.open && !item.contains(event.target)) item.removeAttribute("open");
       });
+    });
+    // Escape closes the deepest open filter (a nested subfilter before its
+    // parent) and returns focus to its summary, matching the home page.
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      var open = Array.prototype.filter.call(
+        document.querySelectorAll("details.filter[open], details.subfilter[open]"),
+        function (item) { return item.getClientRects().length > 0; }
+      );
+      if (!open.length) return;
+      var deepest = open[open.length - 1];
+      for (var i = 0; i < open.length; i++) {
+        if (deepest !== open[i] && deepest.contains(open[i])) deepest = open[i];
+      }
+      var summary = deepest.querySelector(":scope > summary");
+      event.preventDefault();
+      deepest.removeAttribute("open");
+      if (summary) summary.focus();
     });
 
     document.querySelectorAll(".monitor-controls input[type=checkbox], .monitor-controls input[type=radio]").forEach(function (input) {

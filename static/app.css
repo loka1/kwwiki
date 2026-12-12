@@ -2667,18 +2667,47 @@ section.articles-summary {
 }
 
 @media (max-width: 700px) {
-  /* The chrome becomes two short rows: a scrollable stat strip and a 3-column
-     nav grid, so every section is reachable without sideways scrolling. */
+  /* The chrome becomes two short rows: a stat strip that clearly scrolls
+     (thin visible scrollbar, edge fade, snapped stats) and a 3-column nav
+     grid, so every section stays reachable without sideways scrolling. */
   html {
-    scroll-padding-block-start: 9.75rem;
+    scroll-padding-block-start: 10.25rem;
   }
 
   .header-inner {
-    padding: 0.25rem 0.75rem;
+    padding: 0.25rem 0.75rem 0.3rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    scroll-padding-inline: 0.75rem;
+    /* Fade the inline-end edge so the off-screen stats read as scrollable. */
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 2.25rem);
+    mask-image: linear-gradient(to right, transparent 0, #000 2.25rem);
+  }
+
+  .header-inner::-webkit-scrollbar {
+    display: block;
+    height: 4px;
+  }
+
+  .header-inner::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .header-inner::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 2px;
+  }
+
+  .stats {
+    scroll-snap-type: x proximity;
+  }
+
+  .stat {
+    scroll-snap-align: start;
   }
 
   .stat-label {
-    font-size: var(--fs-xs);
+    font-size: 11px;
   }
 
   .stat-value {
@@ -2738,6 +2767,65 @@ section.articles-summary {
     min-inline-size: 2.75rem;
   }
 
+  /* The articles toolbar sets 2rem for these two controls with a two-class
+     selector; this block comes later and matches that specificity so the
+     44px tap target wins on the pages that render them. */
+  .articles-actions .export-link,
+  .articles-controls .articles-reset,
+  a.articles-reset {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 2.75rem;
+  }
+
+  /* Page templates pin their own sub-11px sizes (0.62–0.68rem). One shared
+     mobile rule raises every visible text element to the 11px floor; the
+     body prefix outranks those page-scoped selectors. */
+  body .fold-count,
+  body .head-count,
+  body .fold-hint,
+  body .indicator-label,
+  body .participation-trend-title,
+  body .summary-label,
+  body .export-note,
+  body .compare-side,
+  body .compare-swap,
+  body .status-note,
+  body .status-footer,
+  body .status-check,
+  body .status-links,
+  body .range-today-note,
+  body .compare-slot-empty,
+  body .compare-list-empty,
+  body .compare-hint,
+  body .compare-copy-status,
+  body .saved-count,
+  body .saved-empty,
+  body .saved-error,
+  body .saved-status,
+  body .chip-status,
+  body .copy-status,
+  body .stock-sidebar-toggle-count,
+  body .stock-filter-empty,
+  body .view-del,
+  body .view-empty,
+  body .view-error {
+    font-size: 11px;
+  }
+
+  body .scroll-hint.articles-hint {
+    font-size: 11px;
+  }
+
+  body .chart-data-table .chart-data-caption {
+    font-size: 11px;
+  }
+
+  body #range-summary {
+    font-size: 11px;
+  }
+
   .today-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2772,6 +2860,18 @@ section.articles-summary {
   .pager-jump {
     margin-inline-start: 0;
   }
+}
+
+/* While a mobile filter sheet is open the page behind it must not scroll.
+   The class is toggled by base.html; the inline scrollbar width (if any)
+   keeps the layout from jumping when the scrollbar disappears. */
+html.sheet-open,
+html.sheet-open body {
+  overflow: hidden;
+}
+
+html.sheet-open body {
+  padding-inline-end: var(--sheet-scrollbar, 0px);
 }
 
 @media (min-width: 1700px) {
