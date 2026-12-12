@@ -112,6 +112,19 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
     })
 }
 
+/// Replica window for `[start, end]` in the replica's `YYYYMMDDHHMMSS` format.
+///
+/// The replica query is half-open (`ts >= end` excluded) while the stored
+/// window includes both ends, so the exclusive bound is one second past `end`:
+/// a revision written at exactly the last second of the competition must still
+/// be fetched.
+fn replica_window(start: i64, end: i64) -> (String, String) {
+    (
+        time::format_mw(start),
+        time::format_mw(end.saturating_add(1)),
+    )
+}
+
 /// Drop deleted pages' cached metadata from the map the snapshot is built from,
 /// so a tombstoned page cannot publish stale refs/categories/images.
 fn prune_missing(articles_meta: &mut HashMap<i64, ArticleMeta>, missing: &[i64]) {
@@ -123,6 +136,21 @@ fn prune_missing(articles_meta: &mut HashMap<i64, ArticleMeta>, missing: &[i64])
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replica_window_keeps_the_inclusive_end() {
+        // The stored window is inclusive, so a revision at 23:59:59 must be
+        // fetched: the replica's exclusive bound is the next second.
+        assert_eq!(
+            replica_window(COMPETITION_START, COMPETITION_END),
+            ("20261210000000".to_string(), "20270131000000".to_string())
+        );
+        // Any other end is simply the next second too.
+        assert_eq!(
+            replica_window(COMPETITION_START, COMPETITION_START),
+            ("20261210000000".to_string(), "20261210000001".to_string())
+        );
+    }
 
     #[test]
     fn pruning_missing_pages_drops_stale_metadata() {
