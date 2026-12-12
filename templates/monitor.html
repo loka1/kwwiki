@@ -293,19 +293,8 @@
     gap: 0.45rem 0.7rem;
     margin-block-end: 0.7rem;
   }
-  .filter-cluster .search-box {
-    flex: 1 1 9rem;
-    min-inline-size: 0;
-  }
   .filter-chips {
     margin-block: 0.15rem 0.7rem;
-  }
-  .filter-chips[hidden] {
-    display: none;
-  }
-  .filter-chips-label {
-    color: var(--muted);
-    font-size: 0.6rem;
   }
   .density-toggle {
     display: inline-flex;
@@ -1844,7 +1833,7 @@
     function chipFor(type, value, name, text) {
       return "<button type=\"button\" class=\"filter-chip\" data-chip=\"" + esc(type) + "\"" +
         (value ? " data-value=\"" + esc(value) + "\"" : "") +
-        " aria-label=\"إزالة الفلتر: " + esc(name) + ": " + esc(text) + "\">" +
+        " aria-label=\"إزالة فلتر " + esc(name) + ": " + esc(text) + "\">" +
         "<span class=\"chip-label\">" + esc(name) + "</span>" +
         "<span class=\"chip-value\">" + esc(text) + "</span>" +
         "<span class=\"chip-x\" aria-hidden=\"true\">×</span></button>";
