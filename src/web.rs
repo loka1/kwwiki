@@ -599,10 +599,14 @@ const SITEMAP_PATHS: [&str; 7] = [
     "/status",
 ];
 
+/// Pages stay crawlable; machine surfaces (`/api/*` JSON, the CSV export and
+/// the health probe) are excluded so a search result never lands on them.
 async fn robots_txt() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
-        format!("User-agent: *\nAllow: /\n\nSitemap: {SITE_ORIGIN}/sitemap.xml\n"),
+        format!(
+            "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /articles.csv\nDisallow: /healthz\n\nSitemap: {SITE_ORIGIN}/sitemap.xml\n"
+        ),
     )
 }
 
@@ -2239,13 +2243,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn robots_txt_allows_crawlers_and_points_at_the_sitemap() {
+    async fn robots_txt_allows_pages_and_disallows_machine_surfaces() {
         let (status, headers, body) = get_full(test_state(), "/robots.txt").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(content_type(&headers), "text/plain; charset=utf-8");
-        assert!(body.contains("User-agent: *\nAllow: /\n"));
-        assert!(body.contains("Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml\n"));
-        assert!(!body.contains("Disallow"));
+        assert_eq!(
+            body.lines().collect::<Vec<_>>(),
+            [
+                "User-agent: *",
+                "Allow: /",
+                "Disallow: /api/",
+                "Disallow: /articles.csv",
+                "Disallow: /healthz",
+                "",
+                "Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml",
+            ]
+        );
+        assert!(body.contains("Allow: /\n"));
+        for disallow in ["/api/", "/articles.csv", "/healthz"] {
+            assert_eq!(
+                body.matches(&format!("Disallow: {disallow}\n")).count(),
+                1,
+                "{disallow}"
+            );
+        }
+        assert_eq!(body.matches("Disallow:").count(), 3);
+        assert!(body.ends_with("\n"));
     }
 
     #[tokio::test]

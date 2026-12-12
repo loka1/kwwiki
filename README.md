@@ -20,7 +20,7 @@ Live: <https://quarry-documentation.toolforge.org>
 | `/status` | read-only system page reachable from the footer («حالة النظام»), deliberately not one of the nav tabs: freshness chip, snapshot age and ISO time, participants and article-creation counts, schema version, the last `refresh_runs` outcome (status, finish time, duration) and a `/healthz` link. The cards poll `/api/status` every 60 s and re-render in place with a 1-second countdown; without a snapshot every count is `—` and the chip reads «بانتظار أول تحديث» |
 | `/api/status` | JSON contract behind `/status`: `now`, `generated_at`, `age_s`, `stale`, `articles_total`, `participants_total`, `schema_version`, and the last `refresh` (`finished_at`, `status`, `duration_s`, never its free-form detail). `stale` is true when there is no snapshot **or** `age_s` ≥ 300; the status surface's 5-minute window is deliberately stricter than the shell's 15-minute chip |
 | `/healthz` | plain health check |
-| `/robots.txt` | `User-agent: *` + `Allow: /` and one `Sitemap:` line pointing at the canonical origin; plain text, no `Disallow`, no HTML shell |
+| `/robots.txt` | `User-agent: *`, `Allow: /`, then `Disallow:` lines for `/api/`, `/articles.csv` and `/healthz`, a blank line and one `Sitemap:` line pointing at the canonical origin; plain text, no HTML shell, so crawlers index the seven pages and skip the machine surfaces |
 | `/sitemap.xml` | sitemap.org 0.9 `urlset` with the seven public documents in nav order (`/`, `/monitor`, `/articles`, `/users`, `/indices`, `/compare`, `/status`), each with an absolute `<loc>` and a `<lastmod>` from the snapshot `generated_at`; `/api/*`, `/articles.csv`, `/healthz`, `/robots.txt` and the 404 stay out; HEAD-safe |
 
 Monitor saved views live only in the browser (`localStorage`). «تصدير العروض»
@@ -67,8 +67,12 @@ containing the routes is live, so a pre-rollout pod still serves the platform
 default. The sitemap covers the seven documents in navigation order (`/status`
 is footer-only but still a public document); `/api/*`, `/articles.csv`,
 `/healthz`, `/robots.txt` and the 404 stay out, and `<lastmod>` is the snapshot
-`generated_at` or absent without a snapshot. Neither route renders the HTML
-shell, and both answer `HEAD` with a `200` and no body.
+`generated_at` or absent without a snapshot. Robots allows `/` so those seven
+pages stay indexable, but disallows the JSON endpoints (`/api/`), the CSV
+export and the health probe: they are machine surfaces with no search value,
+and keeping crawlers off them avoids indexing stale JSON or CSV snapshots.
+Neither route renders the HTML shell, and both answer `HEAD` with a `200` and
+no body.
 
 ## Quick start
 

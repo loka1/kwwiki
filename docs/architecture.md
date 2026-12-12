@@ -8,7 +8,7 @@ flowchart LR
   axum --> pages["seven SSR pages<br/>+ /articles.csv"]
   axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series,<br/>/api/user, /api/meta, /api/status"]
   axum --> nf["fallback<br/>HTML 404; JSON 404 on /api/*"]
-  axum --> crawl["/robots.txt<br/>allow-all text<br/>/sitemap.xml<br/>urlset"]
+  axum --> crawl["/robots.txt<br/>allow pages, block /api/<br/>/sitemap.xml<br/>urlset"]
   base["base.html shell<br/>1 s countdown"] --> api
   cache["SnapshotCache<br/>version check"] --> axum
   cache --> crawl
@@ -24,14 +24,16 @@ deserializes the JSON only after the refresh job writes a new version. Heavy
 wiki queries never run in a request.
 
 The crawl surface is two fixed documents that never render the shell.
-`/robots.txt` is a constant allow-all file ending in a `Sitemap:` pointer;
-`/sitemap.xml` writes one `<url>` per entry of `SITEMAP_PATHS`, all against the
-constant `SITE_ORIGIN`. The sitemap reads `SnapshotCache` only to stamp
-`lastmod` with the live `generated_at`, so it pays the same one-integer version
-check as every page and runs no wiki query; when no snapshot is live it omits
-the tag entirely. Both routes go through axum's `get`, which answers `HEAD` with
-a `200` and an empty body; neither is in the `/api/*` JSON branch and neither is
-part of the 404 fallback.
+`/robots.txt` is a constant file: `Allow: /` keeps the seven pages indexable and
+three `Disallow:` lines (`/api/`, `/articles.csv`, `/healthz`) keep crawlers off
+the machine surfaces; it ends in a `Sitemap:` pointer. `/sitemap.xml` writes one
+`<url>` per entry of `SITEMAP_PATHS`, all against the constant `SITE_ORIGIN`.
+The sitemap reads `SnapshotCache` only to stamp `lastmod` with the live
+`generated_at`, so it pays the same one-integer version check as every page and
+runs no wiki query; when no snapshot is live it omits the tag entirely. Both
+routes go through axum's `get`, which answers `HEAD` with a `200` and an empty
+body; neither is in the `/api/*` JSON branch and neither is part of the 404
+fallback.
 
 Two tower-http layers wrap the router in `src/main.rs`: a `CompressionLayer`
 (gzip + brotli) for bodies ≥512 bytes that skips already-encoded responses,
@@ -449,7 +451,7 @@ Askama template.
 
 | Route | Body |
 |---|---|
-| `/robots.txt` | `User-agent: *`, `Allow: /`, a blank line and `Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml`; `text/plain; charset=utf-8`, no `Disallow` |
+| `/robots.txt` | `User-agent: *`, `Allow: /`, `Disallow: /api/`, `Disallow: /articles.csv`, `Disallow: /healthz`, a blank line and `Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml`; `text/plain; charset=utf-8` |
 | `/sitemap.xml` | sitemap.org 0.9 `urlset` with one `<url>` per public document; `application/xml; charset=utf-8` |
 
 `SITE_ORIGIN` and `SITEMAP_PATHS` are constants in `src/web.rs`. The sitemap
@@ -457,8 +459,10 @@ lists the seven public documents in navigation order — `/`, `/monitor`,
 `/articles`, `/users`, `/indices`, `/compare`, `/status` — so the footer-only
 `/status` is still a public document. `/api/*`, `/articles.csv`, `/healthz`,
 `/robots.txt`, the 404 fallback and `/sitemap.xml` itself are excluded: none is
-an indexable document. Robots has no `Disallow`, so those surfaces remain
-crawlable; the sitemap is a discovery hint, not an access rule.
+an indexable document. Robots keeps `Allow: /` for the seven pages and blocks
+the three machine surfaces with `Disallow: /api/`, `Disallow: /articles.csv`
+and `Disallow: /healthz`, so a crawler cannot index JSON, the CSV export or the
+health probe; the sitemap remains a discovery hint, not an access rule.
 
 Every value written into the sitemap is a constant or an integer timestamp, so
 the handler concatenates XML without escaping. The body starts with the XML
@@ -471,10 +475,10 @@ snapshot every `<lastmod>` is omitted and the sitemap still parses; the seven
 Both routes use axum's `get`, so `HEAD` answers `200` with an empty body. They
 carry `Cache-Control: no-cache` like the rest of the site and stay outside both
 the Askama shell and the `/api/*` JSON branch. The bodies are tiny (robots
-88 bytes; sitemap about 0.9 KB with a snapshot); the shared compression layer
-applies to them under the same predicate as every other response. Tests pin the
-robots body, the seven locs, the namespace, the shared `lastmod`, the
-no-snapshot form, HEAD safety and the exclusions.
+about 150 bytes; sitemap about 0.9 KB with a snapshot); the shared compression
+layer applies to them under the same predicate as every other response. Tests
+pin the robots body line by line, the seven locs, the namespace, the shared
+`lastmod`, the no-snapshot form, HEAD safety and the exclusions.
 
 The Toolforge platform answers `/robots.txt` with its own default until a build
 containing these routes is live, so the app's file replaces the platform default

@@ -129,11 +129,13 @@ Both routes are served by `src/web.rs`; neither renders the HTML shell. Robots
 is a constant string, and the sitemap only reads the snapshot cache (one
 integer version check, like every page) to stamp `lastmod`.
 
-- `/robots.txt` — `text/plain; charset=utf-8`, 88 bytes: `User-agent: *`,
-  `Allow: /`, a blank line, then
-  `Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml`. There is no
-  `Disallow`, so the crawl surface is allow-all and APIs/CSV stay crawlable even
-  though the sitemap omits them.
+- `/robots.txt` — `text/plain; charset=utf-8`, about 150 bytes:
+  `User-agent: *`, `Allow: /`, then `Disallow: /api/`, `Disallow:
+  /articles.csv` and `Disallow: /healthz`, a blank line, then
+  `Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml`. `Allow: /`
+  keeps the seven pages crawlable; the three `Disallow:` lines keep crawlers off
+  the JSON endpoints, the CSV export and the health probe, which have no search
+  value and would only expose stale machine snapshots.
 - `/sitemap.xml` — `application/xml; charset=utf-8`, sitemap.org 0.9 `urlset`
   with exactly seven `<url>` entries in navigation order: `/`, `/monitor`,
   `/articles`, `/users`, `/indices`, `/compare`, `/status`. Each `<loc>` is
@@ -150,9 +152,9 @@ integer version check, like every page) to stamp `lastmod`.
 
 The Toolforge platform answers `/robots.txt` with its own default until a build
 containing this route is live, so a pre-rollout pod can still serve that
-default. The app's allow-all file takes over once the new pod answers; re-check
-after a rollout. The sitemap is small (~0.9 KB) and is gzipped when the client
-accepts it.
+default. The app's file takes over once the new pod answers; re-check after a
+rollout. The sitemap is small (~0.9 KB) and is gzipped when the client accepts
+it.
 
 ```bash
 base=https://quarry-documentation.toolforge.org
@@ -160,6 +162,9 @@ base=https://quarry-documentation.toolforge.org
 curl -sS "$base/robots.txt"
 # User-agent: *
 # Allow: /
+# Disallow: /api/
+# Disallow: /articles.csv
+# Disallow: /healthz
 #
 # Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml
 
@@ -499,8 +504,9 @@ Never commit `data/*.db*`.
   snapshot; `/api/series` likewise queries `revisions` on demand.
   `/api/meta` is polled by the shell and `/api/status` by `/status`.
 - `/healthz` — plain `ok`; never touches the database.
-- `/robots.txt` — allow-all plain text with a `Sitemap:` pointer; see the crawl
-  surface section above.
+- `/robots.txt` — plain text with `Allow: /` for the seven pages, `Disallow:`
+  lines for `/api/`, `/articles.csv` and `/healthz`, and a `Sitemap:` pointer;
+  see the crawl surface section above.
 - `/sitemap.xml` — seven-URL sitemap.org 0.9 `urlset`, with the snapshot
   `generated_at` as `lastmod` on every entry when a snapshot is live and no
   `lastmod` without one.
@@ -663,7 +669,8 @@ the first rollout or any change to the component definition.
   snapshot `generated_at` as `lastmod`, the tag disappears without a live
   snapshot, and there is no `changefreq`, `priority`, sitemap index, `hreflang`
   or per-article URL (articles link out to arwiki).
-- Robots is allow-all with no per-bot rule, so `/api/*` and `/articles.csv` can
-  be crawled even though the sitemap omits them. Every sitemap URL is absolute
-  against the fixed `SITE_ORIGIN`, so a local or custom-host deployment still
-  advertises the production origin.
+- Robots has one `User-agent: *` group and no per-bot rule: `Allow: /` covers
+  the seven documents, while `Disallow:` covers only `/api/`, `/articles.csv`
+  and `/healthz` (worst case, a crawler that ignores robots can still fetch
+  them). Every sitemap URL is absolute against the fixed `SITE_ORIGIN`, so a
+  local or custom-host deployment still advertises the production origin.

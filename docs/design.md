@@ -47,8 +47,10 @@ footer-only `/status`. `/status` is listed even though it has no tab
 (`active_tab = ""`) because it is a public read-only document; `/articles.csv`,
 the six `/api/*` endpoints, `/healthz`, `/robots.txt` and the 404 page are
 excluded so a search result never lands on a machine surface or an error.
-`/sitemap.xml` does not list itself, and robots has no `Disallow`, so exclusion
-from the sitemap is not a crawl block.
+`/sitemap.xml` does not list itself, and robots keeps `Allow: /` for the seven
+pages while blocking the three machine surfaces (`Disallow: /api/`,
+`Disallow: /articles.csv`, `Disallow: /healthz`), so a crawler indexes
+documents only.
 
 Each URL is absolute against the fixed `SITE_ORIGIN`, carries no query string
 and no `?lang=` (the Arabic-only rule means no alternate-language URL exists),
