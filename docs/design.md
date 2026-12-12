@@ -88,6 +88,7 @@ browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مسا
 | `.articles-summary` / `.summary-item` / `.summary-label` / `.summary-value` | filtered-result strip on `/articles`: count, total bytes, average known refs, average known previous-article gap (styles inline in `articles.html`) |
 | `.export-link` / `.export-note` | «تصدير CSV» pill beside `/articles` filters and its cap/encoding note |
 | `.articles-table` | article table: on `/articles` 12 columns (rank, title, creator, date, other wikis, images, categories, infobox, previous-article gap, bytes, edits, refs), on `/` the title/creator/date/bytes/refs recent form, and on `/users` title/bytes/refs; empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا مقالات مسجلة لهذا المستخدم بعد.» on `/users` |
+| `.articles-saved` / `.saved-save` / `.saved-list` / `.saved-apply` / `.saved-name` / `.saved-count` / `.saved-del` / `.saved-empty` / `.saved-error` / `.saved-status` | «التصفيات المحفوظة» tray on `/articles` (styles inline in `articles.html`): the name field + «حفظ التصفية» button, applied-entry links with the active-filter count, × delete, the empty line, a storage-write error line and the aria-live save/delete status |
 | `.triple-row` | auto-fitting ranking grid (creators, editors, today, bytes) |
 | `.quality-grid` / `.quality-card` | article-quality cards on the home page |
 | `.skeleton` / `.skeleton-short` | shimmering placeholder bar (and 55%-width variant) for lazy panels |
@@ -123,6 +124,7 @@ browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مسا
 | `.header-status` / `.refresh-count` | header countdown cell («التحديث القادم بعد mm:ss»), tabular and separated by a hairline |
 | `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), source and waiting text; `aria-live="polite"` |
 | `.meta-chip` | danger-outlined «بيانات قديمة» chip, shown only when `stale` |
+| `.status` / `.status-head` / `.status-intro` / `.status-chip` / `.status-grid` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): freshness chip (`.fresh`/`.stale`/`.wait`), auto-fitting `minmax(11rem, 1fr)` card grid, tabular values and muted notes, the last-run badge (`.ok`/`.error`/`.none`), the 1-second auto-refresh countdown, `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails |
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
 | `.site-footer` | bottom band with repo and arwikistar links |
@@ -143,7 +145,14 @@ browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مسا
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
 - **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation, hourly activity) and Lightweight Charts 4.2 (stock and compare pages), both from jsDelivr. Cairo is the only font.
-- **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, `templates/articles.html` (active-filter chips render server-side; the script only implements «نسخ رابط التصفية» and its readonly fallback), `templates/stock.html`, and `templates/compare.html` powers charts, filters, sorting, saved views, row selection for comparison, keyboard navigation, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
+- **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`,
+  `templates/articles.html` (active-filter chips render server-side; the script
+  implements «نسخ رابط التصفية» and its readonly fallback plus the saved-filter
+  tray), `templates/stock.html`, `templates/compare.html`, and
+  `templates/status.html` (the 60-second `/api/status` refresh and its
+  countdown) powers charts, filters, sorting, saved views, row selection for
+  comparison, keyboard navigation, period switches and the status cards;
+  release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
 
@@ -178,6 +187,21 @@ the no-horizontal-scroll contract at 360px.
   source, or «بانتظار أول تحديث»; the «بيانات قديمة» chip appears once the
   snapshot is older than 15 minutes. The shell derives "has snapshot" from a
   non-empty, non-`demo` source.
+- **`/status`:** the six cards are server-rendered from the same `StatusData`
+  as `/api/status`, then re-fetched every 60 s and re-rendered in place without
+  a reload; a 1-second countdown reads «التحديث التلقائي بعد mm:ss» / «جارٍ
+  التحديث…». The chip and age use the status surface's **300 s** window
+  (`age_s >= 300`), not the shell's 15-minute chip; the age is recomputed
+  client-side from `generated_at` and the browser clock. No snapshot means
+  «بانتظار أول تحديث», `—` for the counts and age, and «لا يوجد سجل تحديث»
+  until a run is recorded (the schema version still renders, and a recorded run
+  can still be shown). A failed poll
+  unhides the soft «تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.» line and
+  schedules the next poll; the rendered values stay. `refresh.status` is
+  labelled «ناجح»/«فاشل», and its free-form detail is never sent.
+- **`/status` nav:** the page is reachable from the footer «حالة النظام» link,
+  not from the six-tab nav, so `active_tab` is empty and no tab is marked
+  current.
 - **Lazy sections:** progress, the «خلاصة اليوم مقابل الأمس» panel,
   needs-attention, heatmap, pulse, participation, rankings, hourly activity, the
   two feature rows (streaks/records, arrivals/review flags) and the monitor
@@ -243,6 +267,19 @@ the no-horizontal-scroll contract at 360px.
   the same data as the table; it never paginates, and the row cap is visible
   only through `X-Truncated`/`X-Total-Rows`. Formula-like text (`=`, `+`, `-`,
   `@`, tab, CR at the start) is prefixed with `'` inside its quoted field.
+- **`/articles` saved filters:** «التصفيات المحفوظة» lives only in
+  `localStorage` under `kwwiki.articles.filters.v1` as
+  `{version: 1, filters: [{id, name, filters}]}`, where `filters` is the
+  current query string minus `page`. Saving takes the name field (empty →
+  «تصفية N», capped at 40 characters), replaces an entry with the same name
+  (keeping its id), and moves it to the top; Enter in the field saves. Each row
+  is a link to `/articles?<filters>&page=1` plus a × delete and shows the
+  number of non-default filters, and the summary badge shows the list length.
+  The stored list is only rendered — **no saved filter is auto-applied on
+  page load**, so a plain `/articles` visit stays unfiltered. Malformed JSON or
+  an invalid entry is dropped; a failed write shows «تعذّر الحفظ في هذا
+  المتصفح.» and leaves the list in memory. Escape or an outside click closes
+  the tray.
 - **Stock pages:** the top `.load-bar` and `.chart-load-pill` mark loading and
   the legend hides during the request; `#chart-status` reports «جارٍ تحميل
   البيانات…», an empty period, or a fetch failure, while the canvas stays

@@ -33,6 +33,46 @@ curl -sS https://quarry-documentation.toolforge.org/api/meta
 #  "articles_total":…,"stale":false}
 ```
 
+## Status page and `/api/status`
+
+`/status` (footer link «حالة النظام», not a nav tab) is the read-only operator
+view: six cards for snapshot age + ISO time, participants, article creations,
+schema version, the last refresh run (status, finish time, duration) and a
+`/healthz` link. The page script re-fetches `/api/status` every 60 s and
+re-renders the cards in place with a 1-second countdown; a failed poll shows
+«تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.» and keeps the last values.
+
+`/api/status` is the same data as JSON:
+
+```bash
+curl -sS https://quarry-documentation.toolforge.org/api/status | jq
+# {"now":…,"generated_at":…,"age_s":…,"stale":false,
+#  "articles_total":…,"participants_total":…,"schema_version":"4",
+#  "refresh":{"finished_at":…,"status":"ok","duration_s":…}}
+```
+
+| Field | Meaning |
+|---|---|
+| `now` | server time (Unix seconds) used for `age_s` |
+| `generated_at` / `age_s` | snapshot time and `now - generated_at`; both `null` without a snapshot |
+| `stale` | `true` when there is no snapshot **or** `age_s >= 300` |
+| `articles_total` / `participants_total` | counts from the loaded snapshot (`0` without one) |
+| `schema_version` | SQLite `meta.schema_version` (currently `4`) |
+| `refresh` | last `refresh_runs` row: `finished_at` (write time of the row), raw `status` (`ok`/`error`) and `duration_s = finished_at - started_at` (`null` if `finished_at < started_at`); `detail` is never exposed; `null` before the first run |
+
+The status surface deliberately uses a **5-minute** freshness window, shorter
+than the shell's 15-minute footer chip, so an operator sees a missed run
+sooner; the page chip and the JSON `stale` field share `STATUS_STALE_AFTER_S`.
+Without a snapshot the page shows «بانتظار أول تحديث», `—` counts/ages and the
+recorded run if any. `/status` and `/api/status` are HEAD-safe (200, empty
+body). Test:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' https://quarry-documentation.toolforge.org/status
+curl -sS -I https://quarry-documentation.toolforge.org/status   # 200, no body
+curl -sS https://quarry-documentation.toolforge.org/api/status | jq '{stale, age_s, schema_version}'
+```
+
 ## Compression and caching
 
 The app wraps the router with `CompressionLayer` (gzip + brotli) and a
@@ -140,6 +180,31 @@ refs/langlinks/images/categories. `metadata_needed` skips a fresh tombstone for
 seven days (`MISSING_RETRY_S`), then retries it once: success clears it in
 `save_metadata`, while a page still missing is restamped. A failed batch
 keeps the previous cached values and does not fail the run.
+
+#### Orphan `article_refs` sweep
+
+`metadata_needed` only looks at the current creation set, so a never-filled
+`article_refs` row that dropped out of it would otherwise never be retried.
+Each refresh also asks `stale_orphan_refs` for rows with no tombstone
+(`missing_at IS NULL`), at least one NULL metadata column, `updated_at` at
+least 24 hours old (`ORPHAN_RETRY_S`), a page id outside the current creation
+set, and a stored title from the newest `revisions` row. Rows without a stored
+title cannot be looked up and are skipped, never deleted. The titles join the
+same API batch:
+
+- a live page is refilled by `save_metadata` and leaves the sweep;
+- an API answer with `pageid: null` tombstones it via `mark_missing` and prunes
+  it from the metadata map used to build the snapshot.
+
+The sweep itself never tombstones anything, and ids in the current creation set
+are excluded, so a live page cannot be tombstoned by this pass.
+
+Counts differ by construction: the «المقالات» card and `articles_total` count
+creation **events** (`rev_parent_id = 0` rows in `articles[]`), while
+`article_refs` holds one row per page id. A page with two parent-less revisions
+therefore makes the article count exceed the refs count — the observed 603
+creations versus 602 distinct page ids — which is expected, not a missing
+metadata row.
 
 Schema version 3 added the nullable metadata columns; version 4 adds the
 nullable `missing_at` tombstone. Opening the DB (`web` or `refresh`) checks
@@ -308,7 +373,11 @@ Never commit `data/*.db*`.
   `min_categories` never match, metadata sorts keep it last). There is no
   zero/max metadata filter; use ascending refs/categories sorts for zero-count
   review. The filtered summary strip reports count, summed bytes, average known
-  refs and average known gap.
+  refs and average known gap. «التصفيات المحفوظة» stores named query strings
+  (minus `page`) in `localStorage` under `kwwiki.articles.filters.v1`, each row
+  linking back to `/articles?<filters>&page=1` with an × delete and a count of
+  active filters; saving the same name replaces that entry, and no saved filter
+  is auto-applied on load.
 - `/articles.csv` — same `select_articles` filters and sorts as `/articles`,
   without paging. UTF-8 BOM + CRLF, 13 Arabic headers, timestamped attachment
   filename, at most 10,000 rows; `X-Truncated` is `1` when clipped, and
@@ -318,12 +387,23 @@ Never commit `data/*.db*`.
   `curl -sS -D- 'https://quarry-documentation.toolforge.org/articles.csv?min_refs=1' -o /tmp/a.csv`
   and check for `content-disposition`, `x-truncated`, `x-total-rows`; open the
   first bytes to see the BOM (`EF BB BF`).
-- `/api/meta`, `/api/home`, `/api/monitor`, `/api/series`, `/api/user` — JSON
-  only; read SQLite; no wiki calls. `/api/home` includes `hours` (48 ascending
+- `/status` — footer-only operator page (not in the nav): six server-rendered
+  cards for snapshot age/ISO time, participants, article creations, schema
+  version, the last refresh run and a `/healthz` link, with a freshness chip
+  and a 1-second countdown. It re-fetches `/api/status` every 60 s and
+  re-renders the cards without a reload; a failed poll shows a soft error line
+  and keeps the last values. No snapshot means «بانتظار أول تحديث» and `—`
+  counts. Its freshness window is 300 s, stricter than the shell's 15-minute
+  chip. See the status section above for the JSON fields.
+- `/api/meta`, `/api/status`, `/api/home`, `/api/monitor`, `/api/series`,
+  `/api/user` — JSON only; read SQLite; no wiki calls. `/api/status` returns
+  `now`, optional `generated_at`/`age_s`, `stale` (no snapshot or
+  `age_s >= 300`), the two snapshot counts, `schema_version` and the last
+  `refresh` without its detail. `/api/home` includes `hours` (48 ascending
   UTC buckets with `t`, `edits`, `articles`, `editors`), the only `/api/home`
   field computed from `revisions` per request instead of read from the
   snapshot; `/api/series` likewise queries `revisions` on demand.
-  `/api/meta` is polled by the shell.
+  `/api/meta` is polled by the shell and `/api/status` by `/status`.
 - `/healthz` — plain `ok`; never touches the database.
 
 ## Live development
@@ -371,6 +451,7 @@ Verify:
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' https://quarry-documentation.toolforge.org/healthz
 curl -sS https://quarry-documentation.toolforge.org/api/meta
+curl -sS https://quarry-documentation.toolforge.org/api/status | jq '{stale, age_s, schema_version}'
 curl -sS https://quarry-documentation.toolforge.org/api/home | head -c 200
 curl -sS https://quarry-documentation.toolforge.org/api/home | jq '.hours | length'  # 48
 gh run list --repo loka1/kwwiki --workflow deploy.yml --limit 3
@@ -388,6 +469,10 @@ the first rollout or any change to the component definition.
 |---|---|
 | Footer says «بانتظار أول تحديث» | no snapshot row; run `refresh` on Toolforge and check `refresh_runs` |
 | Footer shows «بيانات قديمة» | snapshot older than 15 min; check that the scheduled job still runs (`toolforge jobs list`, logs) |
+| `/status` says «بانتظار أول تحديث» | no snapshot row; run `refresh` on Toolforge and check `refresh_runs` |
+| `/status` says «بيانات قديمة» while the footer chip is absent | expected window difference: `/status` uses 300 s, the shell chip 15 min; check the job if the snapshot is over 5 min old |
+| `/status` article count is one above the distinct ids in `article_refs` | `articles_total` counts creation events in `articles[]`, not page ids; a page with a second parent-less revision explains 603 vs 602 — expected, not a missing metadata row |
+| saved article filters are missing | they live in `localStorage` for that browser/origin only; they are never auto-applied on load, and a new device starts empty |
 | Header countdown sits at «جارٍ التحديث…» | refresh is overdue or has been failing; check `refresh_runs` and the job logs |
 | `/api/home` returns empty users | no snapshot; or every participant query failed |
 | «نشاط الساعة» is empty or all zero | no stored revisions in the trailing 48 hours; check that `refresh` is running and `/api/home` returns 48 `hours` buckets |
@@ -452,9 +537,21 @@ the first rollout or any change to the component definition.
   for seven days, then retried once (success clears the tombstone; still
   missing restamps it). If it is recreated with the same title it normally gets
   a new page id, which is fetched and cached normally.
-- `stale` is computed from server time and `generated_at` (15-minute window);
-  the client countdown ticks against the browser clock, so a skewed client can
-  show an offset countdown without affecting the chip.
+- `/api/meta`'s `stale` is computed from server time and `generated_at`
+  (15-minute window); the client countdown ticks against the browser clock, so
+  a skewed client can show an offset countdown without affecting the chip.
+- Article saved filters (`kwwiki.articles.filters.v1`) live in `localStorage`
+  for that browser and origin, not on the server. A saved entry is only a
+  stored query string: it is listed as a link and never auto-applied on load,
+  and clearing site data or switching devices starts empty.
+- `/status` computes `stale` and `age_s` from server time; the page then
+  recomputes the displayed age from the browser clock. Its 300 s window is
+  deliberately stricter than the shell's 15-minute chip, so the two surfaces
+  can disagree without either being wrong.
+- The «المقالات» card and `articles_total` count creation events
+  (`rev_parent_id = 0`), not distinct page ids; `article_refs` keeps one row per
+  page id, so a page with a second parent-less revision makes the article count
+  exceed the refs count (the observed 603 vs 602).
 - The replica can lag the live wiki by seconds to minutes; the footer timestamp
   is the snapshot time, not the wiki's current time.
 - Binds `0.0.0.0:$PORT` by default for the Toolforge proxy; use

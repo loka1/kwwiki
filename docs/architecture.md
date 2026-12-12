@@ -5,8 +5,8 @@
 ```mermaid
 flowchart LR
   client[Browser] --> axum["axum router<br/>src/web.rs"]
-  axum --> pages["six SSR pages<br/>+ /articles.csv"]
-  axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series,<br/>/api/user, /api/meta"]
+  axum --> pages["seven SSR pages<br/>+ /articles.csv"]
+  axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series,<br/>/api/user, /api/meta, /api/status"]
   axum --> nf["fallback<br/>HTML 404; JSON 404 on /api/*"]
   base["base.html shell<br/>1 s countdown"] --> api
   cache["SnapshotCache<br/>version check"] --> axum
@@ -377,6 +377,34 @@ creator's previous creation) — come from the Action API metadata cache
 (`prop=revisions|langlinks|images|categories`). Unknown counts render `—`,
 infobox renders «نعم» only when present, and a first article shows «أول مقالة».
 
+«التصفيات المحفوظة» is a client-only tray in the articles action row: it keeps
+named copies of the current query string (everything except `page`) in
+`localStorage` under `kwwiki.articles.filters.v1` as
+`{version: 1, filters: [{id, name, filters}]}`. Saving uses the name field
+(empty → «تصفية N», capped at 40 characters), replaces an entry with the same
+name and moves it to the front; each row links to
+`/articles?<filters>&page=1`, shows its count of non-default filters, and
+deletes with ×. The stored list is only rendered — **no saved filter is
+applied on page load** — and the state is browser-local; malformed JSON drops
+invalid entries, while a failed write shows an error line and keeps the list in
+memory. There is no server-side saved state.
+
+**`/status`.** Read-only operator page, reachable from the footer («حالة
+النظام») and deliberately not one of the six nav tabs (`active_tab = ""`). Six
+cards render server-side from the same `StatusData` as `/api/status`: snapshot
+age (plus its ISO time), participants, article creations, schema version, the
+last refresh run (Arabic «ناجح»/«فاشل», finish time, duration) and a `/healthz`
+link. A freshness chip reads «بيانات حديثة» / «بيانات قديمة» / «بانتظار أول
+تحديث». The status surface marks a snapshot stale at **300 s** (`age_s >=
+300`), deliberately stricter than the shell's 900 s footer chip; with no
+snapshot the chip waits, the counts and ages render `—`, and the JSON `refresh`
+is null (the card reads «لا يوجد سجل تحديث») until the first `refresh_runs`
+row. The page script re-fetches `/api/status`
+every 60 s, re-renders the same cards, ticks a 1-second «التحديث التلقائي بعد
+mm:ss» countdown and shows a soft error line if a poll fails, then keeps the
+next scheduled poll. Neither response exposes `refresh_runs.detail`, and both
+`/status` and `/api/status` are HEAD-safe (200 with an empty body).
+
 ## Refresh loop (every five minutes)
 
 ```mermaid
@@ -419,6 +447,17 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
    ids absent from the cache are untouched), so a tombstoned page cannot
    publish stale refs/langlinks/images/categories. List continuation is
    **not** followed, so counts are capped at the API list limit.
+
+   The same batch also retries *orphans*: a never-filled `article_refs` row
+   that dropped out of the snapshot's creation set would otherwise never be
+   revisited, because `metadata_needed` only looks at current articles.
+   `stale_orphan_refs` queues such rows once they are at least 24 h old
+   (`ORPHAN_RETRY_S`), using the title of their newest `revisions` row; a row
+   with no stored title cannot be looked up and is skipped. The sweep only
+   queues — the API decides whether the page still exists. A live page is
+   refilled and leaves the sweep; only an API-confirmed `pageid: null` (plus
+   its metadata pruning) tombstones it. Ids in the current creation set are
+   never swept, so the pass cannot tombstone a live article.
 6. Build one `Snapshot` (per-user windows/gaps, today/yesterday, daily series,
    wiki-group aggregates, article rows with `prev_gap_s`) and write it to the
    `snapshot` table.
@@ -432,7 +471,7 @@ values. The footer shows the snapshot timestamp and source.
 | Table | Contents |
 |---|---|
 | `revisions` | `rev_id`, user, unix timestamp, page id/title, parent id, size, previous size, delta, creation/minor flags; indexes `revisions_user_ts (user, ts)`, `revisions_ts (ts)` for the hourly range scan, `revisions_page (page_id)` |
-| `article_refs` | page id, nullable `<ref` count, `langlinks`, `images`, `categories`, `infobox`, nullable `missing_at` tombstone, `updated_at`; refreshed after six hours |
+| `article_refs` | page id, nullable `<ref` count, `langlinks`, `images`, `categories`, `infobox`, nullable `missing_at` tombstone, `updated_at`; refreshed after six hours, and never-filled rows that dropped out of the creation set are retried after 24 h |
 | `snapshot` | one row: monotonically increasing `version`, `generated_at`, `source`, JSON payload |
 | `refresh_runs` | start/finish, status, source, detail for the cron log |
 | `meta` | `schema_version` and small key/value state |
@@ -444,7 +483,9 @@ ADD COLUMN` per missing column before stamping `schema_version=4`. The migration
 is idempotent and runs in both `web` and `refresh` (each opens the DB through
 `Db::open`). `metadata_needed` skips tombstones younger than seven days
 (`MISSING_RETRY_S`) and retries an older one once; `save_metadata` clears the
-tombstone on success, while a still-missing page is restamped. The refresh also
+tombstone on success, while a still-missing page is restamped. Separately,
+`stale_orphan_refs` retries never-filled rows that are at least 24 h old
+(`ORPHAN_RETRY_S`) and not in the current creation set; the refresh also
 prunes the ids reported missing from the metadata map before building that
 cycle's snapshot.
 
@@ -472,23 +513,30 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
   status `new`, else accepted.
 - `articles[]` carries the metadata columns (`langlinks`, `images`,
   `categories`, `infobox`) as optionals plus `prev_gap_s`, the seconds since the
-  same creator's previous creation (first article = none).
+  same creator's previous creation (first article = none). It holds one row per
+  **creation event** (`rev_parent_id = 0`), not one per page id, so its length
+  can exceed the number of rows in `article_refs`: a page that has a second
+  parent-less revision is listed twice while the metadata cache keeps one row
+  per page id. The observed 603 listed creations versus 602 distinct page ids is
+  exactly this case; the metadata batch dedupes page ids before querying the
+  API.
 
 ## Lazy endpoints
 
 | Route | Returns |
 |---|---|
-| `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract |
+| `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract; `stale` uses the shell's 900 s window |
+| `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `articles_total`, `participants_total`, `schema_version`, and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
 | `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
 | `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume, computed from `revisions` on demand; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |
 
-All five return JSON, never HTML, and read only SQLite (the snapshot or revision
+All six return JSON, never HTML, and read only SQLite (the snapshot or revision
 rows). They carry `Cache-Control: no-cache` and are gzip/brotli compressed when
-the client accepts it. `/api/meta` is polled by the shell every 60 s; page
-sections fetch on visibility, and `/api/series` again after a
-symbol/interval/metric change.
+the client accepts it. `/api/meta` is polled by the shell every 60 s and
+`/api/status` by `/status` every 60 s; page sections fetch on visibility, and
+`/api/series` again after a symbol/interval/metric change.
 
 ## Module map
 
@@ -501,8 +549,8 @@ symbol/interval/metric change.
 | `src/replica.rs` | MySQL connection (env or `~/replica.my.cnf`), participant revision query |
 | `src/arwiki.rs` | Action API: participants, account metadata (`wiki_groups`), article metadata (refs, langlinks, images, categories, infobox) |
 | `src/series.rs` | lazy candlestick/volume aggregation |
-| `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, metadata cache/needs, run log |
-| `src/web.rs` | `AppState`, `SnapshotCache`, router, six pages, `/articles.csv`, JSON endpoints, tests |
+| `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, metadata cache/needs, the 24-hour orphan sweep, run log |
+| `src/web.rs` | `AppState`, `SnapshotCache`, router, seven pages, `/articles.csv`, JSON endpoints, tests |
 | `src/content.rs` | page labels + placeholder values (`data/home.json`) |
 | `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
 | `templates/` | base shell (skip link, nav, footer); home, monitor, articles, compare, stock pages + inline scripts |
@@ -530,9 +578,10 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
 - Server-rendered HTML; JavaScript is inline per page and progressive. No asset
   route: templates, CSS and the checked-in JSON are embedded with `include_str!`.
 - Cairo is the only font; chart options set the same family.
-- The release route surface is the six pages (`/`, `/monitor`, `/articles`,
-  `/users`, `/indices`, `/compare`), the `/articles.csv` download, `/healthz`,
-  and the five `/api/*` endpoints (`meta`, `home`, `monitor`, `series`, `user`);
-  debug adds `/__dev/version`. Everything else hits the fallback: HTML 404 with
-  the site shell, JSON 404 for `/api/*`, an empty body for `HEAD`, and the HTML
-  404 for unsupported methods.
+- The release route surface is the seven pages (`/`, `/monitor`, `/articles`,
+  `/users`, `/indices`, `/compare`, and the footer-only `/status`), the
+  `/articles.csv` download, `/healthz`, and the six `/api/*` endpoints (`meta`,
+  `status`, `home`, `monitor`, `series`, `user`); debug adds
+  `/__dev/version`. Everything else hits the fallback: HTML 404 with the site
+  shell, JSON 404 for `/api/*`, an empty body for `HEAD`, and the HTML 404 for
+  unsupported methods.

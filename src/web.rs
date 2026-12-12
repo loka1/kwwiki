@@ -3130,7 +3130,10 @@ mod tests {
     async fn status_is_not_in_the_main_nav_and_existing_routes_still_work() {
         let (status, html) = get_html("/").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(!html.contains("href=\"/status\""));
+        let nav_start = html.find("<nav class=\"tabs\"").expect("tabs nav");
+        let nav_end = html[nav_start..].find("</nav>").expect("tabs nav end") + nav_start;
+        assert!(!html[nav_start..nav_end].contains("href=\"/status\""));
+        assert!(html.contains("<a class=\"footer-status\" href=\"/status\">حالة النظام</a>"));
         for path in ["/monitor", "/articles", "/healthz", "/api/meta"] {
             let (status, _) = get_html(path).await;
             assert_eq!(status, StatusCode::OK, "{path}");

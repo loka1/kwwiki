@@ -53,6 +53,14 @@
     .refresh-count {
       font-variant-numeric: tabular-nums;
     }
+    .footer-status {
+      color: var(--muted);
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
+    .footer-status:hover {
+      color: var(--accent);
+    }
   </style>
   {% block head %}{% endblock %}
 </head>
@@ -95,7 +103,7 @@
       <span class="meta-item" id="meta-wait"{% if meta.has_snapshot %} hidden{% endif %}>بانتظار أول تحديث</span>
       <span class="meta-chip" id="meta-chip"{% if !(meta.has_snapshot && meta.stale) %} hidden{% endif %}>بيانات قديمة</span>
     </div>
-    <p>مشروع مفتوح المصدر · <a href="https://github.com/loka1/kwwiki">المستودع</a> · <a href="https://github.com/loka1/arwikistar">arwikistar</a></p>
+    <p>مشروع مفتوح المصدر · <a href="https://github.com/loka1/kwwiki">المستودع</a> · <a href="https://github.com/loka1/arwikistar">arwikistar</a> · <a class="footer-status" href="/status">حالة النظام</a></p>
   </footer>
 
   <script>
