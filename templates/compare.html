@@ -516,6 +516,7 @@
     var dataB = null;
     var relativePossible = false;
     var requestSeq = 0;
+    var requestPending = false;
     var cache = new Map();
     var chart = null;
     var seriesA = null;
@@ -708,9 +709,14 @@
       updatePickerLinks();
       if (hasData) {
         apply();
+        // A request already in flight was issued for the pre-swap order, so
+        // its response would land under the swapped names. Refetching bumps
+        // the sequence and drops it; with nothing in flight the swapped
+        // arrays are already the correct ones.
+        if (requestPending) load();
       } else {
-        // A first load may still be in flight for the old order; start one for
-        // the swapped keys (the stale response is ignored by its sequence).
+        // A first load may still be in flight for the old order (or none was
+        // started); always start one for the swapped keys.
         load();
       }
       revealPickers();
@@ -1238,6 +1244,7 @@
     function load() {
       if (insufficient || !keyA || !keyB) return;
       var seq = ++requestSeq;
+      requestPending = true;
       setLoading(true);
       status.hidden = false;
       status.textContent = "جارٍ تحميل البيانات…";
@@ -1248,6 +1255,7 @@
       Promise.all([fetchSeries(keyA, currentMetric), fetchSeries(keyB, currentMetric)])
         .then(function (responses) {
           if (seq !== requestSeq) return;
+          requestPending = false;
           setLoading(false);
           dataA = responses[0];
           dataB = responses[1];
@@ -1255,6 +1263,7 @@
         })
         .catch(function () {
           if (seq !== requestSeq) return;
+          requestPending = false;
           setLoading(false);
           status.hidden = false;
           status.textContent = "تعذّر تحميل السلاسل. أعد المحاولة بعد التحديث التالي.";

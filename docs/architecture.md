@@ -255,8 +255,38 @@ picker search is a case-insensitive substring over both the English key
 finds an index even though its key is Latin. Whenever the interval or metric
 changes — and on the initial load — the page syncs the canonical URL and every
 picker `href` *before* issuing the two `/api/series` fetches, so the address bar
-and the side links keep the current view even if a request fails. A
-«تنزيل CSV» button exports the same rows as the comparison disclosure: four
+and the side links keep the current view even if a request fails.
+
+«تبديل الطرفين» is a real anchor, and its server-rendered `href` is already
+the swapped comparison (`mode`, `b`/`a` reversed into `a`/`b`, `i`, and `m`
+for user mode), so it swaps the view with JavaScript disabled. With the script
+running, a plain left click is intercepted and swaps in place without a
+reload: keys and names trade places, `paintSides` updates both picker heads,
+the active picker rows, the legend keys, the participant-table headers and the
+data-table side headers; the server-rendered «ملخص المشاركين» flips its أ/ب
+cells in place and mirrors its delta cell (phrase «أطول بـ»↔«أقصر بـ»,
+«أحدث بـ»↔«أقدم بـ», or a leading `+`/`-`, plus the up/down color); the
+client-rendered «ملخص السلسلة» and the «عرض البيانات كجدول» rows are rebuilt
+from the swapped data, so the `ب − أ` deltas change sign. The chart keeps side
+أ on `--c1` and side ب on `--c2`, so the two entities trade line colors, and
+a load still in flight for the old order is discarded by its request sequence
+while a fresh one runs for the swapped keys. `history.replaceState` then
+rewrites the address bar, and every picker `href` plus the swap `href` are
+regenerated as the canonical `mode/a/b/i/m` URL. Modifier and middle clicks
+are left alone, so the swapped view can still open in a new tab.
+
+«نسخ رابط المقارنة» is `hidden` in the server markup and is revealed only
+when the script initializes, so a no-JS page never shows a control that cannot
+copy. It copies the absolute canonical `/compare?mode=…&a=…&b=…&i=…[&m=…]`
+URL for the current in-memory pair and time controls — the same URL the swap
+link and the address bar carry. The Clipboard API is used only when
+`navigator.clipboard.writeText` exists and the context is secure; otherwise (or
+when `writeText` rejects) the readonly input is revealed with the URL, focused
+and selected, `document.execCommand("copy")` is attempted, and the
+`role="status"` line reads « · نُسخ الرابط» on success or
+« · انسخ الرابط يدويًا» when the user must copy by hand.
+
+A «تنزيل CSV» button exports the same rows as the comparison disclosure: four
 columns (الوقت UTC، الطرف أ، الطرف ب، الفرق) over the union of both sides'
 timestamps, blank where a side has no value, relative-mode values with one
 decimal (percent points, no `%` sign) and absolute values rounded to three

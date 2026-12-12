@@ -238,7 +238,19 @@ Never commit `data/*.db*`.
   interval/metric; changing a side to the other side's symbol swaps the pair.
   Each picker search matches the English key and the Arabic label, and the
   canonical URL plus both picker hrefs are synced before the two series
-  requests, so the address bar survives a failed fetch. «تنزيل CSV» exports the
+  requests, so the address bar survives a failed fetch. «تبديل الطرفين» works
+  without JavaScript through its rendered href (`mode`, the swapped `a`/`b`,
+  `i`, and `m` for user mode). With JavaScript, a plain click swaps in place:
+  picker heads/highlights, legend keys, chart colors (side أ keeps `--c1`, side
+  ب keeps `--c2`, so the entities trade colors), the participant table's أ/ب
+  cells and mirrored deltas, and the client-rendered «ب − أ» deltas, which
+  change sign; the canonical URL and every picker/swap href are rewritten.
+  Modified and middle clicks follow the href instead. «نسخ رابط المقارنة»
+  starts hidden and appears only after the script initializes; it copies the
+  canonical absolute `/compare?mode=…&a=…&b=…&i=…[&m=…]` URL via the Clipboard
+  API on a secure context, otherwise it reveals a readonly input with the URL
+  selected and tries `execCommand("copy")`, reporting in an aria-live status.
+  «تنزيل CSV» exports the
   comparison disclosure rows (time, side أ, side ب, difference) over the union
   of both series, with blanks where a side is missing, one-decimal percent
   values in relative mode and three-decimal absolute values, BOM + CRLF and a
@@ -353,6 +365,9 @@ until it returns 200.
 | «استيراد العروض» rejects a file | only version-3 exports are accepted; the tray alert names the failed check (invalid JSON, wrong structure, unsupported version, invalid view); re-export from a current page |
 | Saved views or column toggles disappeared | they live in `localStorage` for that browser and origin; private windows, cleared site data or another device start empty — restore from an «تصدير العروض» file |
 | «نسخ رابط التصفية» shows a text field | the Clipboard API needs a secure context; the readonly input is selected for manual copy and the status says so |
+| «نسخ رابط المقارنة» is missing | JavaScript did not initialize, or the snapshot has no two usable sides (the action row is not rendered when `insufficient`); the button is deliberately hidden until the script can copy, so a no-JS page never shows a dead control |
+| «نسخ رابط المقارنة» reveals a text field | the Clipboard API needs a secure context, or `writeText` rejected; the readonly input is selected for manual copy and the status says «انسخ الرابط يدويًا» |
+| chart colors seem to follow the users after «تبديل الطرفين» | expected: side أ keeps `--c1` and side ب keeps `--c2`, so the two entities trade line colors; the «ب − أ» deltas also flip sign and the participant table mirrors its phrases |
 | «تنزيل CSV» is disabled on `/users`, `/indices` or `/compare` | the disclosure table has no rows: the series is still loading, the selected period is empty, or the fetch failed; check the chart status and press `R` to retry |
 | 404 on `/api/...` | old deployment; merge and wait for the build |
 | `address already in use` | another server; change `PORT`/`BIND` |

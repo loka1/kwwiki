@@ -54,6 +54,7 @@
 | `.compare-layout` / `.compare-mode` / `.compare-pickers` / `.compare-picker` | `/compare` frame, user/index mode tabs, and the two side pickers (head, search, scrollable list); stacks in narrow widths |
 | `.compare-chart` / `.compare-names` / `.compare-controls` / `.compare-note` | 340px two-line overlay chart, color/name legend line, metric/interval/scale controls and the absolute-view note (styles inline in `compare.html`) |
 | `.compare-list` / `.compare-filter` | scrollable picker options and their per-side client-side search |
+| `.compare-actions` / `.compare-copy-input` / `.compare-copy-status` | action row holding «تبديل الطرفين» and «نسخ رابط المقارنة», the readonly LTR URL input revealed only as the blocked-clipboard fallback, and its aria-live status line (styles inline in `compare.html`; the button and input start `hidden` and the empty status is not displayed) |
 | `.swatch` / `.swatch-c2` | side أ/ب color chip from `--c1`/`--c2` used in legends and table headers |
 | `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ, on by default), RSI 14, ATR 14, volume and log-scale checkboxes (log disabled when the series has non-positive values) |
 | `.range-tabs` / `.range-tab` | display-range presets 1h/اليوم/3 أيام/الأسبوع/الشهر/الكل (styles inline in `stock.html`); written to `?r=`, each maps to a fixed interval and bar cap — 1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with all loaded bars |
@@ -199,7 +200,20 @@
   missing side shows that side's message and still draws the other; both
   missing shows «لا توجد بيانات كافية للمقارنة في هذه الفترة.». When either
   first close is ≤0, the percent tab is disabled, the view becomes absolute,
-  and `.compare-note` explains why. «تنزيل CSV» stays disabled until the
+  and `.compare-note` explains why. «تبديل الطرفين» follows its server-rendered
+  swapped `mode/a/b/i/m` href without JavaScript; with the script running a
+  plain click swaps keys, names and data in place — picker heads, active rows,
+  legend keys, chart colors (side أ keeps `--c1`, side ب keeps `--c2`, so the
+  entities trade colors), the server-rendered participant table (columns
+  flipped, delta phrases/sign mirrored) and the client-rendered summary/data
+  table (deltas change sign) — then rewrites the address bar and every picker
+  and swap `href` to the swapped canonical URL, while modifier and middle
+  clicks open that href in a new tab. «نسخ رابط المقارنة» is hidden until the
+  script initializes; it copies the absolute canonical `/compare` URL (the
+  Clipboard API only on a secure context) and otherwise reveals a readonly
+  input with the URL selected and tries `execCommand("copy")`, reporting
+  « · نُسخ الرابط» or « · انسخ الرابط يدويًا» in its aria-live status.
+  «تنزيل CSV» stays disabled until the
   comparison table has rows and disables again on an empty or failed reload.
 - **`/articles.csv`:** generated on request from the snapshot, so it reflects
   the same data as the table; it never paginates, and the row cap is visible
