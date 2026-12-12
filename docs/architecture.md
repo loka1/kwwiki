@@ -74,6 +74,14 @@ shows «التحديث القادم بعد mm:ss», switches to «جارٍ ال�
 (three missed runs) is flagged `stale`; the footer then shows the «بيانات قديمة»
 chip.
 
+The header strip and six-tab nav sit inside `.site-chrome`, a sticky, blurred
+band whose runtime height is exposed as `--m-chrome-h` (the monitor selection
+bar pins below it). At ≤700px the tabs become an auto-fitting 3-column grid
+(no sideways page scroll) and every tapped control gets a 44px floor. The skip
+link targets `main#main-content`; the active tab carries `aria-current="page"`;
+`<html>` sets `scroll-padding-block-start` so anchor and jump landings clear the
+chrome. The visual/token contract is in `docs/design.md`.
+
 The overview's secondary sections (competition progress, today vs yesterday,
 needs-attention articles, «خريطة الحرارة», groups, participation, four rankings, daily
 activity, article quality, recent articles) and the monitor table are **lazy**:
@@ -96,8 +104,9 @@ the snapshot; the four index cards are today-scoped («مقالات أُنشئت
 and label their signed change «مقارنة بالأمس». A «المدة» selector above the
 cards switches the overview to `1h`/`6h`/`3d`/`yesterday`/`1w`/`1m`/`all`;
 the four index cards, heatmap and participation chart then read the window's
-`range_stats`, while every today-only section keeps its server-rendered
-snapshot and says «هذا القسم يعرض بيانات اليوم فقط» (full contract under
+`range_stats`, while the today-only sections keep their server-rendered
+snapshot and say «هذا القسم يعرض بيانات اليوم فقط» and the other fixed
+sections say «هذا القسم لا يتغير مع المدة المختارة» (full contract under
 [Time ranges](#time-ranges)). The rest is lazy from `/api/home`. «تقدم المسابقة» derives the
 day number, elapsed percent and remaining days from `window_start`,
 `window_end` (snapshot time clamped to `COMPETITION_END`, 2027-01-30) and the
@@ -107,6 +116,20 @@ yesterday has no row. «تحتاج اهتمامًا» lists up to eight created 
 known ref count, fewest refs first then smallest size, as a human-review hint,
 not an automated verdict. «نبض المجموعات» lists the real MediaWiki groups
 aggregated from each participant's `wiki_groups`.
+
+Above the cards, a muted orientation line explains what the page contains, and
+an eight-link jump nav targets the `#sec-*` landmarks (overview, progress,
+heatmap, pulse, comparisons, rankings, charts, recent). A jump click is
+intercepted to own the scroll: it writes the hash with `history.pushState` and
+re-applies the landing for up to 8 s while lazy sections change the page
+height, stopping once the target has been stable or the reader scrolls away.
+Secondary blocks — اليوم مقابل الأمس والمراجعة, سلاسل النشاط والأرقام القياسية,
+الوافدون الجدد والمراجعات and لوحات التصنيف — are native
+`<details class="fold">` open in the server markup, so they work without
+JavaScript; with the script they collapse at ≤760px and reopen on wider
+viewports. Fold headers and the recent-articles heading carry count pills
+(`data-count`) filled after paint with the number of rendered, non-placeholder
+items; an empty list shows «—» and an «لا عناصر» aria-label.
 
 Two feature rows follow, also fed by `/api/home`: «سلاسل النشاط» ranks
 consecutive days with at least one created article (min two days; a streak
@@ -132,7 +155,15 @@ Treemap tiles share one roving tab stop: after each repaint exactly one tile
 carries `tabindex="0"` and every other tile `-1`; focusing a tile makes it the
 stop, arrow keys move to the nearest tile in that physical direction inside the
 current row/column band, and Home/End jump to the first/last tile. The stop is
-recomputed after a resize or repaint.
+recomputed after a resize or repaint. Tile labels are size-aware: each SVG
+label is searched back to its tile, then marked `data-heat-fit="full|name|none"`.
+A tile under 52×30, one too short for the chosen label size, or one whose name
+cannot fit at the 10px floor hides the whole label (`none`); the count is shown
+only when the whole «name · count» string fits (`full`); otherwise the label
+keeps the name and recentres it over the tile (`name`). Only
+`visibility`/`opacity` change, never the text or `display`, so the exact-text
+tile pairing, `aria-label` and `title` survive.
+Labels scale 10–26px by tile area and use weight 600 from 16px.
 
 The «نشاط الساعة» panel after the quality cards reads the `hours` array from the
 same `/api/home` payload: 48 ascending UTC buckets (`t` = hour start in Unix
@@ -154,7 +185,12 @@ payload.
 
 Every lazy panel ships a loading placeholder (`progress.is-loading` or
 `.skeleton` blocks) and `aria-busy="true"`, and a failed `/api/home` replaces
-each panel with one shared error message.
+each panel with one shared error message. `aria-busy` is cleared as each panel
+paints; a pending range request keeps the heatmap/participation placeholders
+instead of painting today's numbers under the wrong duration. Each remaining
+section then carries one of the two range notes — «هذا القسم يعرض بيانات اليوم
+فقط» for the truly today-only ones or «هذا القسم لا يتغير مع المدة المختارة»
+for the fixed ones.
 
 **`/monitor`.** The 19-data-column table (preceded by a leading «تحديد»
 selection column) filters by user scope
@@ -199,6 +235,19 @@ reveals «قارن المحددين», an inline link to
 `clearSelection()`. The sticky user-name cell is `nth-child(2)` (tbody `td`,
 header first-row `th`, footer `th`) because the selection column precedes it;
 the selection cells themselves are not sticky.
+
+The filter tray is grouped into labelled clusters — بحث، الفترة، المجموعات،
+مؤشرات — each expanding to full width while one of its menus is open, and the
+active filters are mirrored as removable `.filter-chip` buttons under the
+updated line plus «مسح الكل»; clicking a chip clears just that filter and
+re-renders. A «مريح/مكثف» density switch (`aria-pressed`) adds/removes
+`#monitor-table.dense`, persists in `localStorage` under
+`kwwiki.monitor.density` and defaults to «مريح»; the second sticky header row
+is offset by the runtime-measured `--m-head-h`, so font/density changes cannot
+leave a gap. The selection bar is sticky below the measured chrome
+(`--m-chrome-h`), keeping «قارن المحددين» reachable while a long table scrolls.
+This is presentation-only: saved views keep the same `kwwiki.monitor.views.v4`
+schema and no migration or version bump ships with the wave.
 
 «العروض المحفوظة» stores named views (search text, active preset, the
 per-group column checkboxes, the user scope and its contest groups,
@@ -266,8 +315,10 @@ URL (with a readonly fallback input); `m` is the user metric — `articles`
 (default), `edits`, `bytes`, `net` or `perArticle` — and index pages omit it
 because the symbol is the metric. `R` refetches the current series unless a
 field is focused. A failed fetch hides the legend and leaves
-`#chart-status` with the error, while a thin top `#load-bar` and the in-chart
-pill mark loading and the legend is hidden during the request. A «تنزيل CSV»
+`#chart-status` with the error; the same pill carries `is-loading`,
+`is-empty` or `is-error` (accent pulse / dashed / danger border), while a thin
+top `#load-bar` and the in-chart pill mark loading and the legend is hidden
+during the request. A «تنزيل CSV»
 button beside «نسخ رابط العرض» exports exactly the rows built for the
 «عرض البيانات كجدول» disclosure, so the file and table never diverge: seven
 columns (الوقت UTC، افتتاح، أعلى، أدنى، إغلاق، the active metric's close value،
@@ -280,6 +331,21 @@ other non-alphanumerics to hyphens, trim, cap at 40 characters, and fall back to
 `symbol`/`interval`/`metric` when empty. The button starts disabled and is
 disabled again whenever the table is cleared (loading, empty period, failure);
 it enables only after loaded candles produce at least one row.
+
+Time-control changes are ordered and reflected immediately: every
+range/interval/metric/«ملاءمة» click calls `syncUrl()` (canonical
+`u/i/r/m`) before `load()`, so the address bar, copy link and picker targets
+describe the view being fetched. `load()` increments a request sequence even
+when it serves from the in-page cache, and the `/api/user` summary cards keep
+their own sequence; a response for a superseded symbol/interval/metric is
+dropped. `syncUrl()` also rewrites the URL on the initial `apply()`, and an
+unknown `?u=` is canonicalized to the selected fallback before any fetch. At
+≤1000px the sidebar is a drawer: it starts collapsed, its toggle shows the
+symbol count and `aria-expanded`, it unfolds in place rather than overlaying
+the chart, and a pick folds it again with focus returned to the toggle. The
+search hides non-matches with «لا توجد نتائج مطابقة.», while Up/Down wrap
+through the visible links, Home/End jump to the edges, Down from the search
+field enters the list and Escape clears the filter.
 
 **`/users`.** A stock-style page over the participant list: searchable sidebar
 plus three sort toggles — name (Arabic collation), total edits, today's edits —
@@ -337,7 +403,13 @@ changes — and on the initial load — the page syncs the canonical URL and eve
 picker `href` *before* issuing the two `/api/series` fetches, so the address bar
 and the side links keep the current view even if a request fails.
 
-«تبديل الطرفين» is a real anchor, and its server-rendered `href` is already
+The two pickers are tinted side slots (`.compare-picker-a` / `.compare-picker-b`)
+with a «تبديل» anchor between them, and a missing side reads «لم يُحدَّد هذا
+الطرف بعد.». With no usable pair the shell renders `.compare-pickers-empty`
+(single-column at ≤700px), the localized insufficient message and an extra
+«أعد تحميل الصفحة…» line linking `/monitor` and `/status`.
+
+The «تبديل» anchor's server-rendered `href` is already
 the swapped comparison (`mode`, `b`/`a` reversed into `a`/`b`, `i`, and `m`
 for user mode), so it swaps the view with JavaScript disabled. With the script
 running, a plain left click is intercepted and swaps in place without a
@@ -396,6 +468,17 @@ links plus the page-jump form carry the active filters (including the flags and
 from «لا مقالات بعد» (no articles at all). There is no zero/max metadata
 filter, which is why the home review panel links to ascending `refs` and
 `categories` sorts instead.
+
+The form keeps search/sort/direction/page-size in the primary row and puts the
+rare filters — creator, minimum size/refs/images/categories and the three
+metadata flags — behind a «فلاتر متقدمة» `<details>` pill whose badge counts the
+active ones and which starts open when any is set. «تطبيق» submits, and an
+always-present «إعادة ضبط» link returns to plain `/articles`. The result table's
+`<thead>` is sticky inside `.table-wrap`, rows highlight on hover/focus-within,
+and an empty result renders a centered `.articles-empty` block (title, one-line
+hint, and a reset link when filters are active) while `:has(.empty-cell)` drops
+the headers so the message fits 360px. A touch-only «اسحب الجدول أفقيًا…» hint
+appears ≤700px only when rows exist.
 
 A server-rendered «الفترة» strip above the filters is a GET form of
 `range` buttons (`1h`, `6h`, `1d` labelled «اليوم», `3d`, `yesterday`, `1w`,
@@ -460,20 +543,25 @@ invalid entries, while a failed write shows an error line and keeps the list in
 memory. There is no server-side saved state.
 
 **`/status`.** Read-only operator page, reachable from the footer («حالة
-النظام») and deliberately not one of the six nav tabs (`active_tab = ""`). Six
-cards render server-side from the same `StatusData` as `/api/status`: snapshot
-age (plus its ISO time), participants, article creations, schema version, the
-last refresh run (Arabic «ناجح»/«فاشل», finish time, duration) and a `/healthz`
-link. A freshness chip reads «بيانات حديثة» / «بيانات قديمة» / «بانتظار أول
-تحديث». The status surface marks a snapshot stale at **300 s** (`age_s >=
+النظام») and deliberately not one of the six nav tabs (`active_tab = ""`). A
+«↩ العودة إلى النظرة العامة» link sits above the frame, and seven cards render
+server-side from the same `StatusData`/shell meta in two titled groups:
+«اللقطة الحالية» (snapshot age and ISO time, participants, article creations,
+schema version) and «التحديث والفحص» (last refresh run with Arabic
+«ناجح»/«فاشل», finish time and duration; data source; `/healthz` link). A
+freshness chip reads «بيانات حديثة» / «بيانات قديمة» / «بانتظار أول تحديث»;
+the chip and the last-run badge each prepend a colored dot, so state is not
+colour-only. The status surface marks a snapshot stale at **300 s** (`age_s >=
 300`), deliberately stricter than the shell's 900 s footer chip; with no
 snapshot the chip waits, the counts and ages render `—`, and the JSON `refresh`
 is null (the card reads «لا يوجد سجل تحديث») until the first `refresh_runs`
 row. The page script re-fetches `/api/status`
 every 60 s, re-renders the same cards, ticks a 1-second «التحديث التلقائي بعد
-mm:ss» countdown and shows a soft error line if a poll fails, then keeps the
-next scheduled poll. Neither response exposes `refresh_runs.detail`, and both
-`/status` and `/api/status` are HEAD-safe (200 with an empty body).
+mm:ss» countdown, stamps «آخر فحص للصفحة HH:MM:SS» in the browser's local time
+on the initial render and after each successful re-render, and shows a soft
+error line if a poll fails, then keeps the next scheduled poll. Neither
+response exposes `refresh_runs.detail`, and both `/status` and `/api/status`
+are HEAD-safe (200 with an empty body).
 
 ## Time ranges
 
@@ -499,7 +587,7 @@ window. Each surface owns its default:
 
 | Surface | Default | Window applies to |
 |---|---|---|
-| `/` | today (`?range=` absent; the selector's value is `""`) | index cards, heatmap and participation chart; today-scoped sections keep their server snapshot and are annotated |
+| `/` | today (`?range=` absent; the selector's value is `""`) | index cards, heatmap and participation chart; the remaining sections keep their server snapshot and carry a range note |
 | `/articles`, `/articles.csv` | `all` (no filter) | creations by `created_ts` |
 | `/monitor` | `all` (no filter) | a per-row edit counter, filtered client-side |
 | `/api/home` | no range fields at all | adds `range` and `range_stats` when a valid key is sent |
@@ -517,11 +605,12 @@ exist for users with activity in the window, so zero-edit participants drop
 out. `range_stats` carries no yesterday columns, so the «التغير» colour and
 threshold are unavailable: colour is forced to relative size, «الأكثر تغيرًا»
 falls back to «الكل», and the controls are disabled until the today view is
-restored. The remaining today-scoped sections — the today cards, «نبض
-المجموعات», «خلاصة اليوم مقابل الأمس», «سلاسل النشاط», «أرقام قياسية خلال
-المسابقة», «وافدون جدد», the four ranking panels and «نشاط المسابقة اليومي» —
-are not swapped; each shows «هذا القسم يعرض بيانات اليوم فقط» while a range is
-active. The selector's status line reports the range name and its UTC window,
+restored. The remaining sections are not swapped. The truly today-scoped ones — the
+today cards, «نبض المجموعات» and «خلاصة اليوم مقابل الأمس» — show «هذا القسم
+يعرض بيانات اليوم فقط» while a range is active; the fixed ones — «سلاسل
+النشاط», «أرقام قياسية خلال المسابقة», «وافدون جدد», the four ranking panels
+and «نشاط المسابقة اليومي» — show «هذا القسم لا يتغير مع المدة المختارة». The
+selector's status line reports the range name and its UTC window,
 then returns to «يعرض بيانات اليوم الافتراضية.» on the default view.
 
 `/api/home?range=<key>` returns the ordinary payload plus:
@@ -775,6 +864,13 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
 
 ## Conventions
 
+- **Rendered markup is pinned by tests.** `src/web.rs` asserts substrings of
+  the rendered HTML (tab labels and hrefs, `id="m-search"`, `>التعديلات</th>`,
+  `apexcharts@4`, the empty-state lines, `!contains("?lang=")`). Treat those
+  fragments as a contract: keep the ids, labels, table headers and asset pins
+  stable when changing a template, and when a change intentionally alters one,
+  update the matching assertion in the same commit. Do not delete or weaken a
+  test to make a markup edit pass.
 - axum 0.8 + Askama 0.16 (`WebTemplate` from `askama_web`).
 - Arabic-only UI (`lang="ar"`, `dir="rtl"`), no language switch.
 - Server-rendered HTML; JavaScript is inline per page and progressive. No asset

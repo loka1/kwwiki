@@ -9,7 +9,7 @@ A contribution-analysis site for the Arabic Wikipedia Grand Competition. Current
 - **Seven pages plus machine routes in release:** `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), `/indices` (المؤشرات), `/compare` (مقارنة), and the footer-only `/status`, sharing `templates/base.html`; plus `/articles.csv`, `/healthz`, `/robots.txt`, `/sitemap.xml` and the six `/api/*` endpoints. Debug builds also serve `/__dev/version` for live reload.
 - **Real data from three sources:** the Wiki Replica supplies participant revisions (MySQL), the Action API supplies participants/account metadata/reference counts, and SQLite stores everything. The web process reads SQLite only; it never calls MySQL or the wiki.
 - **Five-minute refresh:** `kwwiki refresh` (Toolforge scheduled job, `src/refresh.rs`) writes revisions, refs and one snapshot row. `/api/home`, `/api/monitor`, `/api/series`, and `/api/user` serve lazy JSON; pages render the snapshot through `SnapshotCache`. With no snapshot, pages show placeholders and empty states, never demo numbers.
-- Inline app JavaScript exists on `/` (range selector, heatmap, filters, rankings), `/monitor` (filters, search, sort, totals, saved views), `/articles` (chips copy and saved filters), `/users`/`/indices` (chart controls), `/compare` (side swapping and CSV), and `/status` (polling). Debug builds add the reload poller described below.
+- Inline app JavaScript exists on `/` (range selector, jump nav/folds, heatmap, filters, rankings), `/monitor` (grouped filters, chips, density, search, sort, totals, saved views), `/articles` (chips copy and saved filters), `/users`/`/indices` (sidebar drawer/search, chart controls and status), `/compare` (two-slot pickers, side swapping and CSV), and `/status` (polling). Debug builds add the reload poller described below.
 - **Public GitHub repo:** `loka1/kwwiki`. The Toolforge build service clones it anonymously, so it must stay public.
 
 ## Read order
@@ -50,6 +50,8 @@ A change without its docs update is not done. A change that alters the route sur
 - **`ARABIC_WIKIPEDIA_GRAND_PLAN.md` is research input.** Never edit it; it is committed as-is.
 - **No secrets in the repo.** No tokens, cookies, or personal data in fixtures.
 - Tests belong next to the code they cover (unit tests in `src/web.rs` for the router).
+- **Rendered markup is pinned by tests.** The page tests assert exact rendered fragments — tab labels/hrefs, `id="m-search"`, `>التعديلات</th>`, `apexcharts@4`, the empty-state text, `!contains("?lang=")`. Keep those ids, labels and headers stable, or update the matching assertion in the same change when the UI intentionally moves; never delete or narrow a test to make a template edit pass.
+- **Keep the global chrome contract.** The skip link to `main#main-content`, `aria-current="page"` on the active tab, the visible `:focus-visible` ring, the 44px mobile target floor, and the reduced-motion/print rules are part of the UI. Do not remove them without an explicit request and a `docs/design.md` update.
 
 ## Module map
 

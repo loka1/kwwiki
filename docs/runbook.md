@@ -38,11 +38,13 @@ curl -sS https://quarry-documentation.toolforge.org/api/meta
 ## Status page and `/api/status`
 
 `/status` (footer link «حالة النظام», not a nav tab) is the read-only operator
-view: six cards for snapshot age + ISO time, participants, article creations,
-schema version, the last refresh run (status, finish time, duration) and a
-`/healthz` link. The page script re-fetches `/api/status` every 60 s and
-re-renders the cards in place with a 1-second countdown; a failed poll shows
-«تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.» and keeps the last values.
+view: seven cards in two titled groups — «اللقطة الحالية» (snapshot age + ISO
+time, participants, article creations, schema version) and «التحديث والفحص»
+(last refresh run with status/finish time/duration, data source, `/healthz`
+link) — plus a local-time «آخر فحص للصفحة» stamp. The page script re-fetches
+`/api/status` every 60 s and re-renders the cards in place with a 1-second
+countdown; a failed poll shows «تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.»
+and keeps the last values.
 
 `/api/status` is the same data as JSON:
 

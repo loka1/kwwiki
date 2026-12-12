@@ -17,11 +17,27 @@ Live: <https://quarry-documentation.toolforge.org>
 | `/compare` | `/compare?mode=user\|index&a=…&b=…&i=…&m=…` overlays two participants or two indices on one line chart from two `/api/series` fetches; percent-from-first-close is the default view with an absolute toggle and a «الفرق (ب − أ)» table (first value, current, change %, high, low). Unknown sides are canonicalized (exact then case-insensitive), a never renders the same symbol as b, and defaults are the first two accepted participants or the first two indices. With no usable pair the shell reads «لا يوجد مشاركون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.» (participants) or «لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.» (indices); one empty side reads «لا توجد بيانات كافية للطرف أ («…») بعد؛ يُعرض الطرف ب وحده.» (or the mirrored ب/أ sentence), and both empty read «لا توجد بيانات كافية للمقارنة بعد؛ لم تُسجَّل أي تعديلات لأي من الطرفين.». Each picker search matches the English key and the visible Arabic label, and the canonical URL plus both pickers' hrefs are synced before the two series fetches. «تبديل الطرفين» swaps أ and ب live — picker heads/highlights, legend keys, chart colors (side أ keeps `--c1`, side ب keeps `--c2`, so the entities trade colors), the server-rendered participant table (columns and mirrored deltas) and every «ب − أ» delta — and rewrites the canonical URL; a modifier or middle click instead follows the server-rendered swapped href, which already preserves `mode`, `i` and `m`. «نسخ رابط المقارنة» is hidden until JavaScript runs and copies the absolute canonical `/compare?mode=…&a=…&b=…&i=…[&m=…]` URL through the Clipboard API on a secure context, otherwise a revealed readonly input plus `execCommand("copy")` with an aria-live status. «تنزيل CSV» exports the loaded comparison rows as UTF-8 BOM + CRLF with Arabic headers |
 | `/users` | searchable sidebar sortable by name, total edits or today's edits (counts from `/api/home`), arwiki user-page and contributions links, summary cards from `/api/user`, a latest-articles panel filtered client-side from `/api/home`, and 5-minute-default stock charts from `/api/series` with SMA, EMA 9/21, VWAP, Bollinger(20, 2σ), RSI(14), ATR(14), volume and log toggles, range presets (`?r=`), copied view links and a «تنزيل CSV» of the loaded candles. With no participants the page reads «لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.»; a selected user with no chart points shows «لا توجد بيانات كافية لهذا المستخدم بعد؛ ستظهر بعد أول تحديث.», unknown `?u=` is rewritten to the first listed user, and the latest-articles panel reads «لا بيانات لعرض المقالات.» with no selection or «لا مقالات مسجلة لهذا المستخدم بعد.» when the user has no creation |
 | `/indices` | eleven cumulative competition indices with a one-line description each and a sidebar grouped into المحتوى/المجتمع/الجودة, as 5-minute-default stock charts sharing the same indicators, range presets, copy-view control and loaded-candle CSV export |
-| `/status` | read-only system page reachable from the footer («حالة النظام»), deliberately not one of the nav tabs: freshness chip, snapshot age and ISO time, participants and article-creation counts, schema version, the last `refresh_runs` outcome (status, finish time, duration) and a `/healthz` link. The cards poll `/api/status` every 60 s and re-render in place with a 1-second countdown; without a snapshot every count is `—` and the chip reads «بانتظار أول تحديث» |
+| `/status` | read-only system page reachable from the footer («حالة النظام»), deliberately not one of the nav tabs: freshness chip, two grouped rows of cards — «اللقطة الحالية» (snapshot age/ISO time, participants, article creations, schema version) and «التحديث والفحص» (last `refresh_runs` outcome with status/finish/duration, data source, `/healthz` link) — plus the local «آخر فحص للصفحة» time. The cards poll `/api/status` every 60 s and re-render in place with a 1-second countdown; without a snapshot every count is `—` and the chip reads «بانتظار أول تحديث» |
 | `/api/status` | JSON contract behind `/status`: `now`, `generated_at`, `age_s`, `stale`, `articles_total`, `participants_total`, `schema_version`, and the last `refresh` (`finished_at`, `status`, `duration_s`, never its free-form detail). `stale` is true when there is no snapshot **or** `age_s` ≥ 300; the status surface's 5-minute window is deliberately stricter than the shell's 15-minute chip |
 | `/healthz` | plain health check |
 | `/robots.txt` | `User-agent: *`, `Allow: /`, then `Disallow:` lines for `/api/`, `/articles.csv` and `/healthz`, a blank line and one `Sitemap:` line pointing at the canonical origin; plain text, no HTML shell, so crawlers index the seven pages and skip the machine surfaces |
 | `/sitemap.xml` | sitemap.org 0.9 `urlset` with the seven public documents in nav order (`/`, `/monitor`, `/articles`, `/users`, `/indices`, `/compare`, `/status`), each with an absolute `<loc>` and a `<lastmod>` from the snapshot `generated_at`; `/api/*`, `/articles.csv`, `/healthz`, `/robots.txt` and the 404 stay out; HEAD-safe |
+
+### Usability and accessibility
+
+Every page shares the sticky header + tab chrome with a first-tab skip link,
+`aria-current` on the active tab, visible focus rings, a 44px mobile control
+floor, and reduced-motion/print rules. The overview adds an orientation line,
+an eight-link jump nav and collapsible secondary sections with live count
+pills; heatmap labels appear only when they fit. `/articles` puts rare filters
+behind «فلاتر متقدمة» with a reset, pins the table header and gives empty
+results a hint and a reset link. `/monitor` groups its filters, mirrors active
+ones as removable chips, adds a «مريح/مكثف» density switch (stored under
+`kwwiki.monitor.density`) and keeps the comparison bar pinned; saved views stay
+on `kwwiki.monitor.views.v4`. `/users` and `/indices` add a collapsible
+searchable sidebar and one loading/empty/error pill under the chart; `/status`
+groups its cards into snapshot and pipeline sections and shows the local
+last-check time.
 
 ### Time ranges
 
@@ -33,8 +49,9 @@ calendar day, and `all` starts at the first stored revision. An absent, blank,
 `/articles` and `/monitor` show everything. Home offers `1h`/`6h`/`3d`/
 `yesterday`/`1w`/`1m`/`all` in a «المدة» selector above the cards and writes
 the choice to `?range=`; its index cards, heatmap and participation chart
-switch to the window, the other today-scoped sections stay as server-rendered
-and say «هذا القسم يعرض بيانات اليوم فقط», and the change-based colour and
+switch to the window, the remaining sections stay as server-rendered and say
+either «هذا القسم يعرض بيانات اليوم فقط» (data really is today-only) or
+«هذا القسم لا يتغير مع المدة المختارة», and the change-based colour and
 threshold controls are disabled because `range_stats` has no yesterday
 columns. `/articles` filters creations by `created_ts` and keeps the window in
 its pager, chips, saved filters and CSV export; `/monitor` filters rows by the

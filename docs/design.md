@@ -33,6 +33,27 @@ rounded dark tile with a blue «K» path — so there is no asset route and the
 browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مساهمات
 المسابقة» by default, overridden by the 404 page with «الصفحة غير موجودة».
 
+## Global chrome
+
+`templates/base.html` wraps the header strip and the six-tab nav in
+`.site-chrome`, a `position: sticky` band (`z-index: 40`) that keeps navigation
+reachable while the page scrolls; the header inside it is transparent and the
+blur/border live on the wrapper. The tab strip scrolls horizontally with a thin
+scrollbar on desktop and becomes an auto-fitting grid
+(`repeat(auto-fit, minmax(6.25rem, 1fr))`) at ≤700px, so every section is
+reachable without sideways scrolling. `<html>` carries
+`scroll-padding-block-start` (7.5rem, 9.75rem at ≤700px) so anchor and skip-link
+landings clear the sticky chrome. The active tab is marked by both `.active`
+and `aria-current="page"` and drawn as a filled accent pill with dark, bold
+text — never colour alone.
+
+The skip link is the first focusable element; it targets `main#main-content`,
+which has `tabindex="-1"`. On mobile every tapped control meets a 44px
+(`2.75rem`) floor: `button`, `select`, `input[type=submit]`, `summary`, the
+tabs, skip link, pagination and the page action links. The floor uses
+`!important` only where a page-scoped sheet would otherwise shrink a control
+(native controls and jump-nav links).
+
 ## Footer credits and license
 
 `templates/base.html` renders two credit lines above the status links. The
@@ -106,8 +127,11 @@ moves with every refresh.
 | `.chart-types` / `.chart-type-tab` | stock chart type: شموع / خط / مساحة (candles, line, area) |
 | `.compare-layout` / `.compare-mode` / `.compare-pickers` / `.compare-picker` | `/compare` frame, user/index mode tabs, and the two side pickers (head, search, scrollable list); stacks in narrow widths |
 | `.compare-chart` / `.compare-names` / `.compare-controls` / `.compare-note` | 340px two-line overlay chart, color/name legend line, metric/interval/scale controls and the absolute-view note (styles inline in `compare.html`) |
-| `.compare-list` / `.compare-filter` | scrollable picker options and their per-side client-side search |
-| `.compare-actions` / `.compare-copy-input` / `.compare-copy-status` | action row holding «تبديل الطرفين» and «نسخ رابط المقارنة», the readonly LTR URL input revealed only as the blocked-clipboard fallback, and its aria-live status line (styles inline in `compare.html`; the button and input start `hidden` and the empty status is not displayed) |
+| `.compare-list` / `.compare-filter` | scrollable picker options and their per-side client-side search over Arabic label and English key |
+| `.compare-picker-a` / `.compare-picker-b` / `.compare-slot-empty` | side-tinted picker frames (أ accent, ب orange) and the «لم يُحدَّد هذا الطرف بعد.» slot text when the shell has no usable pair |
+| `.compare-swap-wrap` / `.compare-swap` / `.compare-swap-icon` | «تبديل» control between the pickers: a real anchor to the swapped canonical URL, intercepted for plain clicks to swap in place; full width under the pickers at ≤700px |
+| `.compare-pickers-empty` / `.compare-empty-text` | no-pair shell: two empty side slots (single column ≤700px), the localized insufficient message and the «أعد تحميل الصفحة…» follow-up linking `/monitor` and `/status` |
+| `.compare-actions` / `.compare-copy-input` / `.compare-copy-status` | action row holding «نسخ رابط المقارنة», the readonly LTR URL input revealed only as the blocked-clipboard fallback, and its aria-live status line (styles inline in `compare.html`; the button and input start `hidden` and the empty status is not displayed) |
 | `.swatch` / `.swatch-c2` | side أ/ب color chip from `--c1`/`--c2` used in legends and table headers |
 | `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ, on by default), RSI 14, ATR 14, volume and log-scale checkboxes (log disabled when the series has non-positive values) |
 | `.range-tabs` / `.range-tab` | display-range presets 1h/اليوم/3 أيام/الأسبوع/الشهر/الكل (styles inline in `stock.html`); written to `?r=`, each maps to a fixed interval and bar cap — 1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with all loaded bars |
@@ -115,7 +139,10 @@ moves with every refresh.
 | `.fit-button` | “ملاءمة” resets the time scale and clears the range preset |
 | `.csv-button` | «تنزيل CSV» on the stock and compare pages; disabled styling (muted color/border, `cursor: not-allowed`) until the disclosure table has loaded rows (styles inline in `stock.html` and `compare.html`) |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
-| `.stock-sidebar` / `.stock-link` | scrollable symbol list with active item; on `/users` it can be sorted by name or by edit counts from `/api/home`, on `/indices` it carries المحتوى/المجتمع/الجودة group labels |
+| `.stock-sidebar` / `.stock-sidebar-body` / `.stock-link` | scrollable symbol list with active item; on `/users` it can be sorted by name or by edit counts from `/api/home`, on `/indices` it carries المحتوى/المجتمع/الجودة group labels |
+| `.stock-sidebar-toggle` / `.is-collapsed` / `.stock-filter-empty` | mobile drawer at ≤1000px: the list starts collapsed, a toggle shows the symbol count and `aria-expanded`, unfolds in place (never overlays the chart) and folds again after a pick with focus returning to the toggle; the search hides non-matches and shows «لا توجد نتائج مطابقة.» |
+| `.chart-status` | one status pill under the chart: `is-loading` (accent pulse), `is-empty` (dashed) or `is-error` (danger border); empty text distinguishes no symbols from a selected symbol with no points |
+| `.tool-group` / `.tool-label` / `.tool-current` | grouped chart toolbar (النطاق/المؤشر/العرض) and its aria-live line spelling out «المعروض: … · الفاصل: …», so time controls never rely on button styling alone |
 | `.stock-search` | inline filter above the symbol list |
 | `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, added/net bytes, today's edits, average gap, 7-day moving average, last edit) |
 | `.interval-tabs` / `.interval-tab` | period switch 1د/5د/10د/15د/1س/2س/يوم/أسبوع/شهر; the 5-minute tab is active by default and the choice is kept in `?i=`. `/compare` uses the same control without the 2h tab |
@@ -129,7 +156,10 @@ moves with every refresh.
 | `.chip-action` / `.chip-clear` / `.chip-status` | «نسخ رابط التصفية» pill, «مسح الكل» pill with a danger hover border, and the aria-live copy status text; the blocked-clipboard fallback reuses `.copy-fallback` (styles inline in `articles.html`) |
 | `.articles-summary` / `.summary-item` / `.summary-label` / `.summary-value` | filtered-result strip on `/articles`: count, total bytes, average known refs, average known «الفاصل عن المقالة السابقة» (بين المقالات; styles inline in `articles.html`) |
 | `.export-link` / `.export-note` | «تصدير CSV» pill beside `/articles` filters and its cap/encoding note |
-| `.articles-table` | article table: on `/articles` 12 columns (rank, title, creator, date, other wikis, images, categories, infobox, «الفاصل عن المقالة السابقة», bytes, edits, refs), on `/` the title/creator/date/bytes/refs recent form, and on `/users` title/bytes/refs. «معلومات» renders «نعم» when present, «لا» when the fetched page is known to have none, and «—» when not collected; the «الفاصل عن المقالة السابقة» column is the gap بين المقالات and shows «أول مقالة» for a creator's first creation. Empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا بيانات لعرض المقالات.» with no `/users` selection, and «لا مقالات مسجلة لهذا المستخدم بعد.» for a selected user with no creation |
+| `.articles-table` | article table: on `/articles` 12 columns (rank, title, creator, date, other wikis, images, categories, infobox, «الفاصل عن المقالة السابقة», bytes, edits, refs), on `/` the title/creator/date/bytes/refs recent form, and on `/users` title/bytes/refs. «معلومات» renders «نعم» when present, «لا» when the fetched page is known to have none, and «—» when not collected; the «الفاصل عن المقالة السابقة» column is the gap بين المقالات and shows «أول مقالة» for a creator's first creation. Empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا بيانات لعرض المقالات.» with no `/users` selection, and «لا مقالات مسجلة لهذا المستخدم بعد.» for a selected user with no creation; the `/articles` `<thead>` is sticky inside the scrolling wrapper and rows highlight on hover/focus-within |
+| `.articles-advanced` / `.articles-advanced-menu` / `.articles-submit` / `.articles-reset` / `.articles-form-actions` | rare `/articles` filters (creator, minimum size/refs/images/categories, three metadata flags) behind a `<details>` pill that shows its active count and starts open when any is set; the action row keeps «تطبيق» and an always-present «إعادة ضبط» link |
+| `.articles-empty` / `.articles-empty-title` / `.articles-empty-hint` | empty-result block in the single empty cell: title, hint («جرّب توسيع الفترة…» / «ستظهر القائمة بعد أول تحديث…») and a reset link when filters are active; `:has(.empty-cell)` drops the table headers so it fits 360px |
+| `.scroll-hint.articles-hint` / `.articles-hint-icon` | touch-only «اسحب الجدول أفقيًا لعرض بقية الأعمدة.» hint, shown ≤700px and only when rows exist |
 | `.articles-saved` / `.saved-save` / `.saved-list` / `.saved-apply` / `.saved-name` / `.saved-count` / `.saved-del` / `.saved-empty` / `.saved-error` / `.saved-status` | «التصفيات المحفوظة» tray on `/articles` (styles inline in `articles.html`): the name field + «حفظ التصفية» button, applied-entry links with the active-filter count, × delete, the empty line, a storage-write error line and the aria-live save/delete status |
 | `.triple-row` | auto-fitting ranking grid (creators, editors, today, bytes) |
 | `.quality-grid` / `.quality-card` | article-quality cards on the home page |
@@ -140,10 +170,13 @@ moves with every refresh.
 | `.pagination` | الأولى/السابقة/التالية/الأخيرة controls plus a windowed page-number list (first, last, and pages within ±2), with active/disabled states; every link keeps the active `/articles` filters |
 | `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` with the active filters carried as hidden fields |
 | `.monitor-controls` / `.search-box` | filter row above the monitor table (user scope الكل/حسب القواعد/الأكثر تغيرًا/الأكثر نشاطًا/الأقل نشاطًا with the contest-group subfilter under «حسب القواعد», wiki group, «الفترة» range, pace, minimum last-hour edits, size, 24-hour change, search) and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
+| `.filter-cluster` / `.filter-cluster-label` | labelled filter groups in the monitor tray — بحث، الفترة، المجموعات، مؤشرات; each wraps its own pills and expands to full width while one of its menus is open |
+| `.filter-chips` / `.filter-chip` / `.filter-chips-label` / `.filter-chip-clear` | script-rendered active-filter strip under the monitor updated line (hidden when empty): one removable pill per search/scope/group/size/change/wiki-group/pace/period/minimum-edit filter, a «فلاتر نشطة» label and «مسح الكل» |
+| `.density-toggle` / `#monitor-table.dense` | «مريح/مكثف» row-density switch (`aria-pressed`) that shrinks table padding/font and the selection checkbox; the choice persists in `localStorage` under `kwwiki.monitor.density` |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
-| `.monitor-table` | sortable table with 19 data columns after a leading «تحديد» selection column: sticky grouped header rows, a sticky user-name column (the second cell, `nth-child(2)`, since selection comes first), totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups. The gap group is «متوسط الفاصل (تعديل)» (بين التعديلات) and «متوسط الفاصل (مقالة)» (بين المقالات) |
+| `.monitor-table` | sortable table with 19 data columns after a leading «تحديد» selection column: sticky grouped header rows, a sticky user-name column (the second cell, `nth-child(2)`, since selection comes first), totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups. The gap group is «متوسط الفاصل (تعديل)» (بين التعديلات) and «متوسط الفاصل (مقالة)» (بين المقالات); the second header row's sticky offset is measured at runtime into `--m-head-h` after font/density changes |
 | `.select-col` / `.select-cell` / `.row-select` / `.row-selected` | leading «تحديد» checkbox column (fixed 2.8rem, centered, not sticky) and the picked-row highlight; never a data column, column-toggle group, CSV field or saved-view field |
-| `.compare-bar` / `.compare-hint` / `.compare-note` / `.compare-action` | inline selection strip above the monitor table (styles inline in `monitor.html`): one-pick hint, the two-pick «قارن المحددين» pill linking to `/compare?mode=user&a=…&b=…`, and the monitor's own `.compare-note` two-pick-limit message; hidden at zero picks |
+| `.compare-bar` / `.compare-hint` / `.compare-note` / `.compare-action` | inline selection strip above the monitor table (styles inline in `monitor.html`): one-pick hint, the two-pick «قارن المحددين» pill linking to `/compare?mode=user&a=…&b=…`, and the monitor's own `.compare-note` two-pick-limit message; hidden at zero picks and sticky below the measured chrome height (`--m-chrome-h`) so the picks stay reachable over a long table |
 | `.monitor-columns` | «الأعمدة» tray in the action row (styles inline in `monitor.html`) |
 | `.monitor-views` / `.view-save` / `.view-list` / `.view-apply` / `.view-default` / `.view-del` / `.view-empty` / `.view-io` / `.view-mode` / `.view-error` | «العروض المحفوظة» tray: name input + save button, saved-view list with apply/delete and the «افتراضي» marker, the export/import buttons with their hidden file input, the merge/replace radiogroup, and the `role="alert"` import-error line (styles inline in `monitor.html`) |
 | `.pace-badge` / `.pace-up` / `.pace-flat` / `.pace-quiet` | derived «وتيرة» pill: صاعدة (accent), مستقرة (surface), هادئة (muted outline) |
@@ -155,20 +188,27 @@ moves with every refresh.
 | `.filter` | `<details>` pill: summary shows label + current value; panel holds checkboxes or number fields |
 | `.filter-menu` | absolute option panel; `data-single` enforces one checked option |
 | `.filter-search` | inline search pill at the start of the «خريطة الحرارة» tray |
-| `.range-bar` / `.range-label` / `.range-select` / `.range-status` / `.range-today-note` | home «المدة» selector above the cards (styles inline in `home.html`): label + native `<select>`, an aria-live status line that reports the window or loading/error, and the muted «هذا القسم يعرض بيانات اليوم فقط» note shown under each section that a range does not re-scope |
+| `.range-bar` / `.range-label` / `.range-select` / `.range-status` / `.range-today-note` | home «المدة» selector above the cards (styles inline in `home.html`): label + native `<select>`, an aria-live status line that reports the window or loading/error, and the muted note under each section that a range does not re-scope — «هذا القسم يعرض بيانات اليوم فقط» where the data really is today-only, «هذا القسم لا يتغير مع المدة المختارة» for the other fixed sections |
+| `.page-intro` | muted orientation paragraph above the range selector: what the overview contains and that the duration control re-scopes the figures |
+| `.jump-nav` | eight in-page links to `#sec-*` landmarks: ملخص اليوم، تقدم المسابقة، خريطة الحرارة، نبض المجموعات، المقارنات، التصنيفات، الرسوم الزمنية، أحدث المقالات; wraps on desktop and scrolls as one row at ≤700px |
+| `details.fold` / `.fold-title` / `.fold-hint` / `.fold-count` | native collapsible section: open in the server markup (works without JS), collapsed by script at ≤760px, with heading, one-line subtitle and an item-count pill |
+| `.head-count` | same count pill inside a panel heading (أحدث المقالات); `data-count` badges are filled after paint and read «—» + «لا عناصر» when empty |
 | `.articles-range` / `.range-caption` / `.range-option` | server-rendered «الفترة» strip above `/articles`: GET form of pill buttons (1h/6h/1d/3d/yesterday/1w/1m/all) with an active accent state and every other filter carried as hidden fields (styles inline in `articles.html`) |
 | `.filter-field` / `.filter-number` | labelled number row inside a tray (minimum today's edits, change threshold) |
 | `.filter-hint` | muted helper text inside a tray or menu |
 | `.filter-bar` / `.filter-count` / `.filter-actions` / `.filter-action` | active-filter summary («لا فلاتر نشطة» / «n فلاتر نشطة») with «مسح الكل» and «إغلاق» |
 | `.subfilter` | nested «المجموعات» details with group checkboxes built from the `groups` payload, shown only for «حسب القواعد» |
 | `.section-divider` | horizontal rule between the daily cards and «خريطة الحرارة» |
-| `.heatmap-chart` | ApexCharts treemap under «خريطة الحرارة»: of **today** by default, or of the selected `?range` window (tiles then come from `range_stats.users`, so zero-edit users drop out); tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient), with change coloring unavailable in a range; tile labels scale 10–26px with tile area (weight 600 on large tiles) and are hidden when the tile or label does not fit |
+| `.heatmap-chart` | ApexCharts treemap under «خريطة الحرارة»: of **today** by default, or of the selected `?range` window (tiles then come from `range_stats.users`, so zero-edit users drop out); tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient), with change coloring unavailable in a range. Labels scale 10–26px with tile area (weight 600 from 16px); each SVG label carries `data-heat-fit="full|name|none"`. Below 52×30, when the tile is too short for the label size, or when the name cannot fit at 10px the box stays blank (`none`); the count is shown only when the whole «name · count» string fits, and a name-only label is recentred on its tile. Only `visibility`/`opacity` change, so the label text stays intact for the exact-text tile pairing and every tile keeps its `aria-label`/`title`. |
 | `.heatmap-note` | muted explanation of tile size and color |
+| `.site-chrome` | sticky wrapper around the header strip and the tab nav; its runtime height feeds `--m-chrome-h` so the monitor selection bar can pin below it |
+| `.tabs` / `.tab` | six-tab nav: scrollable strip on desktop, auto-fitting grid at ≤700px; the active tab is a filled accent pill with `.active` + `aria-current="page"` |
+| `.skip-link` | first focusable «تخطَّ إلى المحتوى» link, fixed above the chrome, 44px tall, sliding in on focus and targeting `main#main-content` |
 | `.site-header` | top band holding the compact metrics strip; no site name |
 | `.header-status` / `.refresh-count` | header countdown cell («التحديث القادم بعد mm:ss»), tabular and separated by a hairline |
 | `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), Arabic source label (`replica+api` → «قاعدة بيانات المسابقة وواجهة ويكيبيديا», `demo` → «بيانات تجريبية», other keys verbatim) and waiting text; `aria-live="polite"` |
 | `.meta-chip` | danger-outlined «بيانات قديمة» chip, shown only when `stale` |
-| `.status` / `.status-head` / `.status-intro` / `.status-chip` / `.status-grid` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): freshness chip (`.fresh`/`.stale`/`.wait`), auto-fitting `minmax(11rem, 1fr)` card grid, tabular values and muted notes, the last-run badge (`.ok`/`.error`/`.none`), the 1-second auto-refresh countdown, `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails |
+| `.status` / `.status-head` / `.status-intro` / `.status-back` / `.status-chip` / `.status-group` / `.status-group-title` / `.status-grid` / `.status-grid-pipeline` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-check` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): back link, freshness chip (`.fresh`/`.stale`/`.wait`), two titled groups — «اللقطة الحالية» with an auto-fitting `minmax(11rem, 1fr)` grid and «التحديث والفحص» with three columns (one ≤700px) — tabular values, the last-run badge (`.ok`/`.error`/`.none`), the 1-second auto-refresh countdown, «آخر فحص للصفحة HH:MM:SS» in local time (updated on every render), `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails. The chip and badge each carry a colored dot via `::before`, so status is not colour-only |
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
 | `.site-footer` | bottom band: footer status row, developer/bot/X credits, then repo, arwikistar, GPL license and `/status` links |
@@ -181,7 +221,7 @@ moves with every refresh.
 | `.top-row` | two-column grid: «ملخص اليوم» cards beside the «المؤشرات» cards; stacks under 1100px |
 | `.index-cards` / `.index-card` | stock-style index cards with today-scoped names («مقالات أُنشئت اليوم», «تعديلات اليوم», «تعديلات اليوم على المقالات القائمة», «مستخدمون نشطون اليوم»): name, value, colored change labelled «مقارنة بالأمس», sparkline; 2 columns, 1 under 520px |
 | `.spark` | inline SVG polyline; green for `up`, red for `down` |
-| `.scroll-hint` | touch-only hint above a horizontally scrollable table (`.monitor-hint` ≤1500px, `.articles-hint` ≤700px) |
+| `.scroll-hint` | touch-only hint above a horizontally scrollable table; `.monitor-hint` appears only after runtime overflow detection (`.show-hint`) and hides on the first horizontal scroll, `.articles-hint` when rows exist at ≤700px |
 
 ## Rules
 
@@ -247,12 +287,13 @@ the no-horizontal-scroll contract at 360px.
 
 ## Accessibility
 
-- **Skip link + landmark.** `base.html` starts with `.skip-link` («تخطَّ إلى المحتوى») targeting `main#main-content`, which carries `tabindex="-1"` so focus moves there.
-- **Current page.** Every nav tab sets `aria-current="page"` when active; pagination does the same for the current page.
-- **Focus.** A global `:focus-visible` ring (2px `--accent`, 2px offset) covers links, buttons, tabs, filter summaries, stock links, pagination, pager buttons, monitor rows, and the saved-view controls; custom search/filter wrappers show a `:focus-within` ring.
-- **Reduced motion.** `prefers-reduced-motion: reduce` collapses all animation/transition durations to 0.01 ms, disables smooth scrolling and the skip-link transition, freezes skeletons, and turns the load bar into a static full-width fill.
-- **Print.** `@media print` switches to light tokens, hides the header, nav, footer, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.
-- **Keyboard.** Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; each row's «تحديد» checkbox is a real labelled checkbox (`aria-label="تحديد <name> للمقارنة"`) that never triggers the row link, and the saved-view name field saves on Enter and Escape dismisses the clipboard fallback. Heatmap tiles use a roving tabindex — one tile is the tab stop, arrow keys move to the nearest tile in that direction, and Home/End jump to the first/last tile. The hourly chart box and the group-pulse summary are focusable `role="group"` regions whose `aria-label` carries the same summary as their visible data.
+- **Skip link + landmark.** `base.html` starts with `.skip-link` («تخطَّ إلى المحتوى») targeting `main#main-content`, which carries `tabindex="-1"` so focus moves there. The link is the first tab stop, is 44px tall, and the sticky chrome is cleared with `scroll-padding-block-start`.
+- **Current page.** Every nav tab sets `aria-current="page"` when active and is drawn as a filled accent pill with dark bold text — not colour alone; pagination does the same for the current page.
+- **Focus.** A global `:focus-visible` ring (2px `--accent`, 2px offset, plus a 4px dark halo so it survives accent-filled controls) covers links, buttons, tabs, filter summaries, stock links, pagination, pager buttons, monitor rows, and the saved-view controls; custom search/filter wrappers show a `:focus-within` ring. The active tab switches its ring to `--fg`.
+- **Mobile targets.** At ≤700px every tapped control has a 44px (`2.75rem`) block-size floor: native buttons/selects/submit inputs/summaries plus the tabs, skip link, action links, pagination and filter/toolbar buttons.
+- **Reduced motion.** Three `prefers-reduced-motion: reduce` blocks make animation/transition durations 0.01 ms and iteration 1, disable smooth scrolling and the skip-link transition, freeze skeletons and progress shimmer, turn the load bar into a static full-width fill, and drop filter/search transitions.
+- **Print.** `@media print` switches to light tokens (`color-scheme: light`, no shadows), hides `.site-chrome` (header + tabs), footer, skip link, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.
+- **Keyboard.** Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; each row's «تحديد» checkbox is a real labelled checkbox (`aria-label="تحديد <name> للمقارنة"`) that never triggers the row link, and the saved-view name field saves on Enter and Escape dismisses the clipboard fallback. The stock sidebar keeps one roving list focus — Up/Down wrap through visible symbols, Home/End jump to the edges, Down from the search field enters the list, and Escape clears the filter — and a pick folds the mobile drawer with focus back on its toggle. Heatmap tiles use a roving tabindex — one tile is the tab stop, arrow keys move to the nearest tile in that direction, and Home/End jump to the first/last tile. The hourly chart box and the group-pulse summary are focusable `role="group"` regions whose `aria-label` carries the same summary as their visible data.
 
 ## Live data states
 
@@ -266,7 +307,9 @@ the no-horizontal-scroll contract at 360px.
   «بانتظار أول تحديث»; the «بيانات قديمة» chip appears once the snapshot is
   older than 15 minutes. The shell derives "has snapshot" from a non-empty,
   non-`demo` source.
-- **`/status`:** the six cards are server-rendered from the same `StatusData`
+- **`/status`:** seven cards in two titled groups — «اللقطة الحالية» (age and
+  time, participants, articles, schema) and «التحديث والفحص» (last refresh,
+  data source, `/healthz`) — are server-rendered from the same `StatusData`
   as `/api/status`, then re-fetched every 60 s and re-rendered in place without
   a reload; a 1-second countdown reads «التحديث التلقائي بعد mm:ss» / «جارٍ
   التحديث…». The chip and age use the status surface's **300 s** window
@@ -277,10 +320,22 @@ the no-horizontal-scroll contract at 360px.
   can still be shown). A failed poll
   unhides the soft «تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.» line and
   schedules the next poll; the rendered values stay. `refresh.status` is
-  labelled «ناجح»/«فاشل», and its free-form detail is never sent.
+  labelled «ناجح»/«فاشل», and its free-form detail is never sent. The footer
+  line «آخر فحص للصفحة HH:MM:SS» is stamped in the browser's local time on the
+  initial render and after each successful re-render; the chip and last-run
+  badge carry a colored dot so their state is not colour-only.
 - **`/status` nav:** the page is reachable from the footer «حالة النظام» link,
   not from the six-tab nav, so `active_tab` is empty and no tab is marked
   current.
+- **Overview orientation and folds:** a muted `.page-intro` orients the reader
+  once, above the duration bar. The eight-link `.jump-nav` scrolls to the
+  `#sec-*` landmarks; its plain clicks own the scroll (`history.pushState`,
+  target −16px) and re-apply the landing while lazy sections grow the page for
+  up to 8 s, stopping if the reader scrolls away. Secondary blocks are native
+  `<details class="fold">` open in the server markup; with script they collapse
+  at ≤760px and otherwise stay open, and the range selector/charts keep working
+  inside them. Count pills are recomputed after paint from `data-count` and
+  read «—» with an aria-label of «لا عناصر» when nothing is listed.
 - **Lazy sections:** progress, the «خلاصة اليوم مقابل الأمس» panel,
   needs-attention, «خريطة الحرارة», pulse, participation, rankings, hourly activity, the
   two feature rows (streaks/records, arrivals/review flags) and the monitor
@@ -324,7 +379,15 @@ the no-horizontal-scroll contract at 360px.
   `wiki_groups` keys that have Arabic labels, never raw English keys; its
   «الكل»/«مسح» actions and active-count badge sit in the filter tray. «تنزيل
   CSV» warns «البيانات لم تُحمَّل بعد» before the first load, and TSV copy falls
-  back to a selectable textarea when the clipboard is blocked.
+  back to a selectable textarea when the clipboard is blocked. Filters are
+  grouped into labelled clusters (بحث/الفترة/المجموعات/مؤشرات) and the active
+  ones render as removable `.filter-chip` buttons under the updated line with
+  «مسح الكل»; «مريح/مكثف» switches row density and persists in `localStorage`
+  under `kwwiki.monitor.density` (default «مريح»). The second sticky header row
+  is offset by a runtime-measured `--m-head-h`, and the comparison bar is sticky
+  under `--m-chrome-h`, so both stay usable while the long table scrolls. The
+  wave is presentation-only: the saved-view schema is **unchanged** and stays
+  `kwwiki.monitor.views.v4` (no version bump).
 - **`/compare`:** the page starts loading both sides at once, shows the
   `.load-bar`/`.chart-load-pill`, and hides the legend until data arrives. With
   no usable pair the shell renders the `insufficient` message («لا يوجد
@@ -335,7 +398,7 @@ the no-horizontal-scroll contract at 360px.
   sentence) and still draws the other; both missing shows «لا توجد بيانات كافية
   للمقارنة بعد؛ لم تُسجَّل أي تعديلات لأي من الطرفين.». When either first close
   is ≤0, the percent tab is disabled, the view becomes absolute, and
-  `.compare-note` explains why. «تبديل الطرفين» follows its server-rendered
+  `.compare-note` explains why. «تبديل» follows its server-rendered
   swapped `mode/a/b/i/m` href without JavaScript; with the script running a
   plain click swaps keys, names and data in place — picker heads, active rows,
   legend keys, chart colors (side أ keeps `--c1`, side ب keeps `--c2`, so the
@@ -368,9 +431,19 @@ the no-horizontal-scroll contract at 360px.
   المتصفح.» and leaves the list in memory. Escape or an outside click closes
   the tray.
 - **Stock pages:** the top `.load-bar` and `.chart-load-pill` mark loading and
-  the legend hides during the request; `#chart-status` reports «جارٍ تحميل
-  البيانات…», an empty period, or a fetch failure, while the canvas stays
-  mounted so controls keep working. Range presets switch to the preset interval
+  the legend hides during the request; one `.chart-status` pill under the chart
+  carries `is-loading` (accent pulse), `is-empty` (dashed) or `is-error`
+  (danger border) and reports «جارٍ تحميل البيانات…», an empty period, or a
+  fetch failure, while the canvas stays mounted so controls keep working. Every
+  range/interval/metric/fit click calls `syncUrl()` (canonical `u/i/r/m`)
+  **before** `load()`, so the address bar, copy link and picker targets never
+  describe a different view. `load()` bumps a request sequence even on a cache
+  hit, and the `/api/user` cards use their own sequence, so a slower response
+  for a previous selection is dropped instead of overwriting the current chart
+  or summary. At ≤1000px the symbol list is a drawer that starts collapsed,
+  shows its count, unfolds in place and folds after a pick with focus returned
+  to the toggle; its search hides non-matches and Up/Down/Home/End/Escape work
+  the visible list. Range presets switch to the preset interval
   and reuse the in-page cache when available (otherwise refetch); the copied
   view link includes `u`/`i`/`r`/`m`; `R` clears the cache and refetches unless
   focus is in an input. «تنزيل CSV» is disabled until the disclosure table has
