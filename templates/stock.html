@@ -81,6 +81,17 @@
   .indicator-toggles {
     max-inline-size: 100%;
   }
+  .stock-layout[data-empty="true"] .stock-head-actions,
+  .stock-layout[data-empty="true"] .chart-controls,
+  .stock-layout[data-empty="true"] #user-sort {
+    display: none;
+  }
+  .stock-empty {
+    padding: 0.55rem 0.6rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.6;
+  }
   .chart-data {
     margin-block: 0.6rem 0;
     min-inline-size: 0;
@@ -164,7 +175,7 @@
 <h1>{{ heading }}</h1>
 <p class="lead">{{ lead }}</p>
 
-<div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}">
+<div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}" data-empty="{% if mode == "user" && items.is_empty() %}true{% else %}false{% endif %}">
   <aside class="stock-sidebar" aria-label="القائمة">
     <label class="stock-search">
       <span>{% if mode == "user" %}بحث{% else %}تصفية{% endif %}</span>
@@ -178,6 +189,9 @@
     </div>
     {% endif %}
     <ul id="stock-list">
+      {% if items.is_empty() %}
+      <li class="stock-empty">لا يوجد مستخدمون في هذه اللقطة بعد.</li>
+      {% endif %}
       {% for item in items %}
       <li>
         <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-key="{{ item.key }}" data-name="{{ item.name }}" data-symbol="{{ item.key }}">{{ item.name }}</button>
@@ -188,7 +202,7 @@
 
   <section class="stock-main">
     <div class="stock-head">
-      <h2 id="stock-symbol">{{ selected }}</h2>
+      <h2 id="stock-symbol">{% if !selected.is_empty() %}{{ selected }}{% else %}{% if mode == "user" %}لا يوجد مستخدمون بعد{% else %}لا توجد بيانات بعد{% endif %}{% endif %}</h2>
       <div class="stock-head-actions">
         <div class="range-tabs" id="range-tabs" role="group" aria-label="نطاق العرض">
           <button type="button" class="range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
@@ -203,8 +217,8 @@
           <button type="button" class="interval-tab active" data-interval="5m">5د</button>
           <button type="button" class="interval-tab" data-interval="10m">10د</button>
           <button type="button" class="interval-tab" data-interval="15m">15د</button>
-          <button type="button" class="interval-tab" data-interval="1h">1س</button>
-          <button type="button" class="interval-tab" data-interval="2h">2س</button>
+          <button type="button" class="interval-tab" data-interval="1h">ساعة واحدة</button>
+          <button type="button" class="interval-tab" data-interval="2h">ساعتان</button>
           <button type="button" class="interval-tab" data-interval="1d">يوم</button>
           <button type="button" class="interval-tab" data-interval="1w">أسبوع</button>
           <button type="button" class="interval-tab" data-interval="1M">شهر</button>
@@ -218,6 +232,10 @@
         <span class="copy-status" id="copy-status" role="status" aria-live="polite"></span>
       </div>
     </div>
+
+    {% if mode == "user" && items.is_empty() %}
+    <p class="panel-note" id="stock-empty">لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.</p>
+    {% endif %}
 
     {% if mode == "user" %}
     {% if !selected.is_empty() %}
@@ -289,12 +307,12 @@
             </tr>
           </thead>
           <tbody id="chart-data-body">
-            <tr><td colspan="7" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+            <tr><td colspan="7" class="chart-data-empty">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</td></tr>
           </tbody>
         </table>
       </div>
     </details>
-    <p class="chart-status" id="chart-status">جارٍ تحميل البيانات…</p>
+    <p class="chart-status" id="chart-status">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</p>
 
     <div class="chart-controls">
       {% if mode == "user" %}
@@ -360,6 +378,16 @@
     var root = document.querySelector(".stock-layout");
     var mode = root.getAttribute("data-mode");
     var links = Array.prototype.slice.call(document.querySelectorAll(".stock-link"));
+    var noSymbols = links.length === 0;
+    var EMPTY_MESSAGE = mode === "user"
+      ? "لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث."
+      : "لا توجد بيانات كافية لهذه المؤشرات بعد.";
+    function emptyDataMessage() {
+      if (noSymbols) return EMPTY_MESSAGE;
+      return mode === "user"
+        ? "لا توجد بيانات كافية لهذا المستخدم بعد؛ ستظهر بعد أول تحديث."
+        : "لا توجد بيانات كافية لهذا المؤشر بعد.";
+    }
     var intervalButtons = Array.prototype.slice.call(document.querySelectorAll(".interval-tab"));
     var heading = document.getElementById("stock-symbol");
     var container = document.getElementById("candle-chart");
@@ -805,7 +833,7 @@
       flush();
     }
 
-    if (mode === "user") loadHome();
+    if (mode === "user" && !noSymbols) loadHome();
 
     // ---------- copy the current view link (independent of the chart) ----------
     function setCopyStatus(text) {
@@ -1381,8 +1409,8 @@
       var candles = (latest && latest.candles) || [];
       if (!candles.length) {
         dataTableMessage(
-          "لا توجد نقاط محمّلة لـ «" + name + "» في هذه الفترة.",
-          "مخطط شموع لـ " + name + " — لا توجد نقاط في هذه الفترة."
+          "لا توجد نقاط محمّلة لـ «" + name + "» بعد؛ ستظهر بعد أول تحديث.",
+          "مخطط شموع لـ " + name + " — " + emptyDataMessage()
         );
         return;
       }
@@ -1529,7 +1557,7 @@
       } else {
         legendRange.hidden = true;
         status.hidden = false;
-        status.textContent = "لا توجد بيانات كافية لهذه الفترة بعد.";
+        status.textContent = emptyDataMessage();
       }
       var link = links.find(function (item) { return keyOf(item) === currentSymbol; });
       if (link) heading.textContent = nameOf(link);
@@ -1541,6 +1569,11 @@
     }
 
     function load() {
+      if (noSymbols) {
+        status.hidden = false;
+        status.textContent = EMPTY_MESSAGE;
+        return;
+      }
       var key = [mode, currentSymbol, currentInterval, currentMetric].join("|");
       if (cache.has(key)) {
         apply(cache.get(key));
@@ -1696,8 +1729,15 @@
       }).observe(container);
     }
 
-    whenVisible(document.querySelector(".stock-main"), load);
-    loadUserStats(currentSymbol);
+    if (noSymbols) {
+      status.hidden = false;
+      status.textContent = EMPTY_MESSAGE;
+      legend.hidden = true;
+      csvRows = [];
+    } else {
+      whenVisible(document.querySelector(".stock-main"), load);
+      loadUserStats(currentSymbol);
+    }
   })();
 </script>
 {% endblock %}

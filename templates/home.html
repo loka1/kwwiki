@@ -164,6 +164,7 @@
           <strong class="index-value">{{ index.value }}</strong>
           <span class="index-change {{ index.dir }}" dir="ltr">{{ index.change }}</span>
         </div>
+        <span class="stat-label">مقارنة بالأمس</span>
         <svg class="spark {{ index.dir }}" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
           <polyline points="{{ index.spark }}" fill="none" stroke="currentColor" stroke-width="1.5"/>
         </svg>
@@ -208,9 +209,9 @@
 
 <hr class="section-divider">
 
-<section class="heatmap" aria-label="الحرارة المسابقة">
+<section class="heatmap" aria-label="خريطة الحرارة">
   <div class="heatmap-head">
-    <h2>الحرارة المسابقة</h2>
+    <h2>خريطة الحرارة</h2>
     <div class="heatmap-controls">
       <label class="filter-search">
         <span class="filter-label">بحث</span>
@@ -222,8 +223,7 @@
         <div class="filter-menu" data-single>
           <label><input type="checkbox" name="scope" value="all" checked> الكل</label>
           <label><input type="checkbox" name="scope" value="rules"> حسب القواعد</label>
-          <label><input type="checkbox" name="scope" value="watch"> قائمة المراقبة</label>
-          <label><input type="checkbox" name="scope" value="observer"> راصد المسابقة</label>
+          <label><input type="checkbox" name="scope" value="changed"> الأكثر تغيرًا</label>
           <label><input type="checkbox" name="scope" value="top"> الأكثر نشاطًا</label>
           <label><input type="checkbox" name="scope" value="low"> الأقل نشاطًا</label>
           <details class="subfilter" id="f-groups" hidden>
@@ -428,13 +428,13 @@
     <p class="panel-note">السلسلة الحالية تنتهي بآخر يوم في البيانات، وتظهر السلاسل الممتدة ليومين فأكثر.</p>
   </section>
 
-  <section class="panel" aria-label="أرقام قياسية اليوم" aria-busy="true">
+  <section class="panel" aria-label="أرقام قياسية خلال المسابقة" aria-busy="true">
     <div class="panel-head">
       <h2>
         <svg class="panel-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4h10v3a5 5 0 0 1-10 0V4zm-3 1h2v2a3 3 0 0 1-2-2zm16 0h-2v2a3 3 0 0 0 2-2zM11 15h2v3h3v2H8v-2h3v-3z"/></svg>
-        أرقام قياسية اليوم
+        أرقام قياسية خلال المسابقة
       </h2>
-      <span class="panel-note">أعلى قيمة مسجلة خلال النافذة</span>
+      <span class="panel-note">أعلى قيمة مسجلة خلال فترة المسابقة</span>
     </div>
     <div class="quality-grid record-grid" id="records-grid">
       <div class="load-placeholder quality-load">
@@ -1113,9 +1113,6 @@
       var selectedGroups = checkedValues("group");
       var sizes = checkedValues("size");
       var metric = oneValue("metric", "articles");
-      if (scope === "watch") {
-        return [{ name: "قائمة المراقبة فارغة", total: 1, pct: 0, empty: true }];
-      }
       var list = users.map(function (user) {
         var today = metricValue(user, metric, "today");
         var yesterday = metricValue(user, metric, "yesterday");
@@ -1157,7 +1154,7 @@
         list = list.slice().sort(function (a, b) { return b.total - a.total; }).slice(0, 3);
       } else if (scope === "low") {
         list = list.slice().sort(function (a, b) { return a.total - b.total; }).slice(0, 3);
-      } else if (scope === "observer") {
+      } else if (scope === "changed") {
         list = list.slice().sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); }).slice(0, 3);
       }
       if (!list.length) {
@@ -1239,8 +1236,8 @@
     }
 
     var scopeNames = {
-      all: "الكل", rules: "حسب القواعد", watch: "قائمة المراقبة",
-      observer: "راصد المسابقة", top: "الأكثر نشاطًا", low: "الأقل نشاطًا",
+      all: "الكل", rules: "حسب القواعد", changed: "الأكثر تغيرًا",
+      top: "الأكثر نشاطًا", low: "الأقل نشاطًا",
     };
     var metricNames = {
       edits: "عدد التعديلات", bytes: "حجم الإضافات", net: "صافي البايتات", articles: "عدد المقالات",

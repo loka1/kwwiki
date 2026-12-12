@@ -943,7 +943,7 @@ fn gap_compare_row(a: Option<i64>, b: Option<i64>) -> CompareRow {
         _ => "—".into(),
     };
     CompareRow {
-        label: "متوسط الفاصل",
+        label: "متوسط الفاصل بين التعديلات",
         a: compact_gap(a),
         b: compact_gap(b),
         delta,
@@ -1544,7 +1544,8 @@ async fn article_list(
             categories: count_or_dash(article.categories),
             infobox: match article.infobox {
                 Some(true) => "نعم".into(),
-                _ => "—".into(),
+                Some(false) => "لا".into(),
+                None => "—".into(),
             },
             prev_gap: humanize_gap(article.prev_gap_s),
         })
@@ -1681,7 +1682,7 @@ fn user_stats(user: &UserRow) -> Vec<StockMetric> {
             value: crate::time::format_num(user.edits_today),
         },
         StockMetric {
-            label: "متوسط الفاصل".into(),
+            label: "متوسط الفاصل بين التعديلات".into(),
             value: gap,
         },
         StockMetric {
@@ -2193,7 +2194,7 @@ mod tests {
 
         assert!(html.contains("نظرة عامة"));
         assert!(html.contains("href=\"/monitor\""));
-        assert!(html.contains("الحرارة المسابقة"));
+        assert!(html.contains("خريطة الحرارة"));
         assert!(html.contains("نبض المجموعات"));
         assert!(html.contains("مشاركة المستخدمين"));
         assert!(html.contains("أكثر المنشئين للمقالات"));
@@ -2453,12 +2454,12 @@ mod tests {
         assert!(row.contains("<td>نعم</td>"));
         assert!(row.contains("<td>أول مقالة</td>"));
 
-        // Missing image count, no infobox, and a 30-minute gap.
+        // Missing image count, an explicitly absent infobox, and a 30-minute gap.
         let row = article_row(&html, "كتاب باءا");
         assert!(row.contains("<td class=\"num\">3</td>"));
         assert!(row.contains("<td class=\"num\">—</td>"));
         assert!(row.contains("<td class=\"num\">2</td>"));
-        assert!(row.contains("<td>—</td>"));
+        assert!(row.contains("<td>لا</td>"));
         assert!(row.contains("<td>30 دقيقة</td>"));
 
         // A snapshot from before the metadata existed: every new count is —.
@@ -2954,6 +2955,7 @@ mod tests {
         assert!(users.contains("تعديلات/مقالة"));
         assert!(users.contains("البايتات المضافة"));
         assert!(users.contains("id=\"stock-filter\""));
+        assert!(users.contains("متوسط الفاصل بين التعديلات"));
 
         let (status, indices) = get_with_state(live_state(), "/indices").await;
         assert_eq!(status, StatusCode::OK);
@@ -3031,7 +3033,7 @@ mod tests {
         assert!(html.contains(">المراجع</th>"));
         assert!(html.contains(">4</td>"));
         assert!(html.contains("class=\"num down\">\u{200e}-2</td>"));
-        assert!(html.contains("متوسط الفاصل"));
+        assert!(html.contains("متوسط الفاصل بين التعديلات"));
         assert!(html.contains(">1 س</td>"));
     }
 
@@ -3300,7 +3302,9 @@ mod tests {
         let (status, html) = get_with_state(state_with_articles(1), "/monitor").await;
         assert_eq!(status, StatusCode::OK);
         assert!(html.contains("آخر تحديث: <span class=\"meta-time\" id=\"meta-time\" dir=\"ltr\">1970-01-01T00:16:40Z</span>"));
-        assert!(html.contains("المصدر: <span id=\"meta-source\">replica+api</span>"));
+        assert!(html.contains(
+            "المصدر: <span id=\"meta-source\">قاعدة بيانات المسابقة وواجهة ويكيبيديا</span>"
+        ));
         assert!(html.contains("id=\"meta-chip\">بيانات قديمة"));
         assert!(html.contains("id=\"meta-wait\" hidden"));
         assert!(html.contains(

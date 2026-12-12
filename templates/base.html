@@ -99,7 +99,7 @@
   <footer class="site-footer">
     <div class="meta-status" id="meta-status" role="status" aria-live="polite">
       <span class="meta-item" id="meta-updated"{% if !meta.has_snapshot %} hidden{% endif %}>آخر تحديث: <span class="meta-time" id="meta-time" dir="ltr">{{ meta.updated_at }}</span></span>
-      <span class="meta-item" id="meta-source-item"{% if meta.source == "" %} hidden{% endif %}>المصدر: <span id="meta-source">{{ meta.source }}</span></span>
+      <span class="meta-item" id="meta-source-item"{% if meta.source == "" %} hidden{% endif %}>المصدر: <span id="meta-source">{% if meta.source == "replica+api" %}قاعدة بيانات المسابقة وواجهة ويكيبيديا{% else %}{% if meta.source == "demo" %}بيانات تجريبية{% else %}{{ meta.source }}{% endif %}{% endif %}</span></span>
       <span class="meta-item" id="meta-wait"{% if meta.has_snapshot %} hidden{% endif %}>بانتظار أول تحديث</span>
       <span class="meta-chip" id="meta-chip"{% if !(meta.has_snapshot && meta.stale) %} hidden{% endif %}>بيانات قديمة</span>
     </div>
@@ -126,6 +126,12 @@
 
       function pad(value) {
         return (value < 10 ? "0" : "") + value;
+      }
+
+      function sourceLabel(key) {
+        if (key === "replica+api") return "قاعدة بيانات المسابقة وواجهة ويكيبيديا";
+        if (key === "demo") return "بيانات تجريبية";
+        return key;
       }
 
       function secondsLeft() {
@@ -176,7 +182,7 @@
         if (has && time) {
           time.textContent = new Date(generatedAt * 1000).toISOString().slice(0, 19) + "Z";
         }
-        if (has && source) source.textContent = meta.source;
+        if (has && source) source.textContent = sourceLabel(meta.source);
         if (chip) chip.hidden = !(has && meta.stale);
         tick();
         if (hasSnapshot && secondsLeft() <= 0) retryLater();

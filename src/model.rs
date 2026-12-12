@@ -280,7 +280,7 @@ impl Snapshot {
             &mut content.today_stats,
             2,
             time::format_num(today_edits),
-            "مجموع تعديلات المشاركين".into(),
+            "منذ بداية اليوم (UTC)".into(),
         );
         set_stat(
             &mut content.today_stats,

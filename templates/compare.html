@@ -257,7 +257,7 @@
 
 {% block content %}
 {% if insufficient %}
-<p class="panel-note">لا يوجد طرفان صالحان للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد التحديث القادم.</p>
+<p class="panel-note">{% if mode == "user" %}لا يوجد مستخدمون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.{% else %}لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.{% endif %}</p>
 {% endif %}
 <div class="load-bar" id="load-bar" aria-hidden="true" hidden></div>
 <h1>مقارنة</h1>
@@ -297,7 +297,7 @@
     <section class="compare-picker" aria-label="الطرف الأول">
       <header class="compare-picker-head">
         <span class="compare-side">الطرف أ</span>
-        <strong title="{{ selected_a }}" data-picker-name="a">{{ selected_a }}</strong>
+        <strong title="{{ selected_a }}" data-picker-name="a">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</strong>
       </header>
       <label class="stock-search">
         <span>بحث</span>
@@ -315,7 +315,7 @@
     <section class="compare-picker" aria-label="الطرف الثاني">
       <header class="compare-picker-head">
         <span class="compare-side">الطرف ب</span>
-        <strong title="{{ selected_b }}" data-picker-name="b">{{ selected_b }}</strong>
+        <strong title="{{ selected_b }}" data-picker-name="b">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</strong>
       </header>
       <label class="stock-search">
         <span>بحث</span>
@@ -332,11 +332,11 @@
   </div>
 
   <div class="compare-names">
-    <span><i class="swatch" aria-hidden="true"></i><strong data-picker-name="a">{{ selected_a }}</strong></span>
-    <span><i class="swatch swatch-c2" aria-hidden="true"></i><strong data-picker-name="b">{{ selected_b }}</strong></span>
+    <span><i class="swatch" aria-hidden="true"></i><strong data-picker-name="a">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</strong></span>
+    <span><i class="swatch swatch-c2" aria-hidden="true"></i><strong data-picker-name="b">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</strong></span>
   </div>
 
-  <div class="compare-chart" id="compare-chart" role="img" aria-label="مخطط مقارنة بين {{ selected_a }} و{{ selected_b }}">
+  <div class="compare-chart" id="compare-chart" role="img" aria-label="{% if insufficient %}مخطط مقارنة — لا بيانات صالحة للمقارنة بعد{% else %}مخطط مقارنة بين {{ selected_a }} و{{ selected_b }}{% endif %}">
     <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
     <div class="chart-legend compare-legend" id="compare-legend">
       <p class="legend-hint" id="legend-hint">حرّك المؤشر على الرسم</p>
@@ -389,7 +389,7 @@
       <button type="button" class="interval-tab{% if interval == "5m" %} active{% endif %}" data-interval="5m">5د</button>
       <button type="button" class="interval-tab{% if interval == "10m" %} active{% endif %}" data-interval="10m">10د</button>
       <button type="button" class="interval-tab{% if interval == "15m" %} active{% endif %}" data-interval="15m">15د</button>
-      <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h">1س</button>
+      <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h">ساعة واحدة</button>
       <button type="button" class="interval-tab{% if interval == "1d" %} active{% endif %}" data-interval="1d">يوم</button>
       <button type="button" class="interval-tab{% if interval == "1w" %} active{% endif %}" data-interval="1w">أسبوع</button>
       <button type="button" class="interval-tab{% if interval == "1M" %} active{% endif %}" data-interval="1M">شهر</button>
@@ -410,8 +410,8 @@
       <thead>
         <tr>
           <th>المؤشر</th>
-          <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{{ selected_a }}</span></th>
-          <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{{ selected_b }}</span></th>
+          <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</span></th>
+          <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</span></th>
           <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
         </tr>
       </thead>
@@ -438,8 +438,8 @@
       <thead>
         <tr>
           <th>المؤشر</th>
-          <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{{ selected_a }}</span></th>
-          <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{{ selected_b }}</span></th>
+          <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</span></th>
+          <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</span></th>
           <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
         </tr>
       </thead>
@@ -466,6 +466,12 @@
     var currentInterval = root.getAttribute("data-interval") || "5m";
     var currentMetric = mode === "index" ? keyA : (root.getAttribute("data-metric") || "articles");
     var insufficient = root.getAttribute("data-insufficient") === "true";
+    // An empty snapshot has no valid pair at all; that is not the same as a
+    // period without points, so the wording never mentions a period.
+    var noPairMessage = mode === "user"
+      ? "لا يوجد مستخدمون صالحون للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث."
+      : "لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.";
+    var NO_DATA_MESSAGE = "لا توجد بيانات كافية للمقارنة بعد؛ لم تُسجَّل أي تعديلات لأي من الطرفين.";
 
     var chartBox = document.getElementById("compare-chart");
     var status = document.getElementById("compare-status");
@@ -630,20 +636,26 @@
         var key = link.getAttribute("data-key");
         link.classList.toggle("active", key === (side === "a" ? keyA : keyB));
       });
-      pickerNameA.forEach(function (el) {
-        el.textContent = nameA;
-        el.title = nameA;
-      });
-      pickerNameB.forEach(function (el) {
-        el.textContent = nameB;
-        el.title = nameB;
-      });
-      headNameA.forEach(function (el) { el.textContent = nameA; });
-      headNameB.forEach(function (el) { el.textContent = nameB; });
-      legendKeyA.textContent = nameA;
-      legendKeyB.textContent = nameB;
-      if (dataTableHeadA) dataTableHeadA.textContent = "الطرف أ (" + nameA + ")";
-      if (dataTableHeadB) dataTableHeadB.textContent = "الطرف ب (" + nameB + ")";
+      // An empty snapshot has no side names: keep the server placeholders
+      // instead of overwriting them with empty strings.
+      if (nameA) {
+        pickerNameA.forEach(function (el) {
+          el.textContent = nameA;
+          el.title = nameA;
+        });
+        headNameA.forEach(function (el) { el.textContent = nameA; });
+      }
+      if (nameB) {
+        pickerNameB.forEach(function (el) {
+          el.textContent = nameB;
+          el.title = nameB;
+        });
+        headNameB.forEach(function (el) { el.textContent = nameB; });
+      }
+      legendKeyA.textContent = nameA || "الطرف أ";
+      legendKeyB.textContent = nameB || "الطرف ب";
+      if (dataTableHeadA) dataTableHeadA.textContent = nameA ? "الطرف أ (" + nameA + ")" : "الطرف أ";
+      if (dataTableHeadB) dataTableHeadB.textContent = nameB ? "الطرف ب (" + nameB + ")" : "الطرف ب";
     }
 
     // The participant summary is server-rendered, so a swap flips its two
@@ -882,7 +894,7 @@
         var cellEmpty = document.createElement("td");
         cellEmpty.colSpan = 4;
         cellEmpty.className = "empty-cell";
-        cellEmpty.textContent = "لا توجد بيانات كافية للمقارنة في هذه الفترة.";
+        cellEmpty.textContent = emptyMessage() || NO_DATA_MESSAGE;
         empty.appendChild(cellEmpty);
         summaryBody.appendChild(empty);
         return;
@@ -1028,9 +1040,9 @@
     function emptyMessage() {
       var hasA = available(dataA);
       var hasB = available(dataB);
-      if (!hasA && !hasB) return "لا توجد بيانات كافية للمقارنة في هذه الفترة.";
-      if (!hasA) return "لا توجد بيانات كافية للطرف أ («" + nameA + "»)؛ يُعرض الطرف ب وحده.";
-      if (!hasB) return "لا توجد بيانات كافية للطرف ب («" + nameB + "»)؛ يُعرض الطرف أ وحده.";
+      if (!hasA && !hasB) return NO_DATA_MESSAGE;
+      if (!hasA) return "لا توجد بيانات كافية للطرف أ («" + nameA + "») بعد؛ يُعرض الطرف ب وحده.";
+      if (!hasB) return "لا توجد بيانات كافية للطرف ب («" + nameB + "») بعد؛ يُعرض الطرف أ وحده.";
       return "";
     }
 
@@ -1128,7 +1140,7 @@
       lookupB2.times.forEach(function (time) { timeSet.add(time); });
       var times = Array.from(timeSet).sort(function (a, b) { return a - b; });
       if (!times.length) {
-        var message = emptyMessage() || "لا توجد بيانات كافية للمقارنة في هذه الفترة.";
+        var message = emptyMessage() || NO_DATA_MESSAGE;
         dataTableMessage(message, "مخطط مقارنة بين " + nameA + " و" + nameB + " — " + message);
         return;
       }
@@ -1361,15 +1373,28 @@
     });
 
     if (insufficient || !keyA || !keyB) {
-      status.textContent = "لا يوجد طرفان صالحان للمقارنة في البيانات المحمّلة بعد.";
+      status.textContent = noPairMessage;
       if (legend) legend.hidden = true;
       dataTableMessage(
-        "لا يوجد طرفان صالحان للمقارنة في البيانات المحمّلة بعد.",
-        "مخطط مقارنة بين " + nameA + " و" + nameB + " — لا بيانات صالحة للمقارنة"
+        noPairMessage,
+        "مخطط مقارنة — لا بيانات صالحة للمقارنة بعد"
       );
+      if (summaryBody) {
+        summaryBody.innerHTML = "";
+        var pairRow = document.createElement("tr");
+        var pairCell = document.createElement("td");
+        pairCell.colSpan = 4;
+        pairCell.className = "empty-cell";
+        pairCell.textContent = noPairMessage;
+        pairRow.appendChild(pairCell);
+        summaryBody.appendChild(pairRow);
+      }
       metricButtons.concat(intervalButtons, scaleButtons).forEach(function (button) {
         button.disabled = true;
       });
+      var fitButton = document.getElementById("fit-chart");
+      if (fitButton) fitButton.disabled = true;
+      if (compareCsv) compareCsv.disabled = true;
       syncUrl();
       return;
     }
