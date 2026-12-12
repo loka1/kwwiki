@@ -261,6 +261,16 @@
   </script>
   {% endif %}
 
+  <script>
+    (function () {
+      var mq = window.matchMedia("(max-width: 700px)");
+      mq.addEventListener("change", function () {
+        var open = document.querySelectorAll("details.filter[open], details.subfilter[open]");
+        for (var i = 0; i < open.length; i++) open[i].open = false;
+      });
+    })();
+  </script>
+
   {% block scripts %}{% endblock %}
 </body>
 </html>

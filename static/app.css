@@ -914,13 +914,25 @@ details.fold > summary {
       inset-inline-start: anchor(start);
       inset-inline-end: auto;
       position-anchor: --filter-trigger;
-      position-try-fallbacks: --filter-flip;
+      position-try-fallbacks: --filter-flip, --filter-up, --filter-up-flip;
       margin: 0;
     }
 
     @position-try --filter-flip {
       inset-inline-start: auto;
       inset-inline-end: anchor(end);
+    }
+
+    @position-try --filter-up {
+      inset-block-start: auto;
+      inset-block-end: calc(100vh - anchor(start) + 0.35rem);
+    }
+
+    @position-try --filter-up-flip {
+      inset-inline-start: auto;
+      inset-inline-end: anchor(end);
+      inset-block-start: auto;
+      inset-block-end: calc(100vh - anchor(start) + 0.35rem);
     }
   }
 }
@@ -1328,15 +1340,21 @@ select:disabled {
     min-block-size: 2.75rem;
   }
 
+  .filter > summary {
+    anchor-name: none;
+  }
+
   .filter-menu {
     position: fixed;
     position-anchor: none;
+    position-try-fallbacks: none;
     inset-block-start: auto;
     inset-block-end: 0.75rem;
-    inset-inline: 0.75rem;
-    inline-size: auto;
+    inset-inline-start: 0.75rem;
+    inset-inline-end: 0.75rem;
+    inline-size: calc(100vw - 1.5rem);
     min-inline-size: 0;
-    max-inline-size: none;
+    max-inline-size: calc(100vw - 1.5rem);
     max-block-size: 70vh;
     z-index: 60;
     border-radius: var(--radius);
