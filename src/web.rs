@@ -1832,7 +1832,36 @@ async fn api_home(
         "daily": snapshot.daily,
         "articles": snapshot.articles,
         "hours": hours,
-    }))
+    });
+    // An absent, `today` or unknown `range` keeps the payload above exactly
+    // as before: the home page's current numbers are the default view.
+    if let Some(key) = RangeKey::parse(query_value(&query.range)) {
+        let first_ts = if key == RangeKey::All {
+            state.db.first_event_ts().unwrap_or_else(|error| {
+                tracing::warn!(%error, "first event query failed");
+                None
+            })
+        } else {
+            None
+        };
+        let (since, until) = key.bounds(now, first_ts);
+        let activity = state
+            .db
+            .range_activity(since, until)
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "range activity query failed");
+                Default::default()
+            });
+        value["range"] = serde_json::Value::String(key.key().into());
+        value["range_stats"] = serde_json::json!({
+            "key": key.key(),
+            "since": since,
+            "until": until,
+            "totals": activity.totals,
+            "users": activity.users,
+        });
+    }
+    Json(value)
 }
 
 async fn api_monitor(State(state): State<AppState>) -> Json<serde_json::Value> {
@@ -3464,6 +3493,46 @@ mod tests {
         assert_eq!(bucket["edits"].as_i64(), Some(3));
         assert_eq!(bucket["articles"].as_i64(), Some(2));
         assert_eq!(bucket["editors"].as_i64(), Some(2));
+    }
+
+    #[test]
+    fn range_bounds_are_utc_aligned() {
+        // 2026-12-12T12:34:56Z, so rolling and calendar windows differ.
+        let now: i64 = 1_797_078_896;
+        let midnight = now.div_euclid(86_400) * 86_400;
+        assert_eq!(RangeKey::Hour1.bounds(now, None), (now - 3_600, now));
+        assert_eq!(RangeKey::Hour6.bounds(now, None), (now - 21_600, now));
+        assert_eq!(RangeKey::Day1.bounds(now, None), (now - 86_400, now));
+        assert_eq!(RangeKey::Day3.bounds(now, None), (now - 3 * 86_400, now));
+        assert_eq!(RangeKey::Week1.bounds(now, None), (now - 7 * 86_400, now));
+        assert_eq!(RangeKey::Month1.bounds(now, None), (now - 30 * 86_400, now));
+        assert_eq!(
+            RangeKey::Yesterday.bounds(now, None),
+            (midnight - 86_400, midnight - 1)
+        );
+        assert_eq!(RangeKey::All.bounds(now, Some(42)), (42, now));
+        assert_eq!(RangeKey::All.bounds(now, None), (now, now));
+
+        for key in [
+            RangeKey::Hour1,
+            RangeKey::Hour6,
+            RangeKey::Day1,
+            RangeKey::Day3,
+            RangeKey::Yesterday,
+            RangeKey::Week1,
+            RangeKey::Month1,
+            RangeKey::All,
+        ] {
+            assert_eq!(RangeKey::parse(Some(key.key())), Some(key));
+            assert_eq!(
+                RangeKey::parse(Some(&format!(" {} ", key.key()))),
+                Some(key)
+            );
+        }
+        // Unset, `today` and unknown values all keep the surface default.
+        for raw in [None, Some(""), Some("today"), Some("2d"), Some("72h")] {
+            assert_eq!(RangeKey::parse(raw), None);
+        }
     }
 
     #[tokio::test]

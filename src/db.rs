@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use crate::model::{ArticleMeta, Event, HourRow, Snapshot};
+use crate::model::{ArticleMeta, Event, HourRow, RangeActivity, RangeUser, Snapshot};
 
 pub type DbResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -774,6 +774,69 @@ mod tests {
             )
             .unwrap();
         assert!(db.stale_orphan_refs(&current, now).unwrap().is_empty());
+    }
+
+    #[test]
+    fn range_activity_uses_inclusive_bounds_and_sums_rows() {
+        let db = Db::in_memory().unwrap();
+        let since = 1_000_000;
+        let until = since + 100;
+        let at = |rev_id: i64, user: &str, ts: i64, creation: bool, delta: i64| Event {
+            rev_id,
+            user: user.into(),
+            ts,
+            page_id: 10,
+            title: "ع".into(),
+            parent_id: 0,
+            size: 0,
+            prev_size: 0,
+            delta,
+            creation,
+            minor: false,
+        };
+        db.upsert_events(&[
+            at(1, "Alpha", since - 1, true, 900),
+            at(2, "Alpha", since, true, 400),
+            at(3, "Alpha", until, false, -100),
+            at(4, "Beta", since + 50, false, 250),
+            at(5, "Beta", until + 1, true, 700),
+        ])
+        .unwrap();
+
+        // Both ends are included: `since` and `until` count, their neighbours
+        // do not. Creations are a subset of edits, bytes only grow, net signs.
+        let activity = db.range_activity(since, until).unwrap();
+        assert_eq!(activity.users.len(), 2);
+        let alpha = &activity.users[0];
+        assert_eq!(alpha.name, "Alpha");
+        assert_eq!(
+            (alpha.edits, alpha.articles, alpha.bytes, alpha.net),
+            (2, 1, 400, 300)
+        );
+        let beta = &activity.users[1];
+        assert_eq!(
+            (beta.edits, beta.articles, beta.bytes, beta.net),
+            (1, 0, 250, 250)
+        );
+        assert_eq!(activity.totals.edits, 3);
+        assert_eq!(activity.totals.articles, 1);
+        assert_eq!(activity.totals.bytes, 650);
+        assert_eq!(activity.totals.net, 550);
+        assert_eq!(
+            activity.totals.edits,
+            activity.users.iter().map(|user| user.edits).sum::<i64>()
+        );
+
+        assert_eq!(db.first_event_ts().unwrap(), Some(since - 1));
+        let counts = db.edits_by_user(since, until).unwrap();
+        assert_eq!(counts.get("Alpha"), Some(&2));
+        assert_eq!(counts.get("Beta"), Some(&1));
+        assert!(db
+            .range_activity(until + 2, until + 3)
+            .unwrap()
+            .users
+            .is_empty());
+        assert_eq!(Db::in_memory().unwrap().first_event_ts().unwrap(), None);
     }
 
     #[test]
