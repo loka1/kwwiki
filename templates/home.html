@@ -4068,7 +4068,7 @@
       rangeActive() ? "loading" : "",
     );
     syncSummaries();
-    if (rangeActive()) loadData();
+    loadData();
     whenVisible(document.querySelector(".progress-panel"), loadData);
     whenVisible(document.querySelector(".heatmap"), loadData);
     whenVisible(document.querySelector(".dual-row"), loadData);
