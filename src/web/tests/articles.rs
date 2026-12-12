@@ -117,11 +117,11 @@ async fn articles_metadata_columns_render() {
     let (status, html) = get_with_state(state, "/articles").await;
     assert_eq!(status, StatusCode::OK);
 
-    assert!(html.contains("<th class=\"num\">ويكيات أخرى</th>"));
-    assert!(html.contains("<th class=\"num\">صور</th>"));
-    assert!(html.contains("<th class=\"num\">تصنيفات</th>"));
-    assert!(html.contains("<th>معلومات</th>"));
-    assert!(html.contains("<th>الفاصل عن المقالة السابقة</th>"));
+    assert!(html.contains("<th scope=\"col\" class=\"num\">ويكيات أخرى</th>"));
+    assert!(html.contains("<th scope=\"col\" class=\"num\">صور</th>"));
+    assert!(html.contains("<th scope=\"col\" class=\"num\">تصنيفات</th>"));
+    assert!(html.contains("<th scope=\"col\">معلومات</th>"));
+    assert!(html.contains("<th scope=\"col\">الفاصل عن المقالة السابقة</th>"));
 
     // First article of its creator: no previous gap to measure.
     let row = article_row(&html, "مقدمة ألفا");
