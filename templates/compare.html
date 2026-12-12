@@ -8,6 +8,36 @@
     gap: 0.2rem;
     margin-block-end: 0.6rem;
   }
+  .compare-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    margin-block-end: 0.8rem;
+  }
+  .compare-copy-input {
+    flex: 1 1 11rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 0.66rem;
+    direction: ltr;
+  }
+  .compare-copy-input[hidden] {
+    display: none;
+  }
+  .compare-copy-status {
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
+  .compare-copy-status:empty {
+    display: none;
+  }
   .compare-pickers {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -254,11 +284,20 @@
     <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index">المؤشرات</a>
   </div>
 
+  <div class="compare-actions">
+    {% if !insufficient %}
+    <a class="fit-button" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}" title="تبديل الطرفين أ و ب مع الحفاظ على المقياس والفترة">تبديل الطرفين</a>
+    <button type="button" class="fit-button" id="compare-copy" hidden>نسخ رابط المقارنة</button>
+    <input type="text" id="compare-copy-input" class="compare-copy-input" readonly hidden aria-label="رابط المقارنة">
+    <span class="compare-copy-status" id="compare-copy-status" role="status" aria-live="polite"></span>
+    {% endif %}
+  </div>
+
   <div class="compare-pickers">
     <section class="compare-picker" aria-label="الطرف الأول">
       <header class="compare-picker-head">
         <span class="compare-side">الطرف أ</span>
-        <strong title="{{ selected_a }}">{{ selected_a }}</strong>
+        <strong title="{{ selected_a }}" data-picker-name="a">{{ selected_a }}</strong>
       </header>
       <label class="stock-search">
         <span>بحث</span>
@@ -276,7 +315,7 @@
     <section class="compare-picker" aria-label="الطرف الثاني">
       <header class="compare-picker-head">
         <span class="compare-side">الطرف ب</span>
-        <strong title="{{ selected_b }}">{{ selected_b }}</strong>
+        <strong title="{{ selected_b }}" data-picker-name="b">{{ selected_b }}</strong>
       </header>
       <label class="stock-search">
         <span>بحث</span>
@@ -293,8 +332,8 @@
   </div>
 
   <div class="compare-names">
-    <span><i class="swatch" aria-hidden="true"></i><strong>{{ selected_a }}</strong></span>
-    <span><i class="swatch swatch-c2" aria-hidden="true"></i><strong>{{ selected_b }}</strong></span>
+    <span><i class="swatch" aria-hidden="true"></i><strong data-picker-name="a">{{ selected_a }}</strong></span>
+    <span><i class="swatch swatch-c2" aria-hidden="true"></i><strong data-picker-name="b">{{ selected_b }}</strong></span>
   </div>
 
   <div class="compare-chart" id="compare-chart" role="img" aria-label="مخطط مقارنة بين {{ selected_a }} و{{ selected_b }}">
@@ -371,12 +410,12 @@
       <thead>
         <tr>
           <th>المؤشر</th>
-          <th class="num"><i class="swatch" aria-hidden="true"></i>{{ selected_a }}</th>
-          <th class="num"><i class="swatch swatch-c2" aria-hidden="true"></i>{{ selected_b }}</th>
+          <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{{ selected_a }}</span></th>
+          <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{{ selected_b }}</span></th>
           <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="participant-summary">
         {% for row in rows %}
         <tr>
           <th>{{ row.label }}</th>
@@ -399,8 +438,8 @@
       <thead>
         <tr>
           <th>المؤشر</th>
-          <th class="num"><i class="swatch" aria-hidden="true"></i>{{ selected_a }}</th>
-          <th class="num"><i class="swatch swatch-c2" aria-hidden="true"></i>{{ selected_b }}</th>
+          <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{{ selected_a }}</span></th>
+          <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{{ selected_b }}</span></th>
           <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
         </tr>
       </thead>
@@ -455,11 +494,17 @@
     var pickerLinks = Array.prototype.slice.call(document.querySelectorAll(".compare-list a"));
     var compareCsv = document.getElementById("compare-csv");
     var csvRows = [];
+    var swapLink = document.getElementById("compare-swap");
+    var copyButton = document.getElementById("compare-copy");
+    var copyInput = document.getElementById("compare-copy-input");
+    var copyStatus = document.getElementById("compare-copy-status");
+    var pickerNameA = Array.prototype.slice.call(document.querySelectorAll('[data-picker-name="a"]'));
+    var pickerNameB = Array.prototype.slice.call(document.querySelectorAll('[data-picker-name="b"]'));
+    var headNameA = Array.prototype.slice.call(document.querySelectorAll('[data-head="a"] .head-name'));
+    var headNameB = Array.prototype.slice.call(document.querySelectorAll('[data-head="b"] .head-name'));
+    var participantBody = document.getElementById("participant-summary");
 
-    legendKeyA.textContent = nameA;
-    legendKeyB.textContent = nameB;
-    if (dataTableHeadA) dataTableHeadA.textContent = "الطرف أ (" + nameA + ")";
-    if (dataTableHeadB) dataTableHeadB.textContent = "الطرف ب (" + nameB + ")";
+    paintSides();
 
     var METRICS = ["articles", "edits", "bytes", "net"];
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
@@ -518,6 +563,18 @@
       history.replaceState(null, "", url);
     }
 
+    // Canonical comparison URL for a key pair: only the state that the page
+    // owns, so copied links and no-JS links agree with the swapped view.
+    function compareUrl(nextA, nextB) {
+      var url = new URL("/compare", location.origin);
+      url.searchParams.set("mode", mode);
+      url.searchParams.set("a", nextA);
+      url.searchParams.set("b", nextB);
+      url.searchParams.set("i", currentInterval);
+      if (mode === "user") url.searchParams.set("m", currentMetric);
+      return url;
+    }
+
     // Picker links keep the current description, so changing the interval or
     // metric before switching a side never resets the view.
     function updatePickerLinks() {
@@ -539,14 +596,13 @@
         } else {
           nextB = key;
         }
-        var url = new URL("/compare", location.origin);
-        url.searchParams.set("mode", mode);
-        url.searchParams.set("a", nextA);
-        url.searchParams.set("b", nextB);
-        url.searchParams.set("i", currentInterval);
-        if (mode === "user") url.searchParams.set("m", currentMetric);
+        var url = compareUrl(nextA, nextB);
         link.href = url.pathname + url.search;
       });
+      if (swapLink) {
+        var swapUrl = compareUrl(keyB, keyA);
+        swapLink.href = swapUrl.pathname + swapUrl.search;
+      }
     }
 
     function paintTabs() {
@@ -563,6 +619,134 @@
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
       });
+    }
+
+    // Keep every surface that prints the side names in sync: picker heads,
+    // the color legend, the summary/data table headers and the active rows.
+    function paintSides() {
+      pickerLinks.forEach(function (link) {
+        var side = link.getAttribute("data-side");
+        var key = link.getAttribute("data-key");
+        link.classList.toggle("active", key === (side === "a" ? keyA : keyB));
+      });
+      pickerNameA.forEach(function (el) {
+        el.textContent = nameA;
+        el.title = nameA;
+      });
+      pickerNameB.forEach(function (el) {
+        el.textContent = nameB;
+        el.title = nameB;
+      });
+      headNameA.forEach(function (el) { el.textContent = nameA; });
+      headNameB.forEach(function (el) { el.textContent = nameB; });
+      legendKeyA.textContent = nameA;
+      legendKeyB.textContent = nameB;
+      if (dataTableHeadA) dataTableHeadA.textContent = "الطرف أ (" + nameA + ")";
+      if (dataTableHeadB) dataTableHeadB.textContent = "الطرف ب (" + nameB + ")";
+    }
+
+    // The participant summary is server-rendered, so a swap flips its two
+    // value columns in place and mirrors the delta cell. The signed numbers
+    // and the directional phrases are their own inverse, so swapping twice
+    // restores the original table.
+    var DELTA_FLIPS = [
+      ["أطول بـ ", "أقصر بـ "],
+      ["أقصر بـ ", "أطول بـ "],
+      ["أحدث بـ ", "أقدم بـ "],
+      ["أقدم بـ ", "أحدث بـ "],
+    ];
+    function flipDeltaText(text) {
+      for (var i = 0; i < DELTA_FLIPS.length; i++) {
+        var from = DELTA_FLIPS[i][0];
+        if (text.indexOf(from) === 0) return DELTA_FLIPS[i][1] + text.slice(from.length);
+      }
+      if (text.indexOf("\u200e+") === 0) return "\u200e-" + text.slice(2);
+      if (text.indexOf("\u200e-") === 0) return "\u200e+" + text.slice(2);
+      return text;
+    }
+    function swapParticipantTable() {
+      if (!participantBody) return;
+      Array.prototype.forEach.call(participantBody.querySelectorAll("tr"), function (row) {
+        var cells = row.children;
+        if (cells.length < 4) return;
+        var textA = cells[1].textContent;
+        cells[1].textContent = cells[2].textContent;
+        cells[2].textContent = textA;
+        cells[3].textContent = flipDeltaText(cells[3].textContent);
+        if (cells[3].classList.contains("up")) {
+          cells[3].classList.remove("up");
+          cells[3].classList.add("down");
+        } else if (cells[3].classList.contains("down")) {
+          cells[3].classList.remove("down");
+          cells[3].classList.add("up");
+        }
+      });
+    }
+
+    // Swap every surface without a reload: keys and names, the server-rendered
+    // participant table, picker highlights, chart series (A keeps --c1 and B
+    // keeps --c2, so the entities trade colors), legend, summary and the data
+    // table deltas, which flip sign because b-a becomes a-b.
+    function swapSides() {
+      var nextKey = keyA;
+      keyA = keyB;
+      keyB = nextKey;
+      var nextName = nameA;
+      nameA = nameB;
+      nameB = nextName;
+      root.setAttribute("data-a", keyA);
+      root.setAttribute("data-b", keyB);
+      root.setAttribute("data-name-a", nameA);
+      root.setAttribute("data-name-b", nameB);
+      var nextData = dataA;
+      dataA = dataB;
+      dataB = nextData;
+      var hasData = dataA !== null || dataB !== null;
+      swapParticipantTable();
+      paintSides();
+      syncUrl();
+      updatePickerLinks();
+      if (hasData) {
+        apply();
+      } else {
+        // A first load may still be in flight for the old order; start one for
+        // the swapped keys (the stale response is ignored by its sequence).
+        load();
+      }
+      revealPickers();
+    }
+
+    function copyCompareUrl() {
+      var url = compareUrl(keyA, keyB).href;
+      function setStatus(text) {
+        if (copyStatus) copyStatus.textContent = text;
+      }
+      // The Clipboard API needs a secure context; otherwise a readonly input
+      // is shown and selected for a manual copy.
+      function fallbackCopy() {
+        if (!copyInput) {
+          setStatus(" · انسخ الرابط يدويًا");
+          return;
+        }
+        copyInput.hidden = false;
+        copyInput.value = url;
+        copyInput.focus();
+        copyInput.select();
+        var copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (error) {
+          copied = false;
+        }
+        setStatus(copied ? " · نُسخ الرابط" : " · انسخ الرابط يدويًا");
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(url).then(function () {
+          setStatus(" · نُسخ الرابط");
+        }, fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
     }
 
     // Long participant lists start at the top; bring each chosen side into
@@ -1127,6 +1311,29 @@
           [header].concat(csvRows)
         );
       });
+    }
+    if (swapLink) {
+      swapLink.addEventListener("click", function (event) {
+        // Plain left clicks swap in place; modifier keys and middle clicks
+        // keep the no-JS href so the swapped view opens in a new tab.
+        if (
+          event.defaultPrevented ||
+          (typeof event.button === "number" && event.button !== 0) ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        ) {
+          return;
+        }
+        event.preventDefault();
+        swapSides();
+      });
+    }
+    if (copyButton) {
+      // Without JavaScript the button cannot copy, so it stays hidden.
+      copyButton.hidden = false;
+      copyButton.addEventListener("click", copyCompareUrl);
     }
     filters.forEach(function (input) {
       input.addEventListener("input", function () {
