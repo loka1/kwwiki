@@ -10,7 +10,7 @@ flowchart LR
   axum --> nf["fallback<br/>HTML 404; JSON 404 on /api/*"]
   axum --> crawl["/robots.txt<br/>allow pages, block /api/<br/>/sitemap.xml<br/>urlset"]
   base["base.html shell<br/>1 s countdown"] --> api
-  cache["SnapshotCache<br/>version check"] --> axum
+  cache["SnapshotCache<br/>1 s version window"] --> axum
   cache --> crawl
   db[(SQLite<br/>snapshot + revisions)] --> cache
   pages --> base["Askama + base.html<br/>inlined CSS"]
@@ -18,17 +18,33 @@ flowchart LR
 ```
 
 One release binary. Each page (and the `/articles.csv` download) renders from
-an immutable snapshot in
-`web::SnapshotCache`. The cache reads `snapshot.version` on every request and
-deserializes the JSON only after the refresh job writes a new version.
+an immutable snapshot in `web::SnapshotCache`. The process loads the stored
+snapshot at startup and starts its revalidation window with it, so the first
+request already serves real data. When no snapshot exists at startup the window
+starts expired, so the first request checks the version once instead of holding
+the empty placeholder for a second. `SnapshotCache::get` then trusts a version
+check for one second (`VERSION_REVALIDATE_EVERY`): every `SnapshotCache::get`
+inside that window returns the cached `Arc` without touching SQLite, and the first
+request after it reads the stored `snapshot.version` once — at most one indexed
+version read per second per process after its startup load. The JSON is
+deserialized only when the version actually changed, and the reload completes in
+that same request, so a snapshot written between requests is picked up as soon
+as the window expires rather than at the next five-minute refresh. The attempt
+is stamped before the query, so a failed version read (or a failed payload load)
+is retried once per window instead of on every request and the cached snapshot
+is served meanwhile.
+The tradeoff is a version lag of at most one second: a request inside the
+window can render the previous snapshot version, which is invisible in practice
+because the data itself is rewritten only every five minutes.
 `Db::try_snapshot_version` distinguishes an absent row (`Ok(None)`, served as
 the empty placeholder snapshot) from a failed read: on a read error the cache
 logs a warning and keeps serving the last good snapshot, and a version whose
-payload fails to deserialize is not installed. The failed version is retried on
-later requests (the cached version is left untouched), so the site keeps the
-last good data until a load succeeds instead of blanking. Only a row that no
-longer exists replaces the cached copy with the empty snapshot. The same guarantee applies at runtime; at process start a
-corrupt or unreadable payload still starts empty and is logged. Heavy wiki
+payload fails to deserialize is not installed. The failed version is retried at
+the next one-second check (the cached version is left untouched), so the site
+keeps the last good data until a load succeeds instead of blanking. Only a row
+that no longer exists replaces the cached copy with the empty snapshot. The
+same guarantee applies at runtime; at process start a corrupt or unreadable
+payload still starts empty and is logged. Heavy wiki
 queries never run in a request; `/api/series` computation moves to a blocking
 thread (see Lazy endpoints).
 
@@ -38,8 +54,9 @@ three `Disallow:` lines (`/api/`, `/articles.csv`, `/healthz`) keep crawlers off
 the machine surfaces; it ends in a `Sitemap:` pointer. `/sitemap.xml` writes one
 `<url>` per entry of `SITEMAP_PATHS`, all against the constant `SITE_ORIGIN`.
 The sitemap reads `SnapshotCache` only to stamp `lastmod` with the live
-`generated_at`, so it pays the same one-integer version check as every page and
-runs no wiki query; when no snapshot is live it omits the tag entirely. Both
+`generated_at`, so it shares the same one-second revalidation window as every
+page (usually no SQLite read at all) and runs no wiki query; when no snapshot is
+live it omits the tag entirely. Both
 routes go through axum's `get`, which answers `HEAD` with a `200` and an empty
 body; neither is in the `/api/*` JSON branch and neither is part of the 404
 fallback.
@@ -943,7 +960,7 @@ cleared when it reaches `SERIES_CACHE_MAX = 32`.
 | `src/db/metadata.rs` | `article_refs` cache: `metadata_needed`, `stale_orphan_refs`, `mark_missing`, `save_metadata`, `metadata_map`, `REFS_MAX_AGE_S`/`MISSING_RETRY_S`/`ORPHAN_RETRY_S` |
 | `src/db/snapshots.rs` | `save_snapshot`, `load_snapshot`, `snapshot_version`, and `try_snapshot_version` (absent row vs read failure) |
 | `src/db/test_support.rs` | `#[cfg(test)]` shared `db` fixtures |
-| `src/web/mod.rs` | `AppState`, `SnapshotCache`, `MetaStatus`, query structs, `router`, and the public re-exports/view models (`NotFoundTemplate`, page templates, `PageQuery`/`RangeQuery`/`SymbolQuery`/`CompareQuery`/`SeriesQuery`) that keep `web::…` paths stable |
+| `src/web/mod.rs` | `AppState`, `SnapshotCache` (one-second version revalidation, last-good fallback), `MetaStatus`, query structs, `router`, and the public re-exports/view models (`NotFoundTemplate`, page templates, `PageQuery`/`RangeQuery`/`SymbolQuery`/`CompareQuery`/`SeriesQuery`) that keep `web::…` paths stable |
 | `src/web/pages.rs` | seven server-rendered pages, `/articles.csv`, and their Askama/view-model types |
 | `src/web/api.rs` | lazy JSON endpoints: `/api/home`, `/api/monitor`, `/api/series`, `/api/user`, `/api/meta`, `/api/status` |
 | `src/web/meta.rs` | crawl surface (`/robots.txt`, `/sitemap.xml`), `/healthz`, the 404 fallback, `/status` page/data and the debug reload version |

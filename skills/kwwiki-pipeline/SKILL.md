@@ -16,14 +16,18 @@ description: Operate and debug kwwiki's five-minute data pipeline: refresh job, 
    (version + JSON). It carries per-user rolling windows (including
    `edits_month`) and the seven-day `daily_top` leaderboard, both serde-defaulted
    for older payloads.
-5. Web handlers read `SnapshotCache`; `/api/*` reads snapshot/revisions.
-   `/api/series` computes in `spawn_blocking` and reuses a 60 s / 32-entry
+5. Web handlers read `SnapshotCache`; `/api/*` reads snapshot/revisions. The
+   cache revalidates `snapshot.version` at most once per second (memory-only
+   inside that window) and reloads a changed snapshot in the request that sees
+   it, so a refresh can trail by up to 1 s. `/api/series` computes in
+   `spawn_blocking` and reuses a 60 s / 32-entry
    cache keyed by db identity + snapshot version + mode/symbol/interval/metric,
    so a refresh invalidates it.
 
 No snapshot? Pages show placeholders («—») and empty states; nothing is faked.
 A corrupt payload or a failed version read keeps the last good snapshot at
-runtime; only a deleted `snapshot` row produces the empty placeholder.
+runtime (retried once per one-second window); only a deleted `snapshot` row
+produces the empty placeholder.
 
 ## Diagnose
 

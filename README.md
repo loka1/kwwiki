@@ -161,9 +161,12 @@ cargo run -- refresh
    and cached article metadata: `<ref` count, langlinks, images, categories and
    infobox flag (six-hour TTL).
 3. **SQLite** — the durable cache: `revisions`, `article_refs`, one `snapshot`
-   row, `refresh_runs`. The web process reads this file only, and its
-   `SnapshotCache` keeps serving the last good snapshot if a reload or payload
-   deserialization fails; only a deleted row yields the empty placeholder.
+   row, `refresh_runs`. The web process reads this file only; its
+   `SnapshotCache` revalidates the stored version at most once per second
+   (snapshot reads inside that window are memory-only), loads a changed snapshot
+   in the request that sees it, and keeps serving the last good snapshot if a
+   reload or payload deserialization fails; only a deleted row yields the empty
+   placeholder.
 
 Every five minutes a Toolforge scheduled job runs `kwwiki refresh`; requests
 never wait on MySQL or the wiki. See [`docs/architecture.md`](docs/architecture.md)

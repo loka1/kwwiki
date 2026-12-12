@@ -130,8 +130,8 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$base/"
 ## Crawl surface (`/robots.txt`, `/sitemap.xml`)
 
 Both routes are served by `src/web/meta.rs`; neither renders the HTML shell. Robots
-is a constant string, and the sitemap only reads the snapshot cache (one
-integer version check, like every page) to stamp `lastmod`.
+is a constant string, and the sitemap only reads the snapshot cache (the same
+at-most-once-per-second version check as every page) to stamp `lastmod`.
 
 - `/robots.txt` — `text/plain; charset=utf-8`, about 150 bytes:
   `User-agent: *`, `Allow: /`, then `Disallow: /api/`, `Disallow:
@@ -209,18 +209,56 @@ DB_PATH=/tmp/kw-cache.db BIND=127.0.0.1:8099 cargo run
 base=http://127.0.0.1:8099
 ```
 
+### One-second version revalidation
+
+Pages and `/api/meta` share `SnapshotCache`'s one-second window: a snapshot read
+inside it is served from memory without touching SQLite, and the first request
+after it reads `snapshot.version` once and reloads a changed snapshot in that
+same request. So `/api/meta.generated_at` may trail a real refresh by up to one
+second and then updates on its own; rapid requests do not each run the version
+query. The check bumps the stored version with a distinguishable timestamp and
+proves both halves against the throwaway DB:
+
+```bash
+# Warm the window and remember the served timestamp.
+old=$(curl -sS "$base/api/meta" | jq -r .generated_at)
+echo "old=$old"
+python3 - <<'PY'
+import json, sqlite3
+c = sqlite3.connect('/tmp/kw-cache.db')
+version, payload = c.execute('select version, payload from snapshot where id=1').fetchone()
+data = json.loads(payload)
+data['generated_at'] = 1893456000  # 2030-01-01T00:00:00Z, distinct from the old value
+data['source'] = 'runbook-window'
+c.execute('update snapshot set version=?, generated_at=?, payload=? where id=1',
+          (version + 1, 1893456000, json.dumps(data)))
+c.commit()
+PY
+# Inside the window: memory only, so the old timestamp is still served.
+for _ in 1 2 3 4 5; do curl -sS "$base/api/meta" | jq -r .generated_at; done
+# all five lines equal $old (if one differs, the window had already expired)
+sleep 1.2   # first request after the window checks the version and reloads
+curl -sS "$base/api/meta" | jq '{generated_at, source}'
+# 1893456000, "runbook-window"
+```
+
 ### Last-good snapshot after a corrupt payload
 
-The cache reads `snapshot.version` on every request and deserializes the JSON
-only when it changed. `Db::try_snapshot_version` separates “no row”
+The cache trusts a version check for one second: snapshot reads inside that
+window are served from memory without touching SQLite, and the first request
+after the window reads `snapshot.version` once, deserializing the JSON only
+when the version changed.
+The attempt is stamped before the query, so a failed read is retried once per
+window, not on every request. `Db::try_snapshot_version` separates “no row”
 (`Ok(None)`) from a read error, and a failed reload keeps the previous snapshot
 in memory. Startup is the one exception: if the payload is already corrupt when
 the process starts, the cache starts empty and logs it; the last-good guarantee
-covers reloads after a good load.
+covers reloads after a good load. Sleep past the one-second window after each
+SQL change below, or the next request is answered from memory instead.
 
 ```bash
 # note the loaded values
-curl -sS "$base/api/meta" | jq '{participants_total, updated_at, source}'
+curl -sS "$base/api/meta" | jq '{participants_total, generated_at, source}'
 python3 - <<'PY'
 import sqlite3
 c = sqlite3.connect('/tmp/kw-cache.db')
@@ -229,7 +267,8 @@ open('/tmp/kw-payload.json', 'w').write(payload)
 c.execute("update snapshot set version=version+1, payload='not json' where id=1")
 c.commit()
 PY
-curl -sS "$base/api/meta" | jq '{participants_total, updated_at, source}'
+sleep 1.2   # cross the revalidation window so the next request checks the version
+curl -sS "$base/api/meta" | jq '{participants_total, generated_at, source}'
 # same values as before; the log shows
 # "snapshot reload failed; keeping last good snapshot"
 python3 - <<'PY'
@@ -239,6 +278,7 @@ c.execute('update snapshot set version=version+1, payload=? where id=1',
           (open('/tmp/kw-payload.json').read(),))
 c.commit()
 PY
+sleep 1.2
 curl -sS "$base/api/meta" | jq .participants_total   # repaired payload is picked up
 ```
 
@@ -251,6 +291,7 @@ c = sqlite3.connect('/tmp/kw-cache.db')
 c.execute('delete from snapshot')
 c.commit()
 PY
+sleep 1.2
 curl -sS "$base/api/meta" | jq '{participants_total, source, stale}'
 # 0, "", true — and no "reload failed" warning: absence is not an error
 ```
@@ -839,6 +880,10 @@ the first rollout or any change to the component definition.
 - Article metadata (refs, langlinks, images, categories, infobox) is cached for
   six hours; an article edited after that can show a stale value until the next
   refresh.
+- The snapshot version is revalidated at most once per second, so a page or
+  `/api/meta` can render the previous snapshot version for up to one second
+  after a refresh; the next snapshot read reloads it. This bounds SQLite reads
+  without changing the five-minute data cadence.
 - `/articles.csv` is capped at 10,000 rows per download. Only the matching
   article table's filters/sorts decide which rows are included; narrow the
   filters to export a larger set.
