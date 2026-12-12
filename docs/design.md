@@ -86,7 +86,9 @@
 | `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` with the active filters carried as hidden fields |
 | `.monitor-controls` / `.search-box` | filter row above the monitor table (user scope with the contest-group subfilter under «حسب القواعد», wiki group, pace, minimum last-hour edits, size, 24-hour change, search) and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
-| `.monitor-table` | 19-column sortable table: sticky grouped header rows, sticky first column, totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups |
+| `.monitor-table` | sortable table with 19 data columns after a leading «تحديد» selection column: sticky grouped header rows, a sticky user-name column (the second cell, `nth-child(2)`, since selection comes first), totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups |
+| `.select-col` / `.select-cell` / `.row-select` / `.row-selected` | leading «تحديد» checkbox column (fixed 2.8rem, centered, not sticky) and the picked-row highlight; never a data column, column-toggle group, CSV field or saved-view field |
+| `.compare-bar` / `.compare-hint` / `.compare-note` / `.compare-action` | inline selection strip above the monitor table (styles inline in `monitor.html`): one-pick hint, the two-pick «قارن المحددين» pill linking to `/compare?mode=user&a=…&b=…`, and the monitor's own `.compare-note` two-pick-limit message; hidden at zero picks |
 | `.monitor-columns` | «الأعمدة» tray in the action row (styles inline in `monitor.html`) |
 | `.monitor-views` / `.view-save` / `.view-list` / `.view-apply` / `.view-default` / `.view-del` / `.view-empty` / `.view-io` / `.view-mode` / `.view-error` | «العروض المحفوظة» tray: name input + save button, saved-view list with apply/delete and the «افتراضي» marker, the export/import buttons with their hidden file input, the merge/replace radiogroup, and the `role="alert"` import-error line (styles inline in `monitor.html`) |
 | `.pace-badge` / `.pace-up` / `.pace-flat` / `.pace-quiet` | derived «وتيرة» pill: صاعدة (accent), مستقرة (surface), هادئة (muted outline) |
@@ -128,7 +130,7 @@
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors or spacing values outside `:root` except `0`, `1px`, and the type scale already present.
 - **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation, hourly activity) and Lightweight Charts 4.2 (stock and compare pages), both from jsDelivr. Cairo is the only font.
-- **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, `templates/articles.html` (active-filter chips render server-side; the script only implements «نسخ رابط التصفية» and its readonly fallback), `templates/stock.html`, and `templates/compare.html` powers charts, filters, sorting, saved views, keyboard navigation, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
+- **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`, `templates/articles.html` (active-filter chips render server-side; the script only implements «نسخ رابط التصفية» and its readonly fallback), `templates/stock.html`, and `templates/compare.html` powers charts, filters, sorting, saved views, row selection for comparison, keyboard navigation, and period switches; release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
 
@@ -139,7 +141,7 @@
 - **Focus.** A global `:focus-visible` ring (2px `--accent`, 2px offset) covers links, buttons, tabs, filter summaries, stock links, pagination, pager buttons, monitor rows, and the saved-view controls; custom search/filter wrappers show a `:focus-within` ring.
 - **Reduced motion.** `prefers-reduced-motion: reduce` collapses all animation/transition durations to 0.01 ms, disables smooth scrolling and the skip-link transition, freezes skeletons, and turns the load bar into a static full-width fill.
 - **Print.** `@media print` switches to light tokens, hides the header, nav, footer, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.
-- **Keyboard.** Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; the saved-view name field saves on Enter and Escape dismisses the clipboard fallback. Heatmap tiles use a roving tabindex — one tile is the tab stop, arrow keys move to the nearest tile in that direction, and Home/End jump to the first/last tile. The hourly chart box and the group-pulse summary are focusable `role="group"` regions whose `aria-label` carries the same summary as their visible data.
+- **Keyboard.** Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; each row's «تحديد» checkbox is a real labelled checkbox (`aria-label="تحديد <name> للمقارنة"`) that never triggers the row link, and the saved-view name field saves on Enter and Escape dismisses the clipboard fallback. Heatmap tiles use a roving tabindex — one tile is the tab stop, arrow keys move to the nearest tile in that direction, and Home/End jump to the first/last tile. The hourly chart box and the group-pulse summary are focusable `role="group"` regions whose `aria-label` carries the same summary as their visible data.
 
 ## Live data states
 
@@ -178,6 +180,15 @@
   «استيراد العروض» merges such a file by view name or replaces the whole list;
   an unsupported version, malformed structure or invalid view leaves the stored
   views untouched and prints one message in `.view-error`.
+  Row selection for comparison is separate from all of that: the leading
+  «تحديد» checkbox column is not a column group, CSV field or saved-view field,
+  the selection is capped at two names (a third check is undone and the bar
+  prints «يمكن تحديد مستخدمين اثنين فقط للمقارنة.»), one pick shows «اختر
+  مستخدمًا آخر للمقارنة», and two show «قارن المحددين» →
+  `/compare?mode=user&a=<first>&b=<second>` in pick order. Picks are keyed by
+  name and re-applied on render, so sorting and «تحديث» keep them; presets, a
+  user-scope change and applying a saved view clear them. The user-name cell is
+  the sticky one (`nth-child(2)`); the selection cells scroll normally.
   The group menu lists only distinct
   `wiki_groups` keys that have Arabic labels, never raw English keys; its
   «الكل»/«مسح» actions and active-count badge sit in the filter tray. «تنزيل

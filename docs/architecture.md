@@ -108,7 +108,8 @@ Every lazy panel ships a loading placeholder (`progress.is-loading` or
 `.skeleton` blocks) and `aria-busy="true"`, and a failed `/api/home` replaces
 each panel with one shared error message.
 
-**`/monitor`.** The 19-column table filters by user scope
+**`/monitor`.** The 19-data-column table (preceded by a leading «تحديد»
+selection column) filters by user scope
 (all/rules/observer/top/low; the unimplemented watchlist option is not shown),
 the contest group
 subfilter (`accepted|new|admin|reviewer`, shown only under «حسب القواعد»), wiki
@@ -116,12 +117,25 @@ group (distinct `wiki_groups` keys across loaded rows, labelled in Arabic), pace
 bucket (صاعدة/مستقرة/هادئة), a minimum
 last-hour edit count (`edits_1h`, 0 = off), size bucket, 24-hour change and
 name, and sorts by any column. Filters compose; the footer totals and count
-reflect the filtered set. Only المستخدم/المجموعة stay fixed; «الأعمدة» toggles
+reflect the filtered set. The leading «تحديد» selection column and the base
+المستخدم/المجموعة columns are never toggleable; «الأعمدة» toggles
 five groups — «الوتيرة» (1), edits (5), articles (5), gaps (2) and summary (4)
 — persisted in `localStorage` under `kwwiki.monitor.columns`. The «وتيرة» cell
 is derived client-side: last-hour edits divided by the 24-hour hourly average,
 with ≥1.5 «صاعدة», ≤0.5 «هادئة», and the rest «مستقرة»; a zero 24-hour base
 shows «صاعدة» when the last hour has activity and «هادئة» otherwise.
+
+Each row starts with a «تحديد» checkbox that is not a data column: it is absent
+from «الأعمدة», «تنزيل CSV» and saved views. At most two users can be picked; a
+third check is undone and the inline bar prints «يمكن تحديد مستخدمين اثنين فقط
+للمقارنة.». With one pick the bar shows «اختر مستخدمًا آخر للمقارنة»; with two it
+reveals «قارن المحددين», an inline link to
+`/compare?mode=user&a=<first>&b=<second>` in pick order. Picked rows carry
+`.row-selected`, and the selection is keyed by user name, so re-sorting and
+«تحديث» keep it. Presets, a user-scope change and applying a saved view call
+`clearSelection()`. The sticky user-name cell is `nth-child(2)` (tbody `td`,
+header first-row `th`, footer `th`) because the selection column precedes it;
+the selection cells themselves are not sticky.
 
 «العروض المحفوظة» stores named views (search text, active preset, the per-group
 column checkboxes, the user scope and its contest groups, size/change buckets,
@@ -136,7 +150,8 @@ pretty-printed JSON named `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (local
 time): `{version: 3, exported_at: <ISO timestamp>, views: [...]}` where each
 view carries `id`, `name`, `search`, `preset`, `columns`, `scope`,
 `scopeGroups`, `size`, `change`, the wiki groups under `wikiGroups`, `pace` and
-`min1h`. The default id is not part of the payload. «استيراد العروض» reads a
+`min1h`. The default id is not part of the payload. A view never stores the
+«تحديد» picks; applying a view clears them. «استيراد العروض» reads a
 picked `.json` file as UTF-8 and requires `version` to be exactly `3` and
 `views` to be an array; every entry must be an object with a non-blank `name`
 and correctly typed optional fields (`id`, `search`, `scope`, `change`,
@@ -155,7 +170,8 @@ whole list, reassigning duplicate incoming ids. Import never selects a default
 view: the current default id survives only if that view still exists afterwards,
 otherwise it is cleared. «تنزيل CSV» exports the currently
 filtered and sorted rows with exactly the visible column groups (so «الوتيرة»
-appears only while its group is on), UTF-8 BOM, CRLF, Arabic headers and raw
+appears only while its group is on) and never the «تحديد» column — the CSV
+begins with المستخدم/المجموعة — UTF-8 BOM, CRLF, Arabic headers and raw
 cells (counts without thousands separators, `moving_7d` to one decimal, last
 edit as `YYYY-MM-DD HH:MM UTC`, pace as its Arabic label) under a
 `monitor-YYYYMMDD-HHMM.csv` local-time filename; before rows load it appends

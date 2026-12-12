@@ -200,7 +200,14 @@ Never commit `data/*.db*`.
   الإصدار 3.» or «عرض غير صالح في الملف…» in the tray alert. «تنزيل CSV»
   writes the filtered and sorted rows with exactly the
   visible groups, «تحديث» refetches, and the three presets set common filters
-  while resetting the wiki group, pace and minimum-edit filters. Keyboard:
+  while resetting the wiki group, pace and minimum-edit filters. The leading
+  «تحديد» checkbox column is a comparison selector, not a data column: column
+  toggles, CSV export and saved views ignore it. Two users can be picked; a
+  third check is reverted with «يمكن تحديد مستخدمين اثنين فقط للمقارنة.», one
+  pick shows «اختر مستخدمًا آخر للمقارنة», and two show «قارن المحددين» →
+  `/compare?mode=user&a=<first>&b=<second>` in pick order. Picks are keyed by
+  name and survive sorting/«تحديث», but presets, a user-scope change and
+  applying a saved view clear them. Keyboard:
   arrows move between rows, Enter opens the user, `c` copies the focused row as
   TSV (textarea fallback when the clipboard is blocked). «وتيرة» is derived
   from last-hour edits / (24-hour edits ÷ 24): ≥1.5 صاعدة, ≤0.5 هادئة, else
@@ -342,6 +349,7 @@ until it returns 200.
 | table/chart empty on mobile | scroll the section into view; sections load lazily |
 | article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
 | «تنزيل CSV» says «البيانات لم تُحمَّل بعد» | rows have not arrived from `/api/monitor`; wait for the table or press «تحديث» |
+| third «تحديد» click unchecks itself | comparison picks are capped at two; uncheck one user first — «قارن المحددين» appears only with exactly two picks |
 | «استيراد العروض» rejects a file | only version-3 exports are accepted; the tray alert names the failed check (invalid JSON, wrong structure, unsupported version, invalid view); re-export from a current page |
 | Saved views or column toggles disappeared | they live in `localStorage` for that browser and origin; private windows, cleared site data or another device start empty — restore from an «تصدير العروض» file |
 | «نسخ رابط التصفية» shows a text field | the Clipboard API needs a secure context; the readonly input is selected for manual copy and the status says so |
@@ -375,7 +383,12 @@ until it returns 200.
   (`localStorage`), not server state, so they do not follow an organizer across
   devices or browsers. Move them with «تصدير العروض»/«استيراد العروض»; the
   import accepts version-3 files only, and the export carries no default-view
-  marker (the default is chosen per browser).
+  marker (the default is chosen per browser). The «تحديد» comparison picks are
+  not stored anywhere (no `localStorage`, view or export): they last for the
+  current page, survive sorting/«تحديث», and are cleared by a preset, a
+  user-scope change or applying a saved view. Because they are keyed by user
+  name, filtering a picked row out of the table (with anything other than a
+  scope change) leaves it selected and still counted.
 - `/compare` needs a positive first close on both sides for percent mode. When
   a series starts at zero (common for cumulative indices and new users), the
   page shows absolute values and says so; compare deltas in that mode are raw
