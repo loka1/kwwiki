@@ -166,6 +166,252 @@
       font-size: 0.62rem;
     }
   }
+
+  /* Sidebar: compact rows, obvious active symbol, collapsible mobile drawer. */
+  .stock-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    max-block-size: min(560px, calc(100vh - 2rem));
+    overflow: hidden;
+  }
+  .stock-sidebar-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .stock-sidebar-toggle {
+    display: none;
+    align-items: center;
+    gap: 0.45rem;
+    inline-size: 100%;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .stock-sidebar-toggle:hover {
+    border-color: var(--accent);
+  }
+  .stock-sidebar-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .stock-sidebar-toggle-count {
+    margin-inline-start: auto;
+    color: var(--muted);
+    font-size: 0.62rem;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .stock-sidebar-toggle::after {
+    content: "▾";
+    flex: none;
+    color: var(--muted);
+    transition: transform 0.15s ease;
+  }
+  .stock-sidebar-toggle[aria-expanded="true"]::after {
+    transform: rotate(180deg);
+  }
+  .stock-link {
+    padding: 0.28rem 0.5rem;
+    border-inline-start: 2px solid transparent;
+    border-radius: 6px;
+    font-size: 0.69rem;
+    line-height: 1.45;
+  }
+  .stock-link:hover {
+    border-inline-start-color: var(--border);
+  }
+  .stock-link.active {
+    color: var(--fg);
+    font-weight: 600;
+    border-inline-start-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: none;
+  }
+  .stock-link:focus-visible {
+    outline-offset: -2px;
+  }
+  .stock-filter-empty {
+    margin-block-start: 0.2rem;
+    padding: 0.5rem 0.55rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 0.68rem;
+    text-align: center;
+  }
+  .stock-filter-empty[hidden] {
+    display: none;
+  }
+  .stock-head h2 {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Chart status: one clear pill for loading, empty and error. */
+  .chart-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-block: 0.55rem 0;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.72rem;
+  }
+  .chart-status[hidden] {
+    display: none;
+  }
+  .chart-status::before {
+    content: "";
+    flex: none;
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .chart-status.is-loading {
+    color: var(--fg);
+    border-color: var(--border);
+  }
+  .chart-status.is-loading::before {
+    background: var(--accent);
+    animation: chart-status-pulse 0.9s ease-in-out infinite;
+  }
+  .chart-status.is-empty {
+    border-style: dashed;
+  }
+  .chart-status.is-error {
+    color: var(--fg);
+    border-color: var(--danger);
+  }
+  .chart-status.is-error::before {
+    background: var(--danger);
+  }
+  @keyframes chart-status-pulse {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chart-status.is-loading::before {
+      animation: none;
+    }
+    .stock-sidebar-toggle::after {
+      transition: none;
+    }
+  }
+
+  /* Labeled toolbar groups: النطاق / المؤشر / العرض. */
+  .chart-controls {
+    align-items: stretch;
+    gap: 0.45rem;
+  }
+  .tool-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.45rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 0.34rem 0.5rem;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+  }
+  .tool-label {
+    padding-inline-end: 0.45rem;
+    border-inline-end: 1px solid var(--border);
+    color: var(--fg);
+    font-size: 0.62rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tool-sublabel {
+    color: var(--muted);
+    font-size: 0.56rem;
+    white-space: nowrap;
+  }
+  .tool-current {
+    flex-basis: 100%;
+    color: var(--muted);
+    font-size: 0.62rem;
+    line-height: 1.5;
+  }
+  .range-tab.active,
+  .interval-tab.active,
+  .metric-tab.active {
+    color: var(--fg);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 700;
+  }
+  .range-tab.active {
+    box-shadow: inset 0 0 0 1px rgb(79 156 249 / 35%);
+  }
+
+  @media (max-width: 1000px) {
+    .stock-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stock-sidebar {
+      position: static;
+      max-block-size: none;
+      overflow: visible;
+    }
+    .stock-sidebar-toggle {
+      display: flex;
+    }
+    .stock-sidebar-body {
+      max-block-size: 52vh;
+      padding-inline: 0.1rem;
+    }
+    .stock-sidebar.is-collapsed .stock-sidebar-body {
+      display: none;
+    }
+    .stock-sidebar.is-collapsed {
+      padding-block: 0.35rem;
+    }
+  }
+
+  @media (max-width: 620px) {
+    .chart-controls {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .tool-group {
+      inline-size: 100%;
+    }
+    .tool-label {
+      flex-basis: 100%;
+      padding-inline-end: 0;
+      border-inline-end: 0;
+      padding-block-end: 0.1rem;
+    }
+    .tool-sublabel {
+      flex-basis: 100%;
+    }
+    .range-tabs,
+    .interval-tabs,
+    .metric-tabs,
+    .chart-types,
+    .indicator-toggles {
+      max-inline-size: 100%;
+    }
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 {% endblock %}
@@ -176,53 +422,41 @@
 <p class="lead">{{ lead }}</p>
 
 <div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}" data-empty="{% if mode == "user" && items.is_empty() %}true{% else %}false{% endif %}">
-  <aside class="stock-sidebar" aria-label="القائمة">
-    <label class="stock-search">
-      <span>{% if mode == "user" %}بحث{% else %}تصفية{% endif %}</span>
-      <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}ابحث عن مستخدم{% else %}ابحث عن مؤشر{% endif %}" aria-label="{% if mode == "user" %}بحث في المستخدمين{% else %}بحث في المؤشرات{% endif %}">
-    </label>
-    {% if mode == "user" %}
-    <div class="mini-tabs" id="user-sort" role="group" aria-label="ترتيب المستخدمين" style="margin-block-end:0.45rem">
-      <button type="button" class="mini-tab" data-sort="name" data-label="الاسم" aria-pressed="false">الاسم</button>
-      <button type="button" class="mini-tab" data-sort="edits" data-label="التعديلات" aria-pressed="false">التعديلات</button>
-      <button type="button" class="mini-tab" data-sort="today" data-label="اليوم" aria-pressed="false">اليوم</button>
-    </div>
-    {% endif %}
-    <ul id="stock-list">
-      {% if items.is_empty() %}
-      <li class="stock-empty">لا يوجد مستخدمون في هذه اللقطة بعد.</li>
+  <aside class="stock-sidebar{% if mode == "user" && items.is_empty() %} is-collapsed{% endif %}" id="stock-sidebar" aria-label="القائمة">
+    <button type="button" class="stock-sidebar-toggle" id="stock-sidebar-toggle" aria-expanded="true" aria-controls="stock-sidebar-body">
+      <span>{% if mode == "user" %}تصفّح المستخدمين{% else %}تصفّح المؤشرات{% endif %}</span>
+      <span class="stock-sidebar-toggle-count" id="stock-sidebar-count"></span>
+    </button>
+    <div class="stock-sidebar-body" id="stock-sidebar-body">
+      <label class="stock-search">
+        <span>{% if mode == "user" %}بحث{% else %}تصفية{% endif %}</span>
+        <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}ابحث عن مستخدم{% else %}ابحث عن مؤشر{% endif %}" aria-label="{% if mode == "user" %}بحث في المستخدمين{% else %}بحث في المؤشرات{% endif %}">
+      </label>
+      {% if mode == "user" %}
+      <div class="mini-tabs" id="user-sort" role="group" aria-label="ترتيب المستخدمين" style="margin-block-end:0.45rem">
+        <button type="button" class="mini-tab" data-sort="name" data-label="الاسم" aria-pressed="false">الاسم</button>
+        <button type="button" class="mini-tab" data-sort="edits" data-label="التعديلات" aria-pressed="false">التعديلات</button>
+        <button type="button" class="mini-tab" data-sort="today" data-label="اليوم" aria-pressed="false">اليوم</button>
+      </div>
       {% endif %}
-      {% for item in items %}
-      <li>
-        <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-key="{{ item.key }}" data-name="{{ item.name }}" data-symbol="{{ item.key }}">{{ item.name }}</button>
-      </li>
-      {% endfor %}
-    </ul>
+      <ul id="stock-list">
+        {% if items.is_empty() %}
+        <li class="stock-empty">لا يوجد مستخدمون في هذه اللقطة بعد.</li>
+        {% endif %}
+        {% for item in items %}
+        <li>
+          <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-key="{{ item.key }}" data-name="{{ item.name }}" data-symbol="{{ item.key }}"{% if item.active %} aria-current="true"{% endif %}>{{ item.name }}</button>
+        </li>
+        {% endfor %}
+        <li class="stock-filter-empty" id="stock-filter-empty" role="status" hidden>لا توجد نتائج مطابقة.</li>
+      </ul>
+    </div>
   </aside>
 
   <section class="stock-main">
     <div class="stock-head">
       <h2 id="stock-symbol">{% if !selected.is_empty() %}{{ selected }}{% else %}{% if mode == "user" %}لا يوجد مستخدمون بعد{% else %}لا توجد بيانات بعد{% endif %}{% endif %}</h2>
       <div class="stock-head-actions">
-        <div class="range-tabs" id="range-tabs" role="group" aria-label="نطاق العرض">
-          <button type="button" class="range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
-          <button type="button" class="range-tab" data-range="1d" aria-pressed="false">اليوم</button>
-          <button type="button" class="range-tab" data-range="3d" aria-pressed="false">3 أيام</button>
-          <button type="button" class="range-tab" data-range="1w" aria-pressed="false">الأسبوع</button>
-          <button type="button" class="range-tab" data-range="1M" aria-pressed="false">الشهر</button>
-          <button type="button" class="range-tab" data-range="all" aria-pressed="false">الكل</button>
-        </div>
-        <div class="interval-tabs" id="interval-tabs">
-          <button type="button" class="interval-tab" data-interval="1m">1د</button>
-          <button type="button" class="interval-tab active" data-interval="5m">5د</button>
-          <button type="button" class="interval-tab" data-interval="10m">10د</button>
-          <button type="button" class="interval-tab" data-interval="15m">15د</button>
-          <button type="button" class="interval-tab" data-interval="1h">ساعة واحدة</button>
-          <button type="button" class="interval-tab" data-interval="2h">ساعتان</button>
-          <button type="button" class="interval-tab" data-interval="1d">يوم</button>
-          <button type="button" class="interval-tab" data-interval="1w">أسبوع</button>
-          <button type="button" class="interval-tab" data-interval="1M">شهر</button>
-        </div>
         <a class="fit-button compare-link" id="compare-link" href="/compare?mode={{ mode }}&a={{ selected_key|urlencode }}" title="{% if mode == "user" %}قارن هذا المستخدم بمستخدم آخر{% else %}قارن هذا المؤشر بمؤشر آخر{% endif %}"{% if selected_key.is_empty() %} hidden{% endif %}>قارن</a>
         <button type="button" id="download-csv" class="fit-button csv-button" disabled title="تنزيل الشموع المحمّلة كملف CSV">تنزيل CSV</button>
         <span class="copy-view">
@@ -312,36 +546,67 @@
         </table>
       </div>
     </details>
-    <p class="chart-status" id="chart-status">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</p>
+    <p class="chart-status {% if mode == "user" && items.is_empty() %}is-empty{% else %}is-loading{% endif %}" id="chart-status" role="status" aria-live="polite">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</p>
 
     <div class="chart-controls">
-      {% if mode == "user" %}
-      <div class="metric-tabs" id="metric-tabs">
-        <button type="button" class="metric-tab" data-metric="edits">التعديلات</button>
-        <button type="button" class="metric-tab active" data-metric="articles">المقالات</button>
-        <button type="button" class="metric-tab" data-metric="bytes">البايتات المضافة</button>
-        <button type="button" class="metric-tab" data-metric="net">صافي البايتات</button>
-        <button type="button" class="metric-tab" data-metric="perArticle">تعديلات/مقالة</button>
-      </div>
-      {% endif %}
-      <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم">
-        <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">شموع</button>
-        <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">خط</button>
-        <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">مساحة</button>
-      </div>
-      <div class="indicator-toggles">
-        <label><input type="checkbox" id="ind-sma9" checked> SMA 9</label>
-        <label><input type="checkbox" id="ind-sma21"> SMA 21</label>
-        <label><input type="checkbox" id="ind-ema9" checked> EMA 9</label>
-        <label><input type="checkbox" id="ind-ema21"> EMA 21</label>
-        <label><input type="checkbox" id="ind-vwap"> VWAP</label>
-        <label><input type="checkbox" id="ind-bb" checked> بولينجر 20</label>
-        <label><input type="checkbox" id="ind-rsi"> RSI 14</label>
-        <label><input type="checkbox" id="ind-atr"> ATR 14</label>
-        <label><input type="checkbox" id="ind-volume" checked> الحجم</label>
-        <label><input type="checkbox" id="ind-log"> لوغاريتمي</label>
-      </div>
-      <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
+      <section class="tool-group" aria-labelledby="tool-range-label">
+        <span class="tool-label" id="tool-range-label">النطاق</span>
+        <div class="range-tabs" id="range-tabs" role="group" aria-label="نطاق العرض">
+          <button type="button" class="range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
+          <button type="button" class="range-tab" data-range="1d" aria-pressed="false">اليوم</button>
+          <button type="button" class="range-tab" data-range="3d" aria-pressed="false">3 أيام</button>
+          <button type="button" class="range-tab" data-range="1w" aria-pressed="false">الأسبوع</button>
+          <button type="button" class="range-tab" data-range="1M" aria-pressed="false">الشهر</button>
+          <button type="button" class="range-tab" data-range="all" aria-pressed="false">الكل</button>
+        </div>
+        <span class="tool-sublabel">الفاصل</span>
+        <div class="interval-tabs" id="interval-tabs" role="group" aria-label="الفاصل الزمني لكل شمعة">
+          <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false">1د</button>
+          <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true">5د</button>
+          <button type="button" class="interval-tab" data-interval="10m" aria-pressed="false">10د</button>
+          <button type="button" class="interval-tab" data-interval="15m" aria-pressed="false">15د</button>
+          <button type="button" class="interval-tab" data-interval="1h" aria-pressed="false">ساعة واحدة</button>
+          <button type="button" class="interval-tab" data-interval="2h" aria-pressed="false">ساعتان</button>
+          <button type="button" class="interval-tab" data-interval="1d" aria-pressed="false">يوم</button>
+          <button type="button" class="interval-tab" data-interval="1w" aria-pressed="false">أسبوع</button>
+          <button type="button" class="interval-tab" data-interval="1M" aria-pressed="false">شهر</button>
+        </div>
+        <span class="tool-current" id="range-summary" aria-live="polite">كل البيانات</span>
+      </section>
+      <section class="tool-group" aria-labelledby="tool-indicator-label">
+        <span class="tool-label" id="tool-indicator-label">المؤشر</span>
+        {% if mode == "user" %}
+        <div class="metric-tabs" id="metric-tabs" role="group" aria-label="المؤشر المعروض">
+          <button type="button" class="metric-tab" data-metric="edits" aria-pressed="false">التعديلات</button>
+          <button type="button" class="metric-tab active" data-metric="articles" aria-pressed="true">المقالات</button>
+          <button type="button" class="metric-tab" data-metric="bytes" aria-pressed="false">البايتات المضافة</button>
+          <button type="button" class="metric-tab" data-metric="net" aria-pressed="false">صافي البايتات</button>
+          <button type="button" class="metric-tab" data-metric="perArticle" aria-pressed="false">تعديلات/مقالة</button>
+        </div>
+        {% endif %}
+        <span class="tool-sublabel">المؤشرات الفنية</span>
+        <div class="indicator-toggles" id="indicator-toggles" role="group" aria-label="المؤشرات الفنية على الرسم">
+          <label><input type="checkbox" id="ind-sma9" checked> SMA 9</label>
+          <label><input type="checkbox" id="ind-sma21"> SMA 21</label>
+          <label><input type="checkbox" id="ind-ema9" checked> EMA 9</label>
+          <label><input type="checkbox" id="ind-ema21"> EMA 21</label>
+          <label><input type="checkbox" id="ind-vwap"> VWAP</label>
+          <label><input type="checkbox" id="ind-bb" checked> بولينجر 20</label>
+          <label><input type="checkbox" id="ind-rsi"> RSI 14</label>
+          <label><input type="checkbox" id="ind-atr"> ATR 14</label>
+          <label><input type="checkbox" id="ind-volume" checked> الحجم</label>
+          <label><input type="checkbox" id="ind-log"> لوغاريتمي</label>
+        </div>
+      </section>
+      <section class="tool-group" aria-labelledby="tool-display-label">
+        <span class="tool-label" id="tool-display-label">العرض</span>
+        <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم">
+          <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">شموع</button>
+          <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">خط</button>
+          <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">مساحة</button>
+        </div>
+        <button type="button" id="fit-chart" class="fit-button" title="اعرض السلسلة المحمّلة كاملة">ملاءمة</button>
+      </section>
     </div>
 
     {% if mode == "user" %}
@@ -392,6 +657,7 @@
     var heading = document.getElementById("stock-symbol");
     var container = document.getElementById("candle-chart");
     var status = document.getElementById("chart-status");
+    var rangeSummary = document.getElementById("range-summary");
     var loadBar = document.getElementById("load-bar");
     var loadPill = document.getElementById("chart-load-pill");
     var legend = document.getElementById("chart-legend");
@@ -428,6 +694,16 @@
       if (loadBar) loadBar.hidden = !active;
       if (loadPill) loadPill.hidden = !active;
       if (legend) legend.hidden = active;
+    }
+
+    // Keep the pill under the chart in sync with what the page is doing:
+    // loading (accent pulse), empty (dashed) or error (danger border).
+    function setStatus(text, kind) {
+      if (!status) return;
+      status.classList.remove("is-loading", "is-empty", "is-error");
+      status.classList.add("is-" + (kind || "loading"));
+      status.textContent = text;
+      status.hidden = !text;
     }
 
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "2h": 7200, "1d": 86400, "1w": 604800, "1M": 2592000 };
@@ -1272,10 +1548,31 @@
       setCompareLink(currentSymbol);
     }
 
+    function timeLabel(buttons, attr, value) {
+      for (var i = 0; i < buttons.length; i++) {
+        if (buttons[i].getAttribute(attr) === value) return buttons[i].textContent.trim();
+      }
+      return value;
+    }
+
+    // One line that spells out the current time selection, so «النطاق» and
+    // «الفاصل» never rely on subtle button styling alone.
+    function paintTimeSummary() {
+      if (!rangeSummary) return;
+      var rangeText = currentRange
+        ? "المعروض: " + timeLabel(rangeButtons, "data-range", currentRange)
+        : "المعروض: كل البيانات المحمّلة";
+      rangeSummary.textContent =
+        rangeText + " · الفاصل: " + timeLabel(intervalButtons, "data-interval", currentInterval);
+    }
+
     function paintIntervalButtons() {
       intervalButtons.forEach(function (button) {
-        button.classList.toggle("active", button.getAttribute("data-interval") === currentInterval);
+        var active = button.getAttribute("data-interval") === currentInterval;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
       });
+      paintTimeSummary();
     }
 
     function paintRangeButtons() {
@@ -1284,11 +1581,14 @@
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
       });
+      paintTimeSummary();
     }
 
     function paintMetricButtons() {
       metricButtons.forEach(function (button) {
-        button.classList.toggle("active", button.getAttribute("data-metric") === currentMetric);
+        var active = button.getAttribute("data-metric") === currentMetric;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
       });
     }
 
@@ -1552,17 +1852,18 @@
           });
         }
         updateRangeLegend();
-        status.textContent = "";
-        status.hidden = true;
+        setStatus("", "loading");
       } else {
         legendRange.hidden = true;
-        status.hidden = false;
-        status.textContent = emptyDataMessage();
+        setStatus(emptyDataMessage(), "empty");
       }
       var link = links.find(function (item) { return keyOf(item) === currentSymbol; });
       if (link) heading.textContent = nameOf(link);
       links.forEach(function (item) {
-        item.classList.toggle("active", keyOf(item) === currentSymbol);
+        var active = keyOf(item) === currentSymbol;
+        item.classList.toggle("active", active);
+        if (active) item.setAttribute("aria-current", "true");
+        else item.removeAttribute("aria-current");
       });
       renderDataTable();
       syncUrl();
@@ -1570,19 +1871,20 @@
 
     function load() {
       if (noSymbols) {
-        status.hidden = false;
-        status.textContent = EMPTY_MESSAGE;
+        setStatus(EMPTY_MESSAGE, "empty");
         return;
       }
       var key = [mode, currentSymbol, currentInterval, currentMetric].join("|");
+      // Bump the sequence even on a cache hit: a slower in-flight request for
+      // the previous selection must never overwrite the chart now on screen.
+      var seq = ++requestSeq;
       if (cache.has(key)) {
+        setLoading(false);
         apply(cache.get(key));
         return;
       }
-      var seq = ++requestSeq;
       setLoading(true);
-      status.hidden = false;
-      status.textContent = "جارٍ تحميل البيانات…";
+      setStatus("جارٍ تحميل البيانات…", "loading");
       var loadingName = seriesName();
       dataTableMessage(
         "جارٍ تحميل بيانات «" + loadingName + "»…",
@@ -1611,13 +1913,89 @@
           // A failed first load has no candles to summarise; keep the legend
           // out of the way instead of showing labels without values.
           if (!latest) legend.hidden = true;
-          status.hidden = false;
-          status.textContent = "تعذّر تحميل السلسلة. أعد المحاولة بعد التحديث التالي.";
+          setStatus(
+            "تعذّر تحميل بيانات «" + loadingName + "». تحقّق من الاتصال ثم أعد المحاولة أو اضغط مفتاح R.",
+            "error"
+          );
           dataTableMessage(
             "تعذّر تحميل بيانات «" + loadingName + "».",
             "تعذّر تحميل مخطط «" + loadingName + "»"
           );
         });
+    }
+
+    // ---------- sidebar: collapsible drawer + keyboard navigation ----------
+    var sidebar = document.getElementById("stock-sidebar");
+    var sidebarToggle = document.getElementById("stock-sidebar-toggle");
+    var sidebarCount = document.getElementById("stock-sidebar-count");
+    var filterEmpty = document.getElementById("stock-filter-empty");
+    var stockList = document.getElementById("stock-list");
+    var filter = document.getElementById("stock-filter");
+    var mobileLayout = window.matchMedia("(max-width: 1000px)");
+    if (sidebarCount) sidebarCount.textContent = links.length ? "(" + links.length + ")" : "";
+
+    function setSidebarCollapsed(collapsed) {
+      if (!sidebar || !sidebarToggle) return;
+      sidebar.classList.toggle("is-collapsed", collapsed);
+      sidebarToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    }
+    if (sidebar && sidebarToggle) {
+      // On phones the list starts folded so the chart is visible right away;
+      // it unfolds in place and never overlays the chart.
+      if (mobileLayout.matches) setSidebarCollapsed(true);
+      sidebarToggle.addEventListener("click", function () {
+        var collapsed = !sidebar.classList.contains("is-collapsed");
+        setSidebarCollapsed(collapsed);
+        if (collapsed) delete sidebarToggle.dataset.opened;
+        else sidebarToggle.dataset.opened = "1";
+      });
+      var onLayoutChange = function () {
+        if (!mobileLayout.matches) setSidebarCollapsed(false);
+        else setSidebarCollapsed(!sidebarToggle.dataset.opened);
+      };
+      if (mobileLayout.addEventListener) mobileLayout.addEventListener("change", onLayoutChange);
+      else if (mobileLayout.addListener) mobileLayout.addListener(onLayoutChange);
+    }
+
+    function visibleLinks() {
+      return links.filter(function (link) { return !link.parentElement.hidden; });
+    }
+
+    if (stockList) {
+      // Up/Down move between symbols, Home/End jump to the edges, Escape
+      // clears the filter and returns to search.
+      stockList.addEventListener("keydown", function (event) {
+        var step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+        var edge = event.key === "Home" ? "first" : event.key === "End" ? "last" : "";
+        if (!step && !edge) {
+          if (event.key === "Escape" && filter && filter.value) {
+            filter.value = "";
+            applyFilter();
+            filter.focus();
+          }
+          return;
+        }
+        var visible = visibleLinks();
+        if (!visible.length) return;
+        var index = visible.indexOf(document.activeElement);
+        if (edge) index = edge === "first" ? 0 : visible.length - 1;
+        else if (index === -1) index = step > 0 ? 0 : visible.length - 1;
+        else index = (index + step + visible.length) % visible.length;
+        event.preventDefault();
+        visible[index].focus();
+      });
+    }
+
+    function applyFilter() {
+      var query = filter.value.trim().toLowerCase();
+      var shown = 0;
+      links.forEach(function (link) {
+        var match = query === "" || nameOf(link).toLowerCase().indexOf(query) !== -1;
+        link.parentElement.hidden = !match;
+        if (match) shown++;
+      });
+      if (filterEmpty) filterEmpty.hidden = !(query !== "" && shown === 0);
+      updateGroupVisibility();
     }
 
     links.forEach(function (link) {
@@ -1631,18 +2009,28 @@
         if (mode === "user") loadHome();
         load();
         loadUserStats(currentSymbol);
+        // Fold the mobile list back so the reloaded chart stays in view.
+        if (mobileLayout.matches && sidebar && sidebarToggle) {
+          setSidebarCollapsed(true);
+          delete sidebarToggle.dataset.opened;
+          sidebarToggle.focus({ preventScroll: true });
+        }
       });
     });
 
-    var filter = document.getElementById("stock-filter");
     if (filter) {
-      filter.addEventListener("input", function () {
-        var query = filter.value.trim().toLowerCase();
-        links.forEach(function (link) {
-          var match = nameOf(link).toLowerCase().indexOf(query) !== -1;
-          link.parentElement.hidden = query !== "" && !match;
-        });
-        updateGroupVisibility();
+      filter.addEventListener("input", applyFilter);
+      filter.addEventListener("keydown", function (event) {
+        if (event.key === "ArrowDown") {
+          var visible = visibleLinks();
+          if (visible.length) {
+            event.preventDefault();
+            visible[0].focus();
+          }
+        } else if (event.key === "Escape" && filter.value) {
+          filter.value = "";
+          applyFilter();
+        }
       });
     }
     intervalButtons.forEach(function (button) {
@@ -1652,6 +2040,7 @@
         rangeBars = 0;
         paintIntervalButtons();
         paintRangeButtons();
+        syncUrl();
         load();
       });
     });
@@ -1665,6 +2054,7 @@
         rangeBars = preset.bars;
         paintRangeButtons();
         paintIntervalButtons();
+        syncUrl();
         load();
       });
     });
@@ -1730,8 +2120,7 @@
     }
 
     if (noSymbols) {
-      status.hidden = false;
-      status.textContent = EMPTY_MESSAGE;
+      setStatus(EMPTY_MESSAGE, "empty");
       legend.hidden = true;
       csvRows = [];
     } else {

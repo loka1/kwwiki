@@ -7,8 +7,16 @@
   .status {
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
-    padding-block: 0.5rem 1rem;
+    gap: 1rem;
+    padding-block: 0.25rem 1rem;
+  }
+  .status-back {
+    align-self: flex-start;
+    color: var(--muted);
+    font-size: 0.72rem;
+  }
+  .status-back:hover {
+    color: var(--accent);
   }
   .status-head {
     display: flex;
@@ -18,7 +26,7 @@
   }
   .status-head h1 {
     margin: 0;
-    font-size: clamp(1.25rem, 4vw, 1.75rem);
+    font-size: clamp(1.35rem, 4vw, 1.55rem);
     line-height: 1.4;
   }
   .status-intro {
@@ -28,12 +36,24 @@
     font-size: 0.8rem;
   }
   .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     border: 1px solid var(--border);
     border-radius: 999px;
     padding-inline: 0.6rem;
     font-size: 0.68rem;
     font-weight: 600;
     white-space: nowrap;
+  }
+  .status-chip::before,
+  .status-badge::before {
+    content: "";
+    flex: none;
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    border-radius: 50%;
+    background: currentColor;
   }
   .status-chip.fresh {
     border-color: var(--success);
@@ -48,10 +68,37 @@
   .status-chip.wait {
     color: var(--muted);
   }
+  .status-group {
+    display: grid;
+    gap: 0.55rem;
+  }
+  .status-group-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .status-group-title::after {
+    content: "";
+    flex: 1;
+    block-size: 1px;
+    background: var(--border-soft);
+  }
   .status-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     gap: 0.75rem;
+  }
+  .status-grid-pipeline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  @media (max-width: 700px) {
+    .status-grid-pipeline {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .status-card {
     display: flex;
@@ -63,10 +110,10 @@
     border-radius: var(--radius);
     background: var(--surface);
   }
-  .status-card h2 {
+  .status-card h3 {
     margin: 0;
     color: var(--muted);
-    font-size: 0.64rem;
+    font-size: 0.66rem;
     font-weight: 600;
     letter-spacing: 0.02em;
   }
@@ -87,6 +134,9 @@
     overflow-wrap: anywhere;
   }
   .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     align-self: flex-start;
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -110,10 +160,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 1.1rem;
+    padding-block-start: 0.85rem;
+    border-block-start: 1px solid var(--border-soft);
     color: var(--muted);
     font-size: 0.68rem;
   }
-  .status-countdown {
+  .status-countdown,
+  .status-check {
     font-variant-numeric: tabular-nums;
   }
   .status-links {
@@ -138,6 +191,8 @@
 
 {% block content %}
 <section class="status" id="status-root" data-generated-at="{{ status.generated_epoch }}" data-has-snapshot="{{ status.has_snapshot }}">
+  <a class="status-back" href="/">↩ العودة إلى النظرة العامة</a>
+
   <header class="status-head">
     <h1>حالة النظام</h1>
     <span class="status-chip {{ status.chip_class }}" id="status-chip" role="status">{{ status.chip_text }}</span>
@@ -145,47 +200,62 @@
 
   <p class="status-intro">نظرة سريعة للقراءة فقط عن اللقطة الحالية: عمرها، وأعدادها المسجَّلة، وإصدار المخطط، وآخر محاولة تحديث. تتحدَّث البطاقات تلقائيًا كل دقيقة من دون إعادة تحميل الصفحة.</p>
 
-  <div class="status-grid">
-    <article class="status-card">
-      <h2>عمر اللقطة</h2>
-      <p class="status-value" id="status-age">{% if status.has_snapshot %}{{ status.age }}{% else %}—{% endif %}</p>
-      <p class="status-note">وقت اللقطة: <span dir="ltr" id="status-generated">{{ status.generated }}</span></p>
-    </article>
+  <section class="status-group" aria-labelledby="status-group-snapshot">
+    <h2 class="status-group-title" id="status-group-snapshot">اللقطة الحالية</h2>
+    <div class="status-grid">
+      <article class="status-card">
+        <h3>عمر اللقطة</h3>
+        <p class="status-value" id="status-age">{% if status.has_snapshot %}{{ status.age }}{% else %}—{% endif %}</p>
+        <p class="status-note">وقت اللقطة: <span dir="ltr" id="status-generated">{{ status.generated }}</span></p>
+      </article>
 
-    <article class="status-card">
-      <h2>المشاركون</h2>
-      <p class="status-value" id="status-participants">{{ status.participants }}</p>
-      <p class="status-note">وفق اللقطة المخزَّنة</p>
-    </article>
+      <article class="status-card">
+        <h3>المشاركون</h3>
+        <p class="status-value" id="status-participants">{{ status.participants }}</p>
+        <p class="status-note">وفق اللقطة المخزَّنة</p>
+      </article>
 
-    <article class="status-card">
-      <h2>المقالات</h2>
-      <p class="status-value" id="status-articles">{{ status.articles }}</p>
-      <p class="status-note">مقالات منشأة داخل نافذة المسابقة</p>
-    </article>
+      <article class="status-card">
+        <h3>المقالات</h3>
+        <p class="status-value" id="status-articles">{{ status.articles }}</p>
+        <p class="status-note">مقالات منشأة داخل نافذة المسابقة</p>
+      </article>
 
-    <article class="status-card">
-      <h2>إصدار المخطط</h2>
-      <p class="status-value small" id="status-schema" dir="ltr">{{ status.schema_version }}</p>
-      <p class="status-note">مخطط قاعدة البيانات المحلّية</p>
-    </article>
+      <article class="status-card">
+        <h3>إصدار المخطط</h3>
+        <p class="status-value small" id="status-schema" dir="ltr">{{ status.schema_version }}</p>
+        <p class="status-note">مخطط قاعدة البيانات المحلّية</p>
+      </article>
+    </div>
+  </section>
 
-    <article class="status-card">
-      <h2>آخر تحديث مسجَّل</h2>
-      <span class="status-badge {{ status.refresh_status_class }}" id="status-refresh-status">{{ status.refresh_status }}</span>
-      <p class="status-note">الانتهاء: <span dir="ltr" id="status-refresh-time">{{ status.refresh_time }}</span></p>
-      <p class="status-note">المدة: <span id="status-refresh-duration">{{ status.refresh_duration }}</span></p>
-    </article>
+  <section class="status-group" aria-labelledby="status-group-pipeline">
+    <h2 class="status-group-title" id="status-group-pipeline">التحديث والفحص</h2>
+    <div class="status-grid status-grid-pipeline">
+      <article class="status-card">
+        <h3>آخر محاولة تحديث</h3>
+        <span class="status-badge {{ status.refresh_status_class }}" id="status-refresh-status">{{ status.refresh_status }}</span>
+        <p class="status-note">الانتهاء: <span dir="ltr" id="status-refresh-time">{{ status.refresh_time }}</span></p>
+        <p class="status-note">المدة: <span id="status-refresh-duration">{{ status.refresh_duration }}</span></p>
+      </article>
 
-    <article class="status-card">
-      <h2>فحص الصحة</h2>
-      <p class="status-value small" dir="ltr"><a href="/healthz">/healthz</a></p>
-      <p class="status-note">استجابة نصية قصيرة من الخادم نفسه</p>
-    </article>
-  </div>
+      <article class="status-card">
+        <h3>مصدر البيانات</h3>
+        <p class="status-value small" id="status-source">{% if meta.source == "replica+api" %}قاعدة بيانات المسابقة وواجهة ويكيبيديا{% else %}{% if meta.source == "demo" %}بيانات تجريبية{% else %}{% if meta.source == "" %}—{% else %}{{ meta.source }}{% endif %}{% endif %}{% endif %}</p>
+        <p class="status-note">مصدر اللقطة المعروضة حاليًا</p>
+      </article>
+
+      <article class="status-card">
+        <h3>فحص الصحة</h3>
+        <p class="status-value small" dir="ltr"><a href="/healthz">/healthz</a></p>
+        <p class="status-note">استجابة نصية قصيرة من الخادم نفسه</p>
+      </article>
+    </div>
+  </section>
 
   <div class="status-footer">
     <span class="status-countdown" id="status-countdown">التحديث التلقائي بعد 01:00</span>
+    <span class="status-check">آخر فحص للصفحة: <span dir="ltr" id="status-check-time">الآن</span></span>
     <span class="status-error" id="status-poll-error" hidden>تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.</span>
     <ul class="status-links">
       <li><a href="/">نظرة عامة</a></li>
@@ -250,6 +320,14 @@
       if (el) el.textContent = text;
     }
 
+    function markChecked() {
+      var el = byId("status-check-time");
+      if (!el) return;
+      var now = new Date();
+      el.textContent =
+        pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+    }
+
     function ageNow() {
       return hasSnapshot ? Math.max(0, Math.floor(Date.now() / 1000) - generated) : null;
     }
@@ -308,6 +386,7 @@
       setText("status-refresh-time", finished === null ? "—" : iso(finished));
       var duration = run && run.duration_s !== null && run.duration_s !== undefined ? Number(run.duration_s) : null;
       setText("status-refresh-duration", duration === null ? "—" : humanSeconds(duration));
+      markChecked();
       renderAge();
     }
 
@@ -339,6 +418,7 @@
     }
 
     tick();
+    markChecked();
     schedule();
     setInterval(tick, 1000);
   })();

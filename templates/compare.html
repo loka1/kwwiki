@@ -40,16 +40,27 @@
   }
   .compare-pickers {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
     gap: 0.6rem;
-    margin-block-end: 0.8rem;
+    margin-block-end: 0.55rem;
+  }
+  .compare-pickers-empty {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .compare-picker {
     min-inline-size: 0;
-    padding: 0.5rem;
+    padding: 0.55rem;
     background: var(--surface);
     border: 1px solid var(--border-soft);
+    border-block-start-width: 2px;
     border-radius: var(--radius);
+  }
+  .compare-picker-a {
+    border-block-start-color: var(--c1);
+  }
+  .compare-picker-b {
+    border-block-start-color: var(--c2);
   }
   .compare-picker-head {
     display: flex;
@@ -57,18 +68,88 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 0.2rem 0.5rem;
-    margin-block-end: 0.35rem;
+    margin-block-end: 0.4rem;
   }
   .compare-side {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     color: var(--muted);
-    font-size: 0.6rem;
+    font-size: 0.62rem;
+    font-weight: 600;
   }
   .compare-picker-head strong {
+    flex: 0 1 auto;
+    max-inline-size: 100%;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 0.82rem;
+  }
+  .compare-slot-empty {
+    margin: 0 0 0.45rem;
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
+  .compare-list-empty {
+    padding: 0.7rem 0.5rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+    text-align: center;
+  }
+  .compare-swap-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .compare-swap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--accent);
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+  .compare-swap:hover {
+    border-color: rgb(79 156 249 / 45%);
+    background: var(--accent-soft);
+  }
+  .compare-swap-icon {
+    font-size: 0.95rem;
+    line-height: 1;
+  }
+  .compare-guidance {
+    margin: 0 0 0.9rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+  }
+  .compare-empty {
+    display: grid;
+    gap: 0.25rem;
+    margin-block-end: 1rem;
+    padding: 0.9rem 1rem;
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+  }
+  .compare-empty-title {
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  .compare-empty-text {
+    color: var(--muted);
+    font-size: 0.72rem;
+  }
+  .compare-layout h2 {
+    margin: 1.25rem 0 0.55rem;
+    font-size: 0.98rem;
+    font-weight: 600;
   }
   .compare-list {
     margin: 0;
@@ -244,11 +325,24 @@
     white-space: normal;
   }
   @media (max-width: 700px) {
-    .compare-pickers {
-      grid-template-columns: 1fr;
+    .compare-pickers,
+    .compare-pickers-empty {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .compare-swap-wrap {
+      justify-content: stretch;
+    }
+    .compare-swap {
+      inline-size: 100%;
+    }
+    .compare-list {
+      max-block-size: 9.5rem;
     }
     .compare-chart {
       block-size: 300px;
+    }
+    .compare-empty {
+      padding: 0.8rem;
     }
   }
 </style>
@@ -256,10 +350,6 @@
 {% endblock %}
 
 {% block content %}
-{% if insufficient %}
-<p class="panel-note">{% if mode == "user" %}لا يوجد مشاركون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.{% else %}لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.{% endif %}</p>
-{% endif %}
-<div class="load-bar" id="load-bar" aria-hidden="true" hidden></div>
 <h1>مقارنة</h1>
 <p class="lead">
   {% if mode == "user" %}
@@ -268,6 +358,15 @@
   قارن مؤشرين على الرسم نفسه: النسبة تُحسب من أول نقطة ظاهرة، ويمكن التبديل إلى القيم المطلقة.
   {% endif %}
 </p>
+
+<div class="load-bar" id="load-bar" aria-hidden="true" hidden></div>
+{% if insufficient %}
+<div class="compare-empty" role="note">
+  <p class="compare-empty-title">لا توجد بيانات كافية للمقارنة بعد</p>
+  <p class="compare-empty-text">{% if mode == "user" %}لا يوجد مشاركون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.{% else %}لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.{% endif %}</p>
+  <p class="compare-empty-text">أعد تحميل الصفحة بعد اكتمال أول تحديث، أو تابع <a href="/monitor">مراقبة المسابقة</a> و<a href="/status">حالة النظام</a> ريثما تكتمل أول لقطة.</p>
+</div>
+{% endif %}
 
 <div class="compare-layout" id="compare-layout"
      data-mode="{{ mode }}"
@@ -286,19 +385,19 @@
 
   <div class="compare-actions">
     {% if !insufficient %}
-    <a class="fit-button" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}" title="تبديل الطرفين أ و ب مع الحفاظ على المقياس والفترة">تبديل الطرفين</a>
     <button type="button" class="fit-button" id="compare-copy" hidden>نسخ رابط المقارنة</button>
     <input type="text" id="compare-copy-input" class="compare-copy-input" readonly hidden aria-label="رابط المقارنة">
     <span class="compare-copy-status" id="compare-copy-status" role="status" aria-live="polite"></span>
     {% endif %}
   </div>
 
-  <div class="compare-pickers">
-    <section class="compare-picker" aria-label="الطرف الأول">
+  <div class="compare-pickers{% if insufficient %} compare-pickers-empty{% endif %}">
+    <section class="compare-picker compare-picker-a" aria-label="الطرف الأول">
       <header class="compare-picker-head">
-        <span class="compare-side">الطرف أ</span>
+        <span class="compare-side"><i class="swatch" aria-hidden="true"></i>الطرف أ</span>
         <strong title="{{ selected_a }}" data-picker-name="a">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</strong>
       </header>
+      {% if selected_a.is_empty() %}<p class="compare-slot-empty">لم يُحدَّد هذا الطرف بعد.</p>{% endif %}
       <label class="stock-search">
         <span>بحث</span>
         <input type="search" class="compare-filter" data-side="a" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف أ">
@@ -309,14 +408,22 @@
           <a class="stock-link{% if item.active_a %} active{% endif %}" data-key="{{ item.key }}" data-side="a" href="{{ item.href_a }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
+        {% if items.is_empty() %}<li class="compare-list-empty">لا توجد خيارات متاحة بعد.</li>{% endif %}
       </ul>
     </section>
 
-    <section class="compare-picker" aria-label="الطرف الثاني">
+    {% if !insufficient %}
+    <div class="compare-swap-wrap">
+      <a class="compare-swap" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}" title="تبديل الطرفين أ و ب مع الحفاظ على المقياس والفترة" aria-label="تبديل الطرفين أ و ب"><span class="compare-swap-icon" aria-hidden="true">⇄</span><span>تبديل</span></a>
+    </div>
+    {% endif %}
+
+    <section class="compare-picker compare-picker-b" aria-label="الطرف الثاني">
       <header class="compare-picker-head">
-        <span class="compare-side">الطرف ب</span>
+        <span class="compare-side"><i class="swatch swatch-c2" aria-hidden="true"></i>الطرف ب</span>
         <strong title="{{ selected_b }}" data-picker-name="b">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</strong>
       </header>
+      {% if selected_b.is_empty() %}<p class="compare-slot-empty">لم يُحدَّد هذا الطرف بعد.</p>{% endif %}
       <label class="stock-search">
         <span>بحث</span>
         <input type="search" class="compare-filter" data-side="b" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف ب">
@@ -327,9 +434,14 @@
           <a class="stock-link{% if item.active_b %} active{% endif %}" data-key="{{ item.key }}" data-side="b" href="{{ item.href_b }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
+        {% if items.is_empty() %}<li class="compare-list-empty">لا توجد خيارات متاحة بعد.</li>{% endif %}
       </ul>
     </section>
   </div>
+
+  {% if !insufficient %}
+  <p class="compare-guidance">اختيار عنصر جديد من القائمة يستبدل الطرف الحالي، وزر «تبديل» يعكس الطرفين مع الحفاظ على الفترة والمقياس.</p>
+  {% endif %}
 
   <div class="compare-names">
     <span><i class="swatch" aria-hidden="true"></i><strong data-picker-name="a">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</strong></span>

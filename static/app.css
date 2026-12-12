@@ -29,6 +29,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* Anchor and skip-link targets clear the sticky chrome. */
+  scroll-padding-block-start: 7.5rem;
 }
 
 body {
@@ -57,10 +59,17 @@ a {
   text-decoration: none;
 }
 
+/* A single, high-contrast ring for every keyboard target. The dark halo
+   keeps it visible when the ring lands on an accent-filled control. */
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgb(10 14 19 / 90%);
   border-radius: 6px;
+}
+
+.tab[aria-current="page"]:focus-visible {
+  outline-color: var(--fg);
 }
 
 /* ---------- skip link + focus ---------- */
@@ -69,7 +78,11 @@ a {
   position: fixed;
   inset-block-start: 0;
   inset-inline-start: 1rem;
-  z-index: 100;
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  max-inline-size: calc(100% - 2rem);
   padding: 0.55rem 0.9rem;
   border: 1px solid var(--accent);
   border-start-start-radius: 0;
@@ -78,7 +91,7 @@ a {
   border-end-end-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--fg);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 600;
   box-shadow: var(--shadow);
   transform: translateY(calc(-100% - 0.75rem));
@@ -167,10 +180,23 @@ h1 {
 
 /* ---------- header ---------- */
 
-.site-header {
-  background: rgb(10 14 19 / 82%);
-  backdrop-filter: blur(14px);
+/* Header and tabs travel together so navigation stays reachable while the
+   page scrolls. Sticky (not fixed) keeps them in flow, so nothing is covered
+   at rest; scroll-padding on <html> clears them for anchor jumps. */
+.site-chrome {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 40;
+  max-inline-size: 100%;
+  background: rgb(10 14 19 / 92%);
   border-block-end: 1px solid var(--border-soft);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.site-header {
+  background: transparent;
+  border: 0;
 }
 
 .header-inner {
@@ -179,7 +205,9 @@ h1 {
   padding: 0.4rem 0.9rem;
   display: flex;
   align-items: center;
+  min-inline-size: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
 
@@ -224,20 +252,33 @@ h1 {
 
 .tabs {
   display: flex;
-  gap: 0.15rem;
-  padding: 0.45rem 1rem;
+  gap: 0.2rem;
+  padding: 0.4rem 0.9rem 0.5rem;
   overflow-x: auto;
-  scrollbar-width: none;
-  border-block-end: 1px solid var(--border-soft);
-  background: rgb(10 14 19 / 55%);
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  border: 0;
+  background: transparent;
 }
 
 .tabs::-webkit-scrollbar {
-  display: none;
+  block-size: 4px;
+}
+
+.tabs::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
 }
 
 .tab {
-  padding: 0.35rem 0.78rem;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.25rem;
+  padding: 0.35rem 0.85rem;
   border-radius: 999px;
   color: var(--muted);
   font-size: 0.76rem;
@@ -250,10 +291,13 @@ h1 {
   background: rgb(255 255 255 / 5%);
 }
 
-.tab.active {
-  color: var(--fg);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px rgb(79 156 249 / 30%);
+/* aria-current and the rendered class both mark the one active section:
+   filled accent, dark label and bold weight, so colour is not the only cue. */
+.tab.active,
+.tab[aria-current="page"] {
+  color: var(--bg);
+  background: var(--accent);
+  font-weight: 700;
 }
 
 /* ---------- layout ---------- */
@@ -1315,6 +1359,7 @@ h1 {
 }
 
 .stock-link {
+  display: block;
   width: 100%;
   padding: 0.4rem 0.55rem;
   border: 0;
@@ -1584,15 +1629,6 @@ h1 {
 }
 
 @media (max-width: 1200px) and (min-width: 701px) {
-  .header-inner {
-    overflow-x: visible;
-  }
-
-  .stats {
-    flex-wrap: wrap;
-    row-gap: 0.2rem;
-  }
-
   .stat {
     padding-inline: 0.65rem;
   }
@@ -1635,6 +1671,77 @@ h1 {
 }
 
 @media (max-width: 700px) {
+  /* The chrome becomes two short rows: a scrollable stat strip and a 3-column
+     nav grid, so every section is reachable without sideways scrolling. */
+  html {
+    scroll-padding-block-start: 9.75rem;
+  }
+
+  .header-inner {
+    padding: 0.3rem 0.75rem;
+  }
+
+  .stat-label {
+    font-size: 0.55rem;
+  }
+
+  .stat-value {
+    font-size: 0.74rem;
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+    gap: 0.25rem;
+    padding: 0.35rem 0.65rem 0.5rem;
+    overflow: visible;
+  }
+
+  .tab {
+    min-block-size: 2.75rem;
+    padding-inline: 0.35rem;
+    font-size: 0.72rem;
+  }
+
+  /* 44px minimum for every shared control that is tapped, not just read.
+     The floor is !important because page-scoped styles (loaded after this
+     sheet) set smaller control heights; mobile accessibility wins. */
+  button,
+  select,
+  input[type="submit"],
+  summary {
+    min-block-size: 2.75rem !important;
+  }
+
+  a.export-link,
+  a.articles-reset,
+  a.compare-swap,
+  a.status-back {
+    min-block-size: 2.75rem;
+  }
+
+  .jump-nav a {
+    min-block-size: 2.75rem !important;
+  }
+
+  .skip-link,
+  .filter-action,
+  .fit-button,
+  .pager-jump button,
+  .pager-jump input,
+  .mini-tab,
+  .interval-tab,
+  .metric-tab,
+  .chart-type-tab,
+  .stock-link {
+    min-block-size: 2.75rem;
+  }
+
+  .pagination a {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+  }
+
   .today-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1664,10 +1771,6 @@ h1 {
   .index-cards,
   .quick-grid {
     grid-template-columns: 1fr;
-  }
-
-  .tabs {
-    padding-inline: 0.75rem;
   }
 
   .pager-jump {
@@ -2275,6 +2378,7 @@ a.record-sub:hover {
     font-size: 11pt;
   }
 
+  .site-chrome,
   .site-header,
   .tabs,
   .site-footer,
