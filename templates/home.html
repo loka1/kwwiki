@@ -91,6 +91,18 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+  /* applyHeatLabels() marks each SVG label with its fit; boxes without room for
+     the name stay blank instead of clipping glyphs, and the count is only drawn
+     when the full "name · count" string fits. */
+  .heatmap-chart text.apexcharts-datalabel[data-heat-fit="none"] {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .heatmap-chart text.apexcharts-datalabel[data-heat-fit="name"] tspan[data-heat-count] {
+    visibility: hidden;
+    opacity: 0;
+  }
   .activity-scroll {
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -188,11 +200,179 @@
     color: var(--muted);
     font-size: 0.62rem;
   }
+
+  /* ---------- orientation line, jump nav, collapsible sections ---------- */
+  .page-intro {
+    margin: 0 0 0.85rem;
+    max-inline-size: 74ch;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.65;
+  }
+  .jump-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-block-end: 1rem;
+  }
+  .jump-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2rem;
+    padding-block: 0.2rem;
+    padding-inline: 0.65rem;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .jump-nav a:hover {
+    color: var(--fg);
+    border-color: var(--border);
+  }
+  .jump-nav a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  #sec-overview,
+  #sec-progress,
+  #sec-heatmap,
+  #sec-pulse,
+  #sec-compare,
+  #sec-streaks,
+  #sec-arrivals,
+  #sec-rankings,
+  #sec-charts,
+  #sec-recent {
+    scroll-margin-block-start: 1rem;
+  }
+  details.fold {
+    margin-block-end: 1.1rem;
+  }
+  details.fold > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.7rem;
+    min-block-size: 2.4rem;
+    padding-block: 0.45rem;
+    padding-inline: 0.15rem;
+    cursor: pointer;
+    list-style: none;
+    border-block-end: 1px solid var(--border-soft);
+    margin-block-end: 0.8rem;
+  }
+  details.fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  details.fold > summary::before {
+    content: "▾";
+    color: var(--accent);
+    font-size: 0.72rem;
+    line-height: 1;
+  }
+  details.fold:not([open]) > summary::before {
+    content: "▸";
+  }
+  details.fold > summary:hover .fold-title {
+    color: var(--accent);
+  }
+  details.fold > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  .fold-title {
+    color: var(--fg);
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+  .fold-hint {
+    color: var(--muted);
+    font-size: 0.64rem;
+    font-weight: 400;
+  }
+  .fold-count,
+  .head-count {
+    display: inline-block;
+    min-inline-size: 1.6rem;
+    padding-inline: 0.4rem;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 999px;
+    font-size: 0.64rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .head-count {
+    margin-inline-start: 0.35rem;
+    vertical-align: 0.05rem;
+  }
+  .fold-body > :last-child {
+    margin-block-end: 0;
+  }
+
+  /* One shared look for loading and empty states across lists and tables. */
+  .rank-list > .rank-item.muted {
+    padding-block: 0.9rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+    text-align: center;
+  }
+  .chart-data-table .chart-data-empty,
+  .articles-table .empty-cell {
+    color: var(--muted);
+    text-align: center;
+  }
+  .quality-grid > .quality-load,
+  .quality-grid > .load-note {
+    grid-column: 1 / -1;
+    padding-block: 0.6rem;
+    color: var(--muted);
+    text-align: center;
+  }
+  .heatmap-chart text.apexcharts-datalabel tspan {
+    pointer-events: none;
+  }
+  @media (max-width: 700px) {
+    .page-intro {
+      font-size: 0.76rem;
+    }
+    /* One compact row: the chip strip scrolls inside itself instead of wrapping
+       into several rows of page chrome. */
+    .jump-nav {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      padding-block-end: 0.15rem;
+    }
+    .jump-nav::-webkit-scrollbar {
+      display: none;
+    }
+    .jump-nav a {
+      flex: 0 0 auto;
+      padding-inline: 0.55rem;
+      font-size: 0.66rem;
+    }
+    details.fold > summary {
+      align-items: center;
+    }
+    .fold-hint {
+      inline-size: 100%;
+    }
+  }
 </style>
 {% endblock %}
 
 {% block content %}
 <h1 class="sr-only">تحليل مساهمات مسابقة ويكيبيديا العربية الكبرى</h1>
+<p class="page-intro">نظرة سريعة: ملخص اليوم، ثم تقدم المسابقة وخريطة الحرارة، وبعدها المقارنات والتصنيفات والرسوم الزمنية وأحدث المقالات — اختر المدة من الشريط التالي لتحديث كل الأرقام معًا.</p>
 <div class="range-bar" role="group" aria-label="المدة الزمنية">
   <label class="range-label" for="range-select">المدة</label>
   <select class="range-select" id="range-select">
@@ -207,7 +387,17 @@
   </select>
   <span class="range-status" id="range-status" role="status" aria-live="polite">يعرض بيانات اليوم الافتراضية.</span>
 </div>
-<div class="top-row">
+<nav class="jump-nav" aria-label="انتقال سريع داخل الصفحة">
+  <a href="#sec-overview">ملخص اليوم</a>
+  <a href="#sec-progress">تقدم المسابقة</a>
+  <a href="#sec-heatmap">خريطة الحرارة</a>
+  <a href="#sec-pulse">نبض المجموعات</a>
+  <a href="#sec-compare">المقارنات</a>
+  <a href="#sec-rankings">التصنيفات</a>
+  <a href="#sec-charts">الرسوم الزمنية</a>
+  <a href="#sec-recent">أحدث المقالات</a>
+</nav>
+<div class="top-row" id="sec-overview">
   <section class="today" aria-label="{{ content.today_title }}">
     <h2 class="today-title">{{ content.today_title }}</h2>
     <div class="today-cards">
@@ -248,7 +438,7 @@
 <p class="note">لا توجد بيانات بعد. تُحدَّث الأرقام تلقائيًا كل خمس دقائق من مصادر المسابقة.</p>
 {% endif %}
 
-<section class="panel progress-panel" aria-label="تقدم المسابقة" aria-busy="true">
+<section class="panel progress-panel" id="sec-progress" aria-label="تقدم المسابقة" aria-busy="true">
   <div class="panel-head">
     <h2>تقدم المسابقة</h2>
     <span class="panel-note">من بداية النافذة حتى آخر تحديث للبيانات</span>
@@ -277,7 +467,7 @@
 
 <hr class="section-divider">
 
-<section class="heatmap" aria-label="خريطة الحرارة">
+<section class="heatmap" id="sec-heatmap" aria-label="خريطة الحرارة">
   <div class="heatmap-head">
     <h2>خريطة الحرارة</h2>
     <div class="heatmap-controls">
@@ -371,7 +561,7 @@
   <p class="heatmap-note" id="heatmap-note">بيانات اليوم: مساحة البطاقة بحسب المقياس المختار، واللون بحسب التغير (أخضر ارتفاع، أحمر انخفاض) أو الحجم النسبي (تدرج أزرق).</p>
 </section>
 
-<div class="dual-row">
+<div class="dual-row" id="sec-pulse">
   <section class="panel" aria-label="نبض المجموعات" aria-busy="true">
     <div class="panel-head">
       <h2>نبض المجموعات</h2>
@@ -442,6 +632,13 @@
   </section>
 </div>
 
+<details class="fold" id="sec-compare" open>
+  <summary>
+    <span class="fold-title">اليوم مقابل الأمس والمراجعة</span>
+    <span class="fold-hint">جدول المقارنة اليومية وقائمة المقالات التي تحتاج اهتمامًا</span>
+    <span class="fold-count" data-count="#compare-body">—</span>
+  </summary>
+  <div class="fold-body">
 <div class="help-row">
   <section class="panel" aria-label="خلاصة اليوم مقابل الأمس" aria-busy="true">
     <div class="panel-head">
@@ -482,7 +679,16 @@
     <p class="panel-note review-note">مرتبة حسب أقل عدد مراجع معروفة، ثم أصغر حجم. إشارة للمراجعة البشرية فقط وليست حكمًا آليًا.</p>
   </section>
 </div>
+  </div>
+</details>
 
+<details class="fold" id="sec-streaks" open>
+  <summary>
+    <span class="fold-title">سلاسل النشاط والأرقام القياسية</span>
+    <span class="fold-hint">أطول السلاسل الحالية وأعلى القيم المسجلة</span>
+    <span class="fold-count" data-count="#streak-list">—</span>
+  </summary>
+  <div class="fold-body">
 <div class="feature-row" id="feature-streaks-row">
   <section class="panel" aria-label="سلاسل النشاط" aria-busy="true">
     <div class="panel-head">
@@ -492,7 +698,7 @@
       </h2>
       <span class="panel-note">أيام متتالية فيها إنشاء مقال واحد على الأقل</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="streak-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -507,7 +713,7 @@
       </h2>
       <span class="panel-note">أعلى قيمة مسجلة خلال فترة المسابقة</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <div class="quality-grid record-grid" id="records-grid">
       <div class="load-placeholder quality-load">
         <span class="skeleton"></span>
@@ -517,7 +723,16 @@
     </div>
   </section>
 </div>
+  </div>
+</details>
 
+<details class="fold" id="sec-arrivals" open>
+  <summary>
+    <span class="fold-title">الوافدون الجدد والمراجعات</span>
+    <span class="fold-hint">أول مساهمة لكل وافد، ومقالات بلا مراجع أو تصنيفات</span>
+    <span class="fold-count" data-count="#arrivals-list">—</span>
+  </summary>
+  <div class="fold-body">
 <div class="feature-row" id="feature-arrivals-row">
   <section class="panel" aria-label="وافدون جدد" aria-busy="true">
     <div class="panel-head">
@@ -527,7 +742,7 @@
       </h2>
       <span class="panel-note" id="arrivals-note">أول مساهمة لهم في آخر يوم بيانات</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ul class="rank-list" id="arrivals-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ul>
@@ -550,6 +765,8 @@
     <p class="panel-note">مقالات بعدد مراجع أو تصنيفات معروف يساوي صفرًا. الرابط يفتح القائمة مرتبة تصاعديًا.</p>
   </section>
 </div>
+  </div>
+</details>
 
 <div class="triple-row">
   <section class="panel best-panel" aria-label="أفضل المقالات" aria-busy="true">
@@ -588,13 +805,20 @@
   </section>
 </div>
 
+<details class="fold" id="sec-rankings" open>
+  <summary>
+    <span class="fold-title">لوحات التصنيف</span>
+    <span class="fold-hint">المنشئون والمحررون والأكثر نشاطًا والأكثر إضافة للبايتات</span>
+    <span class="fold-count" data-count="#rank-creators">—</span>
+  </summary>
+  <div class="fold-body">
 <div class="triple-row">
   <section class="panel" aria-label="أكثر المنشئين للمقالات" aria-busy="true">
     <div class="panel-head">
       <h2>أكثر المنشئين للمقالات</h2>
       <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="rank-creators">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -605,7 +829,7 @@
       <h2>أكثر المحررين تعديلًا</h2>
       <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="rank-editors">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -616,7 +840,7 @@
       <h2>الأكثر نشاطًا اليوم</h2>
       <span class="panel-note">الفاصل، الحصة، التغير</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="rank-active">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -627,20 +851,22 @@
       <h2>الأكثر إضافة للبايتات</h2>
       <span class="panel-note">البايتات المضافة، اليوم، الحصة</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="rank-bytes">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
   </section>
 </div>
+  </div>
+</details>
 
-<div class="dual-row">
+<div class="dual-row" id="sec-charts">
   <section class="panel" aria-label="نشاط المسابقة اليومي" aria-busy="true">
     <div class="panel-head">
       <h2>نشاط المسابقة اليومي</h2>
       <span class="panel-note">التعديلات والمقالات حسب اليوم (UTC)</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <div id="daily-chart" class="panel-chart">
       <div class="load-placeholder">
         <span class="skeleton"></span>
@@ -705,9 +931,9 @@
   </details>
 </section>
 
-<section class="panel recent-panel" aria-label="أحدث المقالات المنشأة" aria-busy="true">
+<section class="panel recent-panel" id="sec-recent" aria-label="أحدث المقالات المنشأة" aria-busy="true">
   <div class="panel-head">
-    <h2>أحدث المقالات المنشأة</h2>
+    <h2>أحدث المقالات المنشأة <span class="head-count" data-count="#recent-body">—</span></h2>
     <a class="panel-link" href="/articles">كل المقالات</a>
   </div>
   <div class="table-wrap">
@@ -927,6 +1153,89 @@
       syncSummaries();
       if (loaded) paintHeatmap();
     }
+    function countListItems(target) {
+      if (!target) return null;
+      var count = 0;
+      Array.prototype.forEach.call(target.children, function (node) {
+        if (node.classList.contains("load-placeholder") || node.classList.contains("empty-cell")) return;
+        if (node.querySelector(".empty-cell, .load-placeholder, .skeleton")) return;
+        count++;
+      });
+      return count;
+    }
+    // Section headers carry a count of what is actually painted in their list.
+    function updateCountBadges() {
+      document.querySelectorAll("[data-count]").forEach(function (badge) {
+        var selector = badge.getAttribute("data-count");
+        if (!selector) return;
+        var count = countListItems(document.querySelector(selector));
+        if (!count) {
+          badge.textContent = "—";
+          badge.setAttribute("aria-label", "لا عناصر");
+          return;
+        }
+        badge.textContent = fmt(count);
+        badge.setAttribute("aria-label", fmt(count) + " عنصرًا");
+      });
+    }
+    var hashAnchorAt = location.hash ? Date.now() : 0;
+    var hashAnchorTimer = null;
+    function hashTarget() {
+      var id = "";
+      try { id = decodeURIComponent(location.hash.replace(/^#/, "")); } catch (error) { id = ""; }
+      return id ? document.getElementById(id) : null;
+    }
+    function jumpScroll(top) {
+      // page CSS sets scroll-behavior: smooth, which would animate and fight
+      // the settle loop; force one synchronous jump instead.
+      var root = document.documentElement;
+      var previous = root.style.scrollBehavior;
+      root.style.scrollBehavior = "auto";
+      window.scrollTo(0, Math.max(0, top));
+      root.style.scrollBehavior = previous;
+    }
+    function scrollToHashTarget() {
+      var el = hashTarget();
+      if (!el) { hashAnchorAt = 0; return; }
+      jumpScroll(window.scrollY + el.getBoundingClientRect().top - 16);
+    }
+    var hashSettleTries = 0;
+    function scheduleHashSettle(delay) {
+      window.clearTimeout(hashAnchorTimer);
+      hashSettleTries = 0;
+      hashAnchorTimer = window.setTimeout(function () {
+        if (!location.hash || !hashAnchorAt) return;
+        if (!hashTarget()) { hashAnchorAt = 0; return; }
+        var stable = 0;
+        function step() {
+          var el = hashTarget();
+          if (!el || !location.hash) { hashAnchorAt = 0; return; }
+          var top = el.getBoundingClientRect().top;
+          // The user scrolled away from the jump target: stop chasing it.
+          if (top < -400 || top > window.innerHeight * 2) { hashAnchorAt = 0; return; }
+          if (Math.abs(top - 16) > 8) {
+            stable = 0;
+            jumpScroll(window.scrollY + top - 16);
+          } else if (++stable >= 3) {
+            hashAnchorAt = 0;
+            return;
+          }
+          hashSettleTries++;
+          if (hashSettleTries > 20) { hashAnchorAt = 0; return; }
+          hashAnchorTimer = window.setTimeout(step, 150);
+        }
+        step();
+      }, delay);
+    }
+    function settleHashTarget() {
+      if (!hashAnchorAt) return;
+      if (!location.hash || Date.now() - hashAnchorAt > 8000) { hashAnchorAt = 0; return; }
+      // Deferred sections and charts grow the page after a jump starts, so the
+      // smooth scroll can stop short. Re-apply the landing until the target has
+      // sat at the top of the viewport for two consecutive checks.
+      scrollToHashTarget();
+      scheduleHashSettle(650);
+    }
     function markReady() {
       document.querySelectorAll('main [aria-busy="true"]').forEach(function (el) {
         el.setAttribute("aria-busy", "false");
@@ -935,6 +1244,8 @@
       if (block) block.classList.remove("is-loading");
       var track = document.getElementById("progress-bar");
       if (track) track.classList.remove("is-loading");
+      updateCountBadges();
+      settleHashTarget();
     }
     function showLoadError() {
       var message = "تعذّر تحميل البيانات. أعد تحميل الصفحة للمحاولة من جديد.";
@@ -1021,6 +1332,31 @@
       }, delay || 60);
     }
 
+    // Size-aware tile labels: ApexCharts draws one SVG <text> per tile holding
+    // the full "name · count" string. The text content is kept intact (concatenated
+    // from two tspans) because applyHeatA11y pairs each label back to its tile by
+    // exact text; only visibility changes, so tiny tiles stay blank and medium
+    // tiles drop the count instead of clipping glyphs.
+    function setHeatLabelFit(label, fit) {
+      label.setAttribute("data-heat-fit", fit);
+    }
+    function heatLabelParts(label, full, tile) {
+      var name = label.querySelector("tspan[data-heat-name]");
+      var count = label.querySelector("tspan[data-heat-count]");
+      if (name && count) return { name: name, count: count };
+      var nameText = tile ? tile.name : full.split(" · ")[0];
+      var countText = full.slice(nameText.length);
+      while (label.firstChild) label.removeChild(label.firstChild);
+      name = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+      name.setAttribute("data-heat-name", "");
+      name.textContent = nameText;
+      count = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+      count.setAttribute("data-heat-count", "");
+      count.textContent = countText;
+      label.appendChild(name);
+      label.appendChild(count);
+      return { name: name, count: count };
+    }
     function applyHeatLabels() {
       var target = document.getElementById("heatmap");
       var svg = target && target.querySelector("svg");
@@ -1036,6 +1372,12 @@
         },
       );
       if (!rects.length) return;
+      var byLabel = {};
+      if (heatTiles) {
+        heatTiles.forEach(function (tile) {
+          byLabel[labelFor(tile, heatMetric, heatColor)] = tile;
+        });
+      }
 
       Array.prototype.forEach.call(svg.querySelectorAll("text.apexcharts-datalabel"), function (label) {
         var lx = parseFloat(label.getAttribute("x")) || 0;
@@ -1046,24 +1388,45 @@
           var distance = Math.abs(rect.cx - lx) + Math.abs(rect.cy - ly);
           if (distance < nearest) { nearest = distance; tile = rect; }
         });
-        if (!tile) return;
+        if (!tile) { setHeatLabelFit(label, "none"); return; }
         if (tile.w < HEAT_TILE_MIN_W || tile.h < HEAT_TILE_MIN_H) {
-          label.style.display = "none";
+          setHeatLabelFit(label, "none");
           return;
         }
-        label.style.display = "";
+        var full = (label.textContent || "").trim();
+        var parts = heatLabelParts(label, full, byLabel[full] || null);
         var room = tile.w - 8;
         var size = Math.min(HEAT_LABEL_MAX, Math.max(HEAT_LABEL_MIN, Math.sqrt(tile.w * tile.h) / 7));
-        var width = 0;
+        var nameWidth = 0;
+        var totalWidth = 0;
         for (;;) {
           label.setAttribute("font-size", size.toFixed(1));
           label.style.fontSize = size.toFixed(1) + "px";
           label.setAttribute("font-weight", size >= 16 ? "600" : "500");
-          width = label.getComputedTextLength();
-          if (width <= room || size <= HEAT_LABEL_MIN) break;
+          parts.name.removeAttribute("dx");
+          nameWidth = parts.name.getComputedTextLength();
+          totalWidth = nameWidth + parts.count.getComputedTextLength();
+          if (totalWidth <= room || size <= HEAT_LABEL_MIN) break;
           size = Math.max(HEAT_LABEL_MIN, size - 1);
         }
-        if (width > tile.w) label.style.display = "none";
+        // Name only when its own text fits; the count appears only when the whole
+        // string fits. Otherwise the box renders empty instead of clipping.
+        if (tile.h < size * 1.9 || nameWidth > room) {
+          parts.name.removeAttribute("dx");
+          setHeatLabelFit(label, "none");
+          return;
+        }
+        if (totalWidth <= room) {
+          parts.name.removeAttribute("dx");
+          setHeatLabelFit(label, "full");
+          return;
+        }
+        // Count hidden by CSS; recenter the name over the tile it belongs to.
+        // Measure the drawn position so bidi (Arabic vs Latin names) needs no
+        // per-direction guesswork.
+        var box = parts.name.getBBox();
+        parts.name.setAttribute("dx", (tile.cx - (box.x + box.width / 2)).toFixed(2));
+        setHeatLabelFit(label, "name");
       });
     }
 
@@ -1104,8 +1467,10 @@
       rects.forEach(function (rect, index) {
         var tile = tileForRect[index] || (aligned ? tiles[index] : null);
         if (!tile) return;
+        var label = heatTileLabel(tile, metric);
         rect.setAttribute("role", "img");
-        rect.setAttribute("aria-label", heatTileLabel(tile, metric));
+        rect.setAttribute("aria-label", label);
+        rect.setAttribute("title", label);
       });
       setHeatRoving(rects, heatRoving, false);
     }
@@ -1422,6 +1787,7 @@
       if (!stats) return;
       renderRangeIndices(stats);
       paintHeatmap();
+      setBusy("#heatmap", false);
       setBusy("#participation-chart", false);
       renderParticipation(activeMode());
       var note = document.getElementById("heatmap-note");
@@ -1441,7 +1807,9 @@
       var note = document.getElementById("heatmap-note");
       if (note) note.textContent = heatmapNoteDefault;
       paintHeatmap();
+      setBusy("#heatmap", false);
       renderParticipation(activeMode());
+      setBusy("#participation-chart", false);
       setRangeStatus("يعرض بيانات اليوم الافتراضية.", "");
     }
     function fetchRange(key) {
@@ -2070,6 +2438,9 @@
       var target = document.getElementById("participation-chart");
       if (!target) return;
       var ranged = currentRangeStats();
+      // Keep the range loading/error placeholder instead of showing today's
+      // numbers as if they belonged to the selected duration.
+      if (rangeActive() && !ranged) return;
       var source = ranged ? ranged.users : users;
       var rows = source.map(function (user) {
         return {
@@ -3078,6 +3449,26 @@
     );
     syncSummaries();
     if (rangeActive()) loadData();
+    window.addEventListener("hashchange", function () { hashAnchorAt = Date.now(); });
+    document.querySelectorAll(".jump-nav a").forEach(function (link) {
+      link.addEventListener("click", function (event) {
+        if (!link.hash) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        var id = "";
+        try { id = decodeURIComponent(link.hash.replace(/^#/, "")); } catch (error) { id = ""; }
+        var el = id ? document.getElementById(id) : null;
+        if (!el) return;
+        // Own the scroll instead of racing the native smooth jump while deferred
+        // sections change the page height under the pointer.
+        event.preventDefault();
+        hashAnchorAt = Date.now();
+        if (window.history && history.pushState) {
+          try { history.pushState(null, "", link.hash); } catch (error) { /* file: URLs */ }
+        }
+        jumpScroll(window.scrollY + el.getBoundingClientRect().top - 16);
+        scheduleHashSettle(700);
+      });
+    });
     whenVisible(document.querySelector(".progress-panel"), loadData);
     whenVisible(document.querySelector(".heatmap"), loadData);
     whenVisible(document.querySelector(".dual-row"), loadData);
@@ -3095,8 +3486,33 @@
       }, 200);
     });
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { scheduleHeatLabels(80); });
+      document.fonts.ready.then(function () {
+        scheduleHeatLabels(80);
+        // Web fonts change row heights; keep a pending jump landing on target.
+        if (hashAnchorAt && location.hash) scrollToHashTarget();
+      });
     }
+  })();
+</script>
+<script>
+  // Folds are open in the markup, so they work with JavaScript disabled.
+  // With JavaScript on, compact viewports start with the secondary sections
+  // collapsed while desktop keeps them open; native <details> still owns every
+  // toggle, so no click handler can break the range selector or the charts.
+  (function () {
+    var folds = Array.prototype.slice.call(document.querySelectorAll("details.fold"));
+    if (!folds.length || !window.matchMedia) return;
+    var narrow = window.matchMedia("(max-width: 760px)");
+    function apply(collapse) {
+      folds.forEach(function (fold) {
+        if (collapse) fold.removeAttribute("open");
+        else fold.setAttribute("open", "");
+      });
+    }
+    apply(narrow.matches);
+    function onChange(event) { apply(event.matches); }
+    if (narrow.addEventListener) narrow.addEventListener("change", onChange);
+    else if (narrow.addListener) narrow.addListener(onChange);
   })();
 </script>
 {% endblock %}
