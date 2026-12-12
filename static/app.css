@@ -1330,6 +1330,7 @@ select:disabled {
 
   .filter-menu {
     position: fixed;
+    position-anchor: none;
     inset-block-start: auto;
     inset-block-end: 0.75rem;
     inset-inline: 0.75rem;
