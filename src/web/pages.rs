@@ -11,6 +11,7 @@ use crate::articles;
 use crate::content::{self, HomeContent};
 use crate::model::{RangeKey, Snapshot, UserRow};
 use crate::time;
+use crate::time::arabic_count;
 
 use super::format::{
     arabic_count, average_text, compact_gap, contains_ignore_case, count_or_dash, csv_document,

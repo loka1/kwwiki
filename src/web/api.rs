@@ -250,16 +250,11 @@ fn store_series(key: SeriesKey, db: &Db, response: Arc<SeriesResponse>) {
 mod tests {
     use super::super::SnapshotCache;
     use super::*;
-    use crate::arwiki::ArwikiClient;
     use crate::db::Db;
 
     fn state(db: Db) -> AppState {
         let cache = SnapshotCache::new(&db);
-        AppState {
-            db,
-            arwiki: ArwikiClient::new().unwrap(),
-            cache,
-        }
+        AppState { db, cache }
     }
 
     #[tokio::test]

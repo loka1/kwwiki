@@ -1,5 +1,6 @@
 use crate::content::{self, HomeContent, Stat};
 use crate::time;
+use crate::time::arabic_count;
 
 use super::snapshot::{DailyRow, Snapshot, UserRow};
 use super::{pct, COMPETITION_END};
@@ -214,18 +215,6 @@ impl Snapshot {
     }
 }
 
-/// Arabic counted-noun agreement: 1 «تعديل واحد», 2 «تعديلان», 3–10
-/// «3 تعديلات», 11 and above «11 تعديلًا». `one` and `two` are the full
-/// singular/dual phrases; `few` and `many` follow the number.
-fn arabic_count(value: i64, one: &str, two: &str, few: &str, many: &str) -> String {
-    match value {
-        1 => one.to_string(),
-        2 => two.to_string(),
-        3..=10 => format!("{} {few}", time::format_num(value)),
-        _ => format!("{} {many}", time::format_num(value)),
-    }
-}
-
 fn name_or(row: Option<&UserRow>) -> String {
     row.map(|u| u.name.clone()).unwrap_or_else(|| "—".into())
 }
@@ -302,5 +291,6 @@ mod tests {
         assert_eq!(new(2), "مشاركان جديدان");
         assert_eq!(new(3), "3 مشاركين جدد");
         assert_eq!(new(11), "11 مشاركًا جديدًا");
+        assert_eq!(edits(1_000), "1,000 تعديلًا");
     }
 }

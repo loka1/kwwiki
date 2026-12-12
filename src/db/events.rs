@@ -146,19 +146,6 @@ impl Db {
         )?;
         Ok(())
     }
-
-    pub fn last_refresh_run(&self) -> DbResult<Option<(i64, String, String)>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT started_at, status, detail FROM refresh_runs ORDER BY id DESC LIMIT 1",
-        )?;
-        let mut rows = stmt.query([])?;
-        if let Some(row) = rows.next()? {
-            Ok(Some((row.get(0)?, row.get(1)?, row.get(2)?)))
-        } else {
-            Ok(None)
-        }
-    }
 }
 
 #[cfg(test)]

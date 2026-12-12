@@ -12,8 +12,8 @@ use crate::content::HomeContent;
 use crate::db::Db;
 use crate::model::Snapshot;
 use crate::time;
+use crate::time::arabic_count;
 
-use super::format::arabic_count;
 use super::pages::page_content;
 use super::{meta_status, AppState, MetaStatus};
 

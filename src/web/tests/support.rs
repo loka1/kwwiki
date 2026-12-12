@@ -7,11 +7,7 @@ use tower::ServiceExt;
 pub(super) fn test_state() -> AppState {
     let db = crate::db::Db::in_memory().unwrap();
     let cache = SnapshotCache::new(&db);
-    AppState {
-        db,
-        arwiki: crate::arwiki::ArwikiClient::new().unwrap(),
-        cache,
-    }
+    AppState { db, cache }
 }
 
 pub(super) fn test_user(name: &str) -> UserRow {

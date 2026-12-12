@@ -106,6 +106,19 @@ pub fn format_num(value: i64) -> String {
     out
 }
 
+/// Arabic counted-noun agreement: 1 «تعديل واحد», 2 «تعديلان», 3–10
+/// «3 تعديلات», 11 and above «11 تعديلًا». `one` and `two` are the full
+/// singular/dual phrases; `few` and `many` follow the thousands-separated
+/// number.
+pub fn arabic_count(value: i64, one: &str, two: &str, few: &str, many: &str) -> String {
+    match value {
+        1 => one.to_string(),
+        2 => two.to_string(),
+        3..=10 => format!("{} {few}", format_num(value)),
+        _ => format!("{} {many}", format_num(value)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -112,18 +112,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         }
     }
 
-    let arwiki = kwwiki::arwiki::ArwikiClient::new()?;
     if std::env::var("ARWIKI_PROBE").as_deref() == Ok("1") {
         match arwiki.siteinfo().await {
             Ok(general) => {
                 tracing::info!(site = %general.sitename, generator = %general.generator, "arwiki connected")
             }
-            Err(error) => tracing::warn!(error = ?error, "arwiki probe failed"),
         }
     }
 
     let cache = kwwiki::web::SnapshotCache::new(&db);
-    let state = kwwiki::web::AppState { db, arwiki, cache };
+    let state = kwwiki::web::AppState { db, cache };
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!("listening on {bind}");

@@ -93,17 +93,6 @@ pub(super) fn count_or_dash(value: Option<i64>) -> String {
     }
 }
 
-/// Arabic counted phrase: 1 «دقيقة واحدة», 2 «دقيقتان», 3–10 «7 دقائق»,
-/// 11 and above «40 دقيقة».
-pub(super) fn arabic_count(value: i64, one: &str, two: &str, few: &str, many: &str) -> String {
-    match value {
-        1 => one.to_string(),
-        2 => two.to_string(),
-        3..=10 => format!("{value} {few}"),
-        _ => format!("{value} {many}"),
-    }
-}
-
 /// The gap to the same creator's previous article in words, from minutes up.
 pub(super) fn humanize_gap(seconds: Option<i64>) -> String {
     let Some(seconds) = seconds else {
@@ -114,14 +103,14 @@ pub(super) fn humanize_gap(seconds: Option<i64>) -> String {
         return "أقل من دقيقة".into();
     }
     if minutes < 60 {
-        return arabic_count(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+        return time::arabic_count(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
     }
     let hours = minutes / 60;
     if hours < 24 {
-        return arabic_count(hours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
+        return time::arabic_count(hours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
     }
     let days = hours / 24;
-    arabic_count(days, "يوم واحد", "يومان", "أيام", "يومًا")
+    time::arabic_count(days, "يوم واحد", "يومان", "أيام", "يومًا")
 }
 
 /// Compact gap used in the stock stats: `45 د` under an hour, then `3 س`.
@@ -274,4 +263,15 @@ pub(super) fn csv_filename(ts: i64) -> String {
         secs / 3600,
         (secs % 3600) / 60
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn humanize_gap_thousands_separates_large_counts() {
+        assert_eq!(humanize_gap(Some(1_000 * 86_400)), "1,000 يومًا");
+        assert_eq!(humanize_gap(Some(1_234 * 86_400)), "1,234 يومًا");
+    }
 }

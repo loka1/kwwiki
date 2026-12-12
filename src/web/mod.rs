@@ -83,7 +83,6 @@ pub struct SeriesQuery {
 #[derive(Clone)]
 pub struct AppState {
     pub db: Db,
-    pub arwiki: crate::arwiki::ArwikiClient,
     pub cache: SnapshotCache,
 }
 

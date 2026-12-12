@@ -1,7 +1,6 @@
 //! Range aggregates over stored revisions.
 
 use rusqlite::params;
-use std::collections::HashMap;
 
 use crate::model::{RangeActivity, RangeUser};
 
@@ -43,26 +42,6 @@ impl Db {
             activity.users.push(row);
         }
         Ok(activity)
-    }
-
-    /// Per-user edit counts in `[since, until]`, the reusable window count
-    /// behind the monitor's fixed 72-hour and yesterday columns.
-    pub fn edits_by_user(&self, since: i64, until: i64) -> DbResult<HashMap<String, i64>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT user, COUNT(*) FROM revisions
-             WHERE ts >= ?1 AND ts <= ?2
-             GROUP BY user",
-        )?;
-        let rows = stmt.query_map(params![since, until], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-        })?;
-        let mut counts = HashMap::new();
-        for row in rows {
-            let (user, count) = row?;
-            counts.insert(user, count);
-        }
-        Ok(counts)
     }
 
     /// First stored event, the start of the `all` range.
@@ -130,9 +109,6 @@ mod tests {
         );
 
         assert_eq!(db.first_event_ts().unwrap(), Some(since - 1));
-        let counts = db.edits_by_user(since, until).unwrap();
-        assert_eq!(counts.get("Alpha"), Some(&2));
-        assert_eq!(counts.get("Beta"), Some(&1));
         assert!(db
             .range_activity(until + 2, until + 3)
             .unwrap()
