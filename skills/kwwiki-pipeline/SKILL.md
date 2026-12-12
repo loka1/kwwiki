@@ -17,8 +17,13 @@ description: Operate and debug kwwiki's five-minute data pipeline: refresh job, 
    `edits_month`) and the seven-day `daily_top` leaderboard, both serde-defaulted
    for older payloads.
 5. Web handlers read `SnapshotCache`; `/api/*` reads snapshot/revisions.
+   `/api/series` computes in `spawn_blocking` and reuses a 60 s / 32-entry
+   cache keyed by db identity + snapshot version + mode/symbol/interval/metric,
+   so a refresh invalidates it.
 
 No snapshot? Pages show placeholders («—») and empty states; nothing is faked.
+A corrupt payload or a failed version read keeps the last good snapshot at
+runtime; only a deleted `snapshot` row produces the empty placeholder.
 
 ## Diagnose
 
@@ -51,7 +56,8 @@ become <tool> toolforge jobs logs kwwiki-refresh
 - Keep `journal_mode=TRUNCATE`, `synchronous=FULL`, `busy_timeout=5000` (NFS).
 - Schema bump = update `SCHEMA_VERSION`, migration, docs.
 - Fetch refs only when missing/older than 6 h; keep the old cache on API error.
-- A failed refresh must not clear the snapshot.
+- A failed refresh must not clear the snapshot; a failed cache reload must not
+  replace the last good snapshot with empty data.
 
 ## Verify after deploy
 

@@ -161,7 +161,9 @@ cargo run -- refresh
    and cached article metadata: `<ref` count, langlinks, images, categories and
    infobox flag (six-hour TTL).
 3. **SQLite** — the durable cache: `revisions`, `article_refs`, one `snapshot`
-   row, `refresh_runs`. The web process reads this file only.
+   row, `refresh_runs`. The web process reads this file only, and its
+   `SnapshotCache` keeps serving the last good snapshot if a reload or payload
+   deserialization fails; only a deleted row yields the empty placeholder.
 
 Every five minutes a Toolforge scheduled job runs `kwwiki refresh`; requests
 never wait on MySQL or the wiki. See [`docs/architecture.md`](docs/architecture.md)
@@ -177,7 +179,7 @@ and [`docs/queries.md`](docs/queries.md).
 | `DB_PATH` | `data/kwwiki.db`; Toolforge `$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3` | SQLite file |
 | `TOOL_REPLICA_USER` / `TOOL_REPLICA_PASSWORD` | from `~/replica.my.cnf` | replica credentials |
 | `REPLICA_HOST` / `REPLICA_DB` / `REPLICA_PORT` | `arwiki.analytics.db.svc.wikimedia.cloud` / `arwiki_p` / `3306` | replica target |
-| `ARWIKI_PROBE` | unset | `1` logs one `siteinfo` round trip at startup |
+| `ARWIKI_PROBE` | unset | `1` logs one `siteinfo` round trip at startup; the client is built lazily for that probe and is not stored in `AppState` |
 
 ## Checks
 

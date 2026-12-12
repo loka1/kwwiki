@@ -113,9 +113,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
 
     if std::env::var("ARWIKI_PROBE").as_deref() == Ok("1") {
-        match arwiki.siteinfo().await {
-            Ok(general) => {
-                tracing::info!(site = %general.sitename, generator = %general.generator, "arwiki connected")
+        match kwwiki::arwiki::ArwikiClient::new() {
+            Ok(client) => match client.siteinfo().await {
+                Ok(general) => {
+                    tracing::info!(site = %general.sitename, generator = %general.generator, "arwiki connected")
+                }
+                Err(error) => tracing::warn!(error = ?error, "arwiki probe failed"),
+            },
+            Err(error) => {
+                tracing::warn!(error = ?error, "arwiki client unavailable; probe skipped")
             }
         }
     }

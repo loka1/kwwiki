@@ -38,7 +38,8 @@ connect to MySQL or the wiki; only `refresh` does.
   `http.rs` (request/JSON plumbing), `participants.rs` (participants, account
   metadata), `articles.rs` (`siteinfo`, article refs).
 - `src/db/` — SQLite store (`mod.rs` handle/pragmas, `schema.rs` with
-  `SCHEMA_VERSION`, `events.rs`, `ranges.rs`, `metadata.rs`, `snapshots.rs`).
+  `SCHEMA_VERSION`, `events.rs`, `ranges.rs`, `metadata.rs`, `snapshots.rs`
+  including `try_snapshot_version`).
 - `src/series/` — lazy candles/volume from `revisions`: `mod.rs` (types;
   re-exports `compute`), `aggregate.rs` (bucketing), `tests.rs`.
 - `templates/` — base + pages; the overview loads `/api/home` immediately, the monitor table and stock/compare charts fetch on visibility or control changes.
@@ -52,8 +53,11 @@ connect to MySQL or the wiki; only `refresh` does.
    debug adds `/__dev/version`. Ask before adding another page.
 2. New page = Askama struct + handler + route + `oneshot` test asserting status,
    Arabic text, and `dir="rtl"`.
-3. Handlers read only `SnapshotCache` / SQLite. Computation belongs in a pure
-   module with unit tests; never call the wiki from a handler.
+3. Handlers read only `SnapshotCache` / SQLite. The cache must keep the last
+   good snapshot on a version-read or deserialize error and go empty only for
+   an absent row; a failed series query returns JSON 500, never HTML or an
+   error string. Computation belongs in a pure module with unit tests; never
+   call the wiki from a handler.
 4. Schema changes bump `SCHEMA_VERSION` in `src/db/schema.rs`, migrate idempotently, and
    update `docs/architecture.md` + `docs/queries.md`.
 5. New dependency needs a reason; mysql exists only for the refresh job.

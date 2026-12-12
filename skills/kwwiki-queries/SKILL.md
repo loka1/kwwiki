@@ -26,7 +26,9 @@ END   = 2027-01-30T23:59:59Z
 ```
 
 - **Replica** (`arwiki_p`): authoritative revision rows; actor-filtered;
-  `rev_parent_id=0` = creation; `delta = rev_len - prev.rev_len`.
+  `rev_parent_id=0` = creation; `delta = rev_len - prev.rev_len`. The stored
+  window is inclusive, so `refresh` passes the replica an exclusive `end + 1 s`
+  (`20270131000000` at the competition end) to include a 23:59:59 revision.
 - **Action API**: participant wikitext, `list=users`, and `<ref` counts for
   creations (`rvprop=ids|content`).
 - **SQLite**: `revisions` (upsert by `rev_id`), `article_refs` (6 h cache),

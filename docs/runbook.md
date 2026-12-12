@@ -102,6 +102,8 @@ The router ends with `.fallback(not_found)` and
 |---|---|
 | `GET /does-not-exist` | `404` + `templates/404.html` in the site shell, title «الصفحة غير موجودة», escaped attempted path, links to all six sections |
 | `GET /api/nope` | `404`, `Content-Type: application/json`, body `{"error":"not_found"}` |
+| `GET /api/user?u=<unknown>` | `404` JSON `{"error":"not_found"}` |
+| `/api/series` query or task failure | `500` JSON `{"error":"internal"}`; the detail stays in the log |
 | `HEAD /does-not-exist` and `HEAD /api/nope` | `404` with an empty body |
 | `POST /` (unmatched non-API method) | `404` + the same HTML page |
 
@@ -193,6 +195,104 @@ done
 
 If `xmllint` is installed, `curl -sS "$base/sitemap.xml" | xmllint --noout -`
 checks well-formedness without fetching twice.
+
+## Hardening checks (cache, JSON errors, final second)
+
+Run these against a throwaway copy so a deliberately broken row or table never
+touches the live DB (copy one from Toolforge as shown under “Refresh the data”,
+or use a local refresh); without a snapshot the cache checks have nothing to
+corrupt:
+
+```bash
+cp data/kwwiki.db /tmp/kw-cache.db
+DB_PATH=/tmp/kw-cache.db BIND=127.0.0.1:8099 cargo run
+base=http://127.0.0.1:8099
+```
+
+### Last-good snapshot after a corrupt payload
+
+The cache reads `snapshot.version` on every request and deserializes the JSON
+only when it changed. `Db::try_snapshot_version` separates “no row”
+(`Ok(None)`) from a read error, and a failed reload keeps the previous snapshot
+in memory. Startup is the one exception: if the payload is already corrupt when
+the process starts, the cache starts empty and logs it; the last-good guarantee
+covers reloads after a good load.
+
+```bash
+# note the loaded values
+curl -sS "$base/api/meta" | jq '{participants_total, updated_at, source}'
+python3 - <<'PY'
+import sqlite3
+c = sqlite3.connect('/tmp/kw-cache.db')
+payload = c.execute('select payload from snapshot where id=1').fetchone()[0]
+open('/tmp/kw-payload.json', 'w').write(payload)
+c.execute("update snapshot set version=version+1, payload='not json' where id=1")
+c.commit()
+PY
+curl -sS "$base/api/meta" | jq '{participants_total, updated_at, source}'
+# same values as before; the log shows
+# "snapshot reload failed; keeping last good snapshot"
+python3 - <<'PY'
+import sqlite3
+c = sqlite3.connect('/tmp/kw-cache.db')
+c.execute('update snapshot set version=version+1, payload=? where id=1',
+          (open('/tmp/kw-payload.json').read(),))
+c.commit()
+PY
+curl -sS "$base/api/meta" | jq .participants_total   # repaired payload is picked up
+```
+
+Only a deleted row swaps in the empty placeholder:
+
+```bash
+python3 - <<'PY'
+import sqlite3
+c = sqlite3.connect('/tmp/kw-cache.db')
+c.execute('delete from snapshot')
+c.commit()
+PY
+curl -sS "$base/api/meta" | jq '{participants_total, source, stale}'
+# 0, "", true — and no "reload failed" warning: absence is not an error
+```
+
+### JSON 404 and 500 bodies
+
+```bash
+curl -sS -o /tmp/u.json -w '%{http_code} %{content_type}\n' "$base/api/user?u=__missing__"
+cat /tmp/u.json    # {"error":"not_found"}
+
+# Force a series failure on the throwaway DB; the unique query misses the cache.
+sqlite3 /tmp/kw-cache.db 'DROP TABLE revisions;'
+curl -sS -o /tmp/s.json -w '%{http_code} %{content_type}\n' \
+  "$base/api/series?mode=user&symbol=__missing__&interval=1h&metric=edits"
+cat /tmp/s.json    # {"error":"internal"}
+```
+
+The log carries the real SQLite/task error with the request's mode, symbol,
+interval and metric; the body must never contain a path or SQL fragment.
+
+### Final-second replica inclusion
+
+The stored window is inclusive (`ts >= start AND ts <= end`) while the replica
+query is half-open, so `refresh.rs::replica_window` passes `end + 1 s`
+(`20270131000000` at the competition end). The unit test pins the contract:
+
+```bash
+cargo test replica_window_keeps_the_inclusive_end
+```
+
+On a completed window, check the newest stored revision; a row stamped
+`2027-01-30T23:59:59Z` proves the final second was fetched, and no row may be
+later than the competition end:
+
+```bash
+sqlite3 data/kwwiki.db \
+  "select strftime('%Y-%m-%dT%H:%M:%SZ', max(ts), 'unixepoch') from revisions;"
+```
+
+While the window is still open `end` is `min(now, COMPETITION_END)`, so the
+same `+1 s` rule applies to the request-time bound; the unit test remains the
+authoritative check until the competition closes.
 
 ## Refresh the data
 

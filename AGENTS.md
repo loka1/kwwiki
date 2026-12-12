@@ -40,10 +40,11 @@ A change without its docs update is not done. A change that alters the route sur
 - **Allowed external assets:** ApexCharts 4 on the overview page and Lightweight Charts 4.2 on the user/index pages, both from jsDelivr and pinned to a major/version (keep their offline fallback text); plus the Cairo webfont from Google Fonts (weights 400-700). Do not add other CDN assets.
 - **CSS lives in `static/app.css`** and is inlined by the templates through `include_str!`. The only external stylesheets are Cairo (Google Fonts) and ApexCharts' jsDelivr stylesheet on `/`; do not add an asset route or any other stylesheet.
 - **Cairo is the only font.** All text inherits `--font-sans`; chart options set `fontFamily: "Cairo, sans-serif"`. Do not introduce another family.
+- **One Arabic counted-noun formatter.** Use `time::arabic_count` (1/2/3–10/11+ agreement, thousands separators through `format_num`) for «تعديل/مقالة» phrases; do not add a per-module copy.
 - **Logical CSS properties only** (`margin-inline`, `padding-inline`, `border-block`, `text-align: start`). `left`/`right` are bugs in RTL.
-- **Pages read the snapshot, not the wiki.** Handlers use `SnapshotCache::get()`; only `refresh` may call the replica or the Action API. `data/home.json` holds labels/placeholders only; article rows come from the snapshot.
+- **Pages read the snapshot, not the wiki.** Handlers use `SnapshotCache::get()`; only `refresh` may call the replica or the Action API. `data/home.json` holds labels/placeholders only; article rows come from the snapshot. The cache keeps the last good snapshot when a version read or payload deserialization fails (`Db::try_snapshot_version`); only a row that no longer exists may swap in the empty placeholder, so never replace this with `unwrap_or_default()`.
 - **The refresh job and the web process share one SQLite file.** Do not add a second database or a second writer. Schema changes bump `SCHEMA_VERSION` and update `docs/architecture.md`; keep `journal_mode=TRUNCATE`/`busy_timeout` for NFS.
-- **Lazy endpoints are part of the contract.** `/api/home`, `/api/monitor`, `/api/series`, and `/api/user` return JSON; page HTML must still render its headings and controls without JavaScript.
+- **Lazy endpoints are part of the contract.** `/api/home`, `/api/monitor`, `/api/series`, and `/api/user` return JSON; page HTML must still render its headings and controls without JavaScript. `/api/user` and `/api/series` keep JSON error bodies (404 `{"error":"not_found"}` for an unknown user, 500 `{"error":"internal"}` for a failed computation) without exposing internal detail; series results are cached by db identity + snapshot version + mode/symbol/interval/metric for 60 s (32 entries), and the computation runs in `spawn_blocking`.
 - **Use tokens from `:root`**; do not invent colors outside the token table.
 - **API query parameters come from `docs/queries.md`.** Do not redesign a query inline.
 - **Analysis thresholds come from `docs/analysis-plan.md`.** Do not tune them without updating that doc and its calibration caveat.
@@ -57,7 +58,7 @@ A change without its docs update is not done. A change that alters the route sur
 
 | Path | Responsibility |
 |---|---|
-| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, listener, shutdown |
+| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, listener, shutdown; `ARWIKI_PROBE=1` builds a client only for its one `siteinfo` probe |
 | `src/lib.rs` | `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
 | `src/web/mod.rs` | `AppState`, `SnapshotCache`, `MetaStatus`, query structs, `router`, and the stable public surface `web::{AppState, SnapshotCache, router, *Template, *Query}` |
 | `src/web/pages.rs` | seven server-rendered pages plus `/articles.csv` and their view models |
@@ -79,9 +80,9 @@ A change without its docs update is not done. A change that alters the route sur
 | `src/db/mod.rs` | store root: `Db`/`DbResult`, open helpers, NFS pragmas, `path_from_env`; re-exports `SCHEMA_VERSION` and metadata TTL constants |
 | `src/db/schema.rs` | `SCHEMA_VERSION` (the authoritative constant), DDL and idempotent migrations |
 | `src/db/events.rs` | revision upserts/window scans, hourly buckets, refresh-run log |
-| `src/db/ranges.rs` | `range_activity`/`edits_by_user`/`first_event_ts` window queries |
+| `src/db/ranges.rs` | `range_activity`/`first_event_ts` window queries |
 | `src/db/metadata.rs` | `article_refs` cache, tombstones and TTL constants |
-| `src/db/snapshots.rs` | snapshot save/load/version |
+| `src/db/snapshots.rs` | snapshot save/load/version, including `try_snapshot_version` |
 | `src/db/test_support.rs` | `#[cfg(test)]` shared fixtures |
 | `src/arwiki/mod.rs` | Action API root: `ArwikiClient`, `API_URL`, shared client construction; re-exports `ArwikiClient`, `ApiResult`, `ArticleMetaBatch`, `General`, `parse_participants` |
 | `src/arwiki/http.rs` | shared request/JSON plumbing for the Action API client |

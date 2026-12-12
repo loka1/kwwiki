@@ -20,8 +20,17 @@ flowchart LR
 One release binary. Each page (and the `/articles.csv` download) renders from
 an immutable snapshot in
 `web::SnapshotCache`. The cache reads `snapshot.version` on every request and
-deserializes the JSON only after the refresh job writes a new version. Heavy
-wiki queries never run in a request.
+deserializes the JSON only after the refresh job writes a new version.
+`Db::try_snapshot_version` distinguishes an absent row (`Ok(None)`, served as
+the empty placeholder snapshot) from a failed read: on a read error the cache
+logs a warning and keeps serving the last good snapshot, and a version whose
+payload fails to deserialize is not installed. The failed version is retried on
+later requests (the cached version is left untouched), so the site keeps the
+last good data until a load succeeds instead of blanking. Only a row that no
+longer exists replaces the cached copy with the empty snapshot. The same guarantee applies at runtime; at process start a
+corrupt or unreadable payload still starts empty and is logged. Heavy wiki
+queries never run in a request; `/api/series` computation moves to a blocking
+thread (see Lazy endpoints).
 
 The crawl surface is two fixed documents that never render the shell.
 `/robots.txt` is a constant file: `Allow: /` keeps the seven pages indexable and
@@ -756,7 +765,11 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
 2. Batch `list=users` (50 per request) for registration, edit count and raw
    `groups` (stored as `wiki_groups` on each user row).
 3. Query the replica for every participant revision in namespace 0 from
-   `2026-12-10T00:00:00Z` to now. The actor filter comes from the participant
+   `2026-12-10T00:00:00Z` to `min(now, 2027-01-30T23:59:59Z)`. The stored
+   window is inclusive at both ends (`ts >= start AND ts <= end`), while the
+   replica query is half-open; `replica_window` therefore passes `end + 1 s`
+   (`20270131000000` for the competition end), so a revision written at
+   exactly 23:59:59 is fetched. The actor filter comes from the participant
    list, so the scan is small.
 4. Upsert revisions into SQLite (`rev_id` primary key; deletions are not
    reconciled, which is acceptable for this competition window).
@@ -764,9 +777,13 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
    incomplete, or older than six hours: one
    `prop=revisions|langlinks|images|categories` request per ≤50 titles with
    `lllimit/imlimit/cllimit=max`, `rvslots=main` and the usual `maxlag=5` +
-   150 ms spacing. It yields `<ref` count, infobox detection and the three list
-   counts. Pages the API reports with `pageid: null` (deleted between the
-   replica pass and the query) are tombstoned via `missing_at`: fresh
+   150 ms spacing. The ref count matches `<ref` only when the next character
+   is a tag boundary (`>`, `/`, space, tab, carriage return or newline), so
+   `<ref>`, `<ref name=…>` and `<ref/>` count while the `<references>` /
+   `<references/>` list placeholder does not. The batch also yields infobox
+   detection and the three list counts. Pages the API reports with
+   `pageid: null` (deleted between the replica pass and the query) are
+   tombstoned via `missing_at`: fresh
    tombstones are skipped, and one older than seven days is retried once,
    clearing the tombstone on success or restamping it if the page is still
    missing. In the same cycle, every page id the batch reported missing is
@@ -787,7 +804,9 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
    never swept, so the pass cannot tombstone a live article.
 6. Build one `Snapshot` (per-user windows/gaps, today/yesterday, daily series,
    wiki-group aggregates, article rows with `prev_gap_s`) and write it to the
-   `snapshot` table.
+   `snapshot` table. Creation gaps are keyed by revision id, never page id: a
+   page with a second parent-less revision is its own creation event and keeps
+   its own gap instead of inheriting or overwriting the first event's value.
 
 If the replica or participant fetch fails, the job exits non-zero and the old
 snapshot stays live. A failed metadata batch only keeps the previous cached
@@ -855,7 +874,9 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
   status `new`, else accepted.
 - `articles[]` carries the metadata columns (`langlinks`, `images`,
   `categories`, `infobox`) as optionals plus `prev_gap_s`, the seconds since the
-  same creator's previous creation (first article = none). It holds one row per
+  same creator's previous creation (first article = none), keyed by `rev_id`:
+  a recreated page contributes two creation events and each keeps its own gap.
+  It holds one row per
   **creation event** (`rev_parent_id = 0`), not one per page id, so its length
   can exceed the number of rows in `article_refs`: a page that has a second
   parent-less revision is listed twice while the metadata cache keeps one row
@@ -871,8 +892,8 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 | `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `articles_total`, `participants_total`, `schema_version`, and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
 | `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups` and the rolling `edits_month`), wiki groups, daily rows, `daily_top` (up to seven newest-first day leaders with `date`, `edits` and `articles` name/count pairs), article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel. `?range=<key>` additionally returns `range` and `range_stats` (key, inclusive `since`/`until`, `totals`, per-user rows), computed from `revisions` per request; absent/blank/`today`/unknown keeps the plain payload |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
-| `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume, computed from `revisions` on demand; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
-| `/api/user?u=…` | one participant row for the stock-page summary cards |
+| `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume from `revisions`, computed in `spawn_blocking` so the SQLite mutex is never held on a Tokio worker; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices). Results are cached for 60 s (max 32 entries), keyed by database identity + snapshot version + mode/symbol/interval/metric, so a refresh invalidates the entry; a failed computation is a 500 `{"error":"internal"}` |
+| `/api/user?u=…` | one participant row for the stock-page summary cards; an unknown or absent `u` is 404 `{"error":"not_found"}` |
 
 All six return JSON, never HTML, and read only SQLite (the snapshot or revision
 rows). `/api/home` is the only one that also accepts a query parameter
@@ -882,11 +903,22 @@ and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled
 immediately and the monitor table on visibility, and `/api/series` refetches
 after a symbol/interval/metric change.
 
+`/api/user` and `/api/series` are the fallible JSON endpoints: the former
+answers 404, the latter 500 `{"error":"internal"}` when its query fails or the
+blocking task panics/is cancelled. The detail (SQLite/error text, task panic)
+is logged against the request and never serialized, so a database error cannot
+leak a path or SQL fragment to the client. The series cache is process-wide so
+it survives `AppState` clones, but its key includes the connection's address,
+so two stores (tests, or a second `Db`) never share an entry; the
+snapshot version in the key makes a refresh compute fresh candles immediately,
+`SERIES_CACHE_TTL_S = 60` bounds reuse of an old payload, and the whole map is
+cleared when it reaches `SERIES_CACHE_MAX = 32`.
+
 ## Module map
 
 | File | Responsibility |
 |---|---|
-| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` middleware, listener, shutdown |
+| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` middleware, listener, shutdown; `ARWIKI_PROBE=1` builds an `ArwikiClient` only for its one startup `siteinfo` probe (no client is stored in `AppState`) |
 | `src/lib.rs` | modules: `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
 | `src/model/mod.rs` | model module root: declares `build`, `home`, `range`, `snapshot` private and `tests` under `#[cfg(test)]`; re-exports `build_snapshot`, `ui_group`, `RangeKey`/`RangeActivity`/`RangeTotals`/`RangeUser` and every snapshot type; defines `COMPETITION_START`/`COMPETITION_END` |
 | `src/model/snapshot.rs` | serializable `Snapshot`, `UserRow`, `ArticleRow`, `ArticleMeta`, `DailyRow`, `DayTop`/`DayTopEntry`, `HourRow`, `GroupRow`, `Event`, `Participant`, `UserMeta`; `Snapshot::{is_live, top}` |
@@ -895,7 +927,8 @@ after a symbol/interval/metric change.
 | `src/model/home.rs` | `Snapshot::home_content` (`data/home.json` labels plus snapshot numbers) |
 | `src/model/tests.rs` | `#[cfg(test)]` snapshot/aggregation tests |
 | `src/refresh.rs` | the five-minute pipeline (API + replica → SQLite → snapshot) |
-| `src/replica.rs` | MySQL connection (env or `~/replica.my.cnf`), participant revision query |
+| `src/replica.rs` | MySQL connection (env or `~/replica.my.cnf`), participant revision query (half-open window) |
+| `src/time.rs` | UTC clock/format helpers, `format_num` thousands separators, and the single `arabic_count` counted-noun formatter shared by `model::home` and `web::{format,meta,pages}` |
 | `src/arwiki/mod.rs` | Action API root: `ArwikiClient` (`API_URL`, `ApiResult`, client construction), private `http`/`participants`/`articles` modules, and the stable re-exports `ArwikiClient`, `ApiResult`, `ArticleMetaBatch`, `General`, `parse_participants` |
 | `src/arwiki/http.rs` | shared request/JSON plumbing (`Deserialize`, `.query(params)`, error mapping) |
 | `src/arwiki/participants.rs` | participant wikitext (`parse_participants`) and account metadata (`list=users`: edit count, registration, `wiki_groups`) |
@@ -906,15 +939,15 @@ after a symbol/interval/metric change.
 | `src/db/mod.rs` | store module root: `Db` (one mutex-guarded connection), `DbResult`, `open`/`in_memory`/`open_with_retry`, NFS pragmas (`TRUNCATE`, `synchronous=FULL`, 5 s `busy_timeout`), `path_from_env`; re-exports `SCHEMA_VERSION` and the metadata TTL constants |
 | `src/db/schema.rs` | `SCHEMA_VERSION` (`"4"`), DDL, idempotent column migrations, `schema_version()` |
 | `src/db/events.rs` | revision upserts, `events_window`, `hourly_activity`, refresh-run log |
-| `src/db/ranges.rs` | `range_activity`, `edits_by_user`, `first_event_ts` window queries |
+| `src/db/ranges.rs` | `range_activity` and `first_event_ts` window queries |
 | `src/db/metadata.rs` | `article_refs` cache: `metadata_needed`, `stale_orphan_refs`, `mark_missing`, `save_metadata`, `metadata_map`, `REFS_MAX_AGE_S`/`MISSING_RETRY_S`/`ORPHAN_RETRY_S` |
-| `src/db/snapshots.rs` | `save_snapshot`, `load_snapshot`, `snapshot_version` |
+| `src/db/snapshots.rs` | `save_snapshot`, `load_snapshot`, `snapshot_version`, and `try_snapshot_version` (absent row vs read failure) |
 | `src/db/test_support.rs` | `#[cfg(test)]` shared `db` fixtures |
 | `src/web/mod.rs` | `AppState`, `SnapshotCache`, `MetaStatus`, query structs, `router`, and the public re-exports/view models (`NotFoundTemplate`, page templates, `PageQuery`/`RangeQuery`/`SymbolQuery`/`CompareQuery`/`SeriesQuery`) that keep `web::…` paths stable |
 | `src/web/pages.rs` | seven server-rendered pages, `/articles.csv`, and their Askama/view-model types |
 | `src/web/api.rs` | lazy JSON endpoints: `/api/home`, `/api/monitor`, `/api/series`, `/api/user`, `/api/meta`, `/api/status` |
 | `src/web/meta.rs` | crawl surface (`/robots.txt`, `/sitemap.xml`), `/healthz`, the 404 fallback, `/status` page/data and the debug reload version |
-| `src/web/format.rs` | formatting helpers: Arabic counted phrases and gaps, numbers, CSV cells and percent-encoding |
+| `src/web/format.rs` | formatting helpers: gap phrases through `time::arabic_count`, numbers, CSV cells and percent-encoding |
 | `src/web/tests/` | `#[cfg(test)]` router/page tests, split one module per surface with shared fixtures in `support.rs` |
 | `src/content.rs` | page labels + placeholder values (`data/home.json`) |
 | `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
@@ -977,6 +1010,12 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
   `/__dev/version`. Range query values come from `RangeKey`
   (`src/model/range.rs`, re-exported as `model::RangeKey`);
   do not invent per-surface aliases or a second window parser.
+- **One Arabic counted-noun formatter.** `time::arabic_count` handles the
+  1/2/3–10/11+ agreement and formats the number through `format_num`, which
+  inserts thousands separators; `model::home` and `web::{format,meta,pages}`
+  all call it. The old `Db::edits_by_user` and `Db::last_refresh_run` helpers
+  were removed as dead code: range windows live in `db::ranges`, and the status
+  reader is `web::meta::last_refresh_run`.
 - **Credits and license.** The footer credits the developer (لوقا), the bot
   (LokasBot) and X (@lokas7755), and links the repository, the `GPL-3.0` license
   and `/status`. The private `arwikistar` repository is deliberately not linked

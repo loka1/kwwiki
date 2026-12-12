@@ -14,9 +14,9 @@ use crate::time;
 use crate::time::arabic_count;
 
 use super::format::{
-    arabic_count, average_text, compact_gap, contains_ignore_case, count_or_dash, csv_document,
-    csv_filename, delta_class, encode_query_value, format_last_edit, humanize_gap, optional_order,
-    parse_flag, parse_minimum, query_value, signed_number,
+    average_text, compact_gap, contains_ignore_case, count_or_dash, csv_document, csv_filename,
+    delta_class, encode_query_value, format_last_edit, humanize_gap, optional_order, parse_flag,
+    parse_minimum, query_value, signed_number,
 };
 use super::{
     meta_status, AppState, CompareQuery, MetaStatus, PageQuery, SymbolQuery, CSV_MAX_ROWS,

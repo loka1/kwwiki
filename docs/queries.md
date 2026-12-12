@@ -140,8 +140,12 @@ Database: `arwiki_p` on `arwiki.analytics.db.svc.wikimedia.cloud:3306`
 from `TOOL_REPLICA_USER`/`TOOL_REPLICA_PASSWORD` (build-service containers) or
 `~/replica.my.cnf` (bastion).
 
-Window: `rev_timestamp >= '20261210000000' AND rev_timestamp < now`, namespace 0.
-Only revisions whose `actor_name` is in the participant list are returned.
+Window: `rev_timestamp >= '20261210000000'` and `rev_timestamp < end + 1 s`,
+namespace 0. The stored window is inclusive at both ends, so the SQL uses a
+half-open upper bound one second past `end`: at the competition end that is
+`20270131000000`, which includes a revision at exactly 23:59:59. `end` is
+`min(now, 2027-01-30T23:59:59Z)`. Only revisions whose `actor_name` is in the
+participant list are returned.
 
 ```sql
 SELECT r.rev_id, a.actor_name, r.rev_timestamp, r.rev_page, r.rev_parent_id,
@@ -163,6 +167,8 @@ Semantics used by the model:
   الإضافات», signed deltas feed «صافي البايتات».
 - `rev_timestamp` is `YYYYMMDDHHMMSS` in UTC (varbinary); decode names and titles
   as UTF-8 and replace `_` with spaces in titles for display.
+- Pass `end + 1 s` as the exclusive SQL bound; passing `end` itself drops a
+  revision written in the final second of the window.
 - `SET max_statement_time = 120` runs first. The replica is read-only; the job
   never writes there.
 
