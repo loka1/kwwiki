@@ -215,7 +215,23 @@ impl Snapshot {
             &mut content.stats,
             0,
             time::format_num(self.participants_total as i64),
-            format!("{} مقبولًا + {} جديد", self.accepted_total, self.new_total),
+            format!(
+                "{} + {}",
+                arabic_count(
+                    self.accepted_total as i64,
+                    "مقبول واحد",
+                    "مقبولان",
+                    "مقبولين",
+                    "مقبولًا"
+                ),
+                arabic_count(
+                    self.new_total as i64,
+                    "مشارك جديد",
+                    "مشاركان جديدان",
+                    "مشاركين جدد",
+                    "مشاركًا جديدًا"
+                )
+            ),
         );
         set_stat(
             &mut content.stats,
@@ -240,7 +256,7 @@ impl Snapshot {
             4,
             name_or(top_editor),
             top_editor
-                .map(|u| format!("{} تعديلًا", time::format_num(u.edits_total)))
+                .map(|u| arabic_count(u.edits_total, "تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"))
                 .unwrap_or_else(|| "لا تعديلات".into()),
         );
         set_stat(
@@ -248,7 +264,7 @@ impl Snapshot {
             5,
             name_or(top_creator),
             top_creator
-                .map(|u| format!("{} مقالة", time::format_num(u.articles_total)))
+                .map(|u| arabic_count(u.articles_total, "مقالة واحدة", "مقالتان", "مقالات", "مقالة"))
                 .unwrap_or_else(|| "لا مقالات".into()),
         );
         set_stat(
@@ -260,7 +276,7 @@ impl Snapshot {
         set_stat(
             &mut content.stats,
             7,
-            format!("{remaining_days} يومًا"),
+            arabic_count(remaining_days, "يوم واحد", "يومان", "أيام", "يومًا"),
             "حتى 30 يناير 2027".into(),
         );
 
@@ -268,7 +284,16 @@ impl Snapshot {
             &mut content.today_stats,
             0,
             time::format_num(active_today as i64),
-            format!("من أصل {} مشاركًا", self.participants_total),
+            format!(
+                "من أصل {}",
+                arabic_count(
+                    self.participants_total as i64,
+                    "مشارك واحد",
+                    "مشاركان",
+                    "مشاركين",
+                    "مشاركًا"
+                )
+            ),
         );
         set_stat(
             &mut content.today_stats,
@@ -287,7 +312,7 @@ impl Snapshot {
             3,
             name_or(top_editor_today),
             top_editor_today
-                .map(|u| format!("{} تعديلًا", time::format_num(u.edits_today)))
+                .map(|u| arabic_count(u.edits_today, "تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"))
                 .unwrap_or_else(|| "لا تعديلات".into()),
         );
         set_stat(
@@ -295,7 +320,7 @@ impl Snapshot {
             4,
             name_or(top_creator_today),
             top_creator_today
-                .map(|u| format!("{} مقالة", time::format_num(u.articles_today)))
+                .map(|u| arabic_count(u.articles_today, "مقالة واحدة", "مقالتان", "مقالات", "مقالة"))
                 .unwrap_or_else(|| "لا مقالات".into()),
         );
         set_stat(
@@ -303,13 +328,13 @@ impl Snapshot {
             5,
             name_or(least_today),
             least_today
-                .map(|u| format!("{} تعديل", time::format_num(u.edits_today)))
+                .map(|u| arabic_count(u.edits_today, "تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"))
                 .unwrap_or_else(|| "لا نشاط اليوم".into()),
         );
         set_stat(
             &mut content.today_stats,
             6,
-            format!("{remaining_days} يومًا"),
+            arabic_count(remaining_days, "يوم واحد", "يومان", "أيام", "يومًا"),
             "حتى 30 يناير 2027".into(),
         );
 
@@ -360,6 +385,18 @@ impl Snapshot {
     }
 }
 
+/// Arabic counted-noun agreement: 1 «تعديل واحد», 2 «تعديلان», 3–10
+/// «3 تعديلات», 11 and above «11 تعديلًا». `one` and `two` are the full
+/// singular/dual phrases; `few` and `many` follow the number.
+fn arabic_count(value: i64, one: &str, two: &str, few: &str, many: &str) -> String {
+    match value {
+        1 => one.to_string(),
+        2 => two.to_string(),
+        3..=10 => format!("{} {few}", time::format_num(value)),
+        _ => format!("{} {many}", time::format_num(value)),
+    }
+}
+
 fn name_or(row: Option<&UserRow>) -> String {
     row.map(|u| u.name.clone()).unwrap_or_else(|| "—".into())
 }
@@ -368,7 +405,7 @@ fn least_note(row: &UserRow) -> String {
     if row.edits_total == 0 {
         "لا تعديلات".into()
     } else {
-        format!("{} تعديل", time::format_num(row.edits_total))
+        arabic_count(row.edits_total, "تعديل واحد", "تعديلان", "تعديلات", "تعديلًا")
     }
 }
 
@@ -1087,8 +1124,39 @@ mod tests {
         );
         let content = snapshot.home_content();
         assert_eq!(content.stats[0].value, "1");
+        assert_eq!(content.stats[4].note, "تعديل واحد");
+        assert_eq!(content.stats[5].note, "مقالة واحدة");
         assert!(content.today_stats[1].value.contains('1'));
         assert_eq!(content.indices.len(), 4);
         assert!(!content.updated_at.is_empty());
+    }
+
+    #[test]
+    fn arabic_count_uses_number_agreement() {
+        let edits = |n| arabic_count(n, "تعديل واحد", "تعديلان", "تعديلات", "تعديلًا");
+        assert_eq!(edits(1), "تعديل واحد");
+        assert_eq!(edits(2), "تعديلان");
+        assert_eq!(edits(3), "3 تعديلات");
+        assert_eq!(edits(11), "11 تعديلًا");
+
+        let articles = |n| arabic_count(n, "مقالة واحدة", "مقالتان", "مقالات", "مقالة");
+        assert_eq!(articles(1), "مقالة واحدة");
+        assert_eq!(articles(2), "مقالتان");
+        assert_eq!(articles(3), "3 مقالات");
+        assert_eq!(articles(11), "11 مقالة");
+
+        let new = |n| {
+            arabic_count(
+                n,
+                "مشارك جديد",
+                "مشاركان جديدان",
+                "مشاركين جدد",
+                "مشاركًا جديدًا",
+            )
+        };
+        assert_eq!(new(1), "مشارك جديد");
+        assert_eq!(new(2), "مشاركان جديدان");
+        assert_eq!(new(3), "3 مشاركين جدد");
+        assert_eq!(new(11), "11 مشاركًا جديدًا");
     }
 }

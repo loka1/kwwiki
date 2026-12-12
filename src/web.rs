@@ -2181,7 +2181,7 @@ mod tests {
         assert!(html.contains("lang=\"ar\""));
         assert!(html.contains("dir=\"rtl\""));
         assert!(html.contains("Alpha"));
-        assert!(html.contains("3 تعديلًا"));
+        assert!(html.contains("3 تعديلات"));
         assert!(html.contains("تُحدَّث الأرقام كل خمس دقائق"));
         assert!(html.contains("نشاط المسابقة اليومي"));
         assert!(html.contains("نشاط الساعة"));

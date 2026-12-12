@@ -739,6 +739,24 @@
       if (count <= 10) return count + " مراجع";
       return count + " مرجعًا";
     }
+    var AR_COUNT_FORMS = {
+      edits: ["تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"],
+      articles: ["مقالة واحدة", "مقالتان", "مقالات", "مقالة"],
+      newArticles: ["مقالة جديدة واحدة", "مقالتان جديدتان", "مقالات جديدة", "مقالة جديدة"],
+      editors: ["محرر واحد", "محرران", "محررين", "محررًا"],
+      contributors: ["مساهم واحد", "مساهمان", "مساهمين", "مساهمًا"],
+      hours: ["ساعة واحدة", "ساعتان", "ساعات", "ساعة"],
+      rows: ["صف واحد", "صفان", "صفوف", "صفًا"],
+    };
+    // Arabic counted noun: 1 «تعديل واحد», 2 «تعديلان», 3–10 «3 تعديلات»,
+    // 11 and above «11 تعديلًا». The first two forms are full phrases; the
+    // last two follow the number.
+    function arCount(count, forms) {
+      var value = Number(count) || 0;
+      if (value === 1) return forms[0];
+      if (value === 2) return forms[1];
+      return fmt(value) + " " + (value >= 3 && value <= 10 ? forms[2] : forms[3]);
+    }
     function pct(today, yesterday) {
       if (!yesterday) return today > 0 ? 100 : 0;
       return Math.round(((today - yesterday) / yesterday) * 100);
@@ -1170,8 +1188,8 @@
 
     function valueText(metric, value) {
       if (metric === "bytes" || metric === "net") return fmt(value) + " بايت";
-      if (metric === "articles") return fmt(value) + " مقالة";
-      return fmt(value) + " تعديل";
+      if (metric === "articles") return arCount(value, AR_COUNT_FORMS.articles);
+      return arCount(value, AR_COUNT_FORMS.edits);
     }
     function labelFor(tile, metric, colorMode) {
       if (tile.empty) return tile.name;
@@ -1253,7 +1271,7 @@
       var groupLabel = "الكل";
       if (!loaded) groupLabel = "—";
       else if (!groupsAvailable()) groupLabel = "لا مجموعات";
-      else if (selectedGroups.length) groupLabel = selectedGroups.length + " مجموعة";
+      else if (selectedGroups.length) groupLabel = groupsText(selectedGroups.length);
       document.getElementById("v-groups").textContent = groupLabel;
       document.getElementById("v-size").textContent = sizes.length === 1
         ? (sizes[0] === "big" ? "كبير" : "صغير") : "الكل";
@@ -1441,11 +1459,11 @@
         var today;
         var interval;
         if (kind === "articles") {
-          count = fmt(row.articles) + " مقالة";
+          count = arCount(row.articles, AR_COUNT_FORMS.articles);
           today = row.articlesToday;
           interval = gapText(row.articleGap);
         } else if (kind === "edits") {
-          count = fmt(row.edits) + " تعديل";
+          count = arCount(row.edits, AR_COUNT_FORMS.edits);
           today = row.editsToday;
           interval = gapText(row.gap);
         } else if (kind === "bytes") {
@@ -1453,7 +1471,7 @@
           today = row.bytesToday;
           interval = "—";
         } else {
-          count = fmt(row.editsToday) + " تعديل";
+          count = arCount(row.editsToday, AR_COUNT_FORMS.edits);
           today = row.editsToday;
           interval = gapText(row.gap);
         }
@@ -1577,7 +1595,7 @@
         return;
       }
       if (caption) {
-        caption.textContent = "مشاركة المستخدمين — " + metricLabel + " لكل مستخدم، تنازليًا (" + rows.length + " صفًا).";
+        caption.textContent = "مشاركة المستخدمين — " + metricLabel + " لكل مستخدم، تنازليًا (" + arCount(rows.length, AR_COUNT_FORMS.rows) + ").";
       }
       if (countEl) countEl.textContent = "(" + rows.length + ")";
       if (body) {
@@ -1601,7 +1619,7 @@
         "مشاركة المستخدمين — " + metricLabel +
         " · الأعلى: " + top.name + " (" + valueText(mode, top.value) + ")" +
         " · النطاق: " + fmt(low.value) + "–" + fmt(top.value) +
-        " · " + rows.length + " صفًا من " + usersText(users.length));
+        " · " + arCount(rows.length, AR_COUNT_FORMS.rows) + " من " + usersText(users.length));
     }
 
     function renderParticipation(mode) {
@@ -1756,16 +1774,19 @@
       }
       var last = rows[rows.length - 1];
       if (caption) {
-        caption.textContent = "نشاط الساعة — " + rows.length + " ساعة حتى " +
+        caption.textContent = "نشاط الساعة — " + arCount(rows.length, AR_COUNT_FORMS.hours) + " حتى " +
           hourLabel(last.t) + " (UTC)، الأحدث أولًا.";
       }
       if (countEl) countEl.textContent = "(" + rows.length + ")";
       target.setAttribute("aria-label",
-        "نشاط الساعة — آخر " + rows.length + " ساعة: " +
-        fmt(totalEdits) + " تعديلًا و" + fmt(totalArticles) + " مقالة جديدة" +
-        " · أعلى ساعة: " + hourLabel(peak.t) + " (" + fmt(peak.edits) + " تعديلًا)" +
-        " · الساعة الحالية: " + fmt(last.edits) + " تعديلًا، " + fmt(last.articles) +
-        " مقالة، " + fmt(last.editors) + " محررًا" +
+        "نشاط الساعة — آخر " + arCount(rows.length, AR_COUNT_FORMS.hours) + ": " +
+        arCount(totalEdits, AR_COUNT_FORMS.edits) + " و" +
+        arCount(totalArticles, AR_COUNT_FORMS.newArticles) +
+        " · أعلى ساعة: " + hourLabel(peak.t) + " (" +
+        arCount(peak.edits, AR_COUNT_FORMS.edits) + ")" +
+        " · الساعة الحالية: " + arCount(last.edits, AR_COUNT_FORMS.edits) + "، " +
+        arCount(last.articles, AR_COUNT_FORMS.articles) + "، " +
+        arCount(last.editors, AR_COUNT_FORMS.editors) +
         " · التفاصيل في جدول البيانات أدناه.");
 
       if (!chartsReady) {
@@ -2339,21 +2360,21 @@
       if (peakArticles) {
         cards.push({
           label: "أكثر المقالات في يوم",
-          value: fmt(peakArticles.articles) + " مقالة",
+          value: arCount(peakArticles.articles, AR_COUNT_FORMS.articles),
           sub: dayText(peakArticles.day) + (today ? " · اليوم " + fmt(today.articles) : ""),
         });
       }
       if (peakEdits) {
         cards.push({
           label: "أكثر التعديلات في يوم",
-          value: fmt(peakEdits.edits) + " تعديل",
+          value: arCount(peakEdits.edits, AR_COUNT_FORMS.edits),
           sub: dayText(peakEdits.day) + (today ? " · اليوم " + fmt(today.edits) : ""),
         });
       }
       if (peakEditors) {
         cards.push({
           label: "أكثر المساهمين في يوم",
-          value: fmt(peakEditors.editors) + " مساهم",
+          value: arCount(peakEditors.editors, AR_COUNT_FORMS.contributors),
           sub: dayText(peakEditors.day) + (today ? " · اليوم " + fmt(today.editors) : ""),
         });
       }
@@ -2368,7 +2389,7 @@
         cards.push({ label: "أطول مقال", value: fmt(longest.bytes) + " بايت", link: longest.title });
       }
       if (topRefs) {
-        cards.push({ label: "أعلى عدد مراجع", value: fmt(topRefs.refs) + " مرجع", link: topRefs.title });
+        cards.push({ label: "أعلى عدد مراجع", value: refsText(topRefs.refs), link: topRefs.title });
       }
       if (!cards.length) {
         grid.innerHTML = "<p class=\"load-note quality-load\">لا بيانات بعد.</p>";
