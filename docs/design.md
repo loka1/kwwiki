@@ -237,7 +237,7 @@ moves with every refresh.
 | `.tool-group` / `.tool-label` / `.tool-current` | grouped chart toolbar (النطاق/المؤشر/العرض) and its aria-live line spelling out «المعروض: … · الفاصل: …», so time controls never rely on button styling alone |
 | `.stock-search` | inline filter above the symbol list |
 | `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, added/net bytes, today's edits, average gap, 7-day moving average, last edit) |
-| `.interval-tabs` / `.interval-tab` | period switch 1د/5د/10د/15د/1س/2س/يوم/أسبوع/شهر; the 5-minute tab is active by default and the choice is kept in `?i=`. `/compare` uses the same control without the 2h tab |
+| `.interval-tabs` / `.interval-tab` | period switch 1د/5د/10د/15د/«ساعة»/«ساعتان»/يوم/أسبوع/شهر; the 5-minute tab is active by default and the choice is kept in `?i=`. `/compare` uses the same control without the 2h tab |
 | `.candle-chart` | 440px Lightweight Charts container for candles, line, or area plus volume and indicator overlays (520px at ≥1700px); bar spacing and price-scale margins adapt to the interval, viewport and enabled overlays; hosts the absolutely positioned legend |
 | `.load-bar` | fixed 3px top sweep while `/api/series` loads (disabled under reduced motion) |
 | `.chart-load-pill` | in-chart status pill «جارٍ تحميل البيانات…» |

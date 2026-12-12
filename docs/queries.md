@@ -2,17 +2,27 @@
 
 Two sources are canonical: the MediaWiki Action API at
 `https://ar.wikipedia.org/w/api.php`, and the Wiki Replica SQL service
-(`arwiki_p`). The refresh job in `src/refresh.rs` implements this contract; the
-web process never calls either source.
+(`arwiki_p`). The refresh job in `src/refresh.rs` implements this contract.
+Web handlers read SQLite only; the only wiki call the web process can make is
+one optional `siteinfo` request at startup when `ARWIKI_PROBE=1` is set.
 
 ## Common rules
 
 - Always send `format=json` and `formatversion=2`.
-- Send a descriptive `User-Agent`: the server client sends `kwwiki/<version> (https://github.com/loka1/kwwiki)`; `scripts/probe.sh` uses `kwwiki/0.1 (competition analysis; contact: lokashafeek7755@gmail.com)`.
-- Send `maxlag=5`; if the response contains `"maxlag"`, wait and retry.
-- Keep at least 150 ms between requests; a single ingest run is sequential.
-- Follow the `continue` object exactly (`continue`, plus query-specific keys such as `uccontinue`/`rccontinue`) until it is absent. `uclimit`/`rclimit` cap each page at 500 for users.
-- For `prop` list modules (`langlinks`, `images`, `categories`) the refresh client sends `lllimit/imlimit/cllimit=max` and **does not** follow `llcontinue`/`imcontinue`/`clcontinue`; counts are therefore capped at the API list limit. Follow those keys if exact counts are ever required.
+- Send a descriptive `User-Agent`: both the server client
+  (`USER_AGENT` in `src/arwiki/mod.rs`) and `scripts/probe.sh` send
+  `kwwiki/0.1 (competition analysis; contact: lokashafeek7755@gmail.com)`.
+- Send `maxlag=5`. There is no automatic backoff or retry: a `maxlag`, 429 or
+  503 response fails that request, and the caller applies its failure policy.
+- Pace batches with a fixed 150 ms sleep after each request (`users_info` and
+  `article_metadata` in `src/arwiki/`); a single ingest run is sequential.
+- No query follows `continue`: every request is one page. `uclimit`/`rclimit`
+  cap that page at 500. A user with more than 500 revisions in the window, or a
+  list-module count beyond the API list limit, is therefore not fully fetched;
+  following `continue` is planned, not implemented.
+- For `prop` list modules (`langlinks`, `images`, `categories`) the refresh
+  client sends `lllimit/imlimit/cllimit=max` and stores the returned arrays, so
+  counts are capped at the API list limit.
 - Treat `"error"` responses as failures; do not silently drop a participant.
 - Batch `titles`/`ususers` up to 50 per request.
 
@@ -128,9 +138,17 @@ per-article wikitext scan.
 
 ## Failure handling
 
-- HTTP 429/503 or `maxlag`: back off (start at 1 s, double, cap at 30 s), retry the same request.
-- Network timeout: one retry per request, then mark the participant incomplete and continue; record the failure in the run log.
-- Never write partial participant rows silently: a participant's revisions are replaced only after a fully successful window fetch.
+- There is no automatic retry or backoff on the API client: a request either
+  succeeds or returns an error to its caller.
+- A failed participant-list fetch or replica query aborts the run:
+  `refresh` records `error` in `refresh_runs` and the previous snapshot stays
+  in place.
+- A failed `list=users` request logs a warning and the run continues without
+  group/registration data.
+- A failed article-metadata batch logs a warning, keeps the cached values, and
+  the run continues; the next cycle retries the still-needed rows.
+- The snapshot is saved only after the replica fetch succeeds, so a partially
+  fetched window is never published.
 
 
 ## 6. Replica SQL (refresh job)

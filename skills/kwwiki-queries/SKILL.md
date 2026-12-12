@@ -13,10 +13,16 @@ and `articles.rs` (`siteinfo`, article refs). Series bucketing is
 
 ## Politeness (Action API)
 
-- `format=json&formatversion=2`, descriptive User-Agent, `maxlag=5`.
-- Back off from 1 s, doubling to 30 s on maxlag/429/503.
-- ≥150 ms between requests; batch titles/users 50 per call.
-- Follow `continue` to completion.
+- `format=json&formatversion=2`; `maxlag=5` on every request.
+- User-Agent is `kwwiki/0.1 (competition analysis; contact: lokashafeek7755@gmail.com)`
+  (`USER_AGENT` in `src/arwiki/mod.rs`; `scripts/probe.sh` sends the same).
+- There is no automatic backoff or retry: `maxlag`/429/503 fails the request
+  and the caller decides (abort the run or keep cached values).
+- A fixed 150 ms sleep follows each batch request; batch titles/users 50 per
+  call.
+- No request follows `continue` — every query is a single page, so a page is
+  capped at the API limit (500 for `uclimit`/`rclimit`). Following `continue`
+  is planned, not implemented.
 
 ## Window and sources
 
@@ -30,7 +36,7 @@ END   = 2027-01-30T23:59:59Z
   window is inclusive, so `refresh` passes the replica an exclusive `end + 1 s`
   (`20270131000000` at the competition end) to include a 23:59:59 revision.
 - **Action API**: participant wikitext, `list=users`, and `<ref` counts for
-  creations (`rvprop=ids|content`).
+  creations (`rvprop=content|timestamp`).
 - **SQLite**: `revisions` (upsert by `rev_id`), `article_refs` (6 h cache),
   one `snapshot`, `refresh_runs`.
 
@@ -40,7 +46,7 @@ END   = 2027-01-30T23:59:59Z
 |---|---|
 | Participant rows | `action=parse&prop=wikitext` on the participants page |
 | Account metadata | `list=users&usprop=editcount\|registration\|groups` |
-| Reference count | `prop=revisions&rvprop=ids\|content&rvslots=main`, count `<ref` |
+| Reference count | `prop=revisions&rvprop=content\|timestamp&rvslots=main`, count `<ref` |
 | Revision rows | replica query in `docs/queries.md` §6 |
 | Candles/series | `/api/series` from stored `revisions` |
 
@@ -58,4 +64,5 @@ PY
 ```
 
 The job must leave the old snapshot in place on failure. Never write to the
-replica and never call MySQL from a web handler.
+replica; web handlers read SQLite only (the sole wiki call is the optional
+`ARWIKI_PROBE=1` startup `siteinfo` probe).

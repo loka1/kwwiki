@@ -12,9 +12,11 @@ BIND=0.0.0.0:8080 cargo run   # PORT is ignored when BIND is set
 PORT=8080 cargo run
 ```
 
-The web process opens SQLite but never connects to MySQL or the wiki. With no
-snapshot row it renders placeholder values («—») and empty states; nothing is
-invented. The data sections report that no data is available yet.
+The web process opens SQLite and its handlers read SQLite only. The one wiki
+call it can make is a single optional `siteinfo` request at startup when
+`ARWIKI_PROBE=1` is set (a connectivity check; a failure only logs a warning).
+With no snapshot row it renders placeholder values («—») and empty states;
+nothing is invented. The data sections report that no data is available yet.
 
 ## Header status and `/api/meta`
 

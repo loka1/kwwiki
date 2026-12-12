@@ -17,8 +17,9 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-All three checks must pass before reporting done. The web process must not
-connect to MySQL or the wiki; only `refresh` does.
+All three checks must pass before reporting done. Handlers read SQLite only;
+the web process makes no replica query, and its only wiki call is the optional
+`ARWIKI_PROBE=1` startup `siteinfo` probe. Only `refresh` ingests.
 
 ## Layout
 
@@ -56,8 +57,9 @@ connect to MySQL or the wiki; only `refresh` does.
 3. Handlers read only `SnapshotCache` / SQLite. The cache must keep the last
    good snapshot on a version-read or deserialize error and go empty only for
    an absent row; a failed series query returns JSON 500, never HTML or an
-   error string. Computation belongs in a pure module with unit tests; never
-   call the wiki from a handler.
+   error string. Computation belongs in a pure module with unit tests; handlers
+   never call the wiki (the only web-process wiki call is the optional
+   `ARWIKI_PROBE=1` startup `siteinfo` probe).
 4. Schema changes bump `SCHEMA_VERSION` in `src/db/schema.rs`, migrate idempotently, and
    update `docs/architecture.md` + `docs/queries.md`.
 5. New dependency needs a reason; mysql exists only for the refresh job.

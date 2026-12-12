@@ -44,9 +44,9 @@ the next one-second check (the cached version is left untouched), so the site
 keeps the last good data until a load succeeds instead of blanking. Only a row
 that no longer exists replaces the cached copy with the empty snapshot. The
 same guarantee applies at runtime; at process start a corrupt or unreadable
-payload still starts empty and is logged. Heavy wiki
-queries never run in a request; `/api/series` computation moves to a blocking
-thread (see Lazy endpoints).
+payload still starts empty and is logged. Handlers read SQLite only —
+no wiki or replica query runs in a request; `/api/series` computation moves to
+a blocking thread (see Lazy endpoints).
 
 The crawl surface is two fixed documents that never render the shell.
 `/robots.txt` is a constant file: `Allow: /` keeps the seven pages indexable and
@@ -913,8 +913,9 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 | `/api/user?u=…` | one participant row for the stock-page summary cards; an unknown or absent `u` is 404 `{"error":"not_found"}` |
 
 All six return JSON, never HTML, and read only SQLite (the snapshot or revision
-rows). `/api/home` is the only one that also accepts a query parameter
-(`range`); the others are fixed contracts. They carry `Cache-Control: no-cache`
+rows). `/api/monitor`, `/api/meta` and `/api/status` are parameterless;
+`/api/home` accepts `range`, `/api/series` accepts
+`mode`/`symbol`/`interval`/`metric`, and `/api/user` accepts `u`. They carry `Cache-Control: no-cache`
 and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled by the shell every 60 s and
 `/api/status` by `/status` every 60 s; the overview fetches `/api/home`
 immediately and the monitor table on visibility, and `/api/series` refetches
