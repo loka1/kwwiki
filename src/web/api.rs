@@ -104,7 +104,7 @@ pub(super) async fn api_status(State(state): State<AppState>) -> Json<serde_json
 pub(super) async fn api_user(
     State(state): State<AppState>,
     Query(query): Query<SymbolQuery>,
-) -> Result<Json<UserRow>, StatusCode> {
+) -> Result<Json<UserRow>, (StatusCode, Json<serde_json::Value>)> {
     let snapshot = state.cache.get();
     let name = query.u.unwrap_or_default();
     snapshot
@@ -113,18 +113,79 @@ pub(super) async fn api_user(
         .find(|user| user.name == name)
         .cloned()
         .map(Json)
-        .ok_or(StatusCode::NOT_FOUND)
+        .ok_or_else(|| {
+            (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "not_found" })),
+            )
+        })
 }
 
 pub(super) async fn api_series(
     State(state): State<AppState>,
     Query(query): Query<SeriesQuery>,
-) -> Result<Json<crate::series::SeriesResponse>, (StatusCode, String)> {
+) -> Result<Json<crate::series::SeriesResponse>, (StatusCode, Json<serde_json::Value>)> {
     let mode = query.mode.unwrap_or_else(|| "user".into());
     let symbol = query.symbol.unwrap_or_default();
     let interval = query.interval.unwrap_or_else(|| "1m".into());
     let metric = query.metric.unwrap_or_else(|| "articles".into());
     crate::series::compute(&state.db, &mode, &symbol, &interval, &metric)
         .map(Json)
-        .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
+        .map_err(|error| {
+            tracing::error!(%error, %mode, %symbol, %interval, %metric, "series computation failed");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": "internal" })),
+            )
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::SnapshotCache;
+    use super::*;
+    use crate::arwiki::ArwikiClient;
+    use crate::db::Db;
+
+    fn state(db: Db) -> AppState {
+        let cache = SnapshotCache::new(&db);
+        AppState {
+            db,
+            arwiki: ArwikiClient::new().unwrap(),
+            cache,
+        }
+    }
+
+    #[tokio::test]
+    async fn missing_user_is_a_json_not_found() {
+        let state = state(Db::in_memory().unwrap());
+        let query = SymbolQuery {
+            u: Some("Nope".into()),
+        };
+        let (status, Json(body)) = api_user(State(state), Query(query))
+            .await
+            .expect_err("an unknown user must not resolve");
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["error"], "not_found");
+    }
+
+    #[tokio::test]
+    async fn series_failure_is_a_json_internal_error() {
+        let db = Db::in_memory().unwrap();
+        // Dropping the table makes the series query fail, as a broken
+        // database would.
+        db.conn().execute("DROP TABLE revisions", []).unwrap();
+        let state = state(db);
+        let query = SeriesQuery {
+            mode: Some("user".into()),
+            symbol: Some("Alpha".into()),
+            interval: Some("1h".into()),
+            metric: Some("edits".into()),
+        };
+        let (status, Json(body)) = api_series(State(state), Query(query))
+            .await
+            .expect_err("a failed query must not resolve");
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body["error"], "internal");
+    }
 }

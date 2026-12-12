@@ -270,8 +270,10 @@ pub fn build_snapshot(
             .then_with(|| a.name.cmp(&b.name))
     });
 
-    // Per creator, in ascending creation order: the gap to the previous
-    // creation. The first article of each creator has no gap.
+    // Per creation event, in ascending creation order: the gap to the
+    // previous creation of the same creator. The first article of each
+    // creator has no gap. Keyed by revision id, not page id: a page can be
+    // recreated (or appear twice) and each event keeps its own gap.
     let mut creations: Vec<&Event> = events
         .iter()
         .filter(|event| event.creation && event.ts >= start && event.ts <= end)
@@ -284,7 +286,7 @@ pub fn build_snapshot(
             Some((user, ts)) if user == event.user => Some(event.ts - ts),
             _ => None,
         };
-        prev_gap.insert(event.page_id, gap);
+        prev_gap.insert(event.rev_id, gap);
         previous = Some((event.user.as_str(), event.ts));
     }
 
@@ -309,7 +311,7 @@ pub fn build_snapshot(
                 images: meta.and_then(|meta| meta.images),
                 categories: meta.and_then(|meta| meta.categories),
                 infobox: meta.and_then(|meta| meta.infobox),
-                prev_gap_s: prev_gap.get(&event.page_id).copied().flatten(),
+                prev_gap_s: prev_gap.get(&event.rev_id).copied().flatten(),
             }
         })
         .collect();
@@ -445,5 +447,63 @@ fn top_entry<'a>(entries: impl Iterator<Item = (&'a str, i64)>) -> DayTopEntry {
             count,
         },
         None => DayTopEntry::default(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn creation(rev_id: i64, ts: i64, page_id: i64) -> Event {
+        Event {
+            rev_id,
+            user: "Alpha".into(),
+            ts,
+            page_id,
+            title: format!("article-{page_id}"),
+            parent_id: 0,
+            size: 100,
+            prev_size: 0,
+            delta: 100,
+            creation: true,
+            minor: false,
+        }
+    }
+
+    #[test]
+    fn recreated_page_keeps_each_events_own_gap() {
+        let now = COMPETITION_START + 7 * 86_400;
+        let participants = vec![Participant {
+            name: "Alpha".into(),
+            status: "مقبول".into(),
+        }];
+        // Two parent-less revisions of page 7, with an earlier creation in
+        // between, so each event has a different gap to the previous one.
+        let events = vec![
+            creation(10, COMPETITION_START + 1_000, 1),
+            creation(11, COMPETITION_START + 4_000, 7),
+            creation(12, COMPETITION_START + 40_000, 7),
+        ];
+        let snapshot = build_snapshot(
+            now,
+            &participants,
+            &HashMap::new(),
+            &events,
+            &HashMap::new(),
+        );
+        let mut gaps: Vec<(i64, Option<i64>)> = snapshot
+            .articles
+            .iter()
+            .filter(|article| article.page_id == 7)
+            .map(|article| (article.created_ts, article.prev_gap_s))
+            .collect();
+        gaps.sort_unstable();
+        assert_eq!(
+            gaps,
+            [
+                (COMPETITION_START + 4_000, Some(3_000)),
+                (COMPETITION_START + 40_000, Some(36_000)),
+            ]
+        );
     }
 }

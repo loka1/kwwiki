@@ -128,9 +128,7 @@ fn page_meta(page: ApiPage) -> ArticleMeta {
         .and_then(|slots| slots.main)
         .map(|slot| slot.content);
     let infobox = content.as_deref().map(has_infobox);
-    let refs = content
-        .as_deref()
-        .map(|text| text.matches("<ref").count() as i64);
+    let refs = content.as_deref().map(count_refs);
     ArticleMeta {
         refs,
         langlinks: Some(langlinks.len() as i64),
@@ -138,6 +136,21 @@ fn page_meta(page: ApiPage) -> ArticleMeta {
         categories: Some(categories.len() as i64),
         infobox,
     }
+}
+
+/// `<ref>`, `<ref name=…>` and `<ref/>` open a citation; `<references/>` (or
+/// `<references>`) is the list placeholder and must not count. Matching the
+/// tag boundary is stricter than counting `<ref` substrings.
+fn count_refs(wikitext: &str) -> i64 {
+    wikitext
+        .match_indices("<ref")
+        .filter(|(index, _)| {
+            matches!(
+                wikitext[index + 4..].chars().next(),
+                Some('>' | '/' | ' ' | '\t' | '\n' | '\r') | None
+            )
+        })
+        .count() as i64
 }
 
 /// `{{معلومات` (Arabic infobox), `{{Infobox`, or `{{infobox`.
@@ -248,6 +261,16 @@ mod tests {
             {"pageid": null, "title": "جيم", "missing": true}
         ]}
     }"#;
+
+    #[test]
+    fn references_tag_is_not_counted_as_a_ref() {
+        // Only the citation list placeholder: not a citation.
+        assert_eq!(count_refs("نص <references/>"), 0);
+        assert_eq!(count_refs("نص <references>\n</references>"), 0);
+        // Real citations are still counted, with the placeholder ignored.
+        assert_eq!(count_refs("<ref name=\"a\"/><ref>b</ref><references/>"), 2);
+        assert_eq!(count_refs("<ref\nname=\"a\">b</ref>"), 1);
+    }
 
     #[test]
     fn parses_article_metadata_per_page() {

@@ -95,13 +95,22 @@ pub struct SnapshotCache {
 
 impl SnapshotCache {
     pub fn new(db: &Db) -> Self {
-        let version = db.snapshot_version();
-        let snapshot = db
-            .load_snapshot()
-            .ok()
-            .flatten()
-            .map(|(_, snapshot)| Arc::new(snapshot))
-            .unwrap_or_default();
+        let version = match db.try_snapshot_version() {
+            Ok(Some(version)) => version,
+            Ok(None) => 0,
+            Err(error) => {
+                tracing::warn!(%error, "snapshot version read failed; starting empty");
+                0
+            }
+        };
+        let snapshot = match db.load_snapshot() {
+            Ok(Some((_, snapshot))) => Arc::new(snapshot),
+            Ok(None) => Arc::default(),
+            Err(error) => {
+                tracing::warn!(%error, "snapshot load failed; starting empty");
+                Arc::default()
+            }
+        };
         Self {
             db: db.clone(),
             inner: Arc::new(Mutex::new((version, snapshot))),
@@ -110,14 +119,31 @@ impl SnapshotCache {
 
     /// Read the snapshot for one request. One integer read normally; the JSON
     /// is deserialized only when the refresh job has written a new version.
+    /// A failed read keeps the last good snapshot: a transient database error
+    /// must not blank the site until the next refresh.
     pub fn get(&self) -> Arc<Snapshot> {
-        let version = self.db.snapshot_version();
+        let version = match self.db.try_snapshot_version() {
+            Ok(Some(version)) => version,
+            Ok(None) => 0,
+            Err(error) => {
+                tracing::warn!(%error, "snapshot version read failed; serving cached snapshot");
+                return self
+                    .inner
+                    .lock()
+                    .expect("snapshot mutex poisoned")
+                    .1
+                    .clone();
+            }
+        };
         let mut guard = self.inner.lock().expect("snapshot mutex poisoned");
         if guard.0 != version {
-            if let Ok(Some((new_version, snapshot))) = self.db.load_snapshot() {
-                *guard = (new_version, Arc::new(snapshot));
-            } else {
-                *guard = (version, Arc::new(Snapshot::default()));
+            match self.db.load_snapshot() {
+                Ok(Some((new_version, snapshot))) => *guard = (new_version, Arc::new(snapshot)),
+                // The row is gone: there is no snapshot to serve.
+                Ok(None) => *guard = (version, Arc::default()),
+                Err(error) => {
+                    tracing::warn!(%error, version, "snapshot reload failed; keeping last good snapshot");
+                }
             }
         }
         guard.1.clone()
@@ -206,4 +232,51 @@ pub fn router(state: AppState) -> Router {
     #[cfg(debug_assertions)]
     let router = router.route("/__dev/version", get(meta::dev_version));
     router.with_state(state)
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    fn snapshot(total: usize) -> Snapshot {
+        Snapshot {
+            generated_at: time::now(),
+            source: "test".into(),
+            participants_total: total,
+            ..Snapshot::default()
+        }
+    }
+
+    #[test]
+    fn failed_reload_keeps_the_last_good_snapshot() {
+        let db = Db::in_memory().unwrap();
+        db.save_snapshot(&snapshot(7)).unwrap();
+        let cache = SnapshotCache::new(&db);
+        assert_eq!(cache.get().participants_total, 7);
+
+        // A newer version whose payload cannot be deserialized must not
+        // replace the good copy.
+        db.conn()
+            .execute(
+                "UPDATE snapshot SET version = version + 1, payload = 'not json' WHERE id = 1",
+                [],
+            )
+            .unwrap();
+        assert_eq!(cache.get().participants_total, 7);
+
+        // The next readable version is picked up normally.
+        db.save_snapshot(&snapshot(9)).unwrap();
+        assert_eq!(cache.get().participants_total, 9);
+    }
+
+    #[test]
+    fn deleted_snapshot_row_serves_an_empty_snapshot() {
+        let db = Db::in_memory().unwrap();
+        db.save_snapshot(&snapshot(4)).unwrap();
+        let cache = SnapshotCache::new(&db);
+        assert_eq!(cache.get().participants_total, 4);
+
+        db.conn().execute("DELETE FROM snapshot", []).unwrap();
+        assert_eq!(cache.get().participants_total, 0);
+    }
 }

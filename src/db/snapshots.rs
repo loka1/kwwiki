@@ -38,11 +38,21 @@ impl Db {
     }
 
     pub fn snapshot_version(&self) -> i64 {
-        self.conn()
+        self.try_snapshot_version().ok().flatten().unwrap_or(0)
+    }
+
+    /// Distinguishes "no snapshot yet" (`Ok(None)`) from a read failure, so a
+    /// caller can keep serving its cached copy instead of assuming version 0.
+    pub fn try_snapshot_version(&self) -> DbResult<Option<i64>> {
+        match self
+            .conn()
             .query_row("SELECT version FROM snapshot WHERE id = 1", [], |row| {
                 row.get(0)
-            })
-            .unwrap_or(0)
+            }) {
+            Ok(version) => Ok(Some(version)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
     }
 }
 
