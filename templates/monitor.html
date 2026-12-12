@@ -469,21 +469,21 @@
         <th colspan="5" class="col-articles">المقالات</th>
         <th rowspan="2" data-key="editGap" class="col-gaps">متوسط الفاصل (تعديل)</th>
         <th rowspan="2" data-key="articleGap" class="col-gaps">متوسط الفاصل (مقالة)</th>
-        <th rowspan="2" data-key="moving" class="num col-summary">المتوسط المتحرك (7أيام)</th>
+        <th rowspan="2" data-key="moving" class="num col-summary">المتوسط المتحرك (7 أيام)</th>
         <th rowspan="2" data-key="lastEdit" class="num col-summary">آخر تعديل</th>
-        <th rowspan="2" data-key="change" class="num col-summary">التغير 24س</th>
+        <th rowspan="2" data-key="change" class="num col-summary">التغير 24 ساعة</th>
         <th rowspan="2" data-key="share" class="num col-summary">الحصة</th>
       </tr>
       <tr>
-        <th data-key="e1" class="num col-edits">1س</th>
-        <th data-key="e6" class="num col-edits">6س</th>
-        <th data-key="e24" class="num col-edits">24س</th>
-        <th data-key="e7" class="num col-edits">7أيام</th>
+        <th data-key="e1" class="num col-edits">ساعة واحدة</th>
+        <th data-key="e6" class="num col-edits">6 ساعات</th>
+        <th data-key="e24" class="num col-edits">24 ساعة</th>
+        <th data-key="e7" class="num col-edits">7 أيام</th>
         <th data-key="e30" class="num col-edits">منذ البداية</th>
-        <th data-key="a1" class="num col-articles">1س</th>
-        <th data-key="a6" class="num col-articles">6س</th>
-        <th data-key="a24" class="num col-articles">24س</th>
-        <th data-key="a7" class="num col-articles">7أيام</th>
+        <th data-key="a1" class="num col-articles">ساعة واحدة</th>
+        <th data-key="a6" class="num col-articles">6 ساعات</th>
+        <th data-key="a24" class="num col-articles">24 ساعة</th>
+        <th data-key="a7" class="num col-articles">7 أيام</th>
         <th data-key="a30" class="num col-articles">منذ البداية</th>
       </tr>
     </thead>
@@ -660,13 +660,24 @@
       var info = paceInfo(row);
       return "<span class=\"pace-badge " + info.cls + "\" title=\"" + esc(paceTitle(row)) + "\">" + info.label + "</span>";
     }
-    function lastEditText(ts) {
+    function arabicCount(n, one, two, few, many) {
+      if (n <= 1) return one;
+      if (n === 2) return two;
+      if (n >= 3 && n <= 10) return n + " " + few;
+      return n + " " + many;
+    }
+    function sinceText(ts) {
       if (!ts) return "—";
-      var minutes = Math.round((Date.now() / 1000 - ts) / 60);
-      if (minutes <= 1) return "الآن";
-      if (minutes < 60) return "منذ " + minutes + " د";
-      if (minutes < 1440) return "منذ " + Math.floor(minutes / 60) + " س";
-      return "منذ " + Math.floor(minutes / 1440) + " يومًا";
+      var seconds = Math.round(Date.now() / 1000 - ts);
+      if (seconds < 0) seconds = 0;
+      if (seconds < 30) return "الآن";
+      if (seconds < 60) return "منذ لحظات";
+      var minutes = Math.round(seconds / 60);
+      if (minutes < 60) return "منذ " + arabicCount(minutes, "دقيقة", "دقيقتين", "دقائق", "دقيقة");
+      var hours = Math.round(minutes / 60);
+      if (hours < 24) return "منذ " + arabicCount(hours, "ساعة", "ساعتين", "ساعات", "ساعة");
+      var days = Math.round(hours / 24);
+      return "منذ " + arabicCount(days, "يوم", "يومين", "أيام", "يومًا");
     }
     function loadData(force) {
       if (loading && !force) return loading;
@@ -880,7 +891,9 @@
         "<td class=\"col-gaps\">" + gapText(row.avg_gap_s) + "</td>",
         "<td class=\"col-gaps\">" + gapText(row.avg_article_gap_s) + "</td>",
         "<td class=\"num col-summary\">" + Number(row.moving_7d || 0).toFixed(1) + "</td>",
-        "<td class=\"num col-summary\">" + lastEditText(row.last_ts) + "</td>",
+        "<td class=\"num col-summary\"" +
+          (row.last_ts ? " title=\"آخر تعديل: " + esc(sinceText(row.last_ts)) + " — " + esc(stampText(row.last_ts)) + "\"" : "") +
+          ">" + sinceText(row.last_ts) + "</td>",
         "<td class=\"num col-summary " + changeClass + "\" dir=\"ltr\">" + sign + row.change_24h + "%</td>",
         "<td class=\"num col-summary\">" + (row.share_24h === undefined ? "—" : row.share_24h + "%") + "</td>",
         "</tr>",
@@ -1011,17 +1024,17 @@
         ["الوتيرة", function (row) { return paceInfo(row).label; }],
       ],
       edits: [
-        ["التعديلات 1س", function (row) { return row.edits_1h; }],
-        ["التعديلات 6س", function (row) { return row.edits_6h; }],
-        ["التعديلات 24س", function (row) { return row.edits_24h; }],
-        ["التعديلات 7أيام", function (row) { return row.edits_7d; }],
+        ["التعديلات ساعة واحدة", function (row) { return row.edits_1h; }],
+        ["التعديلات 6 ساعات", function (row) { return row.edits_6h; }],
+        ["التعديلات 24 ساعة", function (row) { return row.edits_24h; }],
+        ["التعديلات 7 أيام", function (row) { return row.edits_7d; }],
         ["التعديلات منذ البداية", function (row) { return row.edits_total; }],
       ],
       articles: [
-        ["المقالات 1س", function (row) { return row.articles_1h; }],
-        ["المقالات 6س", function (row) { return row.articles_6h; }],
-        ["المقالات 24س", function (row) { return row.articles_24h; }],
-        ["المقالات 7أيام", function (row) { return row.articles_7d; }],
+        ["المقالات ساعة واحدة", function (row) { return row.articles_1h; }],
+        ["المقالات 6 ساعات", function (row) { return row.articles_6h; }],
+        ["المقالات 24 ساعة", function (row) { return row.articles_24h; }],
+        ["المقالات 7 أيام", function (row) { return row.articles_7d; }],
         ["المقالات منذ البداية", function (row) { return row.articles_total; }],
       ],
       gaps: [
@@ -1029,9 +1042,9 @@
         ["متوسط الفاصل (مقالة)", function (row) { return row.avg_article_gap_s; }],
       ],
       summary: [
-        ["المتوسط المتحرك (7أيام)", function (row) { return Number(row.moving_7d || 0).toFixed(1); }],
+        ["المتوسط المتحرك (7 أيام)", function (row) { return Number(row.moving_7d || 0).toFixed(1); }],
         ["آخر تعديل", function (row) { return row.last_ts ? stampText(row.last_ts) : ""; }],
-        ["التغير 24س", function (row) { return row.change_24h; }],
+        ["التغير 24 ساعة", function (row) { return row.change_24h; }],
         ["الحصة", function (row) { return row.share_24h; }],
       ],
     };
