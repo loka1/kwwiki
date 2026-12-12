@@ -363,6 +363,200 @@ fn meta_status(snapshot: &Snapshot) -> MetaStatus {
     }
 }
 
+/// Freshness window of the status surface. Deliberately shorter than the
+/// shell's window: an operator checking status should see a missed run sooner.
+const STATUS_STALE_AFTER_S: i64 = 5 * 60;
+
+/// Last `refresh_runs` row, without its free-form detail: that text is for the
+/// logs, and the status surface must not leak paths or error internals.
+#[derive(Clone)]
+pub struct RefreshRunView {
+    pub finished_at: Option<i64>,
+    pub status: String,
+    pub duration_s: Option<i64>,
+}
+
+/// Machine-readable status, shared by `/api/status` and `/status` so the JSON
+/// and the page can never disagree about freshness.
+pub struct StatusData {
+    pub now: i64,
+    pub has_snapshot: bool,
+    pub generated_at: Option<i64>,
+    pub age_s: Option<i64>,
+    pub stale: bool,
+    pub articles_total: usize,
+    pub participants_total: usize,
+    pub schema_version: Option<String>,
+    pub refresh: Option<RefreshRunView>,
+}
+
+impl StatusData {
+    fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "now": self.now,
+            "generated_at": self.generated_at,
+            "age_s": self.age_s,
+            "stale": self.stale,
+            "articles_total": self.articles_total,
+            "participants_total": self.participants_total,
+            "schema_version": self.schema_version,
+            "refresh": self.refresh.as_ref().map(|run| serde_json::json!({
+                "finished_at": run.finished_at,
+                "status": run.status,
+                "duration_s": run.duration_s,
+            })),
+        })
+    }
+}
+
+/// Values the status page renders server-side; the page script re-renders the
+/// same cards from `/api/status` every minute.
+pub struct StatusView {
+    pub has_snapshot: bool,
+    pub generated_epoch: i64,
+    pub chip_text: String,
+    pub chip_class: &'static str,
+    pub age: String,
+    pub generated: String,
+    pub articles: String,
+    pub participants: String,
+    pub schema_version: String,
+    pub refresh_status: String,
+    pub refresh_status_class: &'static str,
+    pub refresh_time: String,
+    pub refresh_duration: String,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "status.html")]
+pub struct StatusTemplate {
+    pub css: &'static str,
+    pub live_reload: bool,
+    pub content: HomeContent,
+    pub meta: MetaStatus,
+    pub active_tab: &'static str,
+    pub status: StatusView,
+}
+
+/// Read the last refresh run directly: the existing helper selects only
+/// `started_at`, and the status surface needs the finish time for its duration.
+fn last_refresh_run(db: &Db) -> Option<RefreshRunView> {
+    let conn = db.conn();
+    let mut stmt = conn
+        .prepare(
+            "SELECT started_at, finished_at, status FROM refresh_runs ORDER BY id DESC LIMIT 1",
+        )
+        .ok()?;
+    let mut rows = stmt.query([]).ok()?;
+    let row = rows.next().ok()??;
+    let started_at: i64 = row.get(0).ok()?;
+    let finished_at: Option<i64> = row.get(1).ok()?;
+    let status: String = row.get(2).ok()?;
+    let duration_s = finished_at
+        .filter(|finished| *finished >= started_at)
+        .map(|finished| finished - started_at);
+    Some(RefreshRunView {
+        finished_at,
+        status,
+        duration_s,
+    })
+}
+
+fn status_data(state: &AppState, snapshot: &Snapshot) -> StatusData {
+    let now = time::now();
+    let has_snapshot = snapshot.is_live();
+    let generated_at = has_snapshot.then_some(snapshot.generated_at);
+    let age_s = generated_at.map(|generated| now.saturating_sub(generated).max(0));
+    let stale = match age_s {
+        Some(age) => age >= STATUS_STALE_AFTER_S,
+        None => true,
+    };
+    StatusData {
+        now,
+        has_snapshot,
+        generated_at,
+        age_s,
+        stale,
+        articles_total: snapshot.articles.len(),
+        participants_total: snapshot.participants_total,
+        schema_version: state.db.schema_version().ok(),
+        refresh: last_refresh_run(&state.db),
+    }
+}
+
+/// Arabic duration from seconds up, matching the site's counted-noun style.
+fn human_seconds(seconds: i64) -> String {
+    let seconds = seconds.max(0);
+    if seconds < 60 {
+        return arabic_count(seconds, "ثانية واحدة", "ثانيتان", "ثوانٍ", "ثانية");
+    }
+    let minutes = seconds / 60;
+    if minutes < 60 {
+        return arabic_count(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+    }
+    let hours = minutes / 60;
+    if hours < 24 {
+        return arabic_count(hours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
+    }
+    arabic_count(hours / 24, "يوم واحد", "يومان", "أيام", "يومًا")
+}
+
+fn refresh_label(status: &str) -> String {
+    match status {
+        "ok" => "ناجح".into(),
+        "error" => "فاشل".into(),
+        other => other.to_string(),
+    }
+}
+
+impl StatusView {
+    fn new(data: &StatusData) -> Self {
+        let refresh = data.refresh.as_ref();
+        let (chip_text, chip_class) = if !data.has_snapshot {
+            ("بانتظار أول تحديث".to_string(), "wait")
+        } else if data.stale {
+            ("بيانات قديمة".to_string(), "stale")
+        } else {
+            ("بيانات حديثة".to_string(), "fresh")
+        };
+        let count = |value: usize| {
+            if data.has_snapshot {
+                time::format_num(value as i64)
+            } else {
+                "—".into()
+            }
+        };
+        Self {
+            has_snapshot: data.has_snapshot,
+            generated_epoch: data.generated_at.unwrap_or(0),
+            chip_text,
+            chip_class,
+            age: data.age_s.map(human_seconds).unwrap_or_else(|| "—".into()),
+            generated: data
+                .generated_at
+                .map(time::format_iso)
+                .unwrap_or_else(|| "—".into()),
+            articles: count(data.articles_total),
+            participants: count(data.participants_total),
+            schema_version: data.schema_version.clone().unwrap_or_else(|| "—".into()),
+            refresh_status: refresh
+                .map(|run| refresh_label(&run.status))
+                .unwrap_or_else(|| "لا يوجد سجل تحديث".into()),
+            refresh_status_class: refresh
+                .map(|run| if run.status == "ok" { "ok" } else { "error" })
+                .unwrap_or("none"),
+            refresh_time: refresh
+                .and_then(|run| run.finished_at)
+                .map(time::format_iso)
+                .unwrap_or_else(|| "—".into()),
+            refresh_duration: refresh
+                .and_then(|run| run.duration_s)
+                .map(human_seconds)
+                .unwrap_or_else(|| "—".into()),
+        }
+    }
+}
+
 pub fn router(state: AppState) -> Router {
     let router = Router::new()
         .route("/", get(home))
@@ -2802,6 +2996,145 @@ mod tests {
         assert_eq!(meta["participants_total"].as_i64(), Some(0));
         assert_eq!(meta["articles_total"].as_i64(), Some(0));
         assert_eq!(meta["stale"].as_bool(), Some(true));
+    }
+
+    #[tokio::test]
+    async fn api_status_without_snapshot_is_stale() {
+        let (status, json) = get_json(test_state(), "/api/status").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(json["now"].as_i64().unwrap() > 0);
+        assert!(json["generated_at"].is_null());
+        assert!(json["age_s"].is_null());
+        assert_eq!(json["stale"].as_bool(), Some(true));
+        assert_eq!(json["articles_total"].as_i64(), Some(0));
+        assert_eq!(json["participants_total"].as_i64(), Some(0));
+        assert!(json["schema_version"]
+            .as_str()
+            .is_some_and(|version| !version.is_empty()));
+        assert!(json["refresh"].is_null());
+    }
+
+    #[tokio::test]
+    async fn api_status_marks_a_snapshot_stale_after_five_minutes() {
+        let state = test_state();
+        let fresh = Snapshot {
+            generated_at: crate::time::now() - 60,
+            source: "replica+api".into(),
+            participants_total: 7,
+            articles: (0..3).map(|_| Default::default()).collect(),
+            ..Snapshot::default()
+        };
+        state.db.save_snapshot(&fresh).unwrap();
+
+        let (status, json) = get_json(state.clone(), "/api/status").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(json["generated_at"].as_i64(), Some(fresh.generated_at));
+        let age = json["age_s"].as_i64().unwrap();
+        assert!((55..=70).contains(&age), "unexpected age {age}");
+        assert_eq!(json["stale"].as_bool(), Some(false));
+        assert_eq!(json["participants_total"].as_i64(), Some(7));
+        assert_eq!(json["articles_total"].as_i64(), Some(3));
+
+        let old = Snapshot {
+            generated_at: crate::time::now() - STATUS_STALE_AFTER_S - 1,
+            ..fresh
+        };
+        state.db.save_snapshot(&old).unwrap();
+
+        let (_, json) = get_json(state, "/api/status").await;
+        let age = json["age_s"].as_i64().unwrap();
+        assert!(age >= STATUS_STALE_AFTER_S, "unexpected age {age}");
+        assert_eq!(json["stale"].as_bool(), Some(true));
+    }
+
+    #[tokio::test]
+    async fn api_status_reports_the_last_refresh_run_without_its_detail() {
+        let state = test_state();
+        let started = crate::time::now() - 42;
+        state
+            .db
+            .record_refresh_run(started, "ok", "replica+api", "participants=7")
+            .unwrap();
+        let (status, json) = get_json(state, "/api/status").await;
+        assert_eq!(status, StatusCode::OK);
+        let run = &json["refresh"];
+        assert_eq!(run["status"].as_str(), Some("ok"));
+        let finished = run["finished_at"].as_i64().unwrap();
+        let duration = run["duration_s"].as_i64().unwrap();
+        assert!(finished >= started, "finished before started");
+        assert!(
+            (42..=45).contains(&duration),
+            "unexpected duration {duration}"
+        );
+        assert!(!json.to_string().contains("participants=7"));
+    }
+
+    #[tokio::test]
+    async fn status_page_renders_the_empty_state() {
+        let (status, html) = get_html("/status").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("lang=\"ar\""));
+        assert!(html.contains("dir=\"rtl\""));
+        assert!(html.contains("<title>حالة النظام</title>"));
+        assert!(html.contains("بانتظار أول تحديث"));
+        assert!(html.contains("href=\"/healthz\""));
+        assert!(html.contains("إصدار المخطط"));
+        assert!(html.contains("id=\"status-countdown\""));
+        assert!(
+            !html.contains("class=\"tab active\""),
+            "status must stay out of the main nav"
+        );
+    }
+
+    #[tokio::test]
+    async fn status_page_shows_fresh_counts_and_the_last_failed_run() {
+        let state = test_state();
+        let snapshot = Snapshot {
+            generated_at: crate::time::now() - 30,
+            source: "replica+api".into(),
+            participants_total: 9,
+            articles: (0..4).map(|_| Default::default()).collect(),
+            ..Snapshot::default()
+        };
+        state.db.save_snapshot(&snapshot).unwrap();
+        state
+            .db
+            .record_refresh_run(crate::time::now() - 12, "error", "replica+api", "boom")
+            .unwrap();
+
+        let (status, html) = get_with_state(state, "/status").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("بيانات حديثة"));
+        assert!(html.contains("id=\"status-participants\">9<"));
+        assert!(html.contains("id=\"status-articles\">4<"));
+        assert!(html.contains("status-badge error"));
+        assert!(html.contains("فاشل"));
+    }
+
+    #[tokio::test]
+    async fn status_routes_are_head_safe() {
+        for path in ["/status", "/api/status"] {
+            let res = router(test_state())
+                .oneshot(Request::head(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK, "{path}");
+            let body = axum::body::to_bytes(res.into_body(), 64 * 1024)
+                .await
+                .unwrap();
+            assert!(body.is_empty(), "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn status_is_not_in_the_main_nav_and_existing_routes_still_work() {
+        let (status, html) = get_html("/").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(!html.contains("href=\"/status\""));
+        for path in ["/monitor", "/articles", "/healthz", "/api/meta"] {
+            let (status, _) = get_html(path).await;
+            assert_eq!(status, StatusCode::OK, "{path}");
+        }
     }
 
     #[tokio::test]
