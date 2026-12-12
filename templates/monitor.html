@@ -226,6 +226,102 @@
   .filter-value.is-active {
     color: var(--accent);
   }
+  /* Selection column for the compare action; never a toggleable data column. */
+  #monitor-table .select-col,
+  #monitor-table .select-cell {
+    inline-size: 2.8rem;
+    padding-inline: 0.3rem;
+    text-align: center;
+  }
+  #monitor-table thead th.select-col {
+    inset-inline-start: auto;
+  }
+  #monitor-table td.select-cell,
+  #monitor-table tfoot th.select-col {
+    position: static;
+  }
+  #monitor-table .row-select {
+    inline-size: 1rem;
+    block-size: 1rem;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+    vertical-align: middle;
+  }
+  #monitor-table .row-select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* The user name stays pinned; it now lives in the second column. */
+  #monitor-table tbody td:nth-child(2),
+  #monitor-table thead tr:first-child th:nth-child(2),
+  #monitor-table tfoot th:nth-child(2) {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+  #monitor-table thead tr:first-child th:nth-child(2) {
+    z-index: 3;
+    background: #0f1620;
+  }
+  #monitor-table tfoot th:nth-child(2) {
+    background: var(--surface-2);
+  }
+  #monitor-table tbody tr:hover td:nth-child(2) {
+    background: var(--surface-2);
+  }
+  #monitor-table tbody tr.row-selected td {
+    background: #1d2b3c;
+  }
+  #monitor-table tbody tr.row-selected:hover td:nth-child(2) {
+    background: #1d2b3c;
+  }
+  .compare-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.55rem;
+    margin-block: 0 0.6rem;
+    padding: 0.42rem 0.6rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .compare-bar[hidden] {
+    display: none;
+  }
+  .compare-hint {
+    color: var(--muted);
+    font-size: 0.72rem;
+  }
+  .compare-hint:empty {
+    display: none;
+  }
+  .compare-note {
+    color: var(--danger);
+    font-size: 0.72rem;
+  }
+  .compare-note:empty {
+    display: none;
+  }
+  .compare-action {
+    padding: 0.22rem 0.62rem;
+    background: var(--accent-soft);
+    border: 1px solid rgb(79 156 249 / 45%);
+    border-radius: 999px;
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .compare-action:hover {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .compare-action[hidden] {
+    display: none;
+  }
 </style>
 {% endblock %}
 
@@ -355,10 +451,17 @@
 
 <p class="scroll-hint monitor-hint">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
 
+<div class="compare-bar" id="m-compare-bar" hidden>
+  <span class="compare-hint" id="m-compare-hint"></span>
+  <a class="compare-action" id="m-compare-link" href="/compare?mode=user" hidden>قارن المحددين</a>
+  <span class="compare-note" id="m-compare-note" role="status" aria-live="polite"></span>
+</div>
+
 <div class="table-wrap">
   <table class="monitor-table" id="monitor-table">
     <thead>
       <tr>
+        <th rowspan="2" scope="col" class="select-col">تحديد</th>
         <th rowspan="2" data-key="name">المستخدم</th>
         <th rowspan="2" data-key="group">المجموعة</th>
         <th rowspan="2" data-key="pace" class="col-pace">وتيرة</th>
@@ -406,6 +509,8 @@
     var loading = null;
     var requestSeq = 0;
     var state = { key: "edits_24h", dir: -1 };
+    var selectedUsers = [];
+    var maxSelected = 2;
     var activePreset = null;
     var groupNames = { accepted: "مقبول", new: "جديد", admin: "إداريون", reviewer: "مراجعون" };
     var sizeNames = { big: "كبير", small: "صغير", idle: "بلا نشاط اليوم" };
@@ -698,11 +803,71 @@
     function wikiContribsHref(name) {
       return "https://ar.wikipedia.org/wiki/Special:Contributions/" + encodeURIComponent(name);
     }
+    function compareHref() {
+      return "/compare?mode=user&a=" + encodeURIComponent(selectedUsers[0]) +
+        "&b=" + encodeURIComponent(selectedUsers[1]);
+    }
+    function compareNote(text) {
+      var note = document.getElementById("m-compare-note");
+      if (note) note.textContent = text;
+    }
+    function updateCompareBar() {
+      var bar = document.getElementById("m-compare-bar");
+      var link = document.getElementById("m-compare-link");
+      var hint = document.getElementById("m-compare-hint");
+      if (!bar || !link || !hint) return;
+      var count = selectedUsers.length;
+      bar.hidden = count === 0;
+      bar.setAttribute("data-count", String(count));
+      if (count === maxSelected) {
+        link.href = compareHref();
+        link.hidden = false;
+        hint.textContent = "";
+      } else {
+        link.hidden = true;
+        link.removeAttribute("href");
+        hint.textContent = count === 1 ? "اختر مستخدمًا آخر للمقارنة" : "";
+      }
+      compareNote("");
+    }
+    function clearSelection() {
+      selectedUsers = [];
+      updateCompareBar();
+    }
+    function selectionChanged(row, on) {
+      if (row) row.classList.toggle("row-selected", on);
+      updateCompareBar();
+    }
+    function onSelectBox(box) {
+      var row = box.closest ? box.closest("tr.user-row") : null;
+      var name = row ? row.getAttribute("data-user") : box.value;
+      var index = selectedUsers.indexOf(name);
+      if (box.checked) {
+        if (index !== -1) return;
+        if (selectedUsers.length >= maxSelected) {
+          // Two is the ceiling: refuse the third pick instead of silently
+          // dropping the pair the user already chose.
+          box.checked = false;
+          compareNote("يمكن تحديد مستخدمين اثنين فقط للمقارنة.");
+          return;
+        }
+        selectedUsers.push(name);
+      } else {
+        if (index === -1) return;
+        selectedUsers.splice(index, 1);
+      }
+      selectionChanged(row, box.checked);
+    }
     function rowHtml(row) {
+      var selected = selectedUsers.indexOf(row.name) !== -1;
       var changeClass = row.change_24h > 0 ? "change-up" : row.change_24h < 0 ? "change-down" : "muted";
       var sign = row.change_24h > 0 ? "+" : "";
       return [
-        "<tr class=\"user-row\" tabindex=\"-1\" data-user=\"" + esc(row.name) + "\">",
+        "<tr class=\"user-row" + (selected ? " row-selected" : "") + "\" tabindex=\"-1\" data-user=\"" + esc(row.name) + "\">",
+        "<td class=\"select-cell\">" +
+          "<input type=\"checkbox\" class=\"row-select\" value=\"" + esc(row.name) + "\"" +
+            " aria-label=\"تحديد " + esc(row.name) + " للمقارنة\"" + (selected ? " checked" : "") + ">" +
+        "</td>",
         "<td class=\"user-cell\">" +
           "<a class=\"user-name\" data-user-link href=\"" + userHref(row.name) + "\" title=\"عرض ملف المستخدم\">" + esc(row.name) + "</a>" +
           "<a class=\"user-ext\" href=\"" + wikiUserHref(row.name) + "\" target=\"_blank\" rel=\"noopener\" title=\"صفحة المستخدم في ويكيبيديا العربية\">صفحة</a>" +
@@ -731,6 +896,7 @@
       var pct = prev === 0 ? (e24 > 0 ? 100 : 0) : Math.round(((e24 - prev) / prev) * 100);
       var cls = pct > 0 ? "change-up" : pct < 0 ? "change-down" : "muted";
       return [
+        "<th class=\"select-col\">—</th>",
         "<th>الإجمالي (" + fmt(list.length) + ")</th>",
         "<th>—</th>",
         "<th class=\"col-pace\">—</th>",
@@ -763,6 +929,17 @@
     var columnKey = "kwwiki.monitor.columns";
     var columnCounts = { pace: 1, edits: 5, articles: 5, gaps: 2, summary: 4 };
 
+    body.addEventListener("change", function (event) {
+      var box = event.target;
+      if (!box || !box.classList || !box.classList.contains("row-select")) return;
+      onSelectBox(box);
+    });
+    // The row itself navigates on click; a checkbox press must never do that.
+    body.addEventListener("click", function (event) {
+      var target = event.target;
+      if (target && target.closest && target.closest("input.row-select")) event.stopPropagation();
+    });
+
     function visibleGroups() {
       return columnInputs
         .filter(function (input) { return input.checked; })
@@ -771,7 +948,7 @@
     function columnSpan() {
       return visibleGroups().reduce(function (span, id) {
         return span + (columnCounts[id] || 0);
-      }, 2);
+      }, 3);
     }
     function saveColumns() {
       var state = {};
@@ -1007,6 +1184,7 @@
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
       });
+      clearSelection();
       syncSummaries();
       render();
     }
@@ -1124,6 +1302,7 @@
       var minInput = document.getElementById("m-min-1h");
       var minValue = Number(view.min1h);
       minInput.value = isFinite(minValue) && minValue > 0 ? String(Math.floor(minValue)) : "0";
+      clearSelection();
       syncSummaries();
       render();
     }
@@ -1518,6 +1697,7 @@
             if (other !== input) other.checked = false;
           });
         }
+        if (input.name === "m-scope") clearSelection();
         clearPresets();
         syncSummaries();
         render();
