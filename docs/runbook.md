@@ -21,8 +21,9 @@ nothing is invented. The data sections report that no data is available yet.
 ## Header status and `/api/meta`
 
 Every page server-renders the countdown and footer line from the snapshot; the
-shell then keeps them current. `/api/meta` returns `generated_at`, `source`,
-`participants_total`, `articles_total` and `stale`. The script ticks the
+shell then keeps them current. `/api/meta` returns `generated_at` (the refresh
+run's start, so it keeps advancing after the competition window closes),
+`source`, `participants_total`, `articles_total` and `stale`. The script ticks the
 countdown every second (anchor `generated_at + 300 s`), polls `/api/meta` every
 60 s, and retries after 10 s while a snapshot exists. A snapshot absent or older
 than 15 minutes (three missed refreshes) is `stale` and the footer shows the
@@ -60,7 +61,7 @@ curl -sS https://quarry-documentation.toolforge.org/api/status | jq
 | Field | Meaning |
 |---|---|
 | `now` | server time (Unix seconds) used for `age_s` |
-| `generated_at` / `age_s` | snapshot time and `now - generated_at`; both `null` without a snapshot |
+| `generated_at` / `age_s` | snapshot `generated_at` (the refresh run's start) and `now - generated_at`; both `null` without a snapshot |
 | `stale` | `true` when there is no snapshot **or** `age_s >= 300` |
 | `articles_total` / `participants_total` | counts from the loaded snapshot (`0` without one) |
 | `schema_version` | SQLite `meta.schema_version` (currently `4`) |
@@ -387,6 +388,63 @@ leaves the previous snapshot untouched. Check the latest run:
 
 ```bash
 sqlite3 data/kwwiki.db 'select started_at,status,detail from refresh_runs order by id desc limit 3;'
+```
+
+### Freshness vs. the competition window (`generated_at`)
+
+`refresh` computes `started = time::now()` and `end = started.min(COMPETITION_END)`
+(`src/refresh.rs`), then calls `build_snapshot(end, …)`. Every window that
+`build_snapshot` derives from that argument is therefore computed **as of
+`end`** (`src/model/build.rs`): `today`/`yesterday`, the rolling
+1h/6h/24h/72h/7d/30d counters, the seven-day `daily_top` span, the last `daily`
+row, and `window_end` (`1801353599` = `2027-01-30T23:59:59Z` after the
+deadline). Only afterwards does `refresh` overwrite `snapshot.generated_at`
+with `started`, the real run start.
+
+Freshness and data windows are deliberately decoupled:
+
+- staleness (`snapshot_stale`, 900 s), `/api/meta.generated_at`, the
+  `/api/status` age (300 s) and the header countdown anchor
+  (`generated_at + 300 s`) all read `generated_at`;
+- the snapshot-derived dashboard data stays clamped to the competition end, so
+  the final day (`2027-01-30`) keeps rendering as "today" and `daily_top` keeps
+  the last seven competition days.
+
+Request-time windows are not snapshot fields: `/api/home.hours` (trailing 48 h)
+and `?range=` read stored `revisions` at request time and simply return an
+empty tail once the deadline passes.
+
+After the deadline, a run every five minutes keeps `generated_at` current, so
+the shell stays fresh; it only turns «بيانات قديمة» when the job stops long
+enough for `generated_at` to age past the normal 15-minute threshold
+(`/api/status`, stricter, flips at 300 s). The data never starts advancing
+past `COMPETITION_END` again.
+
+Check it where a refresh can run (Toolforge, or the bastion with replica
+credentials), with the deadline already in the past:
+
+```bash
+show() {
+  python3 - <<'PY'
+import json, sqlite3
+c = sqlite3.connect("data/kwwiki.db")
+snap = json.loads(c.execute("select payload from snapshot where id=1").fetchone()[0])
+print(snap["generated_at"], snap["window_end"])
+PY
+}
+echo "before: $(show)"
+cargo run -- refresh
+echo "after:  $(show)"
+# generated_at advanced to the new run start; window_end is still 1801353599
+```
+
+The served values tell the same story:
+
+```bash
+curl -sS "$base/api/meta" | jq '{generated_at, stale}'
+# stale:false while the cron runs; after it stops, true once age exceeds 900 s
+curl -sS "$base/api/home" | jq '{generated_at, window_end}'
+# generated_at recent, window_end 1801353599
 ```
 
 ### Article metadata and the schema

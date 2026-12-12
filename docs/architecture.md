@@ -143,7 +143,7 @@ snapshot and say «هذا القسم يعرض بيانات اليوم فقط» a
 sections say «هذا القسم لا يتغير مع المدة المختارة» (full contract under
 [Time ranges](#time-ranges)). The rest loads from `/api/home` immediately. «تقدم المسابقة» derives the
 day number, elapsed percent and remaining days from `window_start`,
-`window_end` (snapshot time clamped to `COMPETITION_END`, 2027-01-30) and the
+`window_end` (the refresh's run start clamped to `COMPETITION_END`, 2027-01-30) and the
 fixed deadline. «خلاصة اليوم مقابل الأمس» compares the last two `daily` rows on
 edits, created articles, active editors and added bytes, showing `—` when
 yesterday has no row. «تحتاج اهتمامًا» lists up to eight created articles with a
@@ -710,7 +710,8 @@ fails the handler logs it and serves a zero/empty window rather than failing
 the whole payload. Range statistics are computed per request from SQLite, not
 read from the snapshot, and therefore do not wait for the next five-minute
 refresh. The monitor's fixed 1h/6h/24h/72h/yesterday/7d/month counters instead
-come from the snapshot and are anchored to its build time; a missing month
+come from the snapshot and are anchored to the refresh's build time (the run
+start clamped to the competition end); a missing month
 count — or a zero month count next to a positive week count — and an all-zero
 72-hour column are backfilled from these range endpoints.
 
@@ -870,10 +871,19 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
   `wiki_groups` from `usprop=groups`, the windowed counters (1h/6h/24h/72h/7d
   and rolling 30-day `edits_month` edits, 24h `edits_prev_24h`, per-window
   creations) and today/yesterday aggregates. Those counters are anchored to the
-  snapshot's build time, not to the request, so a page can show a value up to
+  build time `refresh` passes to `build_snapshot` (the run start clamped to
+  `COMPETITION_END`), not to the request, so a page can show a value up to
   one refresh interval old. Request-time windows (`all`, `1m`, `3d`) still come
   from `Db::range_activity`; they are not snapshot fields, and the monitor uses
   them only to backfill a stale month or 72-hour counter.
+- `generated_at` is the refresh run's start, not the window end:
+  `build_snapshot` fills it with the same clamped build time as the counters,
+  then `refresh` overwrites it with `started`. Once the deadline passes, the
+  data windows stay frozen at `COMPETITION_END` (`today` = 2027-01-30,
+  `window_end` = `1801353599`) while every five-minute run advances
+  `generated_at`, so staleness, `/api/meta`, the `/api/status` age and the
+  header countdown stay fresh instead of reporting a permanently frozen
+  dashboard.
 - `daily_top[]` is the home leaderboard: the last seven UTC days clamped to the
   competition window, newest first. Each entry is `{date, edits:{name,count},
   articles:{name,count}}`; a quiet day keeps its `date` with an empty entry
