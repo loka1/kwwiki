@@ -1,0 +1,220 @@
+use super::super::meta::{SITEMAP_PATHS, SITE_ORIGIN};
+use super::super::router;
+use super::support::{get_full, get_html, live_state, test_state};
+use crate::time;
+use axum::body::Body;
+use axum::http::{header, Request, StatusCode};
+use tower::ServiceExt;
+
+#[tokio::test]
+async fn healthz_is_ok() {
+    let (status, body) = get_html("/healthz").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, "ok");
+}
+
+fn content_type(headers: &axum::http::HeaderMap) -> &str {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .expect("content type header")
+}
+
+#[tokio::test]
+async fn robots_txt_allows_pages_and_disallows_machine_surfaces() {
+    let (status, headers, body) = get_full(test_state(), "/robots.txt").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(content_type(&headers), "text/plain; charset=utf-8");
+    assert_eq!(
+        body.lines().collect::<Vec<_>>(),
+        [
+            "User-agent: *",
+            "Allow: /",
+            "Disallow: /api/",
+            "Disallow: /articles.csv",
+            "Disallow: /healthz",
+            "",
+            "Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml",
+        ]
+    );
+    assert!(body.contains("Allow: /\n"));
+    for disallow in ["/api/", "/articles.csv", "/healthz"] {
+        assert_eq!(
+            body.matches(&format!("Disallow: {disallow}\n")).count(),
+            1,
+            "{disallow}"
+        );
+    }
+    assert_eq!(body.matches("Disallow:").count(), 3);
+    assert!(body.ends_with("\n"));
+}
+
+#[tokio::test]
+async fn sitemap_lists_the_seven_public_pages_with_a_snapshot_lastmod() {
+    let (status, headers, body) = get_full(live_state(), "/sitemap.xml").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(content_type(&headers), "application/xml; charset=utf-8");
+    assert!(body.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"));
+    assert!(body.contains("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">"));
+    assert!(body.trim_end().ends_with("</urlset>"));
+
+    // Exactly the seven documents, each once.
+    assert_eq!(body.matches("<url>").count(), SITEMAP_PATHS.len());
+    assert_eq!(body.matches("</url>").count(), SITEMAP_PATHS.len());
+    for path in SITEMAP_PATHS {
+        let loc = format!("<loc>{SITE_ORIGIN}{path}</loc>");
+        assert_eq!(body.matches(&loc).count(), 1, "{path}");
+    }
+
+    // `live_state` stores generated_at = 1_000.
+    let lastmod = format!("<lastmod>{}</lastmod>", time::format_iso(1_000));
+    assert_eq!(lastmod, "<lastmod>1970-01-01T00:16:40Z</lastmod>");
+    assert_eq!(body.matches(&lastmod).count(), SITEMAP_PATHS.len());
+
+    // Non-document routes stay out.
+    for excluded in ["/api/", "/articles.csv", "/healthz", "/robots.txt"] {
+        assert!(!body.contains(excluded), "{excluded}");
+    }
+}
+
+#[tokio::test]
+async fn sitemap_without_a_snapshot_is_valid_and_omits_lastmod() {
+    let (status, _, body) = get_full(test_state(), "/sitemap.xml").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"));
+    assert!(body.trim_end().ends_with("</urlset>"));
+    assert_eq!(body.matches("<url>").count(), SITEMAP_PATHS.len());
+    assert_eq!(body.matches("<loc>").count(), SITEMAP_PATHS.len());
+    assert!(!body.contains("<lastmod>"));
+    assert!(body.contains("<loc>https://quarry-documentation.toolforge.org/</loc>"));
+}
+
+#[tokio::test]
+async fn crawl_routes_are_head_safe_and_leave_existing_routes_alone() {
+    for path in ["/robots.txt", "/sitemap.xml"] {
+        let res = router(test_state())
+            .oneshot(Request::head(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "{path}");
+        let body = axum::body::to_bytes(res.into_body(), 64 * 1024)
+            .await
+            .unwrap();
+        assert!(body.is_empty(), "{path}");
+    }
+
+    for path in [
+        "/",
+        "/monitor",
+        "/articles",
+        "/users",
+        "/indices",
+        "/compare",
+        "/status",
+    ] {
+        let (status, _) = get_html(path).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+    }
+    let (status, _) = get_html("/no-such-page").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[cfg(debug_assertions)]
+#[tokio::test]
+async fn dev_version_answers_with_digits() {
+    let (status, text) = get_html("/__dev/version").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!text.is_empty());
+    assert!(text.chars().all(|c| c.is_ascii_digit()));
+}
+
+#[tokio::test]
+async fn unknown_path_renders_arabic_404_page() {
+    let (status, html) = get_html("/does-not-exist").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(html.contains("lang=\"ar\""));
+    assert!(html.contains("dir=\"rtl\""));
+    assert!(html.contains("<title>الصفحة غير موجودة</title>"));
+    assert!(html.contains("الصفحة غير موجودة"));
+    assert!(html.contains("/does-not-exist"));
+    for href in [
+        "href=\"/monitor\"",
+        "href=\"/articles\"",
+        "href=\"/users\"",
+        "href=\"/indices\"",
+        "href=\"/compare\"",
+    ] {
+        assert!(html.contains(href), "missing nav link {href}");
+    }
+}
+
+#[tokio::test]
+async fn unknown_path_is_percent_decoded_and_escaped() {
+    let (status, html) = get_html("/x%3Cscript%3E%22").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(html.contains("x&#60;script&#62;&#34;"));
+    assert!(!html.contains("x<script>"));
+}
+
+#[tokio::test]
+async fn unknown_api_path_returns_json_404() {
+    let res = router(test_state())
+        .oneshot(
+            Request::get("/api/does-not-exist")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(res.headers()[header::CONTENT_TYPE], "application/json");
+    let body = axum::body::to_bytes(res.into_body(), 4 * 1024)
+        .await
+        .unwrap();
+    assert_eq!(&body[..], br#"{"error":"not_found"}"#);
+}
+
+#[tokio::test]
+async fn unknown_path_head_has_no_body() {
+    let res = router(test_state())
+        .oneshot(
+            Request::head("/does-not-exist")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let body = axum::body::to_bytes(res.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    assert!(body.is_empty());
+
+    let res = router(test_state())
+        .oneshot(
+            Request::head("/api/does-not-exist")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let body = axum::body::to_bytes(res.into_body(), 4 * 1024)
+        .await
+        .unwrap();
+    assert!(body.is_empty());
+}
+
+#[tokio::test]
+async fn unmatched_method_gets_the_404_page() {
+    let res = router(test_state())
+        .oneshot(Request::post("/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let body = axum::body::to_bytes(res.into_body(), 512 * 1024)
+        .await
+        .unwrap();
+    let html = String::from_utf8(body.to_vec()).unwrap();
+    assert!(html.contains("الصفحة غير موجودة"));
+}
