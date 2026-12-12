@@ -50,7 +50,7 @@ carry a nearby rem value, but new work uses the tokens.
 - **4px step, 8px rhythm.** `0.25` / `0.5` / `0.75` / `1` / `1.25rem`
   (4/8/12/16/20px) carry most padding, margin and gap. Dense table and toolbar
   internals may use half-steps (`0.1`–`0.6rem`) to keep rows compact.
-- **Radii are 6px and 4px only.** `--radius` frames panels; `--radius-sm`
+- **Shared radii are 6px and 4px.** `--radius` frames panels; `--radius-sm`
   frames controls, chips and inner cards. Controls the docs call «pills» are
   4px-rounded rectangles, not fully rounded pills.
 - **Borders are 1px.** `--border` on controls and framed surfaces,
@@ -68,7 +68,8 @@ carry a nearby rem value, but new work uses the tokens.
 
 ### Removed ornaments (deliberate constraints)
 
-These are not missing styles; they were removed on purpose:
+The authored system excludes these; where a page-scoped pocket still uses one,
+it is migration debt, not a sanctioned pattern:
 
 - **No decorative gradients.** The only CSS `linear-gradient`s left are the
   functional skeleton and progress-loading shimmer; the heatmap's blue scale is
