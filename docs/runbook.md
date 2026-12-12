@@ -24,8 +24,10 @@ shell then keeps them current. `/api/meta` returns `generated_at`, `source`,
 countdown every second (anchor `generated_at + 300 s`), polls `/api/meta` every
 60 s, and retries after 10 s while a snapshot exists. A snapshot absent or older
 than 15 minutes (three missed refreshes) is `stale` and the footer shows the
-«بيانات قديمة» chip; the header shows «جارٍ التحديث…» once the countdown
-expires and «بانتظار أول تحديث» before the first snapshot.
+«بيانات قديمة» chip; the footer also prints an Arabic source label
+(`replica+api` → «قاعدة بيانات المسابقة وواجهة ويكيبيديا», `demo` →
+«بيانات تجريبية», other keys verbatim). The header shows «جارٍ التحديث…» once
+the countdown expires and «بانتظار أول تحديث» before the first snapshot.
 
 ```bash
 curl -sS https://quarry-documentation.toolforge.org/api/meta
@@ -321,21 +323,28 @@ Never commit `data/*.db*`.
 
 ## Pages and lazy endpoints
 
-- `/` — header/today/indices are server-rendered from the snapshot; progress,
-  the today-vs-yesterday table, needs-attention, heatmap (with its inline
+- `/` — header metrics, today cards and the today-scoped index cards
+  («مقالات أُنشئت اليوم», «تعديلات اليوم», «تعديلات اليوم على المقالات
+  القائمة», «مستخدمون نشطون اليوم», each change labelled «مقارنة بالأمس») are
+  server-rendered from the snapshot; progress,
+  the today-vs-yesterday table, needs-attention, «خريطة الحرارة» (with its inline
   filter tray), pulse, participation, rankings, daily chart, quality, best/new,
   recent articles and the feature rows (streaks, records, arrivals, review
   flags) fetch `/api/home` when they approach the viewport. The tray's search,
   minimum today's edits, change threshold, scope/size/metric/color and
-  wiki-group filters repaint client-side without a refetch. «مقالات تحتاج
-  مراجعة» links to `/articles?sort=refs&dir=asc` and `?sort=categories&dir=asc`
+  wiki-group filters repaint client-side without a refetch; the scope pill is
+  الكل/حسب القواعد/«الأكثر تغيرًا» (top three by absolute percent change of
+  the selected metric vs yesterday)/«الأكثر نشاطًا»/«الأقل نشاطًا» (top three
+  by the selected metric). «أرقام قياسية خلال المسابقة» shows the window
+  peaks. «مقالات تحتاج مراجعة» links to `/articles?sort=refs&dir=asc` and
+  `?sort=categories&dir=asc`
   because the articles page has no zero/max metadata filter. «نشاط الساعة»
   draws the 48 ascending UTC buckets from `hours` as edits/articles bars plus a
   «عرض البيانات كجدول» disclosure (newest first: الساعة UTC/تعديلات/مقالات/
   محررون); `edits` includes creations, `articles` is the creation subset, and
   `editors` is distinct. An all-zero window reads «لا نشاط مسجل في آخر 48
   ساعة». The chart is focusable and its `aria-label` carries the window totals,
-  peak hour and current hour; the heatmap tiles use one roving tab stop
+  peak hour and current hour; the «خريطة الحرارة» tiles use one roving tab stop
   (arrows move, Home/End jump).
 - `/monitor` — filters and table markup are static; rows arrive from
   `/api/monitor` when the table is near the viewport. «الأعمدة» hides the
@@ -344,8 +353,12 @@ Never commit `data/*.db*`.
   «الكل»/«مسح» plus a count badge), «الوتيرة» filters صاعدة/مستقرة/هادئة,
   «أدنى تعديلات/ساعة» thresholds `edits_1h` (0 = off), and all of them compose
   with search, the presets and each other; footer totals/count and CSV export
-  follow the filtered rows. The scope list omits «قائمة المراقبة» until a
-  watchlist exists. «العروض المحفوظة» restores a named
+  follow the filtered rows. The scope pill offers الكل/حسب القواعد/«الأكثر
+  تغيرًا» (stored key `observer`, top five by absolute `change_24h`)/«الأكثر
+  نشاطًا»/«الأقل نشاطًا» (top five by `edits_24h`); there is no watchlist
+  scope, and an older stored `watch` or any unknown value falls back to
+  «الكل». The gap columns are «متوسط الفاصل (تعديل)» (بين التعديلات) and
+  «متوسط الفاصل (مقالة)» (بين المقالات). «العروض المحفوظة» restores a named
   search/preset/column/filter combination (scope, contest groups, size, change,
   wiki groups, pace, minimum edits) from `kwwiki.monitor.views.v3` (the
   default view applies on load; v1/v2 views still load with missing filters
@@ -386,7 +399,14 @@ Never commit `data/*.db*`.
   the loaded candles only, with raw numbers to two decimals, blank volume when
   absent, UTF-8 BOM + CRLF and a
   `kwwiki-<symbol>-<interval>-<metric>-<YYYYMMDD-HHMM>.csv` filename; the
-  button is disabled until rows exist.
+  button is disabled until rows exist. With no participants the sidebar and
+  chart read «لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول
+  تحديث.»; a selected user with no chart points shows «لا توجد بيانات كافية
+  لهذا المستخدم بعد؛ ستظهر بعد أول تحديث.», an unknown `?u=` is rewritten to
+  the first listed user, and a failed `/api/user` leaves the server-rendered
+  summary cards unchanged. The latest-articles panel reads «لا بيانات لعرض
+  المقالات.» with no selection or «لا مقالات مسجلة لهذا المستخدم بعد.» when
+  the selected user has no creation.
 - `/compare` — server-rendered shell plus two `/api/series` fetches. `mode=user|index`,
   `a`/`b` are canonicalized (exact, then case-insensitive; unknown/blank uses
   the first two accepted participants or the first two indices), `i` accepts
@@ -416,7 +436,13 @@ Never commit `data/*.db*`.
   of both series, with blanks where a side is missing, one-decimal percent
   values in relative mode and three-decimal absolute values, BOM + CRLF and a
   `kwwiki-compare-<a>-<b>-<metric>-<scale>-<interval>-<YYYYMMDD-HHMM>.csv`
-  filename; it is disabled until rows exist.
+  filename; it is disabled until rows exist. With no usable pair the shell
+  shows «لا يوجد مستخدمون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر
+  المقارنة بعد أول تحديث.» (users) or «لا توجد مؤشرات صالحة للمقارنة بعد؛
+  ستظهر المقارنة بعد أول تحديث.» (indices); one empty side reads «لا توجد
+  بيانات كافية للطرف أ («…») بعد؛ يُعرض الطرف ب وحده.» (or the mirrored ب/أ
+  sentence), and both empty read «لا توجد بيانات كافية للمقارنة بعد؛ لم
+  تُسجَّل أي تعديلات لأي من الطرفين.».
 - `/articles` — server-rendered snapshot rows; `per_page=25|50|100|200`
   (default 100, `articles::PAGE_SIZE`). Filters: `q` (title/creator substring),
   `creator`, `min_bytes`, `min_refs`, `min_images`, `min_categories`, the
@@ -431,13 +457,17 @@ Never commit `data/*.db*`.
   `/articles?page=<n>` plus that same canonical suffix (clipboard API when
   available, otherwise a readonly fallback input and `execCommand("copy")`,
   with the aria-live status reporting success or manual copying), and «مسح
-  الكل» links to plain `/articles`. Metadata columns show `—` until the
-  six-hour cache fills;
+  الكل» links to plain `/articles`. «معلومات» renders «نعم» when present,
+  «لا» when the fetched page is known to have none, and «—» when not collected;
+  «الفاصل عن المقالة السابقة» (the gap بين المقالات; «أول مقالة» for a
+  creator's first) stays `—` when that gap is unknown. Other metadata columns
+  show `—` until the six-hour cache fills;
   metadata filters and sorts treat `—` as unknown (`min_refs`/`min_images`/
   `min_categories` never match, metadata sorts keep it last). There is no
   zero/max metadata filter; use ascending refs/categories sorts for zero-count
   review. The filtered summary strip reports count, summed bytes, average known
-  refs and average known gap. «التصفيات المحفوظة» stores named query strings
+  refs and average known «الفاصل عن المقالة السابقة» (بين المقالات).
+  «التصفيات المحفوظة» stores named query strings
   (minus `page`) in `localStorage` under `kwwiki.articles.filters.v1`, each row
   linking back to `/articles?<filters>&page=1` with an × delete and a count of
   active filters; saving the same name replaces that entry, and no saved filter

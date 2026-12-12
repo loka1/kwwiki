@@ -2444,7 +2444,7 @@ mod tests {
         assert!(html.contains("<th class=\"num\">صور</th>"));
         assert!(html.contains("<th class=\"num\">تصنيفات</th>"));
         assert!(html.contains("<th>معلومات</th>"));
-        assert!(html.contains("<th>الفاصل عن السابق</th>"));
+        assert!(html.contains("<th>الفاصل عن المقالة السابقة</th>"));
 
         // First article of its creator: no previous gap to measure.
         let row = article_row(&html, "مقدمة ألفا");

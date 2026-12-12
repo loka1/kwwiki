@@ -335,7 +335,7 @@
     <div class="filter-menu" data-single>
       <label><input type="checkbox" name="m-scope" value="all" checked> الكل</label>
       <label><input type="checkbox" name="m-scope" value="rules"> حسب القواعد</label>
-      <label><input type="checkbox" name="m-scope" value="observer"> راصد المسابقة</label>
+      <label><input type="checkbox" name="m-scope" value="observer"> الأكثر تغيرًا</label>
       <label><input type="checkbox" name="m-scope" value="top"> الأكثر نشاطًا</label>
       <label><input type="checkbox" name="m-scope" value="low"> الأقل نشاطًا</label>
       <details class="subfilter" id="m-groups" hidden>
@@ -1638,7 +1638,7 @@
       var changeMode = one("m-change", "all");
       var scopeNames = {
         all: "الكل", rules: "حسب القواعد",
-        observer: "راصد المسابقة", top: "الأكثر نشاطًا", low: "الأقل نشاطًا",
+        observer: "الأكثر تغيرًا", top: "الأكثر نشاطًا", low: "الأقل نشاطًا",
       };
       document.getElementById("mv-users").textContent = scopeNames[scope] || "الكل";
       document.getElementById("mv-groups").textContent = groups.length ? groups.length + " مجموعة" : "الكل";

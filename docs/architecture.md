@@ -73,7 +73,7 @@ shows «التحديث القادم بعد mm:ss», switches to «جارٍ ال�
 chip.
 
 The overview's secondary sections (competition progress, today vs yesterday,
-needs-attention articles, heatmap, groups, participation, four rankings, daily
+needs-attention articles, «خريطة الحرارة», groups, participation, four rankings, daily
 activity, article quality, recent articles) and the monitor table are **lazy**:
 the HTML ships headings and controls, then an `IntersectionObserver` fetches
 `/api/home` or `/api/monitor` with `rootMargin: 200px`. One memoized
@@ -89,7 +89,10 @@ page stays open. All are cached in the page.
 ## Pages
 
 **`/` (overview).** The header metrics, today cards and index cards render from
-the snapshot; the rest is lazy from `/api/home`. «تقدم المسابقة» derives the
+the snapshot; the four index cards are today-scoped («مقالات أُنشئت اليوم»,
+«تعديلات اليوم», «تعديلات اليوم على المقالات القائمة», «مستخدمون نشطون اليوم»)
+and label their signed change «مقارنة بالأمس». The rest is lazy from
+`/api/home`. «تقدم المسابقة» derives the
 day number, elapsed percent and remaining days from `window_start`,
 `window_end` (snapshot time clamped to `COMPETITION_END`, 2027-01-30) and the
 fixed deadline. «خلاصة اليوم مقابل الأمس» compares the last two `daily` rows on
@@ -102,7 +105,7 @@ aggregated from each participant's `wiki_groups`.
 Two feature rows follow, also fed by `/api/home`: «سلاسل النشاط» ranks
 consecutive days with at least one created article (min two days; a streak
 counts as current only when its latest creation is on the snapshot's latest
-data day, not merely the day before), «أرقام قياسية اليوم» shows the window's
+data day, not merely the day before), «أرقام قياسية خلال المسابقة» shows the window's
 peak daily articles/edits/editors/bytes plus the longest article and highest
 ref count, «وافدون جدد» lists participants whose
 first stored contribution falls on the last data day, and «مقالات تحتاج
@@ -110,9 +113,12 @@ first stored contribution falls on the last data day, and «مقالات تحت�
 articles page has no zero/max metadata filter, that panel's links open
 `/articles?sort=refs&dir=asc` and `/articles?sort=categories&dir=asc`.
 
-An inline filter tray sits above the heatmap: user-name search, scope
-(all/rules/watch/observer/top/low), a wiki-group subfilter shown for «حسب
-القواعد» and built from the `groups` payload, size big/small against the median,
+An inline filter tray sits above the «خريطة الحرارة»: user-name search, scope
+(all/rules/changed/top/low; «الأكثر تغيرًا» is the `changed` option, taking the
+top three by absolute percent change of the selected metric today vs yesterday,
+while «الأكثر نشاطًا» and «الأقل نشاطًا» take the top three by the selected
+metric), a wiki-group subfilter shown for «حسب القواعد» and built from the
+`groups` payload, size big/small against the median,
 the area metric, change-vs-size coloring, a minimum today's-edit count and an
 up/down change threshold. It also shows the active-filter count with «مسح الكل»
 and «إغلاق». Filtering repaints the treemap client-side; it never refetches.
@@ -146,13 +152,15 @@ each panel with one shared error message.
 
 **`/monitor`.** The 19-data-column table (preceded by a leading «تحديد»
 selection column) filters by user scope
-(all/rules/observer/top/low; the unimplemented watchlist option is not shown),
-the contest group
+(all/rules/«الأكثر تغيرًا»/top/low; the visible «الأكثر تغيرًا» option keeps the
+stored key `observer`, and no watchlist scope is offered), the contest group
 subfilter (`accepted|new|admin|reviewer`, shown only under «حسب القواعد»), wiki
 group (distinct `wiki_groups` keys across loaded rows, labelled in Arabic), pace
 bucket (صاعدة/مستقرة/هادئة), a minimum
 last-hour edit count (`edits_1h`, 0 = off), size bucket, 24-hour change and
-name, and sorts by any column. Filters compose; the footer totals and count
+name, and sorts by any column. «الأكثر نشاطًا» and «الأقل نشاطًا» keep the top
+five by `edits_24h`; «الأكثر تغيرًا» keeps the top five by absolute
+`change_24h`. Filters compose; the footer totals and count
 reflect the filtered set. The leading «تحديد» selection column and the base
 المستخدم/المجموعة columns are never toggleable; «الأعمدة» toggles
 five groups — «الوتيرة» (1), edits (5), articles (5), gaps (2) and summary (4)
@@ -180,8 +188,8 @@ a default id in `localStorage` key `kwwiki.monitor.views.v3`; views saved under
 `kwwiki.monitor.views.v2` or `.v1` still load (missing population filters fall
 back to the preset; missing group/pace/minimum-edit filters default to off) and
 are migrated on read. The default view is applied on page load, saving with an
-existing name overwrites it, and «×» deletes. A stored scope of `watch` (no
-longer offered) loads as «الكل». «تصدير العروض» downloads the whole list as
+existing name overwrites it, and «×» deletes. A stored scope outside the
+allow-list (including the removed `watch`) loads as «الكل». «تصدير العروض» downloads the whole list as
 pretty-printed JSON named `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (local
 time): `{version: 3, exported_at: <ISO timestamp>, views: [...]}` where each
 view carries `id`, `name`, `search`, `preset`, `columns`, `scope`,
@@ -258,7 +266,14 @@ payload; numeric sorts start descending, name ascending. The selected user's
 «صفحة المستخدم» and «مساهماته» links point at arwiki and follow the selection,
 as do the `/api/user` summary cards, the `/api/series?mode=user` chart and the
 «أحدث مقالات المستخدم» panel: that creator's newest eight rows filtered
-client-side from `/api/home.articles`.
+client-side from `/api/home.articles`. With no participants the sidebar reads
+«لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.»; a
+selected user with no chart points shows «لا توجد بيانات كافية لهذا المستخدم
+بعد؛ ستظهر بعد أول تحديث.», and an unknown `?u=` is rewritten to the first
+listed user (a failed `/api/user` leaves the server-rendered summary cards
+unchanged). The latest-articles panel shows «لا بيانات لعرض المقالات.» with no
+selection and «لا مقالات مسجلة لهذا المستخدم بعد.» when the selected user has
+no creation.
 
 **`/indices`.** Eleven cumulative indices from `/api/series?mode=index`, each
 with a one-line description under the chart title from a client-side map. The
@@ -273,7 +288,14 @@ exact key match, then a Unicode case-insensitive match; a blank or unknown side
 falls back to the default — the first two accepted participants (filled from
 the remaining users when fewer than two exist) or `articles` and `edits` for
 indices. If `b` resolves to `a`, the other default (then any other candidate)
-is used, so the two sides never show the same symbol. `m=articles|edits|bytes|net`
+is used, so the two sides never show the same symbol. With no usable pair the
+shell renders `insufficient`: user mode reads «لا يوجد مستخدمون صالحون
+للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.» and index
+mode «لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.».
+Once series arrive, both sides empty shows «لا توجد بيانات كافية للمقارنة بعد؛
+لم تُسجَّل أي تعديلات لأي من الطرفين.», while one empty side reads «لا توجد
+بيانات كافية للطرف أ («…») بعد؛ يُعرض الطرف ب وحده.» (or the mirrored ب/أ
+sentence). `m=articles|edits|bytes|net`
 selects the user metric (default `articles`, ignored for indices) and `i` accepts
 1m/5m/10m/15m/1h/1d/1w/1M (default 5m). The page issues two `/api/series`
 fetches in parallel and caches each response per mode/symbol/interval/metric.
@@ -369,10 +391,11 @@ and tries `document.execCommand("copy")`. The aria-live status reads
 by hand. «مسح الكل» links to plain `/articles`.
 
 The filtered summary strip shows the count, summed bytes, average known refs
-and average known previous-article gap (`—` when no row has the value). The
-«تصدير CSV» link points at `/articles.csv` with the same percent-encoded filter
-and sort suffix minus paging, so the download and the table always select and
-order identically. The CSV is UTF-8 with a BOM and CRLF line endings, has 13
+and average known «الفاصل عن المقالة السابقة» (بين المقالات; `—` when no row
+has the value). The «تصدير CSV» link points at `/articles.csv` with the same
+percent-encoded filter and sort suffix minus paging, so the download and the
+table always select and order identically. The CSV is UTF-8 with a BOM and CRLF
+line endings, has 13
 Arabic headers (العنوان، المنشئ، تاريخ الإنشاء، البايتات، التعديلات، المراجع،
 الويكيات الأخرى، الصور، التصنيفات، معلومات، الفاصل عن السابق (ثانية)، معرف
 الصفحة، الرابط), quotes fields containing comma/quote/line break, prefixes a
@@ -384,10 +407,12 @@ full filtered count. The attachment filename is `articles-YYYYMMDD-HHMM.csv` in
 UTC.
 
 Metadata columns — «ويكيات أخرى» (langlinks), «صور» (images), «تصنيفات»
-(categories), «معلومات» (infobox) and «الفاصل عن السابق» (the gap to the same
-creator's previous creation) — come from the Action API metadata cache
-(`prop=revisions|langlinks|images|categories`). Unknown counts render `—`,
-infobox renders «نعم» only when present, and a first article shows «أول مقالة».
+(categories), «معلومات» (infobox) and «الفاصل عن المقالة السابقة» (the gap
+بين المقالات — to the same creator's previous creation) — come from the Action
+API metadata cache (`prop=revisions|langlinks|images|categories`). Unknown
+counts render `—`; infobox renders «نعم» when present, «لا» when the fetched
+page is known to have none, and «—» when it has not been collected; a first
+article shows «أول مقالة».
 
 «التصفيات المحفوظة» is a client-only tray in the articles action row: it keeps
 named copies of the current query string (everything except `page`) in
@@ -514,7 +539,9 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
 
 If the replica or participant fetch fails, the job exits non-zero and the old
 snapshot stays live. A failed metadata batch only keeps the previous cached
-values. The footer shows the snapshot timestamp and source.
+values. The footer shows the snapshot timestamp and an Arabic source label:
+`replica+api` → «قاعدة بيانات المسابقة وواجهة ويكيبيديا», `demo` →
+«بيانات تجريبية», and any other key verbatim.
 
 ## SQLite schema (version 4)
 
@@ -556,7 +583,7 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
   across participants. Implicit `*`/`user` are skipped; known groups appear in
   `WIKI_GROUP_LABELS` precedence (إداريون، بيروقراطيون، مراجعون، …) with summed
   today/yesterday edits and created articles, and any remaining group follows
-  alphabetically under its raw key. This is the «نبض المجموعات» and heatmap
+  alphabetically under its raw key. This is the «نبض المجموعات» and «خريطة الحرارة»
   wiki-group subfilter source.
 - The UI `group` used by the monitor group filter has its own precedence:
   `sysop` → admin, then `editor|reviewer|rollbacker|patroller` → reviewer, then
@@ -577,7 +604,7 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 |---|---|
 | `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract; `stale` uses the shell's 900 s window |
 | `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `articles_total`, `participants_total`, `schema_version`, and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
-| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, heatmap, pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel |
+| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
 | `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume, computed from `revisions` on demand; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |

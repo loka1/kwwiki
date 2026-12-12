@@ -64,7 +64,7 @@ moves with every refresh.
 |---|---|
 | `.dual-row` | two-column grid holding «نبض المجموعات»/«مشاركة المستخدمين» and the daily/quality pair; stacks under 900px |
 | `.help-row` | two-column grid holding «خلاصة اليوم مقابل الأمس»/«تحتاج اهتمامًا»; stacks under 900px |
-| `.feature-row` | two-column grid for «سلاسل النشاط»/«أرقام قياسية اليوم» and «وافدون جدد»/«مقالات تحتاج مراجعة»; stacks under 700px |
+| `.feature-row` | two-column grid for «سلاسل النشاط»/«أرقام قياسية خلال المسابقة» and «وافدون جدد»/«مقالات تحتاج مراجعة»; stacks under 700px |
 | `.panel-icon` | small accent SVG beside a feature-panel heading |
 | `.panel-links` | row of several panel links (the review panel's refs/categories shortcuts) |
 | `.streak-days` / `.streak-flame` | flame + day-count badge in a streak row (`--flame`) |
@@ -110,9 +110,9 @@ moves with every refresh.
 | `.legend-range` | visible-range «أعلى قيمة»/«أدنى قيمة» row, filled from loaded candles before the first paint |
 | `.filter-chips` / `.filter-chip` / `.chip-label` / `.chip-value` / `.chip-x` | active-filter chip row above `/articles`: wrapping flex list, accent-soft pill links whose × turns danger on hover/focus, label in `--muted` and value wrapping inside the pill (styles inline in `articles.html`) |
 | `.chip-action` / `.chip-clear` / `.chip-status` | «نسخ رابط التصفية» pill, «مسح الكل» pill with a danger hover border, and the aria-live copy status text; the blocked-clipboard fallback reuses `.copy-fallback` (styles inline in `articles.html`) |
-| `.articles-summary` / `.summary-item` / `.summary-label` / `.summary-value` | filtered-result strip on `/articles`: count, total bytes, average known refs, average known previous-article gap (styles inline in `articles.html`) |
+| `.articles-summary` / `.summary-item` / `.summary-label` / `.summary-value` | filtered-result strip on `/articles`: count, total bytes, average known refs, average known «الفاصل عن المقالة السابقة» (بين المقالات; styles inline in `articles.html`) |
 | `.export-link` / `.export-note` | «تصدير CSV» pill beside `/articles` filters and its cap/encoding note |
-| `.articles-table` | article table: on `/articles` 12 columns (rank, title, creator, date, other wikis, images, categories, infobox, previous-article gap, bytes, edits, refs), on `/` the title/creator/date/bytes/refs recent form, and on `/users` title/bytes/refs; empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا مقالات مسجلة لهذا المستخدم بعد.» on `/users` |
+| `.articles-table` | article table: on `/articles` 12 columns (rank, title, creator, date, other wikis, images, categories, infobox, «الفاصل عن المقالة السابقة», bytes, edits, refs), on `/` the title/creator/date/bytes/refs recent form, and on `/users` title/bytes/refs. «معلومات» renders «نعم» when present, «لا» when the fetched page is known to have none, and «—» when not collected; the «الفاصل عن المقالة السابقة» column is the gap بين المقالات and shows «أول مقالة» for a creator's first creation. Empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا بيانات لعرض المقالات.» with no `/users` selection, and «لا مقالات مسجلة لهذا المستخدم بعد.» for a selected user with no creation |
 | `.articles-saved` / `.saved-save` / `.saved-list` / `.saved-apply` / `.saved-name` / `.saved-count` / `.saved-del` / `.saved-empty` / `.saved-error` / `.saved-status` | «التصفيات المحفوظة» tray on `/articles` (styles inline in `articles.html`): the name field + «حفظ التصفية» button, applied-entry links with the active-filter count, × delete, the empty line, a storage-write error line and the aria-live save/delete status |
 | `.triple-row` | auto-fitting ranking grid (creators, editors, today, bytes) |
 | `.quality-grid` / `.quality-card` | article-quality cards on the home page |
@@ -122,9 +122,9 @@ moves with every refresh.
 | `.panel-link` | small panel-head/link-row link: «كل المقالات», `/users` user page and contributions links, and «إزالة التصفية» |
 | `.pagination` | الأولى/السابقة/التالية/الأخيرة controls plus a windowed page-number list (first, last, and pages within ±2), with active/disabled states; every link keeps the active `/articles` filters |
 | `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` with the active filters carried as hidden fields |
-| `.monitor-controls` / `.search-box` | filter row above the monitor table (user scope with the contest-group subfilter under «حسب القواعد», wiki group, pace, minimum last-hour edits, size, 24-hour change, search) and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
+| `.monitor-controls` / `.search-box` | filter row above the monitor table (user scope الكل/حسب القواعد/الأكثر تغيرًا/الأكثر نشاطًا/الأقل نشاطًا with the contest-group subfilter under «حسب القواعد», wiki group, pace, minimum last-hour edits, size, 24-hour change, search) and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
-| `.monitor-table` | sortable table with 19 data columns after a leading «تحديد» selection column: sticky grouped header rows, a sticky user-name column (the second cell, `nth-child(2)`, since selection comes first), totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups |
+| `.monitor-table` | sortable table with 19 data columns after a leading «تحديد» selection column: sticky grouped header rows, a sticky user-name column (the second cell, `nth-child(2)`, since selection comes first), totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups. The gap group is «متوسط الفاصل (تعديل)» (بين التعديلات) and «متوسط الفاصل (مقالة)» (بين المقالات) |
 | `.select-col` / `.select-cell` / `.row-select` / `.row-selected` | leading «تحديد» checkbox column (fixed 2.8rem, centered, not sticky) and the picked-row highlight; never a data column, column-toggle group, CSV field or saved-view field |
 | `.compare-bar` / `.compare-hint` / `.compare-note` / `.compare-action` | inline selection strip above the monitor table (styles inline in `monitor.html`): one-pick hint, the two-pick «قارن المحددين» pill linking to `/compare?mode=user&a=…&b=…`, and the monitor's own `.compare-note` two-pick-limit message; hidden at zero picks |
 | `.monitor-columns` | «الأعمدة» tray in the action row (styles inline in `monitor.html`) |
@@ -134,20 +134,20 @@ moves with every refresh.
 | `.hide-edits` / `.hide-articles` / `.hide-gaps` / `.hide-summary` / `.hide-pace` | classes on `#monitor-table` hiding one column group (5/5/2/4/1 columns) |
 | `.cols-hidden` | `min-inline-size: max-content` so a narrowed table does not stretch |
 | `.change-up` / `.change-down` | green/red values for 24-hour change |
-| `.heatmap` / `.heatmap-head` / `.heatmap-controls` | heatmap section with the inline filter tray (search input, filter pills, summary bar) |
+| `.heatmap` / `.heatmap-head` / `.heatmap-controls` | «خريطة الحرارة» section with the inline filter tray (search input, filter pills, summary bar) |
 | `.filter` | `<details>` pill: summary shows label + current value; panel holds checkboxes or number fields |
 | `.filter-menu` | absolute option panel; `data-single` enforces one checked option |
-| `.filter-search` | inline search pill at the start of the heatmap tray |
+| `.filter-search` | inline search pill at the start of the «خريطة الحرارة» tray |
 | `.filter-field` / `.filter-number` | labelled number row inside a tray (minimum today's edits, change threshold) |
 | `.filter-hint` | muted helper text inside a tray or menu |
 | `.filter-bar` / `.filter-count` / `.filter-actions` / `.filter-action` | active-filter summary («لا فلاتر نشطة» / «n فلاتر نشطة») with «مسح الكل» and «إغلاق» |
 | `.subfilter` | nested «المجموعات» details with group checkboxes built from the `groups` payload, shown only for «حسب القواعد» |
-| `.section-divider` | horizontal rule between the daily cards and the heatmap |
-| `.heatmap-chart` | ApexCharts treemap of **today**: tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient); tile labels scale 10–26px with tile area (weight 600 on large tiles) and are hidden when the tile or label does not fit |
+| `.section-divider` | horizontal rule between the daily cards and «خريطة الحرارة» |
+| `.heatmap-chart` | ApexCharts treemap of **today** under «خريطة الحرارة»: tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient); tile labels scale 10–26px with tile area (weight 600 on large tiles) and are hidden when the tile or label does not fit |
 | `.heatmap-note` | muted explanation of tile size and color |
 | `.site-header` | top band holding the compact metrics strip; no site name |
 | `.header-status` / `.refresh-count` | header countdown cell («التحديث القادم بعد mm:ss»), tabular and separated by a hairline |
-| `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), source and waiting text; `aria-live="polite"` |
+| `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), Arabic source label (`replica+api` → «قاعدة بيانات المسابقة وواجهة ويكيبيديا», `demo` → «بيانات تجريبية», other keys verbatim) and waiting text; `aria-live="polite"` |
 | `.meta-chip` | danger-outlined «بيانات قديمة» chip, shown only when `stale` |
 | `.status` / `.status-head` / `.status-intro` / `.status-chip` / `.status-grid` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): freshness chip (`.fresh`/`.stale`/`.wait`), auto-fitting `minmax(11rem, 1fr)` card grid, tabular values and muted notes, the last-run badge (`.ok`/`.error`/`.none`), the 1-second auto-refresh countdown, `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails |
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
@@ -160,7 +160,7 @@ moves with every refresh.
 | `.quick-links` / `.quick-grid` / `.quick-card` | home page cards linking to /monitor, /articles, /users, /indices |
 | `.rank-name` | ranking username link to `/users?u=<encoded name>` (positions 1–5) or, in the needs-attention list, the article link to arwiki (positions 1–8) |
 | `.top-row` | two-column grid: «ملخص اليوم» cards beside the «المؤشرات» cards; stacks under 1100px |
-| `.index-cards` / `.index-card` | stock-style index cards: name, value, colored change, sparkline; 2 columns, 1 under 520px |
+| `.index-cards` / `.index-card` | stock-style index cards with today-scoped names («مقالات أُنشئت اليوم», «تعديلات اليوم», «تعديلات اليوم على المقالات القائمة», «مستخدمون نشطون اليوم»): name, value, colored change labelled «مقارنة بالأمس», sparkline; 2 columns, 1 under 520px |
 | `.spark` | inline SVG polyline; green for `up`, red for `down` |
 | `.scroll-hint` | touch-only hint above a horizontally scrollable table (`.monitor-hint` ≤1500px, `.articles-hint` ≤700px) |
 
@@ -209,9 +209,11 @@ the no-horizontal-scroll contract at 360px.
   overdue and «بانتظار أول تحديث» without a snapshot. `/api/meta` is polled
   every 60 s (10 s retry while a snapshot exists) and also refreshes the footer.
 - **Footer status:** `.meta-status` lists «آخر تحديث» (LTR ISO time) and the
-  source, or «بانتظار أول تحديث»; the «بيانات قديمة» chip appears once the
-  snapshot is older than 15 minutes. The shell derives "has snapshot" from a
-  non-empty, non-`demo` source.
+  Arabic source label — `replica+api` → «قاعدة بيانات المسابقة وواجهة
+  ويكيبيديا», `demo` → «بيانات تجريبية», any other key verbatim — or
+  «بانتظار أول تحديث»; the «بيانات قديمة» chip appears once the snapshot is
+  older than 15 minutes. The shell derives "has snapshot" from a non-empty,
+  non-`demo` source.
 - **`/status`:** the six cards are server-rendered from the same `StatusData`
   as `/api/status`, then re-fetched every 60 s and re-rendered in place without
   a reload; a 1-second countdown reads «التحديث التلقائي بعد mm:ss» / «جارٍ
@@ -228,7 +230,7 @@ the no-horizontal-scroll contract at 360px.
   not from the six-tab nav, so `active_tab` is empty and no tab is marked
   current.
 - **Lazy sections:** progress, the «خلاصة اليوم مقابل الأمس» panel,
-  needs-attention, heatmap, pulse, participation, rankings, hourly activity, the
+  needs-attention, «خريطة الحرارة», pulse, participation, rankings, hourly activity, the
   two feature rows (streaks/records, arrivals/review flags) and the monitor
   table show `.skeleton` or `.load-placeholder` blocks until their
   `IntersectionObserver` fires; one `/api/home` fetch then fills every overview
@@ -247,8 +249,10 @@ the no-horizontal-scroll contract at 360px.
   `kwwiki.monitor.views.v3` (v1/v2 views load with the missing population
   filters taken from the preset and group/pace/minimum-edit filters off, then are
   rewritten as v3 on read; local storage unavailable or malformed JSON falls
-  back to no views). The «قائمة المراقبة» scope is not offered because no
-  watchlist exists; a `watch` scope stored by an older view loads as «الكل».
+  back to no views). The scope list is الكل/حسب القواعد/«الأكثر تغيرًا»
+  (stored key `observer`)/«الأكثر نشاطًا»/«الأقل نشاطًا»; there is no watchlist
+  scope, and any stored value outside that allow-list (including `watch`) loads
+  as «الكل».
   «تصدير العروض» downloads a pretty-printed `{version: 3, exported_at, views}`
   document named `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (no default id), and
   «استيراد العروض» merges such a file by view name or replaces the whole list;
@@ -269,11 +273,16 @@ the no-horizontal-scroll contract at 360px.
   CSV» warns «البيانات لم تُحمَّل بعد» before the first load, and TSV copy falls
   back to a selectable textarea when the clipboard is blocked.
 - **`/compare`:** the page starts loading both sides at once, shows the
-  `.load-bar`/`.chart-load-pill`, and hides the legend until data arrives. One
-  missing side shows that side's message and still draws the other; both
-  missing shows «لا توجد بيانات كافية للمقارنة في هذه الفترة.». When either
-  first close is ≤0, the percent tab is disabled, the view becomes absolute,
-  and `.compare-note` explains why. «تبديل الطرفين» follows its server-rendered
+  `.load-bar`/`.chart-load-pill`, and hides the legend until data arrives. With
+  no usable pair the shell renders the `insufficient` message («لا يوجد
+  مستخدمون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول
+  تحديث.» for users, «لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد
+  أول تحديث.» for indices). Once series load, one missing side shows «لا توجد
+  بيانات كافية للطرف أ («…») بعد؛ يُعرض الطرف ب وحده.» (or the mirrored ب/أ
+  sentence) and still draws the other; both missing shows «لا توجد بيانات كافية
+  للمقارنة بعد؛ لم تُسجَّل أي تعديلات لأي من الطرفين.». When either first close
+  is ≤0, the percent tab is disabled, the view becomes absolute, and
+  `.compare-note` explains why. «تبديل الطرفين» follows its server-rendered
   swapped `mode/a/b/i/m` href without JavaScript; with the script running a
   plain click swaps keys, names and data in place — picker heads, active rows,
   legend keys, chart colors (side أ keeps `--c1`, side ب keeps `--c2`, so the
@@ -312,8 +321,14 @@ the no-horizontal-scroll contract at 360px.
   and reuse the in-page cache when available (otherwise refetch); the copied
   view link includes `u`/`i`/`r`/`m`; `R` clears the cache and refetches unless
   focus is in an input. «تنزيل CSV» is disabled until the disclosure table has
-  rows and disables again whenever that table is cleared. The `/users` sidebar
-  sort counts and latest-articles panel stay empty until `/api/home` resolves,
-  and an unknown user shows the panel's empty row.
+  rows and disables again whenever that table is cleared. With no participants
+  the `/users` sidebar and chart read «لا يوجد مستخدمون في هذه اللقطة بعد؛
+  ستظهر القائمة بعد أول تحديث.», a selected user with no chart points shows
+  «لا توجد بيانات كافية لهذا المستخدم بعد؛ ستظهر بعد أول تحديث.», and an
+  unknown `?u=` is canonicalized to the first listed user (the URL is
+  rewritten); a failed `/api/user` leaves the server-rendered summary cards
+  unchanged. The latest-articles panel stays empty until `/api/home` resolves
+  and then shows «لا بيانات لعرض المقالات.» with no selection or «لا مقالات
+  مسجلة لهذا المستخدم بعد.» for a selected user with no creation.
 - Real rows can contain `—` for a metadata value that has not been collected
   yet; do not style it as a zero.
