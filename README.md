@@ -27,7 +27,9 @@ Live: <https://quarry-documentation.toolforge.org>
 
 Every page shares the sticky header + tab chrome with a first-tab skip link,
 `aria-current` on the active tab, visible focus rings, a 44px mobile control
-floor, and reduced-motion/print rules. The overview drops the old jump nav:
+floor and an 11px mobile text floor, plus reduced-motion/print rules. On phones
+the stat strip scrolls with a visible scrollbar, edge fade and per-stat snap.
+The overview drops the old jump nav:
 its orientation line, daily-only «أفضل المشاركين» table (7 days, quiet days
 marked «—»), participation SMA/Bollinger chips and «اتجاه آخر 7 أيام» chart,
 and collapsible secondary sections with live count pills all load from the one
@@ -46,7 +48,9 @@ searchable sidebar, a compact search field, chart controls above the chart, an
 local last-check time. Control edges use the higher-contrast
 `--control-border` token, disclosure chevrons are decorative `mask` boxes kept
 out of the accessible name, nested subfilters open as side flyouts on desktop
-and inline on mobile, the mobile sheet closes when focus leaves it, and the
+and inline on mobile, the mobile sheet closes when focus leaves it, locks page
+scroll while open (scrollbar-compensated, released on close or breakpoint), and
+Escape closes home/monitor trays with focus back on the summary; the
 participation switch is a proper tablist. `/articles` and `/monitor` tables
 are keyboard-scrollable named regions with screen-reader captions;
 `/compare`'s «تبديل» is a neutral transparent control between the two tinted

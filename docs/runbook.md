@@ -604,6 +604,51 @@ stays inside the layout viewport (`max-inline-size:
 calc(100% - 1.5rem)`, so a classic scrollbar cannot push it off-screen), adds
 no horizontal document scrollbar, and closes as soon as focus tabs outside it.
 
+## Mobile manual check
+
+At 360px wide open `/articles` with a filter applied and measure the export
+pill (a reset link rendered as `a.articles-reset` uses the same rule):
+
+```js
+document.querySelector(".articles-actions .export-link").getBoundingClientRect().height; // ≥ 44
+```
+
+On the same viewport open `/monitor` and measure a row checkbox; it fills a
+44×44 target around its 1rem glyph:
+
+```js
+const box = document.querySelector("#monitor-table .row-select").getBoundingClientRect();
+[box.width, box.height]; // 44, 44
+```
+
+The shared ≤700px rule raises the page-scoped sub-11px labels; no element with
+visible text may compute below 11px:
+
+```js
+[...document.querySelectorAll("main *")].filter((el) =>
+  el.getClientRects().length &&
+  [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) &&
+  parseFloat(getComputedStyle(el).fontSize) < 11
+).map((el) => el.className); // []
+```
+
+Open any home filter tray: `<html>` gains `sheet-open`, `html` and `body`
+compute `overflow: hidden`, a touch drag behind the sheet does not scroll the
+page, and `--sheet-scrollbar` holds the measured scrollbar gap. Close the tray
+(or resize past 700px): the class and the property are gone and scrolling is
+restored. On desktop the class never appears.
+
+On `/monitor`, open «المستخدمون» (`#m-users`), choose «حسب القواعد» so the
+nested «المجموعات» subfilter (`#m-groups`) appears, open it, and press Escape
+with focus inside: the subfilter closes first and focus lands on its
+`summary`; a second Escape closes the parent filter and focuses its `summary`.
+A hidden subfilter (no layout box) is never the target.
+
+At 360px the header stat strip shows its thin scrollbar (4px in WebKit) and
+the inline-end edge fade, snaps stat cards while scrolling, and
+`scroll-padding-block-start` is `10.25rem`, so a skip-link landing clears the
+sticky chrome.
+
 ## Deploy
 
 Live at <https://quarry-documentation.toolforge.org>.

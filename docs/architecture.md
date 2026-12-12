@@ -77,10 +77,17 @@ chip.
 The header strip and six-tab nav sit inside `.site-chrome`, a sticky, blurred
 band whose runtime height is exposed as `--m-chrome-h` (the monitor selection
 bar pins below it). At ≤700px the tabs become an auto-fitting 3-column grid
-(no sideways page scroll) and every tapped control gets a 44px floor. The skip
-link targets `main#main-content`; the active tab carries `aria-current="page"`;
-`<html>` sets `scroll-padding-block-start` so anchor and skip-link landings
-clear the chrome. The visual/token contract is in `docs/design.md`.
+(no sideways page scroll), the stat strip keeps its horizontal scroll but
+shows a thin scrollbar, an inline-end mask fade and per-stat scroll snap, and
+every tapped control gets a 44px floor (including `/articles`' export/reset
+targets and the monitor row checkbox) while visible text is floored at 11px.
+`<html>` sets `scroll-padding-block-start` (10.25rem at ≤700px) so anchor and
+skip-link landings clear the chrome. While a mobile filter sheet is open,
+`base.html` adds `html.sheet-open` to lock page scroll (with scrollbar
+compensation) and releases it on close or breakpoint change; Escape closes the
+deepest home/monitor filter and returns focus to its `summary`. The skip link
+targets `main#main-content`; the active tab carries `aria-current="page"`. The
+visual/token contract is in `docs/design.md`.
 
 The overview and the monitor table have different load paths. The overview
 starts its one memoized `/api/home` fetch as soon as the inline script runs, so

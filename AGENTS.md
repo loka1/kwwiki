@@ -51,7 +51,7 @@ A change without its docs update is not done. A change that alters the route sur
 - **No secrets in the repo.** No tokens, cookies, or personal data in fixtures.
 - Tests belong next to the code they cover; the router/page tests live in `src/web/tests/` (declared by `src/web/mod.rs`; one module per surface, shared fixtures in `tests/support.rs`).
 - **Rendered markup is pinned by tests.** The page tests assert exact rendered fragments — tab labels/hrefs, `id="m-search"`, `>التعديلات</th>`, `apexcharts@4`, the empty-state text, `!contains("?lang=")`. Keep those ids, labels and headers stable, or update the matching assertion in the same change when the UI intentionally moves; never delete or narrow a test to make a template edit pass.
-- **Keep the global chrome contract.** The skip link to `main#main-content`, `aria-current="page"` on the active tab, the visible `:focus-visible` ring, the 44px mobile target floor, and the reduced-motion/print rules are part of the UI. Do not remove them without an explicit request and a `docs/design.md` update.
+- **Keep the global chrome contract.** The skip link to `main#main-content`, `aria-current="page"` on the active tab, the visible `:focus-visible` ring, the 44px mobile target floor, the 11px mobile text floor, the `html.sheet-open` scroll lock and Escape/focus-return on filter trays, and the reduced-motion/print rules are part of the UI. Do not remove them without an explicit request and a `docs/design.md` update.
 
 ## Module map
 

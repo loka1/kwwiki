@@ -46,7 +46,8 @@ a second accent for chrome, links or controls.
 | `--fs-xl` | `1.25` | 20 | page title |
 
 Six `:root` steps and no other size tokens; page-scoped inline styles may still
-carry a nearby rem value, but new work uses the tokens.
+carry a nearby rem value, but new work uses the tokens. At ≤700px the shared
+`body`-prefixed floor overrides any page-scoped value below 11px.
 
 ### Spacing and shape
 
@@ -110,22 +111,36 @@ browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مسا
 `templates/base.html` wraps the header strip and the six-tab nav in
 `.site-chrome`, a `position: sticky` band (`z-index: 40`) that keeps navigation
 reachable while the page scrolls; the header inside it is transparent and the
-opaque `--bg` fill and 1px `--border-soft` edge live on the wrapper. The tab
-strip scrolls horizontally with a thin
-scrollbar on desktop and becomes an auto-fitting grid
-(`repeat(auto-fit, minmax(6.25rem, 1fr))`) at ≤700px, so every section is
-reachable without sideways scrolling. `<html>` carries
-`scroll-padding-block-start` (7.5rem, 9.75rem at ≤700px) so anchor and skip-link
-landings clear the sticky chrome. The active tab is marked by both `.active`
-and `aria-current="page"` and drawn as `--fg` bold text with a 2px inset accent
-underline — never colour alone.
+opaque `--bg` fill and 1px `--border-soft` edge live on the wrapper. On
+desktop the tab strip scrolls horizontally with a thin scrollbar while the
+metric strip scrolls with a hidden one. At ≤700px the tabs become an
+auto-fitting grid (`repeat(auto-fit, minmax(6.25rem, 1fr))`), so every section
+is reachable without sideways scrolling, while the stat strip keeps its
+horizontal scroll but advertises it: a thin `--border` scrollbar (4px in
+WebKit), `scroll-padding-inline: 0.75rem`, a mask fade on the physical left
+edge (inline-end in RTL) and `scroll-snap-type: x proximity` with every
+`.stat` snapping to `start`.
+`<html>` carries `scroll-padding-block-start` (7.5rem, 10.25rem at ≤700px) so
+anchor and skip-link landings clear the sticky chrome. The active tab is
+marked by both `.active` and `aria-current="page"` and drawn as `--fg` bold
+text with a 2px inset accent underline — never colour alone.
 
 The skip link is the first focusable element; it targets `main#main-content`,
 which has `tabindex="-1"`. On mobile every tapped control meets a 44px
 (`2.75rem`) floor: `button`, `select`, `input[type=submit]`, `summary`, the
-tabs, skip link, pagination and the page action links. The floor uses
-`!important` only where a page-scoped sheet would otherwise shrink a control
-(native controls and page action links).
+tabs, skip link, pagination and the page action links. That includes the
+`/articles` «تصدير CSV» pill (`.articles-actions .export-link`) and
+`a.articles-reset` reset links, which are centred in an `inline-flex` 44px
+box because the page-scoped rules would otherwise keep them at 2rem, and the
+monitor's «تحديد» row checkbox (`.row-select`), which becomes a 2.75rem
+`appearance: none` hit box drawing a 1rem SVG checkbox while its columns
+widen to 3.25rem. The floor uses `!important` only where a page-scoped sheet
+would otherwise shrink a control (native controls and page action links).
+Visible text has a matching 11px floor at ≤700px: `--fs-xs` is already
+`0.6875rem`, and one `body`-prefixed rule raises the page-scoped labels that
+pinned 0.62–0.68rem (fold counts and hints, summary/indicator labels,
+compare/status copy, saved-view and copy statuses, chart-data captions and
+`#range-summary`) to `11px`, so no text renders smaller.
 
 ## Footer credits and license
 
@@ -232,7 +247,7 @@ moves with every refresh.
 | `.filter-chips` / `.filter-chip` / `.chip-label` / `.chip-value` / `.chip-x` | active-filter chip row above `/articles` and under the monitor updated line: wrapping flex list of 4px-radius links/buttons on `--surface` with a `--border-soft` edge; the label is muted, the value wraps, and the × turns danger on hover/focus (styles in `app.css`; articles renders them server-side, monitor builds them in script) |
 | `.chip-action` / `.chip-clear` / `.chip-status` | «نسخ رابط التصفية» pill, «مسح الكل» pill with a danger hover border, and the aria-live copy status text; the blocked-clipboard fallback reuses `.copy-fallback` (styles inline in `articles.html`) |
 | `.articles-summary` / `.summary-item` / `.summary-label` / `.summary-value` | filtered-result strip on `/articles`: count, total bytes, average known refs, average known «الفاصل عن المقالة السابقة» (بين المقالات; styles inline in `articles.html`) |
-| `.export-link` / `.export-note` | «تصدير CSV» pill beside `/articles` filters and its cap/encoding note |
+| `.export-link` / `.export-note` | «تصدير CSV» pill beside `/articles` filters and its cap/encoding note; at ≤700px the pill is a centred `inline-flex` 44px target rather than the 2rem toolbar height |
 | `.articles-table` | article table: on `/articles` 12 columns (rank, title, creator, date, other wikis, images, categories, infobox, «الفاصل عن المقالة السابقة», bytes, edits, refs), on `/` the title/creator/date/bytes/refs recent form, and on `/users` title/bytes/refs. «معلومات» renders «نعم» when present, «لا» when the fetched page is known to have none, and «—» when not collected; the «الفاصل عن المقالة السابقة» column is the gap بين المقالات and shows «أول مقالة» for a creator's first creation. Empty states via `.empty-cell`: «لا نتائج مطابقة للتصفية» / «لا مقالات بعد» on `/articles`, «لا مقالات بعد.» on `/`, «لا بيانات لعرض المقالات.» with no `/users` selection, and «لا مقالات مسجلة لهذا المستخدم بعد.» for a selected user with no creation; the `/articles` `<thead>` is sticky inside the scrolling wrapper and rows highlight on hover/focus-within |
 | `.articles-advanced` / `.filter-menu.advanced` | rare `/articles` filters (creator, minimum size/refs/images/categories, three metadata flags) behind a `<details class="filter">` whose summary count is the active advanced count; it starts open when any is set; «تطبيق» submits the shared form and «إعادة ضبط» links plain `/articles` only while a query is active |
 | `.articles-empty` / `.articles-empty-title` / `.articles-empty-hint` | empty-result block in the single empty cell: title, hint («جرّب توسيع الفترة…» / «ستظهر القائمة بعد أول تحديث…») and a reset link when filters are active; `:has(.empty-cell)` drops the table headers so it fits 360px |
@@ -253,7 +268,7 @@ moves with every refresh.
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
 | `.monitor-table` | sortable table with 19 data columns after a leading «تحديد» selection column: sticky grouped header rows with `scope="col|colgroup"`, a sticky user-name column (the second cell, `nth-child(2)`, since selection comes first), totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups. The gap group is «متوسط الفاصل (تعديل)» (بين التعديلات) and «متوسط الفاصل (مقالة)» (بين المقالات); the second header row's sticky offset is measured at runtime into `--m-head-h` after font/density changes. The table sits in a `role="region" tabindex="0"` wrap with an sr-only `<caption>` |
 | `.sort-btn` | real button inside each sortable `th[data-key]`: transparent, inherits the header font, keeps the whole cell clickable, gets the 2px focus ring, and is the target of the `aria-sort` toggle (ascending/descending; name/group ascending by default, numeric descending) |
-| `.select-col` / `.select-cell` / `.row-select` / `.row-selected` | leading «تحديد» checkbox column (fixed 2.8rem, centered, not sticky) and the picked-row highlight; never a data column, column-toggle group, CSV field or saved-view field |
+| `.select-col` / `.select-cell` / `.row-select` / `.row-selected` | leading «تحديد» checkbox column (fixed 2.8rem, centered, not sticky) and the picked-row highlight; at ≤700px the column widens to 3.25rem and `.row-select` is a 2.75rem `appearance: none` tap target drawing a 1rem SVG box (accent fill + tick when checked); never a data column, column-toggle group, CSV field or saved-view field |
 | `.compare-bar` / `.compare-hint` / `.compare-note` / `.compare-action` | inline selection strip above the monitor table (styles inline in `monitor.html`): one-pick hint, the two-pick «قارن المحددين» pill linking to `/compare?mode=user&a=…&b=…`, and the monitor's own `.compare-note` two-pick-limit message; hidden at zero picks and sticky below the measured chrome height (`--m-chrome-h`) so the picks stay reachable over a long table |
 | `.monitor-columns` | «الأعمدة» tray in the action row (styles inline in `monitor.html`) |
 | `.monitor-views` / `.view-save` / `.view-list` / `.view-apply` / `.view-default` / `.view-del` / `.view-empty` / `.view-io` / `.view-mode` / `.view-error` | «العروض المحفوظة» tray: name input + save button, saved-view list with apply/delete and the «افتراضي» marker, the export/import buttons with their hidden file input, the merge/replace radiogroup, and the `role="alert"` import-error line (styles inline in `monitor.html`) |
@@ -287,13 +302,13 @@ moves with every refresh.
 | `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), Arabic source label (`replica+api` → «قاعدة بيانات المسابقة وواجهة ويكيبيديا», `demo` → «بيانات تجريبية», other keys verbatim) and waiting text; `aria-live="polite"` |
 | `.meta-chip` | danger-outlined «بيانات قديمة» chip, shown only when `stale` |
 | `.status` / `.status-head` / `.status-intro` / `.status-back` / `.status-chip` / `.status-group` / `.status-group-title` / `.status-grid` / `.status-grid-pipeline` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-check` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): back link, freshness chip (`.fresh`/`.stale`/`.wait`), two titled groups — «اللقطة الحالية» with an auto-fitting `minmax(11rem, 1fr)` grid and «التحديث والفحص» with three columns (one ≤700px) — tabular values, the last-run badge (`.ok`/`.error`/`.none`), the 1-second auto-refresh countdown, «آخر فحص للصفحة HH:MM:SS» in local time (updated on every render), `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails. The chip and badge each carry a colored dot via `::before`, so status is not colour-only |
-| `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
+| `.header-inner` | full-width header row; stats wrap on 701–1200px and, at ≤700px, scroll horizontally with a visible 4px `--border` scrollbar, `scroll-padding-inline: 0.75rem`, an inline-end edge mask fade and `scroll-snap-type: x proximity` |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
 | `.site-footer` | bottom band: footer status row, developer/bot/X credits, then repository, GPL license and `/status` links |
 | `.nf` / `.nf-code` / `.nf-path` / `.nf-links` | 404 page frame (max 40rem): oversized accent «404», heading and explanation, the attempted path in an LTR monospace pill that wraps anywhere, and the six section pills; links stretch full width under 420px (styles inline in `404.html`) |
 | `.lead` | muted page lead paragraph (articles, users, indices, monitor, compare) |
 | `.note` | muted footnote (articles, users, indices, monitor, compare) |
-| `.stats` / `.stat` | compact header metric strip; `.stat-label`, `.stat-value`; separated by hairline borders |
+| `.stats` / `.stat` | compact header metric strip; `.stat-label`, `.stat-value`; separated by hairline borders; at ≤700px the strip snaps each card to `start` and `.stat-label` is pinned to 11px |
 | `.quick-links` / `.quick-grid` / `.quick-card` | home page cards linking to /monitor, /articles, /users, /indices |
 | `.rank-name` | ranking username link to `/users?u=<encoded name>` (positions 1–5) or, in the needs-attention list, the article link to arwiki (positions 1–8) |
 | `.top-row` | two-column grid: «ملخص اليوم» cards beside the «المؤشرات» cards; stacks under 1100px |
@@ -440,12 +455,24 @@ a second dropdown chrome or recolor these controls.
   `focusin` listener closes any open `details.filter`/`details.subfilter` that
   does not contain the newly focused element, so tabbing past the sheet cannot
   leave an orphan tray covering the page.
+- While any `details.filter`/`details.subfilter` is open at ≤700px, the page
+  behind the sheet is locked: `base.html` adds `html.sheet-open`, whose rule
+  sets `overflow: hidden` on `html` and `body` so a touch drag inside the sheet
+  cannot scroll the document. The measured scrollbar gap is written to
+  `--sheet-scrollbar` and padded into the body's inline-end, so a classic
+  scrollbar disappearing does not shift the layout. The `toggle` listener
+  re-syncs the lock for every tray, so it releases when the last sheet closes,
+  and crossing the 700px breakpoint in either direction removes both the class
+  and the property.
 - Escape closes the deepest open tray and returns focus to its `summary` on
-  home (`.heatmap-controls`); on `/articles` each open tray closes and focuses
-  its `summary` when focus was inside it. The home «إغلاق» button closes them
-  all and focuses the open `summary`. Monitor trays close on an outside click
-  or when another opens. Stock/compare do not use trays — their controls are
-  `filter-cluster` groups of tabs/checks.
+  home (`.heatmap-controls`); the monitor's document handler does the same for
+  its filters, skipping `defaultPrevented` events and trays without layout
+  boxes (hidden inline subfilters), closing a nested subfilter before its
+  parent and focusing the closed `summary`. On `/articles` each open tray
+  closes and focuses its `summary` when focus was inside it. The home «إغلاق»
+  button closes them all and focuses the open `summary`. Trays also close on
+  an outside click and when another opens. Stock/compare do not use trays —
+  their controls are `filter-cluster` groups of tabs/checks.
 - These rules are the whole dropdown contract; see the component table for
   the class inventory.
 
@@ -542,7 +569,7 @@ clusters at ≥701px, full-width stacking below):
   only add layout scoped to their own container. Do not fork a second dropdown
   look in a template `<style>` block.
 - **Dark only**; no light theme and no toggle.
-- **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
+- **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; no visible text below 11px at touch widths; an open mobile filter sheet locks page scroll; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
 
 ## Copy conventions
 
@@ -598,10 +625,10 @@ the no-horizontal-scroll contract at 360px.
 - **Neutral swap.** «تبديل» between the compare pickers is a transparent, muted anchor with a 1px `--border` edge; hover keeps the transparent fill and shifts the border to `--muted` with `--fg` text. It deliberately takes neither side colour (side أ accent, side ب orange), so it reads as a neutral action between the two tinted pickers; plain clicks swap in place while modifier/middle clicks follow the server-rendered swapped href.
 - **Tabular gaps and measured sticky offsets.** The monitor's two gap columns (`col-gaps`) are `.num` cells with tabular numerals, so «متوسط الفاصل (تعديل)» and «متوسط الفاصل (مقالة)» line up across rows. The second sticky header row is offset by the runtime-measured `--m-head-h` (font and density changes move the first row), and the comparison bar pins under `--m-chrome-h`.
 - **Transparent active row.** The selected `.stock-link` keeps a transparent background and is marked by the 2px accent inline-start border plus `--fg`/600 text; the compare picker adds `--surface-2` to fit its framed slot. Selection never shifts row height or turns the row into a filled button.
-- **Mobile targets.** At ≤700px every tapped control has a 44px (`2.75rem`) block-size floor: native buttons/selects/submit inputs/summaries plus the tabs, skip link, action links, pagination, filter rows/actions and the search fields; an open filter tray is full width, and at ≤520px the labelled numeric row
-  stretches with its input full width.
+- **Mobile targets.** At ≤700px every tapped control has a 44px (`2.75rem`) block-size floor: native buttons/selects/submit inputs/summaries plus the tabs, skip link, action links, pagination, filter rows/actions and the search fields; the `/articles` «تصدير CSV» pill and reset links are centred `inline-flex` 44px targets, and each monitor row checkbox is a 2.75rem `appearance: none` hit box around a 1rem glyph (its column widens to 3.25rem). An open filter tray is full width, and at ≤520px the labelled numeric row
+  stretches with its input full width. Visible text is never below 11px — the shared rule raises the page-scoped sub-11px labels.
+- **Tray keyboard and focus return.** Home and monitor keep one tray open at a time; every tray closes on an outside click, the mobile sheet locks page scroll while open (`html.sheet-open`, scrollbar-compensated), and Escape closes the open tray and returns focus to its `summary` on home, monitor and `/articles` (home and monitor close the deepest one; the home «إغلاق» button closes them all and focuses the open `summary`). Option rows are labels with real checkbox/radio inputs, the row shows the accent focus ring through `:has(input:focus-visible)`, and the panel scrolls itself rather than moving the page.
 - **Dropdown semantics.** Filter triggers are `<details>/<summary>`, so the browser exposes expanded/collapsed natively — do not add a second `aria-expanded` to them. The stock drawer toggle is the exception (`aria-expanded` + `aria-controls`). The participation tab switch is a real `role="tablist"` with `role="tab"`, `aria-selected`, `aria-controls` and a roving `tabindex` (Arrow keys and Home/End move between tabs; entering a tab activates it). Other tab-like groups (stock range/metric/interval/display, users sort) are `aria-pressed` buttons; active range pills and stock links use `aria-current="true"`, and nav/pagination use `aria-current="page"`. The home trays use `aria-disabled="true"` and refuse to open.
-- **Tray keyboard and focus return.** Home and monitor keep one tray open at a time; every tray closes on an outside click, and on the home/articles trays Escape closes the open tray and returns focus to its `summary` (home closes the deepest one; the home «إغلاق» button closes them all and focuses the open `summary`). Option rows are labels with real checkbox/radio inputs, the row shows the accent focus ring through `:has(input:focus-visible)`, and the panel scrolls itself rather than moving the page.
 - **Reduced motion.** Three `prefers-reduced-motion: reduce` blocks make animation/transition durations 0.01 ms and iteration 1, disable smooth scrolling and the skip-link transition, freeze skeletons and progress shimmer, turn the load bar into a static full-width fill, and drop filter/search transitions.
 - **Print.** `@media print` switches to light tokens (`color-scheme: light`, no shadows), hides `.site-chrome` (header + tabs), footer, skip link, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.
 - **Keyboard.** Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; each row's «تحديد» checkbox is a real labelled checkbox (`aria-label="تحديد <name> للمقارنة"`) that never triggers the row link, and the saved-view name field saves on Enter and Escape dismisses the clipboard fallback. The stock sidebar keeps one roving list focus — Up/Down wrap through visible symbols, Home/End jump to the edges, Down from the search field enters the list, and Escape clears the filter — and a pick folds the mobile drawer with focus back on its toggle. Heatmap tiles use a roving tabindex — one tile is the tab stop, arrow keys move to the nearest tile in that direction, and Home/End jump to the first/last tile. The participation tablist keeps one tab stop: ArrowLeft moves to the next tab in RTL reading order, ArrowRight to the previous, and Home/End to the first/last, with `aria-selected` and the roving `tabindex` updated together. The hourly chart box and the group-pulse summary are focusable `role="group"` regions whose `aria-label` carries the same summary as their visible data.
