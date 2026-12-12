@@ -86,7 +86,10 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
         }
     }
 
-    let mut snapshot = build_snapshot(started, &participants, &meta, &stored, &articles_meta);
+    let mut snapshot = build_snapshot(end, &participants, &meta, &stored, &articles_meta);
+    // Window math uses the competition-clamped `end`; freshness uses the run
+    // time so the dashboard does not freeze as stale after the deadline.
+    snapshot.generated_at = started;
     snapshot.source = "replica+api".into();
     db.save_snapshot(&snapshot)?;
     db.record_refresh_run(
