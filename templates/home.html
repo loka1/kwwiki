@@ -387,54 +387,8 @@
     outline-offset: 4px;
     border-radius: var(--radius-sm);
   }
-  /* ---------- top contributors: ranked list + 7-day trend ---------- */
-  .top-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem 0.9rem;
-    margin-block-end: 0.7rem;
-  }
-  .top-tabs {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-  .top-tab {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: 2.25rem;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--border);
-    border-inline-start: 2px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--muted);
-    font-family: inherit;
-    font-size: var(--fs-sm);
-    cursor: pointer;
-    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-  }
-  .top-tab:hover {
-    color: var(--fg);
-    border-color: var(--muted);
-  }
-  .top-tab.active {
-    color: var(--fg);
-    border-color: var(--border);
-    border-inline-start-color: var(--accent);
-    font-weight: 600;
-  }
-  .top-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 0.9rem 1.2rem;
-    align-items: start;
-  }
-  .top-list-head,
-  .top-chart-head {
+  /* ---------- top contributors: best of each of the last 7 days ---------- */
+  .top-list-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -449,63 +403,6 @@
   .top-list-note {
     color: var(--muted);
     font-size: var(--fs-xs);
-  }
-  .top-share {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin-block-start: 0.3rem;
-  }
-  .top-share .group-bar-track {
-    flex: 1;
-    margin-block-start: 0;
-  }
-  .top-share .group-bar-fill {
-    min-inline-size: 2px;
-  }
-  .top-share-pct {
-    color: var(--muted);
-    font-size: var(--fs-xs);
-    font-variant-numeric: tabular-nums;
-  }
-  .top-chart {
-    min-block-size: 220px;
-  }
-  .top-chart:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 4px;
-    border-radius: var(--radius-sm);
-  }
-  .top-indicators {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 0.5rem;
-    margin-block: 0 0.4rem;
-  }
-  .top-indicators[hidden] {
-    display: none;
-  }
-  .top-indicators .ind-chip:disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
-  .top-foot-note {
-    margin-block: 0.75rem 0;
-  }
-  /* These tables are narrow (two to four columns); let them shrink instead of
-     forcing the shared 30rem scroll width at 360 px. */
-  #top-data .chart-data-table,
-  #top-trend-data .chart-data-table {
-    min-inline-size: 0;
-  }
-  @media (max-width: 820px) {
-    .top-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  .top-daily {
-    margin-block-start: 1rem;
   }
   .top-daily .chart-data-scroll {
     margin-block-start: 0;
@@ -868,94 +765,12 @@
 <section class="panel" id="sec-top" aria-label="أفضل المشاركين" aria-busy="true">
   <div class="panel-head">
     <h2>أفضل المشاركين</h2>
-    <span class="panel-note">لقطة البيانات الحالية — القائمة تتغير مع المقياس والفترة.</span>
-  </div>
-  <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة؛ استخدم أزرار الفترة داخله.</p>
-  <div class="top-controls">
-    <div class="top-tabs" role="tablist" aria-label="مقياس أفضل المشاركين">
-      <button type="button" class="top-tab active" data-top-metric="edits" role="tab" aria-selected="true" aria-controls="top-panel" tabindex="0">التعديلات</button>
-      <button type="button" class="top-tab" data-top-metric="articles" role="tab" aria-selected="false" aria-controls="top-panel" tabindex="-1">المقالات المنشأة</button>
-    </div>
-    <div class="top-tabs" role="tablist" aria-label="فترة أفضل المشاركين">
-      <button type="button" class="top-tab active" data-top-window="today" role="tab" aria-selected="true" aria-controls="top-panel" tabindex="0">اليوم</button>
-      <button type="button" class="top-tab" data-top-window="7d" role="tab" aria-selected="false" aria-controls="top-panel" tabindex="-1">آخر 7 أيام</button>
-    </div>
-  </div>
-  <div class="top-grid" id="top-panel" role="tabpanel" aria-label="أفضل المشاركين">
-    <div class="top-list-wrap">
-      <div class="top-list-head">
-        <span class="top-list-title" id="top-list-title">العشرة الأوائل — التعديلات · اليوم</span>
-        <span class="top-list-note">الحصة من مجموع الفترة</span>
-      </div>
-      <ol class="rank-list" id="top-list">
-        <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
-      </ol>
-      <details class="chart-data" id="top-data">
-        <summary>عرض القائمة كجدول <span class="chart-data-count" id="top-data-count"></span></summary>
-        <div class="chart-data-scroll">
-          <table class="chart-data-table">
-            <caption class="chart-data-caption" id="top-data-caption">أفضل المشاركين — جارٍ تحميل البيانات.</caption>
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">المستخدم</th>
-                <th scope="col" class="num" id="top-data-head">التعديلات</th>
-                <th scope="col" class="num">الحصة</th>
-              </tr>
-            </thead>
-            <tbody id="top-data-body">
-              <tr><td colspan="4" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </details>
-    </div>
-    <div class="top-chart-wrap">
-      <div class="top-chart-head">
-        <span class="top-list-title" id="top-chart-title">اتجاه التعديلات — آخر 7 أيام</span>
-        <span class="top-list-note">إجمالي المشاركين يوميًا (UTC)</span>
-      </div>
-      <div class="top-indicators" id="top-indicators" role="group" aria-label="مؤشرات اتجاه أفضل المشاركين" hidden>
-        <span class="indicator-label">المؤشرات</span>
-        <button type="button" class="ind-chip" id="top-toggle-sma" aria-pressed="true">
-          <span class="ind-swatch" aria-hidden="true"></span>
-          <span id="top-sma-text">متوسط متحرك 3</span>
-        </button>
-        <button type="button" class="ind-chip" id="top-toggle-bb" aria-pressed="false">
-          <span class="ind-swatch ind-swatch-bb" aria-hidden="true"></span>
-          <span>نطاق ±2σ</span>
-        </button>
-      </div>
-      <p class="sr-only" id="top-indicators-desc">لا مؤشرات معروضة.</p>
-      <div id="top-chart" class="top-chart" role="img" tabindex="0" aria-label="اتجاه أفضل المشاركين: جارٍ تحميل البيانات" aria-describedby="top-indicators-desc">
-        <div class="load-placeholder">
-          <span class="skeleton"></span>
-          <span class="load-note">جارٍ تحميل البيانات…</span>
-        </div>
-      </div>
-      <details class="chart-data" id="top-trend-data">
-        <summary>بيانات الاتجاه كجدول <span class="chart-data-count" id="top-trend-count"></span></summary>
-        <div class="chart-data-scroll">
-          <table class="chart-data-table">
-            <caption class="chart-data-caption" id="top-trend-caption">اتجاه آخر 7 أيام — جارٍ تحميل البيانات.</caption>
-            <thead>
-              <tr>
-                <th scope="col">اليوم</th>
-                <th scope="col" class="num" id="top-trend-head">التعديلات</th>
-              </tr>
-            </thead>
-            <tbody id="top-trend-body">
-              <tr><td colspan="2" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </details>
-    </div>
+    <span class="panel-note">أعلى محرر وأعلى منشئ مقالات في كل يوم من آخر سبعة أيام (UTC).</span>
   </div>
   <div class="top-daily">
     <div class="top-list-head">
       <span class="top-list-title" id="top-daily-title">أفضل كل يوم — آخر 7 أيام</span>
-      <span class="top-list-note">أعلى محرر وأعلى منشئ مقالات لكل يوم (UTC)، الأحدث أولًا.</span>
+      <span class="top-list-note">الأحدث أولًا؛ الشرطة تعني يومًا بلا نشاط.</span>
     </div>
     <div class="chart-data-scroll">
       <table class="chart-data-table top-daily-table">
@@ -973,7 +788,7 @@
       </table>
     </div>
   </div>
-  <noscript><p class="panel-note top-foot-note">تحتاج القوائم والرسم ولوحة أفضل كل يوم إلى JavaScript؛ تُحدَّث البيانات تلقائيًا كل خمس دقائق.</p></noscript>
+  <noscript><p class="panel-note">تحتاج لوحة أفضل كل يوم إلى JavaScript؛ تُحدَّث البيانات تلقائيًا كل خمس دقائق.</p></noscript>
 </section>
 
 <details class="fold" id="sec-compare" open>
@@ -1330,6 +1145,7 @@
     var loading = null;
     var heatmapChart = null;
     var partChart = null;
+    var partTrendChart = null;
     var partRows = [];
     var partOverlayFrame = 0;
     var SVG_NS = "http://www.w3.org/2000/svg";
@@ -1534,12 +1350,12 @@
       [
         "#pulse-list", "#rank-creators", "#rank-editors", "#rank-active",
         "#rank-bytes", "#review-list", "#best-list", "#new-users",
-        "#streak-list", "#arrivals-list", "#review-flag-list", "#top-list",
+        "#streak-list", "#arrivals-list", "#review-flag-list",
       ].forEach(function (selector) {
         var el = document.querySelector(selector);
         if (el) el.innerHTML = "<li class=\"empty-cell\">" + message + "</li>";
       });
-      ["#heatmap", "#participation-chart", "#daily-chart", "#activity-chart", "#groups-chart", "#records-grid", "#top-chart"].forEach(function (selector) {
+      ["#heatmap", "#participation-chart", "#daily-chart", "#activity-chart", "#groups-chart", "#records-grid"].forEach(function (selector) {
         showMessage(selector, message);
       });
       var heatEl = document.getElementById("heatmap");
@@ -1556,12 +1372,11 @@
       if (pulseBody) pulseBody.innerHTML = "<tr><td colspan=\"3\" class=\"chart-data-empty\">" + message + "</td></tr>";
       var partBody = document.getElementById("participation-data-body");
       if (partBody) partBody.innerHTML = "<tr><td colspan=\"2\" class=\"chart-data-empty\">" + message + "</td></tr>";
-      var topEl = document.getElementById("top-chart");
-      if (topEl) topEl.setAttribute("aria-label", message);
-      var topBody = document.getElementById("top-data-body");
-      if (topBody) topBody.innerHTML = "<tr><td colspan=\"4\" class=\"chart-data-empty\">" + message + "</td></tr>";
-      var topTrendBody = document.getElementById("top-trend-body");
-      if (topTrendBody) topTrendBody.innerHTML = "<tr><td colspan=\"2\" class=\"chart-data-empty\">" + message + "</td></tr>";
+      var trendEl = document.getElementById("participation-trend-chart");
+      if (trendEl) {
+        trendEl.textContent = message;
+        trendEl.setAttribute("aria-label", "اتجاه آخر 7 أيام — " + message);
+      }
       var topDailyBody = document.getElementById("top-daily-body");
       if (topDailyBody) topDailyBody.innerHTML = "<tr><td colspan=\"3\" class=\"chart-data-empty\">" + message + "</td></tr>";
       var groupMenu = document.getElementById("group-menu");
@@ -2760,6 +2575,7 @@
       // Keep the range loading/error placeholder instead of showing today's
       // numbers as if they belonged to the selected duration.
       if (rangeActive() && !ranged) return;
+      renderParticipationTrend(mode);
       var source = ranged ? ranged.users : users;
       var rows = source.map(function (user) {
         return {
@@ -2814,6 +2630,105 @@
       schedulePartIndicators();
     }
 
+    // Contest-wide total per UTC day, on the same `daily` series the main
+    // history chart uses. Rebuilt on data load, mode switches, range changes,
+    // and indicator toggles so it never keeps its loading placeholder.
+    function renderParticipationTrend(mode) {
+      var target = document.getElementById("participation-trend-chart");
+      var metric = document.getElementById("participation-trend-metric");
+      var label = mode === "edits" ? "التعديلات" : "المقالات";
+      if (metric) metric.textContent = label;
+      if (!target) return;
+      if (partTrendChart) {
+        try { partTrendChart.destroy(); } catch (error) { /* already detached */ }
+        partTrendChart = null;
+      }
+      target.textContent = "";
+      target.setAttribute("aria-busy", "false");
+      if (!chartsReady) {
+        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+        target.setAttribute("aria-label", "اتجاه آخر 7 أيام — تعذّر تحميل مكتبة الرسم البياني.");
+        return;
+      }
+      var days = daily.slice(-7);
+      if (!days.length) {
+        target.textContent = "لا بيانات يومية بعد.";
+        target.setAttribute("aria-label", "اتجاه آخر 7 أيام — لا بيانات يومية بعد.");
+        return;
+      }
+      var values = days.map(function (day) { return Number(day[mode] || 0); });
+      var series = [{ name: label, type: "line", data: values }];
+      var colors = ["#58a6ff"];
+      var widths = [2];
+      var dashes = [0];
+      var opacities = [1];
+      if (partIndicators.sma && values.length >= 2) {
+        var smaPeriod = Math.min(partIndicators.period, values.length);
+        series.push({
+          name: "متوسط متحرك " + smaPeriod,
+          type: "line",
+          data: movingAverageSeries(values, smaPeriod),
+        });
+        colors.push("#f0883e");
+        widths.push(2);
+        dashes.push(5);
+        opacities.push(1);
+      }
+      if (partIndicators.bb && values.length >= 3) {
+        var bbPeriod = Math.min(IND_BB_PERIOD, values.length);
+        var bands = bollingerSeries(values, bbPeriod, IND_BB_MULT);
+        if (bands) {
+          series.push({
+            name: "نطاق ±2σ",
+            type: "rangeArea",
+            data: bands.lower.map(function (low, index) {
+              return [low, bands.upper[index]];
+            }),
+          });
+          colors.push("#92a3b8");
+          widths.push(0);
+          dashes.push(0);
+          opacities.push(0.12);
+        }
+      }
+      var total = values.reduce(function (sum, value) { return sum + value; }, 0);
+      var peak = Math.max.apply(null, values);
+      var peakDay = days[values.indexOf(peak)].day;
+      target.setAttribute("aria-label",
+        "اتجاه " + label + " في آخر " + days.length + " أيام: " +
+        fmt(total) + " إجمالًا، والأعلى " + fmt(peak) + " في " + peakDay + ".");
+      var options = {
+        chart: {
+          type: "line", height: 210, width: "100%", background: "transparent",
+          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          toolbar: { show: false }, animations: { enabled: false },
+        },
+        series: series,
+        colors: colors,
+        stroke: { curve: "straight", width: widths, dashArray: dashes },
+        fill: { type: "solid", opacity: opacities },
+        markers: { size: 0 },
+        dataLabels: { enabled: false },
+        xaxis: {
+          categories: days.map(function (day) { return day.day.slice(5); }),
+          labels: { style: { fontSize: "10px" } },
+        },
+        yaxis: {
+          min: 0,
+          labels: {
+            style: { fontSize: "10px" },
+            formatter: function (value) { return fmt(Math.round(value)); },
+          },
+        },
+        grid: { borderColor: "#30363d" },
+        legend: { show: true, fontSize: "10px", labels: { colors: "#9aa7b4" }, markers: { size: 4 } },
+        tooltip: { theme: "dark" },
+        theme: { mode: "dark" },
+      };
+      partTrendChart = new ApexCharts(target, options);
+      partTrendChart.render();
+    }
+
     function loadPartIndicators() {
       var state = { sma: true, bb: false, period: 7 };
       try {
@@ -2864,6 +2779,7 @@
           savePartIndicators();
           syncPartIndicatorControls();
           schedulePartIndicators();
+          renderParticipationTrend(activeMode());
         });
       }
       var bbToggle = document.getElementById("ind-toggle-bb");
@@ -2873,6 +2789,7 @@
           savePartIndicators();
           syncPartIndicatorControls();
           schedulePartIndicators();
+          renderParticipationTrend(activeMode());
         });
       }
       var periodSelect = document.getElementById("ind-ma-period");
@@ -2884,6 +2801,7 @@
           savePartIndicators();
           syncPartIndicatorControls();
           schedulePartIndicators();
+          renderParticipationTrend(activeMode());
         });
       }
       syncPartIndicatorControls();
@@ -3851,348 +3769,6 @@
       });
     }
 
-    // ---------- top contributors: ranked list + 7-day trend ----------
-    var TOP_TREND_DAYS = 7;
-    var TOP_SMA_MAX = 3;
-    var topState = { metric: "edits", window: "today" };
-    var topIndicators = { sma: true, bb: false };
-    var topChart = null;
-
-    function topMetricName(metric) {
-      return metric === "articles" ? "المقالات المنشأة" : "التعديلات";
-    }
-    function topPeriodName(period) {
-      return period === "7d" ? "آخر 7 أيام" : "اليوم";
-    }
-    function topField(metric, period) {
-      if (metric === "articles") return period === "7d" ? "articles_7d" : "articles_today";
-      return period === "7d" ? "edits_7d" : "edits_today";
-    }
-    function topValue(user, metric, period) {
-      return Number(user[topField(metric, period)] || 0);
-    }
-    function topTrendDays() {
-      return daily.slice(-TOP_TREND_DAYS);
-    }
-    // One ranking for the selected metric and window, straight from the
-    // snapshot columns the API already ships: edits_today/edits_7d and
-    // articles_today/articles_7d. No per-user history is invented.
-    function topRanking() {
-      var metric = topState.metric;
-      var period = topState.window;
-      var total = users.reduce(function (sum, user) {
-        return sum + topValue(user, metric, period);
-      }, 0);
-      var rows = users.map(function (user) {
-        return { name: user.name, value: topValue(user, metric, period) };
-      }).filter(function (row) {
-        return row.value > 0;
-      }).sort(function (a, b) {
-        return b.value - a.value || a.name.localeCompare(b.name);
-      }).slice(0, 10);
-      return { rows: rows, total: total };
-    }
-    function renderTopList() {
-      var list = document.getElementById("top-list");
-      var result = topRanking();
-      if (!list) return result;
-      var title = document.getElementById("top-list-title");
-      if (title) {
-        title.textContent = "العشرة الأوائل — " + topMetricName(topState.metric) +
-          " · " + topPeriodName(topState.window);
-      }
-      list.innerHTML = "";
-      if (!users.length) {
-        list.innerHTML = '<li class="rank-item muted">لا بيانات بعد.</li>';
-        list.setAttribute("aria-label", "أفضل المشاركين — لا بيانات بعد.");
-        return result;
-      }
-      if (!result.rows.length) {
-        list.innerHTML = '<li class="rank-item muted">لا نشاط في هذه الفترة.</li>';
-        list.setAttribute("aria-label", "أفضل المشاركين — لا نشاط في " + topPeriodName(topState.window) + ".");
-        return result;
-      }
-      result.rows.forEach(function (row, index) {
-        var item = document.createElement("li");
-        item.className = "rank-item";
-        var top = document.createElement("div");
-        top.className = "rank-top";
-        var position = document.createElement("span");
-        position.className = "rank-pos";
-        position.textContent = index + 1;
-        var count = document.createElement("span");
-        count.className = "rank-count";
-        count.textContent = fmt(row.value);
-        top.appendChild(position);
-        top.appendChild(userNamedLink(row.name));
-        top.appendChild(count);
-
-        var share = result.total > 0 ? (row.value / result.total) * 100 : 0;
-        var shareRow = document.createElement("div");
-        shareRow.className = "top-share";
-        var track = document.createElement("div");
-        track.className = "group-bar-track";
-        var fill = document.createElement("span");
-        fill.className = "group-bar-fill";
-        fill.style.inlineSize = Math.min(100, share).toFixed(1) + "%";
-        track.appendChild(fill);
-        var shareText = document.createElement("span");
-        shareText.className = "top-share-pct";
-        shareText.dir = "ltr";
-        shareText.textContent = share.toFixed(1) + "%";
-        shareRow.appendChild(track);
-        shareRow.appendChild(shareText);
-        item.appendChild(top);
-        item.appendChild(shareRow);
-        list.appendChild(item);
-      });
-      var first = result.rows[0];
-      list.setAttribute("aria-label",
-        "أفضل المشاركين — " + topMetricName(topState.metric) + " " + topPeriodName(topState.window) +
-        " · الأعلى: " + first.name + " (" + fmt(first.value) + ")" +
-        " · " + arCount(result.rows.length, AR_COUNT_FORMS.rows) + " من " + usersText(users.length));
-      return result;
-    }
-    function renderTopTable(result) {
-      var body = document.getElementById("top-data-body");
-      var caption = document.getElementById("top-data-caption");
-      var countEl = document.getElementById("top-data-count");
-      var head = document.getElementById("top-data-head");
-      var label = topMetricName(topState.metric);
-      if (head) head.textContent = label;
-      if (caption) {
-        caption.textContent = "أفضل المشاركين — " + label + " · " + topPeriodName(topState.window) +
-          "، تنازليًا (" + arCount(result.rows.length, AR_COUNT_FORMS.rows) + ").";
-      }
-      if (countEl) countEl.textContent = "(" + result.rows.length + ")";
-      if (!body) return;
-      body.innerHTML = "";
-      if (!result.rows.length) {
-        var emptyRow = document.createElement("tr");
-        var emptyCell = document.createElement("td");
-        emptyCell.className = "chart-data-empty";
-        emptyCell.colSpan = 4;
-        emptyCell.textContent = users.length ? "لا نشاط في هذه الفترة." : "لا بيانات بعد.";
-        emptyRow.appendChild(emptyCell);
-        body.appendChild(emptyRow);
-        return;
-      }
-      result.rows.forEach(function (row, index) {
-        var tr = document.createElement("tr");
-        var rank = document.createElement("td");
-        rank.textContent = index + 1;
-        var name = document.createElement("td");
-        name.textContent = row.name;
-        var value = document.createElement("td");
-        value.className = "num";
-        value.dir = "ltr";
-        value.textContent = fmt(row.value);
-        var share = document.createElement("td");
-        share.className = "num";
-        share.dir = "ltr";
-        share.textContent = (result.total > 0 ? (row.value / result.total) * 100 : 0).toFixed(1) + "%";
-        tr.appendChild(rank);
-        tr.appendChild(name);
-        tr.appendChild(value);
-        tr.appendChild(share);
-        body.appendChild(tr);
-      });
-    }
-    // The daily series is the contest-wide total per day, so the trend text
-    // says so instead of implying a per-user history.
-    function renderTopTrendTable(days, values) {
-      var body = document.getElementById("top-trend-body");
-      var caption = document.getElementById("top-trend-caption");
-      var head = document.getElementById("top-trend-head");
-      var countEl = document.getElementById("top-trend-count");
-      var label = topMetricName(topState.metric);
-      if (head) head.textContent = label;
-      if (caption) caption.textContent = "اتجاه " + label + " — آخر " + days.length + " أيام (UTC).";
-      if (countEl) countEl.textContent = days.length ? "(" + days.length + ")" : "";
-      if (!body) return;
-      body.innerHTML = "";
-      if (!days.length) {
-        body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">لا بيانات يومية بعد.</td></tr>';
-        return;
-      }
-      days.forEach(function (day, index) {
-        var tr = document.createElement("tr");
-        var dayCell = document.createElement("td");
-        dayCell.dir = "ltr";
-        dayCell.textContent = day.day;
-        var valueCell = document.createElement("td");
-        valueCell.className = "num";
-        valueCell.dir = "ltr";
-        valueCell.textContent = fmt(values[index]);
-        tr.appendChild(dayCell);
-        tr.appendChild(valueCell);
-        body.appendChild(tr);
-      });
-    }
-    // SMA period caps at min(3, days); the ±2σ band needs three points so it
-    // is skipped, never stretched, when the snapshot has fewer days.
-    function topTrendSeries(values) {
-      var period = Math.min(TOP_SMA_MAX, values.length);
-      var smaOn = topIndicators.sma && values.length >= 2;
-      var bbOn = topIndicators.bb && values.length >= 3;
-      var series = [{ name: topMetricName(topState.metric), type: "line", data: values }];
-      var colors = ["#58a6ff"];
-      var widths = [2];
-      var dashes = [0];
-      var opacities = [1];
-      if (smaOn) {
-        series.push({
-          name: "متوسط متحرك " + period,
-          type: "line",
-          data: movingAverageSeries(values, period),
-        });
-        colors.push("#f0883e");
-        widths.push(2);
-        dashes.push(5);
-        opacities.push(1);
-      }
-      if (bbOn) {
-        var bands = bollingerSeries(values, period, 2);
-        if (bands) {
-          series.push({
-            name: "نطاق ±2σ",
-            type: "rangeArea",
-            data: bands.lower.map(function (low, index) {
-              return [low, bands.upper[index]];
-            }),
-          });
-          colors.push("#92a3b8");
-          widths.push(0);
-          dashes.push(0);
-          opacities.push(0.12);
-        }
-      }
-      return { series: series, colors: colors, widths: widths, dashes: dashes, opacities: opacities };
-    }
-    function renderTopChart() {
-      var target = document.getElementById("top-chart");
-      if (!target) return;
-      var title = document.getElementById("top-chart-title");
-      if (title) title.textContent = "اتجاه " + topMetricName(topState.metric) + " — آخر 7 أيام";
-      var days = topTrendDays();
-      var values = days.map(function (day) {
-        return Number(day[topState.metric] || 0);
-      });
-      renderTopTrendTable(days, values);
-      if (!days.length) {
-        if (topChart) {
-          try { topChart.destroy(); } catch (error) { /* already detached */ }
-          topChart = null;
-        }
-        target.textContent = "لا بيانات يومية بعد.";
-        target.setAttribute("aria-label", "اتجاه " + topMetricName(topState.metric) + " — لا بيانات يومية بعد.");
-        return;
-      }
-      var total = values.reduce(function (sum, value) { return sum + value; }, 0);
-      var peak = Math.max.apply(null, values);
-      var peakIndex = values.indexOf(peak);
-      target.setAttribute("aria-label",
-        "اتجاه " + topMetricName(topState.metric) + " في آخر " + days.length + " أيام: " +
-        fmt(total) + " إجمالًا، والأعلى " + fmt(peak) + " في " + days[peakIndex].day + ".");
-      if (!chartsReady) {
-        if (topChart) {
-          try { topChart.destroy(); } catch (error) { /* already detached */ }
-          topChart = null;
-        }
-        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
-        return;
-      }
-      var built = topTrendSeries(values);
-      var options = {
-        chart: {
-          type: "line", height: 220, width: "100%", background: "transparent",
-          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
-          toolbar: { show: false }, animations: { enabled: false },
-        },
-        series: built.series,
-        colors: built.colors,
-        stroke: { curve: "straight", width: built.widths, dashArray: built.dashes },
-        fill: { type: "solid", opacity: built.opacities },
-        markers: { size: 0 },
-        dataLabels: { enabled: false },
-        xaxis: {
-          categories: days.map(function (day) { return day.day.slice(5); }),
-          labels: { style: { fontSize: "10px" } },
-        },
-        yaxis: {
-          min: 0,
-          labels: {
-            style: { fontSize: "10px" },
-            formatter: function (value) { return fmt(Math.round(value)); },
-          },
-        },
-        grid: { borderColor: "#30363d" },
-        legend: { show: true, fontSize: "10px", labels: { colors: "#9aa7b4" }, markers: { size: 4 } },
-        tooltip: { theme: "dark" },
-        theme: { mode: "dark" },
-      };
-      // Series count changes with the indicator toggles; a fresh chart keeps
-      // Apex from mixing a stale rangeArea series into a line-only update.
-      if (topChart) {
-        try { topChart.destroy(); } catch (error) { /* already detached */ }
-        topChart = null;
-      }
-      target.textContent = "";
-      topChart = new ApexCharts(target, options);
-      topChart.render();
-    }
-    function syncTopIndicatorControls() {
-      var days = topTrendDays().length;
-      var period = Math.min(TOP_SMA_MAX, days);
-      var bar = document.getElementById("top-indicators");
-      var smaToggle = document.getElementById("top-toggle-sma");
-      var bbToggle = document.getElementById("top-toggle-bb");
-      var smaText = document.getElementById("top-sma-text");
-      var desc = document.getElementById("top-indicators-desc");
-      var smaEligible = days >= 2;
-      var bbEligible = days >= 3;
-      if (bar) bar.hidden = !smaEligible;
-      if (smaToggle) {
-        smaToggle.disabled = !smaEligible;
-        smaToggle.setAttribute("aria-pressed", smaEligible && topIndicators.sma ? "true" : "false");
-      }
-      if (bbToggle) {
-        bbToggle.disabled = !bbEligible;
-        bbToggle.setAttribute("aria-pressed", bbEligible && topIndicators.bb ? "true" : "false");
-      }
-      if (smaText) smaText.textContent = "متوسط متحرك " + period;
-      if (!desc) return;
-      if (!smaEligible) {
-        desc.textContent = "السلسلة أقصر من يومين؛ لا مؤشرات معروضة.";
-        return;
-      }
-      var span = arCount(period, ["يوم واحد", "يومين", "أيام", "يومًا"]);
-      var parts = [];
-      if (topIndicators.sma) parts.push("متوسط متحرك بسيط خلال " + span);
-      if (bbEligible && topIndicators.bb) parts.push("نطاق ±2σ حول المتوسط خلال " + span);
-      desc.textContent = parts.length ? "المؤشرات المعروضة: " + parts.join("، ") + "." : "لا مؤشرات معروضة.";
-    }
-    function wireTopIndicatorControls() {
-      var smaToggle = document.getElementById("top-toggle-sma");
-      if (smaToggle) {
-        smaToggle.addEventListener("click", function () {
-          if (smaToggle.disabled) return;
-          topIndicators.sma = !topIndicators.sma;
-          syncTopIndicatorControls();
-          renderTopChart();
-        });
-      }
-      var bbToggle = document.getElementById("top-toggle-bb");
-      if (bbToggle) {
-        bbToggle.addEventListener("click", function () {
-          if (bbToggle.disabled) return;
-          topIndicators.bb = !topIndicators.bb;
-          syncTopIndicatorControls();
-          renderTopChart();
-        });
-      }
-      syncTopIndicatorControls();
-    }
     // Day-by-day leaders come straight from the snapshot's `daily_top` field:
     // each day's top editor and top article creator over the last seven UTC
     // days, newest first. Names and counts are rendered as text, never invented.
@@ -4205,13 +3781,12 @@
         cell.textContent = "—";
         return cell;
       }
-      var nameEl = document.createElement("span");
-      nameEl.className = "day-top-name";
-      nameEl.textContent = name;
+      var link = userNamedLink(name);
+      link.className = "day-top-name";
       var countEl = document.createElement("span");
       countEl.className = "day-top-count";
       countEl.textContent = arCount(count, forms);
-      cell.appendChild(nameEl);
+      cell.appendChild(link);
       cell.appendChild(countEl);
       return cell;
     }
@@ -4220,12 +3795,13 @@
       var caption = document.getElementById("top-daily-caption");
       if (!body) return;
       body.innerHTML = "";
-      if (!dailyTop.length) {
+      var days = dailyTop.slice(0, 7);
+      if (!days.length) {
         body.innerHTML = '<tr><td colspan="3" class="chart-data-empty">لا بيانات يومية بعد.</td></tr>';
         if (caption) caption.textContent = "أفضل كل يوم — لا بيانات يومية بعد.";
         return;
       }
-      dailyTop.forEach(function (day) {
+      days.forEach(function (day) {
         var tr = document.createElement("tr");
         var date = document.createElement("td");
         date.dir = "ltr";
@@ -4237,57 +3813,10 @@
       });
       if (caption) {
         caption.textContent = "أفضل كل يوم — آخر " +
-          arCount(dailyTop.length, ["يوم واحد", "يومان", "أيام", "يومًا"]) +
+          arCount(days.length, ["يوم واحد", "يومان", "أيام", "يومًا"]) +
           " (UTC)، الأحدث أولًا.";
       }
     }
-    function renderTop() {
-      if (!loaded) return;
-      var result = renderTopList();
-      renderTopTable(result);
-      renderTopDaily();
-      renderTopChart();
-      syncTopIndicatorControls();
-    }
-    function activateTopTab(tabs, tab, key, moveFocus) {
-      tabs.forEach(function (item) {
-        var on = item === tab;
-        item.classList.toggle("active", on);
-        item.setAttribute("aria-selected", on ? "true" : "false");
-        item.tabIndex = on ? 0 : -1;
-      });
-      topState[key] = tab.getAttribute(key === "metric" ? "data-top-metric" : "data-top-window");
-      if (moveFocus) tab.focus();
-      renderTop();
-    }
-    function wireTopTabGroup(tabs, key) {
-      if (!tabs.length) return;
-      tabs.forEach(function (tab) {
-        tab.addEventListener("click", function () {
-          if (tab.getAttribute("aria-selected") === "true") return;
-          activateTopTab(tabs, tab, key, false);
-        });
-      });
-      var list = tabs[0].parentNode;
-      if (!list) return;
-      // RTL: the next tab sits to the left of the current one.
-      list.addEventListener("keydown", function (event) {
-        var navKey = event.key;
-        if (navKey !== "ArrowLeft" && navKey !== "ArrowRight" && navKey !== "Home" && navKey !== "End") return;
-        var current = tabs.indexOf(document.activeElement);
-        if (current === -1) return;
-        event.preventDefault();
-        var next;
-        if (navKey === "Home") next = 0;
-        else if (navKey === "End") next = tabs.length - 1;
-        else if (navKey === "ArrowLeft") next = (current + 1) % tabs.length;
-        else next = (current - 1 + tabs.length) % tabs.length;
-        activateTopTab(tabs, tabs[next], key, true);
-      });
-    }
-    wireTopTabGroup(Array.prototype.slice.call(document.querySelectorAll("[data-top-metric]")), "metric");
-    wireTopTabGroup(Array.prototype.slice.call(document.querySelectorAll("[data-top-window]")), "window");
-    wireTopIndicatorControls();
 
     function renderAll() {
       renderGroupMenu();
@@ -4313,7 +3842,7 @@
       renderQuality();
       paintHeatmap();
       renderParticipation(document.querySelector(".mini-tab.active")?.getAttribute("data-mode") || "articles");
-      renderTop();
+      renderTopDaily();
       markReady();
     }
 
