@@ -2934,4 +2934,95 @@ mod tests {
         assert!(!text.is_empty());
         assert!(text.chars().all(|c| c.is_ascii_digit()));
     }
+
+    #[tokio::test]
+    async fn unknown_path_renders_arabic_404_page() {
+        let (status, html) = get_html("/does-not-exist").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(html.contains("lang=\"ar\""));
+        assert!(html.contains("dir=\"rtl\""));
+        assert!(html.contains("<title>الصفحة غير موجودة</title>"));
+        assert!(html.contains("الصفحة غير موجودة"));
+        assert!(html.contains("/does-not-exist"));
+        for href in [
+            "href=\"/monitor\"",
+            "href=\"/articles\"",
+            "href=\"/users\"",
+            "href=\"/indices\"",
+            "href=\"/compare\"",
+        ] {
+            assert!(html.contains(href), "missing nav link {href}");
+        }
+    }
+
+    #[tokio::test]
+    async fn unknown_path_is_percent_decoded_and_escaped() {
+        let (status, html) = get_html("/x%3Cscript%3E%22").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(html.contains("x&#60;script&#62;&#34;"));
+        assert!(!html.contains("x<script>"));
+    }
+
+    #[tokio::test]
+    async fn unknown_api_path_returns_json_404() {
+        let res = router(test_state())
+            .oneshot(
+                Request::get("/api/does-not-exist")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+        assert_eq!(res.headers()[header::CONTENT_TYPE], "application/json");
+        let body = axum::body::to_bytes(res.into_body(), 4 * 1024)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], br#"{"error":"not_found"}"#);
+    }
+
+    #[tokio::test]
+    async fn unknown_path_head_has_no_body() {
+        let res = router(test_state())
+            .oneshot(
+                Request::head("/does-not-exist")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+        let body = axum::body::to_bytes(res.into_body(), 64 * 1024)
+            .await
+            .unwrap();
+        assert!(body.is_empty());
+
+        let res = router(test_state())
+            .oneshot(
+                Request::head("/api/does-not-exist")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+        let body = axum::body::to_bytes(res.into_body(), 4 * 1024)
+            .await
+            .unwrap();
+        assert!(body.is_empty());
+    }
+
+    #[tokio::test]
+    async fn unmatched_method_gets_the_404_page() {
+        let res = router(test_state())
+            .oneshot(Request::post("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+        let body = axum::body::to_bytes(res.into_body(), 512 * 1024)
+            .await
+            .unwrap();
+        let html = String::from_utf8(body.to_vec()).unwrap();
+        assert!(html.contains("الصفحة غير موجودة"));
+    }
 }
