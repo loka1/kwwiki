@@ -33,6 +33,21 @@ rounded dark tile with a blue «K» path — so there is no asset route and the
 browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مساهمات
 المسابقة» by default, overridden by the 404 page with «الصفحة غير موجودة».
 
+## Footer credits and license
+
+`templates/base.html` renders two credit lines above the status links. The
+first is `p.footer-credits[aria-label="اعتمادات المشروع"]` with three labelled
+links: «المطور: لوقا» to `https://ar.wikipedia.org/wiki/مستخدم:لوقا`, «البوت:
+LokasBot» to `مستخدم:LokasBot`, and «X: @lokas7755» to
+`https://x.com/lokas7755` (the X handle carries `dir="ltr"`). The second line
+reads «مشروع مفتوح المصدر» and links the repository, `arwikistar`, the license
+(«الترخيص: GPL-3.0» pointing at the repo's `LICENSE`) and «حالة النظام»
+(`/status`). All external links use `target="_blank"` with
+`rel="noopener noreferrer"`. The site is `GPL-3.0-or-later`; the same license
+appears in `Cargo.toml` and the repository metadata, and the full text is in
+`LICENSE`. The credits are markup only: no JavaScript, storage or route is
+involved.
+
 ## Crawl surface
 
 `/robots.txt` and `/sitemap.xml` are documents, not pages: no shell, no CSS, no
@@ -124,7 +139,7 @@ moves with every refresh.
 | `.panel-link` | small panel-head/link-row link: «كل المقالات», `/users` user page and contributions links, and «إزالة التصفية» |
 | `.pagination` | الأولى/السابقة/التالية/الأخيرة controls plus a windowed page-number list (first, last, and pages within ±2), with active/disabled states; every link keeps the active `/articles` filters |
 | `.pager-meta` / `.pager-jump` | position lines («عرض x–y من n» and «الصفحة p من n») and a no-JS page-number form that submits `GET /articles?page=…` with the active filters carried as hidden fields |
-| `.monitor-controls` / `.search-box` | filter row above the monitor table (user scope الكل/حسب القواعد/الأكثر تغيرًا/الأكثر نشاطًا/الأقل نشاطًا with the contest-group subfilter under «حسب القواعد», wiki group, pace, minimum last-hour edits, size, 24-hour change, search) and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
+| `.monitor-controls` / `.search-box` | filter row above the monitor table (user scope الكل/حسب القواعد/الأكثر تغيرًا/الأكثر نشاطًا/الأقل نشاطًا with the contest-group subfilter under «حسب القواعد», wiki group, «الفترة» range, pace, minimum last-hour edits, size, 24-hour change, search) and the `/articles` filter form (search, creator, minimum size/refs/images/categories, metadata flags, sort, direction, page size) |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
 | `.monitor-table` | sortable table with 19 data columns after a leading «تحديد» selection column: sticky grouped header rows, a sticky user-name column (the second cell, `nth-child(2)`, since selection comes first), totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups. The gap group is «متوسط الفاصل (تعديل)» (بين التعديلات) and «متوسط الفاصل (مقالة)» (بين المقالات) |
 | `.select-col` / `.select-cell` / `.row-select` / `.row-selected` | leading «تحديد» checkbox column (fixed 2.8rem, centered, not sticky) and the picked-row highlight; never a data column, column-toggle group, CSV field or saved-view field |
@@ -140,12 +155,14 @@ moves with every refresh.
 | `.filter` | `<details>` pill: summary shows label + current value; panel holds checkboxes or number fields |
 | `.filter-menu` | absolute option panel; `data-single` enforces one checked option |
 | `.filter-search` | inline search pill at the start of the «خريطة الحرارة» tray |
+| `.range-bar` / `.range-label` / `.range-select` / `.range-status` / `.range-today-note` | home «المدة» selector above the cards (styles inline in `home.html`): label + native `<select>`, an aria-live status line that reports the window or loading/error, and the muted «هذا القسم يعرض بيانات اليوم فقط» note shown under each section that a range does not re-scope |
+| `.articles-range` / `.range-caption` / `.range-option` | server-rendered «الفترة» strip above `/articles`: GET form of pill buttons (1h/6h/1d/3d/yesterday/1w/1m/all) with an active accent state and every other filter carried as hidden fields (styles inline in `articles.html`) |
 | `.filter-field` / `.filter-number` | labelled number row inside a tray (minimum today's edits, change threshold) |
 | `.filter-hint` | muted helper text inside a tray or menu |
 | `.filter-bar` / `.filter-count` / `.filter-actions` / `.filter-action` | active-filter summary («لا فلاتر نشطة» / «n فلاتر نشطة») with «مسح الكل» and «إغلاق» |
 | `.subfilter` | nested «المجموعات» details with group checkboxes built from the `groups` payload, shown only for «حسب القواعد» |
 | `.section-divider` | horizontal rule between the daily cards and «خريطة الحرارة» |
-| `.heatmap-chart` | ApexCharts treemap of **today** under «خريطة الحرارة»: tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient); tile labels scale 10–26px with tile area (weight 600 on large tiles) and are hidden when the tile or label does not fit |
+| `.heatmap-chart` | ApexCharts treemap under «خريطة الحرارة»: of **today** by default, or of the selected `?range` window (tiles then come from `range_stats.users`, so zero-edit users drop out); tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient), with change coloring unavailable in a range; tile labels scale 10–26px with tile area (weight 600 on large tiles) and are hidden when the tile or label does not fit |
 | `.heatmap-note` | muted explanation of tile size and color |
 | `.site-header` | top band holding the compact metrics strip; no site name |
 | `.header-status` / `.refresh-count` | header countdown cell («التحديث القادم بعد mm:ss»), tabular and separated by a hairline |
@@ -154,7 +171,7 @@ moves with every refresh.
 | `.status` / `.status-head` / `.status-intro` / `.status-chip` / `.status-grid` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): freshness chip (`.fresh`/`.stale`/`.wait`), auto-fitting `minmax(11rem, 1fr)` card grid, tabular values and muted notes, the last-run badge (`.ok`/`.error`/`.none`), the 1-second auto-refresh countdown, `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails |
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and scroll horizontally on phones |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
-| `.site-footer` | bottom band with repo and arwikistar links |
+| `.site-footer` | bottom band: footer status row, developer/bot/X credits, then repo, arwikistar, GPL license and `/status` links |
 | `.nf` / `.nf-code` / `.nf-path` / `.nf-links` | 404 page frame (max 40rem): oversized accent «404», heading and explanation, the attempted path in an LTR monospace pill that wraps anywhere, and the six section pills; links stretch full width under 420px (styles inline in `404.html`) |
 | `.lead` | muted page lead paragraph (articles, users, indices, monitor, compare) |
 | `.note` | muted footnote (articles, users, indices, monitor, compare) |
@@ -182,6 +199,39 @@ moves with every refresh.
   release pages do not include the `/__dev/version` poller (debug builds only).
 - **Dark only**; no light theme and no toggle.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
+
+## Copy conventions
+
+- **Counted nouns.** Use the four Arabic forms 1 / 2 / 3–10 / 11+ and never a
+  bare number before a singular: `مقالة واحدة`, `مقالتان`, `3 مقالات`,
+  `203 مقالة`; likewise `تعديل واحد`, `تعديلان`, `تعديلات`, `تعديلًا`; `صف
+  واحد`, `صفين`, `صفوف`, `صفًا`; `مستخدم واحد`, `مستخدمان`, `مستخدمين`,
+  `مستخدمًا`. The `/articles` pager applies the article forms to its total
+  («عرض 1–100 من 203 مقالة»), and the monitor's CSV status reads «0 صفوف» or
+  the matching counted phrase, never a wrong bucket such as «11 صفوف» (11+
+  takes «صفًا»).
+- **Pace labels agree with the feminine noun «وتيرة»:** «صاعدة», «مستقرة»,
+  «هادئة» (not «صاعد/مستقر/هادئ»). Elapsed-time text also uses counted forms
+  (`منذ دقيقة`, `منذ ساعتين`, `منذ 3 أيام`, `منذ 40 يومًا`).
+- **Gap labels stay distinct.** The article column is «الفاصل عن المقالة
+  السابقة» (per creation; «أول مقالة» when none), the article summary is
+  «متوسط الفاصل بين المقالات», the monitor columns are «متوسط الفاصل
+  (تعديل)» (بين التعديلات) and «متوسط الفاصل (مقالة)» (بين المقالات), and the
+  stock summary is «متوسط الفاصل بين التعديلات». Do not shorten both monitor
+  gaps to the same «متوسط الفاصل» label.
+- **CSV headers are Arabic and stable.** `/articles.csv` uses exactly:
+  العنوان، المنشئ، تاريخ الإنشاء، الحجم (بايت)، التعديلات، المراجع، الويكيات
+  الأخرى، الصور، التصنيفات، معلومات، الفاصل عن المقالة السابقة (ثانية)، معرف
+  الصفحة، الرابط. The monitor CSV keeps المستخدم/المجموعة plus the visible
+  column groups' Arabic headers (its «الفترة» is a filter, not an exported
+  column); stock and compare exports also use Arabic headers.
+- **Participant terminology.** A participant is «مشارك» in competition prose
+  and comparison surfaces: «المشاركون الجدد», «قارن مشاركين», «لا يوجد
+  مشاركون صالحون للمقارنة…», and the `/monitor` lead «نشاط المشاركين». Keep
+  «مستخدم» where the text is about the wiki account or an account control:
+  the `/users` page and its empty state, «مستخدمون نشطون اليوم», the monitor's
+  «المستخدم» column and «يمكن تحديد مستخدمين اثنين فقط للمقارنة.», and
+  MediaWiki page/URL text («مستخدم:…», «صفحة المستخدم»).
 
 ## Not found
 
@@ -246,20 +296,21 @@ the no-horizontal-scroll contract at 360px.
   and the updated line appends «جارٍ التحديث…»; failure shows «تعذّر التحديث»
   and keeps existing rows. Column toggles persist in `localStorage`; saved
   views store search, preset, every column checkbox, the user scope and contest
-  groups, size/change buckets, the selected wiki groups, the pace bucket and the
-  minimum last-hour edits, plus a default id, under
-  `kwwiki.monitor.views.v3` (v1/v2 views load with the missing population
-  filters taken from the preset and group/pace/minimum-edit filters off, then are
-  rewritten as v3 on read; local storage unavailable or malformed JSON falls
-  back to no views). The scope list is الكل/حسب القواعد/«الأكثر تغيرًا»
+  groups, size/change buckets, the selected wiki groups, the «الفترة» range,
+  the pace bucket and the minimum last-hour edits, plus a default id, under
+  `kwwiki.monitor.views.v4` (v1–v3 views load with missing population filters
+  taken from the preset, group/pace/minimum-edit filters off and an absent
+  period as «الكل», then are rewritten as v4 on read; local storage
+  unavailable or malformed JSON falls back to no views). The scope list is الكل/حسب القواعد/«الأكثر تغيرًا»
   (stored key `observer`)/«الأكثر نشاطًا»/«الأقل نشاطًا»; there is no watchlist
   scope, and any stored value outside that allow-list (including `watch`) loads
   as «الكل».
-  «تصدير العروض» downloads a pretty-printed `{version: 3, exported_at, views}`
+  «تصدير العروض» downloads a pretty-printed `{version: 4, exported_at, views}`
   document named `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (no default id), and
   «استيراد العروض» merges such a file by view name or replaces the whole list;
-  an unsupported version, malformed structure or invalid view leaves the stored
-  views untouched and prints one message in `.view-error`.
+  a v3 file is accepted and migrated with `range: all`, while any other
+  version, malformed structure or invalid view leaves the stored views
+  untouched and prints one message in `.view-error`.
   Row selection for comparison is separate from all of that: the leading
   «تحديد» checkbox column is not a column group, CSV field or saved-view field,
   the selection is capped at two names (a third check is undone and the bar
@@ -277,9 +328,9 @@ the no-horizontal-scroll contract at 360px.
 - **`/compare`:** the page starts loading both sides at once, shows the
   `.load-bar`/`.chart-load-pill`, and hides the legend until data arrives. With
   no usable pair the shell renders the `insufficient` message («لا يوجد
-  مستخدمون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول
-  تحديث.» for users, «لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد
-  أول تحديث.» for indices). Once series load, one missing side shows «لا توجد
+  مشاركون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول
+  تحديث.» for participants, «لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة
+  بعد أول تحديث.» for indices). Once series load, one missing side shows «لا توجد
   بيانات كافية للطرف أ («…») بعد؛ يُعرض الطرف ب وحده.» (or the mirrored ب/أ
   sentence) and still draws the other; both missing shows «لا توجد بيانات كافية
   للمقارنة بعد؛ لم تُسجَّل أي تعديلات لأي من الطرفين.». When either first close
@@ -306,7 +357,7 @@ the no-horizontal-scroll contract at 360px.
 - **`/articles` saved filters:** «التصفيات المحفوظة» lives only in
   `localStorage` under `kwwiki.articles.filters.v1` as
   `{version: 1, filters: [{id, name, filters}]}`, where `filters` is the
-  current query string minus `page`. Saving takes the name field (empty →
+  current query string minus `page` (including `range`). Saving takes the name field (empty →
   «تصفية N», capped at 40 characters), replaces an entry with the same name
   (keeping its id), and moves it to the top; Enter in the field saves. Each row
   is a link to `/articles?<filters>&page=1` plus a × delete and shows the

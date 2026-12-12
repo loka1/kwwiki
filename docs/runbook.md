@@ -350,33 +350,46 @@ Never commit `data/*.db*`.
   `editors` is distinct. An all-zero window reads «لا نشاط مسجل في آخر 48
   ساعة». The chart is focusable and its `aria-label` carries the window totals,
   peak hour and current hour; the «خريطة الحرارة» tiles use one roving tab stop
-  (arrows move, Home/End jump).
+  (arrows move, Home/End jump). A «المدة» selector above the cards switches
+  the index cards, heatmap and participation chart to `?range=` (`1h`/`6h`/
+  `3d`/`yesterday`/`1w`/`1m`/`all`; the default اليوم removes the query); each
+  today-only section keeps its snapshot data and shows «هذا القسم يعرض بيانات
+  اليوم فقط». The status line reports the range and its UTC window.
 - `/monitor` — filters and table markup are static; rows arrive from
   `/api/monitor` when the table is near the viewport. «الأعمدة» hides the
   pace/edits/articles/gaps/summary groups (persisted in `localStorage`),
   «المجموعة» multi-selects distinct `wiki_groups` keys (Arabic labels only,
   «الكل»/«مسح» plus a count badge), «الوتيرة» filters صاعدة/مستقرة/هادئة,
+  «الفترة» filters rows by a windowed edit count (`1h`→`edits_1h`,
+  `6h`→`edits_6h`, `1d`→`edits_24h`, `3d`→`edits_72h`,
+  `yesterday`→`edits_yesterday`, `1w`→`edits_7d`, `1m`→`edits_month`,
+  `all`→`edits_total`; a non-`all` choice keeps counts > 0),
   «أدنى تعديلات/ساعة» thresholds `edits_1h` (0 = off), and all of them compose
   with search, the presets and each other; footer totals/count and CSV export
-  follow the filtered rows. The scope pill offers الكل/حسب القواعد/«الأكثر
+  follow the filtered rows. `edits_month` is not in the snapshot: the page fills
+  it from `/api/home?range=1m` `range_stats.users` and repairs an all-zero
+  legacy 72-hour column from `/api/home?range=3d`. The scope pill offers الكل/حسب القواعد/«الأكثر
   تغيرًا» (stored key `observer`, top five by absolute `change_24h`)/«الأكثر
   نشاطًا»/«الأقل نشاطًا» (top five by `edits_24h`); there is no watchlist
   scope, and an older stored `watch` or any unknown value falls back to
   «الكل». The gap columns are «متوسط الفاصل (تعديل)» (بين التعديلات) and
   «متوسط الفاصل (مقالة)» (بين المقالات). «العروض المحفوظة» restores a named
   search/preset/column/filter combination (scope, contest groups, size, change,
-  wiki groups, pace, minimum edits) from `kwwiki.monitor.views.v3` (the
-  default view applies on load; v1/v2 views still load with missing filters
-  defaulted). «تصدير العروض» downloads
-  `kwwiki-monitor-views-YYYYMMDD-HHMM.json` with `version: 3`, an `exported_at`
+  wiki groups, the «الفترة» range, pace, minimum edits) from
+  `kwwiki.monitor.views.v4` (the default view applies on load; v1–v3 views
+  still load, with missing population filters defaulted and an absent range as
+  «الكل», then are rewritten as v4). «تصدير العروض» downloads
+  `kwwiki-monitor-views-YYYYMMDD-HHMM.json` with `version: 4`, an `exported_at`
   stamp and every view's id, name, search, preset, columns, scope/contest
-  groups, size/change buckets, wiki groups (`wikiGroups`), pace and `min1h` —
-  but no default id. «استيراد العروض» reads such a file as UTF-8, validates
-  every view before touching the list, then merges by name (default; same-name
-  view replaced in place, colliding ids reassigned) or replaces all; a default
-  id that no longer exists afterwards is cleared, and any failed check prints
-  «ملف JSON غير صالح…», «بنية الملف غير صحيحة…», «إصدار الملف غير مدعوم؛ المطلوب
-  الإصدار 3.» or «عرض غير صالح في الملف…» in the tray alert. «تنزيل CSV»
+  groups, size/change buckets, wiki groups (`wikiGroups`), pace, `range` and
+  `min1h` — but no default id. «استيراد العروض» reads such a file as UTF-8,
+  validates every view before touching the list, accepts version 3 (migrated
+  with `range: all`) or 4, then merges by name (default; same-name view
+  replaced in place, colliding ids reassigned) or replaces all; a default id
+  that no longer exists afterwards is cleared, and any failed check prints
+  «ملف JSON غير صالح…», «بنية الملف غير صحيحة…», «إصدار الملف غير مدعوم؛
+  المطلوب الإصدار 4 (أو 3 للترحيل).» or «عرض غير صالح في الملف…» in the tray
+  alert. «تنزيل CSV»
   writes the filtered and sorted rows with exactly the
   visible groups, «تحديث» refetches, and the three presets set common filters
   while resetting the wiki group, pace and minimum-edit filters. The leading
@@ -442,23 +455,30 @@ Never commit `data/*.db*`.
   values in relative mode and three-decimal absolute values, BOM + CRLF and a
   `kwwiki-compare-<a>-<b>-<metric>-<scale>-<interval>-<YYYYMMDD-HHMM>.csv`
   filename; it is disabled until rows exist. With no usable pair the shell
-  shows «لا يوجد مستخدمون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر
+  shows «لا يوجد مشاركون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر
   المقارنة بعد أول تحديث.» (users) or «لا توجد مؤشرات صالحة للمقارنة بعد؛
   ستظهر المقارنة بعد أول تحديث.» (indices); one empty side reads «لا توجد
   بيانات كافية للطرف أ («…») بعد؛ يُعرض الطرف ب وحده.» (or the mirrored ب/أ
   sentence), and both empty read «لا توجد بيانات كافية للمقارنة بعد؛ لم
   تُسجَّل أي تعديلات لأي من الطرفين.».
 - `/articles` — server-rendered snapshot rows; `per_page=25|50|100|200`
-  (default 100, `articles::PAGE_SIZE`). Filters: `q` (title/creator substring),
-  `creator`, `min_bytes`, `min_refs`, `min_images`, `min_categories`, the
-  `has_langlinks`/`has_infobox`/`has_refs` flags (`1`), `dir=asc|desc`, and
+  (default 100, `articles::PAGE_SIZE`). Filters: `range` (creations in the
+  shared UTC window; `all`/absent/unknown means no filter), `q`
+  (title/creator substring), `creator`, `min_bytes`, `min_refs`, `min_images`,
+  `min_categories`, the `has_langlinks`/`has_infobox`/`has_refs` flags (`1`),
+  `dir=asc|desc`, and
   `sort=created|title|bytes|edits|refs|langlinks|images|categories`; unknown
-  sort falls back to creation date, newest first. Filtering and sorting run
+  sort falls back to creation date, newest first. A «الفترة» strip of
+  `range` buttons sits above the filters; each button carries the other active
+  filters and resets to page 1. Filtering and sorting run
   before pagination, `?page=` is clamped to the filtered result set, and
   pager/jump links preserve the active filters (including flags and
-  `per_page`). When any filter is non-default the page shows active-filter
-  chips above the table: each chip drops its own parameter, keeps the rest
-  (defaults omitted) and resets to `?page=1`; «نسخ رابط التصفية» copies
+  `per_page`). A non-default `range` also appears first in the chip row (the
+  full chip order is range, q, creator, min_bytes, min_refs, has_langlinks,
+  has_infobox, min_images, min_categories, has_refs, sort, dir, per_page). When
+  any filter is non-default the page shows active-filter chips above the table:
+  each chip drops its own parameter, keeps the rest (defaults omitted) and
+  resets to `?page=1`; «نسخ رابط التصفية» copies
   `/articles?page=<n>` plus that same canonical suffix (clipboard API when
   available, otherwise a readonly fallback input and `execCommand("copy")`,
   with the aria-live status reporting success or manual copying), and «مسح
@@ -473,12 +493,13 @@ Never commit `data/*.db*`.
   review. The filtered summary strip reports count, summed bytes, average known
   refs and average known «الفاصل عن المقالة السابقة» (بين المقالات).
   «التصفيات المحفوظة» stores named query strings
-  (minus `page`) in `localStorage` under `kwwiki.articles.filters.v1`, each row
+  (minus `page`, including `range`) in `localStorage` under
+  `kwwiki.articles.filters.v1`, each row
   linking back to `/articles?<filters>&page=1` with an × delete and a count of
   active filters; saving the same name replaces that entry, and no saved filter
   is auto-applied on load.
-- `/articles.csv` — same `select_articles` filters and sorts as `/articles`,
-  without paging. UTF-8 BOM + CRLF, 13 Arabic headers, timestamped attachment
+- `/articles.csv` — same `select_articles` filters, `range` window and sorts as
+  `/articles`, without paging. UTF-8 BOM + CRLF, 13 Arabic headers, timestamped attachment
   filename, at most 10,000 rows; `X-Truncated` is `1` when clipped, and
   `X-Total-Rows` is the full filtered count. A text field starting with `=`,
   `+`, `-`, `@`, tab or CR is quoted and prefixed with `'` so a spreadsheet
@@ -499,9 +520,12 @@ Never commit `data/*.db*`.
   `now`, optional `generated_at`/`age_s`, `stale` (no snapshot or
   `age_s >= 300`), the two snapshot counts, `schema_version` and the last
   `refresh` without its detail. `/api/home` includes `hours` (48 ascending
-  UTC buckets with `t`, `edits`, `articles`, `editors`), the only `/api/home`
-  field computed from `revisions` per request instead of read from the
-  snapshot; `/api/series` likewise queries `revisions` on demand.
+  UTC buckets with `t`, `edits`, `articles`, `editors`) and accepts
+  `?range=<key>`: a valid key adds `range` and `range_stats` (`key`, inclusive
+  `since`/`until`, `totals` and per-user `edits`/`articles`/`bytes`/`net`),
+  while absent/blank/`today`/unknown keeps the plain payload. `hours` and the
+  range aggregate are computed from `revisions` per request instead of read
+  from the snapshot; `/api/series` likewise queries `revisions` on demand.
   `/api/meta` is polled by the shell and `/api/status` by `/status`.
 - `/healthz` — plain `ok`; never touches the database.
 - `/robots.txt` — plain text with `Allow: /` for the seven pages, `Disallow:`
@@ -559,8 +583,19 @@ curl -sS https://quarry-documentation.toolforge.org/api/meta
 curl -sS https://quarry-documentation.toolforge.org/api/status | jq '{stale, age_s, schema_version}'
 curl -sS https://quarry-documentation.toolforge.org/api/home | head -c 200
 curl -sS https://quarry-documentation.toolforge.org/api/home | jq '.hours | length'  # 48
+curl -sS 'https://quarry-documentation.toolforge.org/api/home?range=3d' | jq '.range, .range_stats.key, .range_stats.totals'
 gh run list --repo loka1/kwwiki --workflow deploy.yml --limit 3
+gh repo view loka1/kwwiki --json description,repositoryTopics,licenseInfo
 ```
+
+Release metadata is part of the deliverable: `LICENSE` carries GPL-3.0, and
+`Cargo.toml` declares `license = "GPL-3.0-or-later"` with the description,
+repository and homepage. The footer credits لوقا (developer), LokasBot (bot),
+`@lokas7755` (X), the repository, arwikistar and «الترخيص: GPL-3.0». The GitHub
+repository description is «تحليلات مساهمات مسابقة ويكيبيديا العربية الكبرى —
+موقع Rust/axum للجنة التنظيم» with topics `analytics`, `arabic-wikipedia`,
+`axum`, `rust`, `toolforge`, `wikipedia`, and license GPL-3.0.
+
 
 The rollout is rolling: with `replicas: 2` one pod keeps serving while the
 other is replaced. Measured on a forced rebuild: the single-replica setup had
@@ -593,8 +628,11 @@ the first rollout or any change to the component definition.
 | table/chart empty on mobile | scroll the section into view; sections load lazily |
 | article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
 | «تنزيل CSV» says «البيانات لم تُحمَّل بعد» | rows have not arrived from `/api/monitor`; wait for the table or press «تحديث» |
+| monitor «الفترة» hides every row | the chosen window has a zero count for all loaded rows; a snapshot older than the 72-hour/yesterday fields can lag by one refresh, and «آخر 30 يومًا» falls back to zero if `/api/home?range=1m` fails; choose «الكل» or press «تحديث» |
+| `/api/home?range=…` has no `range_stats` | the value was absent, blank, `today` or unknown (the default payload deliberately omits both fields); use one of the eight documented keys |
+| `/api/home?range=…` returns zero totals | the rows in that window have no stored revisions yet (common right after a refresh), or the SQLite range query failed and was logged; compare `/api/meta` and the refresh run |
 | third «تحديد» click unchecks itself | comparison picks are capped at two; uncheck one user first — «قارن المحددين» appears only with exactly two picks |
-| «استيراد العروض» rejects a file | only version-3 exports are accepted; the tray alert names the failed check (invalid JSON, wrong structure, unsupported version, invalid view); re-export from a current page |
+| «استيراد العروض» rejects a file | version-4 exports and version-3 (migrated) are accepted; the tray alert names the failed check (invalid JSON, wrong structure, unsupported version, invalid view); re-export from a current page |
 | Saved views or column toggles disappeared | they live in `localStorage` for that browser and origin; private windows, cleared site data or another device start empty — restore from an «تصدير العروض» file |
 | «نسخ رابط التصفية» shows a text field | the Clipboard API needs a secure context; the readonly input is selected for manual copy and the status says so |
 | «نسخ رابط المقارنة» is missing | JavaScript did not initialize, or the snapshot has no two usable sides (the action row is not rendered when `insufficient`); the button is deliberately hidden until the script can copy, so a no-JS page never shows a dead control |
@@ -626,11 +664,18 @@ the first rollout or any change to the component definition.
   it shifts continuously and the newest bucket is the current partial UTC hour.
   The query is capped at 168 hours server-side even if a caller asks for more;
   it reads stored revisions, so it inherits the replica's lag.
+- `?range=` windows are computed from stored `revisions` at request time (the
+  monitor's fixed counters excepted, which come from the snapshot). Both ends
+  are inclusive, `yesterday` is a UTC calendar day, and `all` begins at
+  `MIN(ts)`, so an empty store gives an empty `now…now` window. The web
+  process needs its SQLite file for any range request; a query failure is
+  logged and returns empty/zero statistics rather than an error page.
 - Monitor saved views and the «الأعمدة» column toggles are browser-local
   (`localStorage`), not server state, so they do not follow an organizer across
   devices or browsers. Move them with «تصدير العروض»/«استيراد العروض»; the
-  import accepts version-3 files only, and the export carries no default-view
-  marker (the default is chosen per browser). The «تحديد» comparison picks are
+  import accepts version-4 files and migrates version 3, and the export carries
+  no default-view marker (the default is chosen per browser). The «الفترة»
+  choice is part of a saved view and of a version-4 export. The «تحديد» comparison picks are
   not stored anywhere (no `localStorage`, view or export): they last for the
   current page, survive sorting/«تحديث», and are cleared by a preset, a
   user-scope change or applying a saved view. Because they are keyed by user

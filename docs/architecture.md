@@ -93,8 +93,12 @@ page stays open. All are cached in the page.
 **`/` (overview).** The header metrics, today cards and index cards render from
 the snapshot; the four index cards are today-scoped («مقالات أُنشئت اليوم»,
 «تعديلات اليوم», «تعديلات اليوم على المقالات القائمة», «مستخدمون نشطون اليوم»)
-and label their signed change «مقارنة بالأمس». The rest is lazy from
-`/api/home`. «تقدم المسابقة» derives the
+and label their signed change «مقارنة بالأمس». A «المدة» selector above the
+cards switches the overview to `1h`/`6h`/`3d`/`yesterday`/`1w`/`1m`/`all`;
+the four index cards, heatmap and participation chart then read the window's
+`range_stats`, while every today-only section keeps its server-rendered
+snapshot and says «هذا القسم يعرض بيانات اليوم فقط» (full contract under
+[Time ranges](#time-ranges)). The rest is lazy from `/api/home`. «تقدم المسابقة» derives the
 day number, elapsed percent and remaining days from `window_start`,
 `window_end` (snapshot time clamped to `COMPETITION_END`, 2027-01-30) and the
 fixed deadline. «خلاصة اليوم مقابل الأمس» compares the last two `daily` rows on
@@ -157,8 +161,8 @@ selection column) filters by user scope
 (all/rules/«الأكثر تغيرًا»/top/low; the visible «الأكثر تغيرًا» option keeps the
 stored key `observer`, and no watchlist scope is offered), the contest group
 subfilter (`accepted|new|admin|reviewer`, shown only under «حسب القواعد»), wiki
-group (distinct `wiki_groups` keys across loaded rows, labelled in Arabic), pace
-bucket (صاعدة/مستقرة/هادئة), a minimum
+group (distinct `wiki_groups` keys across loaded rows, labelled in Arabic), a
+«الفترة» period filter, pace bucket (صاعدة/مستقرة/هادئة), a minimum
 last-hour edit count (`edits_1h`, 0 = off), size bucket, 24-hour change and
 name, and sorts by any column. «الأكثر نشاطًا» and «الأقل نشاطًا» keep the top
 five by `edits_24h`; «الأكثر تغيرًا» keeps the top five by absolute
@@ -170,6 +174,19 @@ five groups — «الوتيرة» (1), edits (5), articles (5), gaps (2) and su
 is derived client-side: last-hour edits divided by the 24-hour hourly average,
 with ≥1.5 «صاعدة», ≤0.5 «هادئة», and the rest «مستقرة»; a zero 24-hour base
 shows «صاعدة» when the last hour has activity and «هادئة» otherwise.
+
+«الفترة» is a single-select filter over one row counter per option:
+`1h`→`edits_1h`, `6h`→`edits_6h`, `1d`→`edits_24h`, `3d`→`edits_72h`,
+`yesterday`→`edits_yesterday`, `1w`→`edits_7d`, `1m`→`edits_month`, and
+`all`→`edits_total` (no filter). A non-`all` selection keeps only rows with a
+positive count in that field, composes with every other filter, and feeds the
+totals/CSV/«نسخ أسماء المعروضين». `edits_72h` and `edits_yesterday` ship in
+`/api/monitor`; `edits_month` has no snapshot column, so the page fills it from
+`/api/home?range=1m`'s `range_stats.users` when any row lacks it (zero on
+failure), and it repairs a legacy snapshot whose 72-hour counts are all zero
+but whose seven-day counts are not from `/api/home?range=3d`. The monitor
+counters therefore lag by up to one refresh, unlike the request-time range
+statistics above.
 
 Each row starts with a «تحديد» checkbox that is not a data column: it is absent
 from «الأعمدة», «تنزيل CSV» and saved views. At most two users can be picked; a
@@ -183,38 +200,41 @@ reveals «قارن المحددين», an inline link to
 header first-row `th`, footer `th`) because the selection column precedes it;
 the selection cells themselves are not sticky.
 
-«العروض المحفوظة» stores named views (search text, active preset, the per-group
-column checkboxes, the user scope and its contest groups, size/change buckets,
-the selected wiki groups, the pace bucket and the minimum last-hour edits) plus
-a default id in `localStorage` key `kwwiki.monitor.views.v3`; views saved under
-`kwwiki.monitor.views.v2` or `.v1` still load (missing population filters fall
-back to the preset; missing group/pace/minimum-edit filters default to off) and
-are migrated on read. The default view is applied on page load, saving with an
-existing name overwrites it, and «×» deletes. A stored scope outside the
-allow-list (including the removed `watch`) loads as «الكل». «تصدير العروض» downloads the whole list as
-pretty-printed JSON named `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (local
-time): `{version: 3, exported_at: <ISO timestamp>, views: [...]}` where each
-view carries `id`, `name`, `search`, `preset`, `columns`, `scope`,
-`scopeGroups`, `size`, `change`, the wiki groups under `wikiGroups`, `pace` and
+«العروض المحفوظة» stores named views (search text, active preset, the
+per-group column checkboxes, the user scope and its contest groups,
+size/change buckets, the selected wiki groups, the «الفترة» range, the pace
+bucket and the minimum last-hour edits) plus a default id in `localStorage` key
+`kwwiki.monitor.views.v4`; views saved under `.v3`, `.v2` or `.v1` still load
+(missing population filters fall back to the preset, missing
+group/pace/minimum-edit filters default to off, and an older view without a
+period opens on «الكل») and are rewritten as v4 on read. The default view is
+applied on page load, saving with an existing name overwrites it, and «×»
+deletes. A stored scope outside the allow-list (including the removed `watch`)
+loads as «الكل». «تصدير العروض» downloads the whole list as pretty-printed
+JSON named `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (local time):
+`{version: 4, exported_at: <ISO timestamp>, views: [...]}` where each view
+carries `id`, `name`, `search`, `preset`, `columns`, `scope`, `scopeGroups`,
+`size`, `change`, the wiki groups under `wikiGroups`, `pace`, `range` and
 `min1h`. The default id is not part of the payload. A view never stores the
-«تحديد» picks; applying a view clears them. «استيراد العروض» reads a
-picked `.json` file as UTF-8 and requires `version` to be exactly `3` and
-`views` to be an array; every entry must be an object with a non-blank `name`
-and correctly typed optional fields (`id`, `search`, `scope`, `change`,
-`preset` strings or `null`; `columns` an object whose values are all booleans;
-`scopeGroups` and `size` string arrays or `null`; `wikiGroups` and `groups`
-string arrays; `pace` one of `all|up|flat|quiet`; `min1h` a finite number ≥ 0).
-A malformed or unsupported file changes nothing and shows one Arabic message in
-the tray's `role="alert"` line («ملف JSON غير صالح…», «بنية الملف غير صحيحة…»,
-«إصدار الملف غير مدعوم؛ المطلوب الإصدار 3.» or «عرض غير صالح في الملف…»).
-`wikiGroups` is the exported name for the internal `groups` field and wins when
-both are present; other unknown fields are dropped and each view is normalized
-exactly like a stored one. «دمج بالأسماء» (default) replaces an existing view
-with the same name in place (keeping its id), reassigns an incoming id that
-collides with a different view, and appends the rest; «استبدال الكل» swaps the
-whole list, reassigning duplicate incoming ids. Import never selects a default
-view: the current default id survives only if that view still exists afterwards,
-otherwise it is cleared. «تنزيل CSV» exports the currently
+«تحديد» picks; applying a view clears them. «استيراد العروض» reads a picked
+`.json` file as UTF-8 and requires `version` to be `4` or `3` (v3 files migrate
+with `range: all`) and `views` to be an array; every entry must be an object
+with a non-blank `name` and correctly typed optional fields (`id`, `search`,
+`scope`, `change`, `preset` strings or `null`; `columns` an object whose values
+are all booleans; `scopeGroups` and `size` string arrays or `null`;
+`wikiGroups` and `groups` string arrays; `pace` one of `all|up|flat|quiet`;
+`range` one of the documented keys; `min1h` a finite number ≥ 0). A malformed
+or unsupported file changes nothing and shows one Arabic message in the tray's
+`role="alert"` line («ملف JSON غير صالح…», «بنية الملف غير صحيحة…», «إصدار
+الملف غير مدعوم؛ المطلوب الإصدار 4 (أو 3 للترحيل).» or «عرض غير صالح في
+الملف…»). `wikiGroups` is the exported name for the internal `groups` field
+and wins when both are present; other unknown fields are dropped and each view
+is normalized exactly like a stored one. «دمج بالأسماء» (default) replaces an
+existing view with the same name in place (keeping its id), reassigns an
+incoming id that collides with a different view, and appends the rest;
+«استبدال الكل» swaps the whole list, reassigning duplicate incoming ids.
+Import never selects a default view: the current default id survives only if
+that view still exists afterwards, otherwise it is cleared. «تنزيل CSV» exports the currently
 filtered and sorted rows with exactly the visible column groups (so «الوتيرة»
 appears only while its group is on) and never the «تحديد» column — the CSV
 begins with المستخدم/المجموعة — UTF-8 BOM, CRLF, Arabic headers and raw
@@ -291,7 +311,7 @@ falls back to the default — the first two accepted participants (filled from
 the remaining users when fewer than two exist) or `articles` and `edits` for
 indices. If `b` resolves to `a`, the other default (then any other candidate)
 is used, so the two sides never show the same symbol. With no usable pair the
-shell renders `insufficient`: user mode reads «لا يوجد مستخدمون صالحون
+shell renders `insufficient`: user mode reads «لا يوجد مشاركون صالحون
 للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.» and index
 mode «لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.».
 Once series arrive, both sides empty shows «لا توجد بيانات كافية للمقارنة بعد؛
@@ -358,7 +378,8 @@ the table has rows and disables again on an empty/failed reload. The stock
 pages link here as `/compare?mode=…&a=<current symbol>`, and the shell
 carries a persistent «مقارنة» nav tab (`active_tab = "compare"`).
 
-**`/articles`.** Server-side filter of the snapshot before pagination: `q`
+**`/articles`.** Server-side filter of the snapshot before pagination: `range`
+(creation window; `all`, absent or unknown means no filter), `q`
 (case-insensitive substring over title or creator), `creator` (substring),
 `min_bytes`, `min_refs`, `min_images`, `min_categories`, the flags
 `has_langlinks`/`has_infobox`/`has_refs` (active only when sent as `1`; the
@@ -376,12 +397,21 @@ from «لا مقالات بعد» (no articles at all). There is no zero/max met
 filter, which is why the home review panel links to ascending `refs` and
 `categories` sorts instead.
 
+A server-rendered «الفترة» strip above the filters is a GET form of
+`range` buttons (`1h`, `6h`, `1d` labelled «اليوم», `3d`, `yesterday`, `1w`,
+`1m`, `all`), each carrying every other active filter as a hidden field and
+resetting to page 1. The active button gets `is-active` and
+`aria-current="true"`; `all` is active when no `range` is present. The window
+filters creations by `created_ts` using the shared inclusive bounds above, so
+a filtered table, its summary, the pager and the CSV export always contain the
+same creation set.
+
 When the canonical filter suffix is non-empty, `/articles` renders an
 active-filter chip row (`role="group"`, «التصفية النشطة») above the table: one
-chip per non-default parameter in the order `q`, `creator`, `min_bytes`,
-`min_refs`, `has_langlinks`, `has_infobox`, `min_images`, `min_categories`,
-`has_refs`, `sort`, `dir`, `per_page`, each showing an Arabic label, the value
-and «×». A chip is a link that removes only its own parameter while keeping
+chip per non-default parameter in the order `range`, `q`, `creator`,
+`min_bytes`, `min_refs`, `has_langlinks`, `has_infobox`, `min_images`,
+`min_categories`, `has_refs`, `sort`, `dir`, `per_page`, each showing an Arabic
+label, the value and «×». A chip is a link that removes only its own parameter while keeping
 every other value (defaults omitted) and always returns to `?page=1`; the sort
 chip shows the Arabic sort name, the direction chip appears only when it
 differs from that sort's natural direction, and the `per_page` chip only when
@@ -398,9 +428,9 @@ has the value). The «تصدير CSV» link points at `/articles.csv` with the s
 percent-encoded filter and sort suffix minus paging, so the download and the
 table always select and order identically. The CSV is UTF-8 with a BOM and CRLF
 line endings, has 13
-Arabic headers (العنوان، المنشئ، تاريخ الإنشاء، البايتات، التعديلات، المراجع،
-الويكيات الأخرى، الصور، التصنيفات، معلومات، الفاصل عن السابق (ثانية)، معرف
-الصفحة، الرابط), quotes fields containing comma/quote/line break, prefixes a
+Arabic headers (العنوان، المنشئ، تاريخ الإنشاء، الحجم (بايت)، التعديلات،
+المراجع، الويكيات الأخرى، الصور، التصنيفات، معلومات، الفاصل عن المقالة
+السابقة (ثانية)، معرف الصفحة، الرابط), quotes fields containing comma/quote/line break, prefixes a
 field that starts with `=`, `+`, `-`, `@`, tab or CR with `'` (inside the
 quotes) so spreadsheet software cannot evaluate a title as a formula, leaves
 uncollected metadata blank rather than `0`, caps the body at 10,000 rows
@@ -417,7 +447,8 @@ page is known to have none, and «—» when it has not been collected; a first
 article shows «أول مقالة».
 
 «التصفيات المحفوظة» is a client-only tray in the articles action row: it keeps
-named copies of the current query string (everything except `page`) in
+named copies of the current query string (everything except `page`, so a
+`range` is saved with the rest) in
 `localStorage` under `kwwiki.articles.filters.v1` as
 `{version: 1, filters: [{id, name, filters}]}`. Saving uses the name field
 (empty → «تصفية N», capped at 40 characters), replaces an entry with the same
@@ -443,6 +474,91 @@ every 60 s, re-renders the same cards, ticks a 1-second «التحديث الت�
 mm:ss» countdown and shows a soft error line if a poll fails, then keeps the
 next scheduled poll. Neither response exposes `refresh_runs.detail`, and both
 `/status` and `/api/status` are HEAD-safe (200 with an empty body).
+
+## Time ranges
+
+The home, article and monitor surfaces share one `?range=` vocabulary
+(`RangeKey` in `src/model.rs`). Keys are UTC windows and both ends are
+inclusive.
+
+| Key | Visible label | Bounds (`now` = request time) |
+|---|---|---|
+| `1h` | آخر ساعة | `now - 3600 … now` |
+| `6h` | آخر 6 ساعات | `now - 6 × 3600 … now` |
+| `1d` | اليوم / آخر 24 ساعة | `now - 86400 … now` |
+| `3d` | 3 أيام | `now - 3 × 86400 … now` |
+| `yesterday` | أمس | previous UTC calendar day: `midnight(now) - 86400 … midnight(now) - 1` |
+| `1w` | أسبوع | `now - 7 × 86400 … now` |
+| `1m` | شهر | `now - 30 × 86400 … now` |
+| `all` | الكل | `first stored revision … now`; an empty store collapses to `now … now` |
+
+`RangeKey::parse` trims the value and accepts exactly those keys. An absent,
+blank, `today` or unknown value returns `None`, which means “keep this
+surface's default”; a malformed link can never produce an empty or surprising
+window. Each surface owns its default:
+
+| Surface | Default | Window applies to |
+|---|---|---|
+| `/` | today (`?range=` absent; the selector's value is `""`) | index cards, heatmap and participation chart; today-scoped sections keep their server snapshot and are annotated |
+| `/articles`, `/articles.csv` | `all` (no filter) | creations by `created_ts` |
+| `/monitor` | `all` (no filter) | a per-row edit counter, filtered client-side |
+| `/api/home` | no range fields at all | adds `range` and `range_stats` when a valid key is sent |
+
+The home selector offers `1h`, `6h`, `3d`, `yesterday`, `1w`, `1m`, `all`
+(plus the default اليوم); `1d` is a shared key used by `/articles` (labelled
+«اليوم») and `/monitor` («آخر 24 ساعة») but is not one of the home options, and
+an initial `?range=1d` is removed from the home URL. Home persists the choice
+with `history.replaceState` as `?range=<key>` (the default removes the query)
+and caches each window's `range_stats` per key for the page's lifetime. While a range is
+active the four index cards show that window's edits, created articles, added
+bytes and signed net bytes with the note «مقارنة: <range>»; the heatmap and
+participation chart repaint from the window's per-user rows. Those rows only
+exist for users with activity in the window, so zero-edit participants drop
+out. `range_stats` carries no yesterday columns, so the «التغير» colour and
+threshold are unavailable: colour is forced to relative size, «الأكثر تغيرًا»
+falls back to «الكل», and the controls are disabled until the today view is
+restored. The remaining today-scoped sections — the today cards, «نبض
+المجموعات», «خلاصة اليوم مقابل الأمس», «سلاسل النشاط», «أرقام قياسية خلال
+المسابقة», «وافدون جدد», the four ranking panels and «نشاط المسابقة اليومي» —
+are not swapped; each shows «هذا القسم يعرض بيانات اليوم فقط» while a range is
+active. The selector's status line reports the range name and its UTC window,
+then returns to «يعرض بيانات اليوم الافتراضية.» on the default view.
+
+`/api/home?range=<key>` returns the ordinary payload plus:
+
+```json
+{
+  "range": "3d",
+  "range_stats": {
+    "key": "3d",
+    "since": 1801000000,
+    "until": 1801259200,
+    "totals": {"edits": 0, "articles": 0, "bytes": 0, "net": 0},
+    "users": [
+      {"name": "…", "edits": 0, "articles": 0, "bytes": 0, "net": 0}
+    ]
+  }
+}
+```
+
+`since`/`until` are Unix seconds and match the table above. `users` is grouped
+from `revisions` (`ts >= since AND ts <= until`) ordered by edits descending
+then name, and `totals` is the sum of those rows, so a header and its table
+cannot disagree. `articles` counts creations, which are also edits; `bytes`
+sums positive deltas only; `net` is signed. Both fields are absent for an
+absent, blank, `today` or unknown `range`, so the default payload keeps its
+previous shape. `all` looks up `MIN(ts)` first; if that query or the range query
+fails the handler logs it and serves a zero/empty window rather than failing
+the whole payload. Range statistics are computed per request from SQLite, not
+read from the snapshot, and therefore do not wait for the next five-minute
+refresh. The monitor's fixed 1h/6h/24h/72h/yesterday/7d counters instead come
+from the snapshot and are anchored to its build time; it fills only the
+snapshot-less `edits_month` (and stale 72-hour counts) from these range
+endpoints.
+
+The stock and compare chart preset `?r=` (`1h|1d|3d|1w|1M|all`) is a separate
+vocabulary: it chooses an interval and bar cap inside `/api/series`, not a
+`RangeKey` SQL window. Do not merge the two or add `1M` to `RangeKey`.
 
 ## Crawl surface
 
@@ -581,8 +697,12 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 ## Snapshot model
 
 - `users[]` carries the contest status and a UI `group`, the raw
-  `wiki_groups` from `usprop=groups`, the windowed counters and
-  today/yesterday aggregates.
+  `wiki_groups` from `usprop=groups`, the windowed counters (1h/6h/24h/72h/7d
+  edits, 24h `edits_prev_24h`, per-window creations) and today/yesterday
+  aggregates. Those counters are anchored to the snapshot's build time, not to
+  the request, so a page can show a value up to one refresh interval old.
+  The `all`/`1m`/`3d` request-time windows come from `Db::range_activity`
+  instead and are not snapshot fields.
 - `groups[]` is no longer contest status: it aggregates real MediaWiki groups
   across participants. Implicit `*`/`user` are skipped; known groups appear in
   `WIKI_GROUP_LABELS` precedence (إداريون، بيروقراطيون، مراجعون، …) with summed
@@ -608,14 +728,15 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 |---|---|
 | `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract; `stale` uses the shell's 900 s window |
 | `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `articles_total`, `participants_total`, `schema_version`, and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
-| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel |
+| `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups`), wiki groups, daily rows, article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel. `?range=<key>` additionally returns `range` and `range_stats` (key, inclusive `since`/`until`, `totals`, per-user rows), computed from `revisions` per request; absent/blank/`today`/unknown keeps the plain payload |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
 | `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume, computed from `revisions` on demand; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices) |
 | `/api/user?u=…` | one participant row for the stock-page summary cards |
 
 All six return JSON, never HTML, and read only SQLite (the snapshot or revision
-rows). They carry `Cache-Control: no-cache` and are gzip/brotli compressed when
-the client accepts it. `/api/meta` is polled by the shell every 60 s and
+rows). `/api/home` is the only one that also accepts a query parameter
+(`range`); the others are fixed contracts. They carry `Cache-Control: no-cache`
+and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled by the shell every 60 s and
 `/api/status` by `/status` every 60 s; page sections fetch on visibility, and
 `/api/series` again after a symbol/interval/metric change.
 
@@ -625,12 +746,12 @@ the client accepts it. `/api/meta` is polled by the shell every 60 s and
 |---|---|
 | `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` middleware, listener, shutdown |
 | `src/lib.rs` | modules: `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
-| `src/model.rs` | shared snapshot/event/row types; per-user aggregation, wiki-group aggregates, daily series, `HomeContent` builder |
+| `src/model.rs` | shared snapshot/event/row types; `RangeKey` (shared `?range=` keys and UTC bounds), per-user aggregation, wiki-group aggregates, daily series, `HomeContent` builder |
 | `src/refresh.rs` | the five-minute pipeline (API + replica → SQLite → snapshot) |
 | `src/replica.rs` | MySQL connection (env or `~/replica.my.cnf`), participant revision query |
 | `src/arwiki.rs` | Action API: participants, account metadata (`wiki_groups`), article metadata (refs, langlinks, images, categories, infobox) |
 | `src/series.rs` | lazy candlestick/volume aggregation |
-| `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, metadata cache/needs, the 24-hour orphan sweep, run log |
+| `src/db.rs` | schema/migrations, event upserts, snapshot cache reads, metadata cache/needs, `range_activity`/`edits_by_user`/`first_event_ts` window queries, the 24-hour orphan sweep, run log |
 | `src/web.rs` | `AppState`, `SnapshotCache`, router, seven pages, `/articles.csv`, JSON endpoints, the crawl surface (`/robots.txt`, `/sitemap.xml`), tests |
 | `src/content.rs` | page labels + placeholder values (`data/home.json`) |
 | `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
@@ -664,6 +785,12 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
   `/articles.csv` download, `/healthz`, the crawl surface (`/robots.txt`,
   `/sitemap.xml`), and the six `/api/*` endpoints (`meta`,
   `status`, `home`, `monitor`, `series`, `user`); debug adds
-  `/__dev/version`. Everything else hits the fallback: HTML 404 with the site
+  `/__dev/version`. Range query values come from `RangeKey` (`src/model.rs`);
+  do not invent per-surface aliases or a second window parser.
+- **Credits and license.** The footer credits the developer (لوقا), the bot
+  (LokasBot) and X (@lokas7755), and links the repository, arwikistar, the
+  `GPL-3.0` license and `/status`. The license is `GPL-3.0-or-later`, with the
+  full text in `LICENSE` and matching Cargo/package metadata; keep all three in
+  sync. Everything else hits the fallback: HTML 404 with the site
   shell, JSON 404 for `/api/*`, an empty body for `HEAD`, and the HTML 404 for
   unsupported methods.

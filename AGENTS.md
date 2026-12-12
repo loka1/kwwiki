@@ -6,10 +6,10 @@ Operating manual for coding agents. Read this before touching code.
 
 A contribution-analysis site for the Arabic Wikipedia Grand Competition. Current scope:
 
-- **Five pages plus `/healthz` in release:** `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), and `/indices` (المؤشرات), sharing `templates/base.html`. Debug builds also serve `/__dev/version` for live reload.
+- **Seven pages plus machine routes in release:** `/` (نظرة عامة), `/monitor` (مراقبة المسابقة), `/articles` (المقالات), `/users` (المستخدمون), `/indices` (المؤشرات), `/compare` (مقارنة), and the footer-only `/status`, sharing `templates/base.html`; plus `/articles.csv`, `/healthz`, `/robots.txt`, `/sitemap.xml` and the six `/api/*` endpoints. Debug builds also serve `/__dev/version` for live reload.
 - **Real data from three sources:** the Wiki Replica supplies participant revisions (MySQL), the Action API supplies participants/account metadata/reference counts, and SQLite stores everything. The web process reads SQLite only; it never calls MySQL or the wiki.
 - **Five-minute refresh:** `kwwiki refresh` (Toolforge scheduled job, `src/refresh.rs`) writes revisions, refs and one snapshot row. `/api/home`, `/api/monitor`, `/api/series`, and `/api/user` serve lazy JSON; pages render the snapshot through `SnapshotCache`. With no snapshot, pages show placeholders and empty states, never demo numbers.
-- Inline app JavaScript exists only on `/` (heatmap, filters, rankings), `/monitor` (filters, search, sort, totals), and `/users`/`/indices` (chart controls). Debug builds add the reload poller described below.
+- Inline app JavaScript exists on `/` (range selector, heatmap, filters, rankings), `/monitor` (filters, search, sort, totals, saved views), `/articles` (chips copy and saved filters), `/users`/`/indices` (chart controls), `/compare` (side swapping and CSV), and `/status` (polling). Debug builds add the reload poller described below.
 - **Public GitHub repo:** `loka1/kwwiki`. The Toolforge build service clones it anonymously, so it must stay public.
 
 ## Read order
@@ -35,7 +35,8 @@ A change without its docs update is not done. A change that alters the route sur
 ## Hard rules
 
 - **Arabic-only UI.** No `?lang=`, no English toggle, no LTR variant. English is allowed only for project names, URLs, and symbol names (usernames/indices).
-- **Do not add routes, handlers, pages, or state, or change the database schema, unless the request explicitly asks.** The release route set is the five pages, `/healthz`, and `/api/home`, `/api/monitor`, `/api/series`, `/api/user`; the only debug route is `/__dev/version` (`#[cfg(debug_assertions)]`) and its poller in `base.html` behind `{% if live_reload %}`, kept out of release behavior. After adding a requested route, update `docs/architecture.md` and the smoke test.
+- **Do not add routes, handlers, pages, or state, or change the database schema, unless the request explicitly asks.** The release route set is the seven pages, `/articles.csv`, `/healthz`, `/robots.txt`, `/sitemap.xml`, and `/api/{home,monitor,series,user,meta,status}`; the only debug route is `/__dev/version` (`#[cfg(debug_assertions)]`) and its poller in `base.html` behind `{% if live_reload %}`, kept out of release behavior. After adding a requested route, update `docs/architecture.md` and the smoke test.
+- **Time ranges use `RangeKey`.** `?range=` accepts only `1h`, `6h`, `1d`, `3d`, `yesterday`, `1w`, `1m`, `all`; absent/blank/`today`/unknown keeps the surface default (home today, articles and monitor all). UTC bounds and the `range_stats` shape are documented in `docs/architecture.md`; do not add aliases or per-surface parsers. Range statistics come from `revisions` per request; monitor's fixed counters come from the snapshot.
 - **Allowed external assets:** ApexCharts 4 on the overview page and Lightweight Charts 4.2 on the user/index pages, both from jsDelivr and pinned to a major/version (keep their offline fallback text); plus the Cairo webfont from Google Fonts (weights 400-700). Do not add other CDN assets.
 - **CSS lives in `static/app.css`** and is inlined by the templates through `include_str!`. The only external stylesheets are Cairo (Google Fonts) and ApexCharts' jsDelivr stylesheet on `/`; do not add an asset route or any other stylesheet.
 - **Cairo is the only font.** All text inherits `--font-sans`; chart options set `fontFamily: "Cairo, sans-serif"`. Do not introduce another family.
@@ -64,8 +65,8 @@ A change without its docs update is not done. A change that alters the route sur
 | `src/db.rs` | schema/migrations, event upserts, snapshot reads, refs, refresh-run log |
 | `src/arwiki.rs` | Action API client: participants, account metadata, article refs, `siteinfo` |
 | `templates/base.html` | RTL shell, header/footer, Cairo link, inlined CSS |
-| `templates/home.html` | overview + heatmap/rankings inline script |
-| `templates/monitor.html`, `articles.html`, `stock.html` | monitor table, article list, user/index charts |
+| `templates/home.html` | overview, range selector, heatmap/rankings inline script |
+| `templates/monitor.html`, `articles.html`, `stock.html`, `compare.html`, `status.html` | monitor table, article list, user/index charts, comparison, system status |
 | `static/app.css` | dark tokens, Cairo `--font-sans`, layout |
 | `docs/` | architecture, queries, analysis design, design, runbook |
 | `scripts/probe.sh` | one `usercontribs` query, prints counts and tags |
