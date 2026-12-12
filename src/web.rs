@@ -3,9 +3,9 @@
 
 use askama::Template;
 use askama_web::WebTemplate;
-use axum::extract::{Query, State};
-use axum::http::{header, StatusCode};
-use axum::response::{Json, Response};
+use axum::extract::{OriginalUri, Query, State};
+use axum::http::{header, Method, StatusCode};
+use axum::response::{IntoResponse, Json, Response};
 use axum::routing::get;
 use axum::Router;
 use serde::Deserialize;
@@ -206,6 +206,20 @@ pub struct CompareTemplate {
     pub insufficient: bool,
 }
 
+/// Rendered for any unmatched path or method. It reuses the site shell so a
+/// mistyped link still lands on a full page with working navigation.
+#[derive(Template, WebTemplate)]
+#[template(path = "404.html")]
+pub struct NotFoundTemplate {
+    pub css: &'static str,
+    pub live_reload: bool,
+    pub content: HomeContent,
+    pub meta: MetaStatus,
+    pub active_tab: &'static str,
+    /// Attempted request path, already percent-decoded; the template escapes it.
+    pub path: String,
+}
+
 #[derive(Deserialize)]
 pub struct PageQuery {
     page: Option<String>,
@@ -363,7 +377,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/series", get(api_series))
         .route("/api/user", get(api_user))
         .route("/api/meta", get(api_meta))
-        .route("/healthz", get(healthz));
+        .route("/healthz", get(healthz))
+        .fallback(not_found)
+        .method_not_allowed_fallback(not_found);
     #[cfg(debug_assertions)]
     let router = router.route("/__dev/version", get(dev_version));
     router.with_state(state)
@@ -396,6 +412,64 @@ fn page_content(snapshot: &Snapshot) -> HomeContent {
 
 async fn healthz() -> &'static str {
     "ok"
+}
+
+/// Catch-all for unknown paths and methods. `/api/*` stays machine-readable;
+/// everything else gets the HTML page with a 404 status. HEAD keeps the status
+/// but drops the body, as the method requires.
+async fn not_found(
+    State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    method: Method,
+) -> Response {
+    let head = method == Method::HEAD;
+    let path = uri.path();
+    if path == "/api" || path.starts_with("/api/") {
+        let mut response = (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "not_found" })),
+        )
+            .into_response();
+        if head {
+            *response.body_mut() = axum::body::Body::empty();
+        }
+        return response;
+    }
+    if head {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let snapshot = state.cache.get();
+    let template = NotFoundTemplate {
+        css: include_str!("../static/app.css"),
+        live_reload: cfg!(debug_assertions),
+        content: page_content(&snapshot),
+        meta: meta_status(&snapshot),
+        active_tab: "",
+        path: display_path(path),
+    };
+    (StatusCode::NOT_FOUND, template).into_response()
+}
+
+/// Percent-decode a request path for display, leaving malformed escapes as
+/// literal text. The template HTML-escapes the result.
+fn display_path(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            let high = (bytes[index + 1] as char).to_digit(16);
+            let low = (bytes[index + 2] as char).to_digit(16);
+            if let (Some(high), Some(low)) = (high, low) {
+                decoded.push((high * 16 + low) as u8);
+                index += 3;
+                continue;
+            }
+        }
+        decoded.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
 }
 
 async fn home(State(state): State<AppState>) -> HomeTemplate {
