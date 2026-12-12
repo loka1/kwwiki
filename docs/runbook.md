@@ -328,7 +328,8 @@ build, then the Toolforge components API. A missing `TOOLS_DEPLOY_TOKEN` skips
 the deploy with a notice. The repository must stay public (anonymous clone).
 
 `toolforge.yaml` defines the `web` component: `command: web`, port 8000,
-`mount: all`, health `/healthz`. The build image contains `/workspace`, the
+`mount: all`, health `/healthz`, and `replicas: 2` so a deploy replaces one pod
+while the other keeps serving. The build image contains `/workspace`, the
 release binary at `target/release/kwwiki`, and `Procfile` (`web: …`). After the
 first deployment, create the refresh job as above and run it once so the site
 leaves the placeholder/empty state.

@@ -12,3 +12,4 @@ components:
       port: 8000
       mount: all
       health_check_http: /healthz
+      replicas: 2
