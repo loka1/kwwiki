@@ -572,6 +572,19 @@ cargo test
 CI runs the same three on every push/PR to `main`. The deploy workflow additionally
 builds release.
 
+## Filter popover manual check
+
+At 1280×800 open a tray whose trigger sits near the bottom of the viewport
+(scroll so the heatmap toolbar in «خريطة الحرارة» is low on screen): with CSS
+anchor positioning the panel flips above the trigger (`--filter-up`, 0.35rem
+clear of the summary); in an engine without it the panel shifts up via the
+`toggle` clamp and stays 8px inside the viewport. Then, with the tray still
+open, resize 1280 → 360: crossing 700px closes every open
+`details.filter`/`details.subfilter`. Reopen at 360 and confirm the sheet keeps
+12px insets, stays inside the layout viewport (`max-inline-size:
+calc(100% - 1.5rem)`, so a classic scrollbar cannot push it off-screen) and
+adds no horizontal document scrollbar.
+
 ## Deploy
 
 Live at <https://quarry-documentation.toolforge.org>.

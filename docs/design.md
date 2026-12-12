@@ -24,6 +24,7 @@ rules below are assertions about `static/app.css` and the page templates.
 | `--flame` | `#f0883e` | caveat emphasis on `/compare` (`.compare-note`) |
 | `--radius` / `--radius-sm` | `6px` / `4px` | panels / inner cards and controls |
 | `--shadow` | `none` | no elevation; 1px borders carry separation |
+| `--shadow-pop` | `0 10px 30px rgb(0 0 0 / 45%), 0 1px 0 rgb(255 255 255 / 4%)` | the single sanctioned elevation: filter popovers and bottom sheets |
 | `--fs-xs` … `--fs-xl` | `0.6875` / `0.75` / `0.8125` / `0.875` / `1` / `1.25rem` | the type scale below |
 | `--font-sans` | `Cairo, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif` | all text and chart fonts |
 
@@ -57,7 +58,9 @@ carry a nearby rem value, but new work uses the tokens.
   `--border-soft` on dividers. The 2px accent rules that remain are interaction
   cues (focus ring, active-tab underline), not decoration.
 - **`--shadow: none`.** No panel elevation; surfaces are separated by borders,
-  not depth. Print drops shadows entirely.
+  not depth. The one exception is the filter popover/bottom sheet, which uses
+  the single `--shadow-pop` layer so it reads as an overlay above the chart.
+  Print drops shadows entirely.
 - **Tabular numerals are the body default.** `body` sets
   `font-variant-numeric: tabular-nums`, and `.num` repeats it on numeric table
   cells. Monospace is reserved for LTR paths, URLs and timestamps.
@@ -253,8 +256,8 @@ moves with every refresh.
 | `.cols-hidden` | `min-inline-size: max-content` so a narrowed table does not stretch |
 | `.change-up` / `.change-down` | green/red values for 24-hour change |
 | `.heatmap` / `.heatmap-head` / `.heatmap-controls` | «خريطة الحرارة» section with the inline filter tray (search input, filter pills, summary bar) |
-| `.filter` | `<details>` trigger: `--surface` fill, 1px `--border-soft` edge, 6px radius, no shadow, 2.25rem floor; summary holds a muted `.filter-label`, a clamped `.filter-value`, an optional `.filter-badge` and the `▾` chevron. Open, it keeps its toolbar slot and floats an anchored popover; disabled triggers dim and refuse to open |
-| `.filter-menu` | popover option panel anchored under its trigger (`position: absolute`, 17–22rem, `z-index: 50`): `--surface`, 1px `--border-soft`, 6px radius, `--shadow-pop`, single-column list, `max-block-size: min(60vh, 340px)` with its own scroll and a 120ms fade/rise. On ≤700px it becomes a fixed bottom sheet. `data-single` is enforced by page script (checkbox rows behave like radios) |
+| `.filter` | `<details>` trigger: `--surface` fill, 1px `--border-soft` edge, 6px radius, no shadow, 2.25rem floor; summary holds a muted `.filter-label`, a clamped `.filter-value`, an optional `.filter-badge` and the `▾` chevron. Open, it keeps its toolbar slot and floats an anchored popover; disabled triggers dim (the home script refuses to open them) |
+| `.filter-menu` | popover option panel: `position: absolute` below its trigger (17–22rem, `z-index: 50`) as the baseline, upgraded at ≥701px with CSS anchor positioning to `position: fixed` on `--filter-trigger` with `--filter-flip` / `--filter-up` / `--filter-up-flip` fallbacks (the `toggle` script clamps any remaining overflow 8px inside the viewport): `--surface`, 1px `--border`, 6px radius, the single `--shadow-pop`, single-column list, `max-block-size: min(60vh, 340px)` with its own scroll and a 120ms fade/rise. On ≤700px it becomes a fixed bottom sheet (12px insets, `z-index: 60`). `data-single` is enforced by page script (checkbox rows behave like radios) |
 | `.filter-search` | inline search pill at the start of the «خريطة الحرارة» tray; shares `.search-box` chrome, focus ring and borderless inner input/select |
 | `.range-bar` / `.range-label` / `.range-select` / `.range-status` / `.range-today-note` | home «المدة» selector above the cards (styles inline in `home.html`): label + native `<select>`, an aria-live status line that reports the window or loading/error, and the muted note under each section that a range does not re-scope — «هذا القسم يعرض بيانات اليوم فقط» where the data really is today-only, «هذا القسم لا يتغير مع المدة المختارة» for the other fixed sections |
 | `.page-intro` | muted orientation paragraph above the range selector: what the overview contains and that the duration control re-scopes the figures |
@@ -320,21 +323,37 @@ a second dropdown chrome or recolor these controls.
 - Hover raises the border to `--border`; open raises the border, turns the
   value accent and puts the frame around the panel.
 - `aria-disabled="true"` dims the trigger to 45%, mutes the chevron and keeps
-  it in the layout; the script refuses to open a disabled tray. `[hidden]` on
+  it in the layout; the home script refuses to open a disabled tray. `[hidden]` on
   the trigger, label, value or badge means `display: none`.
 
 ### Panel
 
 - Desktop opening is a popover, not an in-flow tray: `.filter` is
   `position: relative` and `.filter-menu` sits absolutely below the trigger
-  (`calc(100% + 0.35rem)`) at 17–22rem wide, so the toolbar never reflows.
-  With CSS anchor positioning it anchors to its trigger (`anchor-name` /
-  `position-anchor`) and flips to the other inline edge via a `@position-try`
-  rule instead of leaving the viewport; the fixed overlay also escapes parent
-  `overflow` clipping.
+  (`inset-block-start: calc(100% + 0.35rem)`, `inset-inline-start: 0`) at
+  17–22rem wide, so the toolbar never reflows. This absolute placement is the
+  baseline, including for engines without anchor support.
+- At ≥701px, inside
+  `@supports (position-anchor: --filter-trigger) and (position-try-fallbacks:
+  --filter-flip)`, the panel upgrades to CSS anchor positioning: the `summary`
+  owns `anchor-name: --filter-trigger`, `.filter` scopes it, and
+  `.filter-menu` becomes `position: fixed` at `calc(anchor(end) + 0.35rem)` /
+  `anchor(start)`. Three `@position-try` fallbacks are tried in order:
+  `--filter-flip` aligns to `anchor(end)` on the inline axis, `--filter-up`
+  sets `inset-block-end: calc(anchor(start) + 0.35rem)` so a panel near the
+  bottom edge opens above the trigger, and `--filter-up-flip` does both. The
+  fixed overlay also escapes parent `overflow` clipping.
+- The base script also clamps on `toggle` (capture, desktop only, one frame
+  later): it resets `translate`, measures the open panel, and shifts it by
+  dx/dy so all four edges stay 8px inside the viewport. This is the placement
+  fallback for engines without anchor support; with anchor positioning the
+  try-fallbacks normally leave nothing to clamp. The ≤700px sheet is left
+  alone.
 - The panel supplies its own 1px `--border` frame, 6px radius on all
-  corners and a single soft `--shadow-pop`; `z-index: 50` keeps it above
-  tables and sticky chrome.
+  corners and the single soft `--shadow-pop` elevation (no second shadow).
+  `z-index: 50` keeps it above tables and the sticky chrome (`40`), the mobile
+  sheet steps to `60`, sticky captions/head inside the panel use `1` and the
+  sticky `.filter-bar` uses `2`.
 - Single-column option list with `padding-block-start: 0.35rem`; sticky
   captions cover that pad when scrolled. `max-block-size:
   min(60vh, 340px)` with `overflow-y: auto`, `overscroll-behavior: contain`
@@ -388,14 +407,25 @@ a second dropdown chrome or recolor these controls.
 
 ### Mobile and state rules
 
-- At ≤700px the popover becomes a fixed bottom sheet:
-  `inset-inline: 0.75rem`, `inset-block-end: 0.75rem`, 6px radius, same
-  shadow, `max-block-size: 70vh`, 44px (`2.75rem`) rows/actions/search fields.
-  It never overflows horizontally and keeps a 12px gap from the viewport edge.
+- At ≤700px the popover becomes a fixed bottom sheet: anchor positioning is
+  off (`anchor-name: none`, `position-anchor: none`,
+  `position-try-fallbacks: none`), inset 12px (`0.75rem`) on both axes,
+  `inline-size: calc(100vw - 1.5rem)` with `max-inline-size:
+  calc(100% - 1.5rem)` — the percentage resolves against the fixed
+  containing block, so a classic scrollbar cannot push the sheet past the
+  layout viewport — `max-block-size: 70vh`, `z-index: 60`, 6px radius, same
+  `--shadow-pop`, 140ms transition and 44px (`2.75rem`) rows/actions/search
+  fields. It never overflows horizontally.
+- Crossing 700px in either direction closes every open `details.filter` and
+  `details.subfilter` (the `matchMedia` `change` listener in `base.html`), so
+  no panel survives the resize with a stale anchor or inset; reopening builds
+  a fresh desktop popover or mobile sheet.
 - Escape closes the deepest open tray and returns focus to its `summary` on
-  the home and articles trays; the `إغلاق` button does the same. Monitor
-  trays close on an outside click or when another opens. Stock/compare do not
-  use trays — their controls are `filter-cluster` groups of tabs/checks.
+  home (`.heatmap-controls`); on `/articles` each open tray closes and focuses
+  its `summary` when focus was inside it. The home «إغلاق» button closes them
+  all and focuses the open `summary`. Monitor trays close on an outside click
+  or when another opens. Stock/compare do not use trays — their controls are
+  `filter-cluster` groups of tabs/checks.
 - These rules are the whole dropdown contract; see the component table for
   the class inventory.
 
@@ -548,9 +578,10 @@ the no-horizontal-scroll contract at 360px.
 - **Neutral swap.** «تبديل» between the compare pickers is a transparent, muted anchor with a 1px `--border` edge; hover keeps the transparent fill and shifts the border to `--muted` with `--fg` text. It deliberately takes neither side colour (side أ accent, side ب orange), so it reads as a neutral action between the two tinted pickers; plain clicks swap in place while modifier/middle clicks follow the server-rendered swapped href.
 - **Tabular gaps and measured sticky offsets.** The monitor's two gap columns (`col-gaps`) are `.num` cells with tabular numerals, so «متوسط الفاصل (تعديل)» and «متوسط الفاصل (مقالة)» line up across rows. The second sticky header row is offset by the runtime-measured `--m-head-h` (font and density changes move the first row), and the comparison bar pins under `--m-chrome-h`.
 - **Transparent active row.** The selected `.stock-link` keeps a transparent background and is marked by the 2px accent inline-start border plus `--fg`/600 text; the compare picker adds `--surface-2` to fit its framed slot. Selection never shifts row height or turns the row into a filled button.
-- **Mobile targets.** At ≤700px every tapped control has a 44px (`2.75rem`) block-size floor: native buttons/selects/submit inputs/summaries plus the tabs, skip link, action links, pagination, filter rows/actions and the search fields; an open filter tray is full width and its menu goes to one column at ≤520px.
-- **Dropdown semantics.** Filter triggers are `<details>/<summary>`, so the browser exposes expanded/collapsed natively — do not add a second `aria-expanded` to them. The stock drawer toggle is the exception (`aria-expanded` + `aria-controls`), tab groups use `aria-pressed`, active range pills and stock links use `aria-current="true"`, and nav/pagination use `aria-current="page"`. Disabled trays use `aria-disabled="true"` and refuse to open.
-- **Tray keyboard and focus return.** Home and monitor keep one tray open at a time; every tray closes on an outside click, and on the home/articles trays Escape closes the deepest open tray and returns focus to its `summary` (the «إغلاق» button does the same). Option rows are labels with real checkbox/radio inputs, the row shows the accent focus ring through `:has(input:focus-visible)`, and the panel scrolls itself rather than moving the page.
+- **Mobile targets.** At ≤700px every tapped control has a 44px (`2.75rem`) block-size floor: native buttons/selects/submit inputs/summaries plus the tabs, skip link, action links, pagination, filter rows/actions and the search fields; an open filter tray is full width, and at ≤520px the labelled numeric row
+  stretches with its input full width.
+- **Dropdown semantics.** Filter triggers are `<details>/<summary>`, so the browser exposes expanded/collapsed natively — do not add a second `aria-expanded` to them. The stock drawer toggle is the exception (`aria-expanded` + `aria-controls`), tab groups use `aria-pressed`, active range pills and stock links use `aria-current="true"`, and nav/pagination use `aria-current="page"`. The home trays use `aria-disabled="true"` and refuse to open.
+- **Tray keyboard and focus return.** Home and monitor keep one tray open at a time; every tray closes on an outside click, and on the home/articles trays Escape closes the open tray and returns focus to its `summary` (home closes the deepest one; the home «إغلاق» button closes them all and focuses the open `summary`). Option rows are labels with real checkbox/radio inputs, the row shows the accent focus ring through `:has(input:focus-visible)`, and the panel scrolls itself rather than moving the page.
 - **Reduced motion.** Three `prefers-reduced-motion: reduce` blocks make animation/transition durations 0.01 ms and iteration 1, disable smooth scrolling and the skip-link transition, freeze skeletons and progress shimmer, turn the load bar into a static full-width fill, and drop filter/search transitions.
 - **Print.** `@media print` switches to light tokens (`color-scheme: light`, no shadows), hides `.site-chrome` (header + tabs), footer, skip link, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.
 - **Keyboard.** Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; each row's «تحديد» checkbox is a real labelled checkbox (`aria-label="تحديد <name> للمقارنة"`) that never triggers the row link, and the saved-view name field saves on Enter and Escape dismisses the clipboard fallback. The stock sidebar keeps one roving list focus — Up/Down wrap through visible symbols, Home/End jump to the edges, Down from the search field enters the list, and Escape clears the filter — and a pick folds the mobile drawer with focus back on its toggle. Heatmap tiles use a roving tabindex — one tile is the tab stop, arrow keys move to the nearest tile in that direction, and Home/End jump to the first/last tile. The hourly chart box and the group-pulse summary are focusable `role="group"` regions whose `aria-label` carries the same summary as their visible data.
