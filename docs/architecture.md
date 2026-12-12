@@ -68,6 +68,23 @@ middleware that stamps `Cache-Control: no-cache` on every response except
 `/healthz`. HTML and JSON bodies measure roughly 80% smaller on the wire; both
 headers apply to the snapshot pages and all `/api/*` endpoints.
 
+A router middleware (`security_headers` in `src/web/mod.rs`) adds five
+conservative headers to every response — pages, `/api/*`, `/articles.csv`, the
+crawl files, `/healthz` and both fallbacks: `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options:
+SAMEORIGIN`, `Permissions-Policy: camera=(), microphone=(), geolocation=()` and
+`Cross-Origin-Opener-Policy: same-origin`. It inserts a header only when the
+response does not already carry it, so a handler's own value wins and
+`Content-Type` is never touched. There is deliberately no
+`Content-Security-Policy` (pages inline their CSS and script and load
+ApexCharts/Lightweight Charts from jsDelivr) and no
+`Strict-Transport-Security` (Toolforge terminates TLS in front of the process,
+so the scheme it sees is not authoritative). At the Toolforge edge
+`Permissions-Policy` is replaced with `browsing-topics=()`, so the app's
+camera/microphone/geolocation policy does not reach clients; the edge also adds
+its own HSTS and a report-only CSP, while the four other app headers pass
+through unchanged.
+
 Unmatched paths and methods go through `not_found`, wired as both
 `Router::fallback` and `method_not_allowed_fallback`. A path equal to `/api` or
 starting with `/api/` stays machine-readable: `404` with

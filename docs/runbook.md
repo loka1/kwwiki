@@ -96,6 +96,29 @@ curl -sS -D- -o /dev/null https://quarry-documentation.toolforge.org/healthz | g
 # expect content-encoding on / and none on /healthz
 ```
 
+## Security headers
+
+`security_headers` (`src/web/mod.rs`) adds five headers to every router
+response and leaves an existing handler value alone. Verify the four that reach
+clients through the Toolforge edge:
+
+```bash
+curl -sS -D- -o /dev/null https://quarry-documentation.toolforge.org/ \
+  | grep -iE '^(x-content-type-options|referrer-policy|x-frame-options|cross-origin-opener-policy):'
+# x-content-type-options: nosniff
+# referrer-policy: strict-origin-when-cross-origin
+# x-frame-options: SAMEORIGIN
+# cross-origin-opener-policy: same-origin
+```
+
+The app also sends `Permissions-Policy: camera=(), microphone=(),
+geolocation=()`, but the Toolforge edge replaces it with
+`browsing-topics=()` before the response leaves, so the camera/microphone/
+geolocation policy never reaches clients (a local `curl` against the process
+still shows it). The app deliberately sets no CSP (inline CSS/script plus the
+jsDelivr charts) and no HSTS (Toolforge terminates TLS); the edge adds HSTS and
+a report-only CSP of its own, so those two on the wire are not the app's.
+
 ## Fallbacks and 404
 
 The router ends with `.fallback(not_found)` and
