@@ -1300,10 +1300,11 @@
       var url = URL.createObjectURL(blob);
       var now = new Date();
       function pad(value) { return (value < 10 ? "0" : "") + value; }
+      var iso = now.toISOString();
+      var stamp = iso.slice(0, 10).replace(/-/g, "") + "-" + iso.slice(11, 13) + iso.slice(14, 16);
       var link = document.createElement("a");
       link.href = url;
-      link.download = "monitor-" + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
-        "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".csv";
+      link.download = "monitor-" + stamp + ".csv";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -1696,8 +1697,9 @@
       };
       var now = new Date();
       function pad(value) { return (value < 10 ? "0" : "") + value; }
-      var base = "kwwiki-monitor-views-" + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
-        "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".json";
+      var iso = now.toISOString();
+      var stamp = iso.slice(0, 10).replace(/-/g, "") + "-" + iso.slice(11, 13) + iso.slice(14, 16);
+      var base = "kwwiki-monitor-views-" + stamp + ".json";
       var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
       var url = URL.createObjectURL(blob);
       var link = document.createElement("a");

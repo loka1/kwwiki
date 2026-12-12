@@ -86,7 +86,7 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
         }
     }
 
-    let mut snapshot = build_snapshot(end, &participants, &meta, &stored, &articles_meta);
+    let mut snapshot = build_snapshot(started, &participants, &meta, &stored, &articles_meta);
     snapshot.source = "replica+api".into();
     db.save_snapshot(&snapshot)?;
     db.record_refresh_run(
