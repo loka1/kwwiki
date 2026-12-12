@@ -212,35 +212,6 @@
     font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
-  .stock-sidebar-toggle::after {
-    content: "▾";
-    flex: none;
-    color: var(--muted);
-    transition: transform 0.15s ease;
-  }
-  .stock-sidebar-toggle[aria-expanded="true"]::after {
-    transform: rotate(180deg);
-  }
-  .stock-link {
-    padding: 0.28rem 0.5rem;
-    border-inline-start: 2px solid transparent;
-    border-radius: 6px;
-    font-size: 0.69rem;
-    line-height: 1.45;
-  }
-  .stock-link:hover {
-    border-inline-start-color: var(--border);
-  }
-  .stock-link.active {
-    color: var(--fg);
-    font-weight: 600;
-    border-inline-start-color: var(--accent);
-    background: var(--accent-soft);
-    box-shadow: none;
-  }
-  .stock-link:focus-visible {
-    outline-offset: -2px;
-  }
   .stock-filter-empty {
     margin-block-start: 0.2rem;
     padding: 0.5rem 0.55rem;
@@ -256,63 +227,6 @@
   .stock-head h2 {
     min-inline-size: 0;
     overflow-wrap: anywhere;
-  }
-
-  /* Chart status: one clear pill for loading, empty and error. */
-  .chart-status {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    margin-block: 0.55rem 0;
-    padding: 0.4rem 0.6rem;
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--muted);
-    font-size: 0.72rem;
-  }
-  .chart-status[hidden] {
-    display: none;
-  }
-  .chart-status::before {
-    content: "";
-    flex: none;
-    inline-size: 0.45rem;
-    block-size: 0.45rem;
-    border-radius: 50%;
-    background: var(--muted);
-  }
-  .chart-status.is-loading {
-    color: var(--fg);
-    border-color: var(--border);
-  }
-  .chart-status.is-loading::before {
-    background: var(--accent);
-    animation: chart-status-pulse 0.9s ease-in-out infinite;
-  }
-  .chart-status.is-empty {
-    border-style: dashed;
-  }
-  .chart-status.is-error {
-    color: var(--fg);
-    border-color: var(--danger);
-  }
-  .chart-status.is-error::before {
-    background: var(--danger);
-  }
-  @keyframes chart-status-pulse {
-    50% {
-      opacity: 0.25;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .chart-status.is-loading::before {
-      animation: none;
-    }
-    .stock-sidebar-toggle::after {
-      transition: none;
-    }
   }
 
   /* Labeled toolbar groups: النطاق / المؤشر / العرض. */
@@ -332,19 +246,6 @@
     border-radius: var(--radius-sm);
     background: var(--surface);
   }
-  .tool-label {
-    padding-inline-end: 0.45rem;
-    border-inline-end: 1px solid var(--border);
-    color: var(--fg);
-    font-size: 0.62rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .tool-sublabel {
-    color: var(--muted);
-    font-size: 0.56rem;
-    white-space: nowrap;
-  }
   .tool-current {
     flex-basis: 100%;
     color: var(--muted);
@@ -358,9 +259,6 @@
     border-color: var(--accent);
     background: var(--accent-soft);
     font-weight: 700;
-  }
-  .range-tab.active {
-    box-shadow: inset 0 0 0 1px rgb(79 156 249 / 35%);
   }
 
   @media (max-width: 1000px) {
@@ -394,15 +292,6 @@
     }
     .tool-group {
       inline-size: 100%;
-    }
-    .tool-label {
-      flex-basis: 100%;
-      padding-inline-end: 0;
-      border-inline-end: 0;
-      padding-block-end: 0.1rem;
-    }
-    .tool-sublabel {
-      flex-basis: 100%;
     }
     .range-tabs,
     .interval-tabs,

@@ -421,11 +421,6 @@
     color: var(--muted);
     font-size: 0.66rem;
   }
-  .articles-hint-icon {
-    color: var(--accent);
-    font-size: 0.9rem;
-    line-height: 1;
-  }
   @media (max-width: 700px) {
     .scroll-hint.articles-hint {
       display: flex;
@@ -685,11 +680,12 @@
 </section>
 
 {% if !rows.is_empty() %}
-<p class="scroll-hint articles-hint"><span class="articles-hint-icon" aria-hidden="true">↔</span> اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
+<p class="scroll-hint articles-hint">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
 {% endif %}
 
-<div class="table-wrap">
+<div class="table-wrap" role="region" aria-label="جدول المقالات" tabindex="0">
   <table class="articles-table">
+    <caption class="sr-only">المقالات المنشأة خلال المسابقة</caption>
     <thead>
       <tr>
         <th class="num">#</th>

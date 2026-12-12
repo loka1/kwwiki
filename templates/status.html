@@ -26,12 +26,12 @@
   }
   .status-head h1 {
     margin: 0;
-    font-size: clamp(1.35rem, 4vw, 1.55rem);
+    font-size: var(--fs-xl);
     line-height: 1.4;
   }
   .status-intro {
     margin: 0;
-    max-width: 46rem;
+    max-inline-size: 46rem;
     color: var(--muted);
     font-size: 0.8rem;
   }
@@ -39,10 +39,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding-inline: 0.6rem;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     white-space: nowrap;
   }
@@ -50,19 +47,15 @@
   .status-badge::before {
     content: "";
     flex: none;
-    inline-size: 0.45rem;
-    block-size: 0.45rem;
+    inline-size: 0.4rem;
+    block-size: 0.4rem;
     border-radius: 50%;
     background: currentColor;
   }
   .status-chip.fresh {
-    border-color: var(--success);
-    background: rgb(46 204 113 / 10%);
     color: var(--success);
   }
   .status-chip.stale {
-    border-color: var(--danger);
-    background: rgb(255 92 92 / 10%);
     color: var(--danger);
   }
   .status-chip.wait {
@@ -73,24 +66,15 @@
     gap: 0.55rem;
   }
   .status-group-title {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
     margin: 0;
-    font-size: 0.8rem;
+    font-size: var(--fs-lg);
     font-weight: 600;
     line-height: 1.4;
-  }
-  .status-group-title::after {
-    content: "";
-    flex: 1;
-    block-size: 1px;
-    background: var(--border-soft);
   }
   .status-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: 0.75rem;
+    gap: 0.5rem;
   }
   .status-grid-pipeline {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -103,9 +87,9 @@
   .status-card {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: 0.25rem;
     min-inline-size: 0;
-    padding: 0.85rem 0.95rem;
+    padding: 0.75rem;
     border: 1px solid var(--border-soft);
     border-radius: var(--radius);
     background: var(--surface);
@@ -113,24 +97,24 @@
   .status-card h3 {
     margin: 0;
     color: var(--muted);
-    font-size: 0.66rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
-    letter-spacing: 0.02em;
   }
   .status-value {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: var(--fs-xl);
     font-variant-numeric: tabular-nums;
-    font-weight: 700;
+    font-weight: 600;
     overflow-wrap: anywhere;
   }
   .status-value.small {
-    font-size: 0.95rem;
+    font-size: var(--fs-md);
   }
   .status-note {
     margin: 0;
     color: var(--muted);
     font-size: 0.62rem;
+    line-height: 1.5;
     overflow-wrap: anywhere;
   }
   .status-badge {
@@ -138,18 +122,13 @@
     align-items: center;
     gap: 0.35rem;
     align-self: flex-start;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding-inline: 0.55rem;
-    font-size: 0.66rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
   }
   .status-badge.ok {
-    border-color: var(--success);
     color: var(--success);
   }
   .status-badge.error {
-    border-color: var(--danger);
     color: var(--danger);
   }
   .status-badge.none {
@@ -191,7 +170,7 @@
 
 {% block content %}
 <section class="status" id="status-root" data-generated-at="{{ status.generated_epoch }}" data-has-snapshot="{{ status.has_snapshot }}">
-  <a class="status-back" href="/">↩ العودة إلى النظرة العامة</a>
+  <a class="status-back" href="/">العودة إلى النظرة العامة</a>
 
   <header class="status-head">
     <h1>حالة النظام</h1>

@@ -138,15 +138,6 @@
   .view-error[hidden] {
     display: none;
   }
-  .pace-badge {
-    display: inline-block;
-    padding: 0.04rem 0.45rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    font-size: 0.64rem;
-    line-height: 1.6;
-    white-space: nowrap;
-  }
   .pace-up {
     color: var(--accent);
     background: var(--accent-soft);
@@ -198,7 +189,6 @@
     margin-inline-start: 0.35rem;
     border-block-end: 1px dotted var(--border);
     color: var(--muted);
-    font-size: 0.62rem;
     font-weight: 400;
     text-decoration: none;
   }
@@ -263,19 +253,12 @@
   }
   #monitor-table thead tr:first-child th:nth-child(2) {
     z-index: 3;
-    background: #0f1620;
   }
   #monitor-table tfoot th:nth-child(2) {
     background: var(--surface-2);
   }
   #monitor-table tbody tr:hover td:nth-child(2) {
     background: var(--surface-2);
-  }
-  #monitor-table tbody tr.row-selected td {
-    background: #1d2b3c;
-  }
-  #monitor-table tbody tr.row-selected:hover td:nth-child(2) {
-    background: #1d2b3c;
   }
   .compare-bar {
     display: flex;
@@ -284,8 +267,6 @@
     gap: 0.4rem 0.55rem;
     margin-block: 0 0.6rem;
     padding: 0.42rem 0.6rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
     border-radius: var(--radius-sm);
   }
   .compare-bar[hidden] {
@@ -293,7 +274,6 @@
   }
   .compare-hint {
     color: var(--muted);
-    font-size: 0.72rem;
   }
   .compare-hint:empty {
     display: none;
@@ -331,7 +311,6 @@
   #monitor-table thead th {
     inset-block-start: 0;
     z-index: 4;
-    background: #0f1620;
   }
   #monitor-table thead tr:nth-child(2) th {
     inset-block-start: var(--m-head-h);
@@ -342,7 +321,6 @@
   }
   #monitor-table thead tr:first-child th:nth-child(2) {
     z-index: 6;
-    background: #0f1620;
   }
   .monitor-filter-bar {
     gap: 0.45rem 0.7rem;
@@ -356,7 +334,6 @@
     min-inline-size: 0;
     max-inline-size: 100%;
     padding: 0.26rem 0.4rem;
-    background: rgb(23 33 45 / 55%);
     border: 1px solid var(--border-soft);
     border-radius: 14px;
   }
@@ -364,9 +341,7 @@
     flex: 1 1 100%;
   }
   .filter-cluster-label {
-    padding-inline: 0.35rem;
     color: var(--muted);
-    font-size: 0.56rem;
     font-weight: 600;
     white-space: nowrap;
   }
@@ -391,25 +366,6 @@
     color: var(--muted);
     font-size: 0.6rem;
   }
-  .filter-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    max-inline-size: min(100%, 17rem);
-    padding: 0.18rem 0.55rem;
-    background: var(--accent-soft);
-    border: 1px solid rgb(79 156 249 / 35%);
-    border-radius: 999px;
-    color: var(--fg);
-    font-family: inherit;
-    font-size: 0.66rem;
-    line-height: 1.7;
-    cursor: pointer;
-  }
-  .filter-chip:hover {
-    background: rgb(79 156 249 / 20%);
-    border-color: var(--accent);
-  }
   .filter-chip-text {
     min-inline-size: 0;
     overflow: hidden;
@@ -420,19 +376,6 @@
     color: var(--muted);
     font-size: 0.82rem;
     line-height: 1;
-  }
-  .filter-chip:hover .filter-chip-x {
-    color: var(--fg);
-  }
-  .filter-chip-clear {
-    background: transparent;
-    border-color: var(--border);
-    color: var(--muted);
-  }
-  .filter-chip-clear:hover {
-    background: transparent;
-    border-color: rgb(79 156 249 / 45%);
-    color: var(--fg);
   }
   .density-toggle {
     display: inline-flex;
@@ -458,34 +401,11 @@
     background: var(--accent-soft);
     color: var(--accent);
   }
-  #monitor-table.dense th,
-  #monitor-table.dense td {
-    padding-block: 0.18rem;
-    padding-inline: 0.4rem;
-    font-size: 0.64rem;
-    line-height: 1.45;
-  }
-  #monitor-table.dense thead th {
-    font-size: 0.58rem;
-  }
-  #monitor-table.dense .user-ext {
-    font-size: 0.56rem;
-  }
-  #monitor-table.dense .pace-badge {
-    font-size: 0.56rem;
-  }
-  #monitor-table.dense .row-select {
-    inline-size: 0.85rem;
-    block-size: 0.85rem;
-  }
   /* The selection bar stays available while the page (and long table) scroll. */
   .compare-bar {
     position: sticky;
     inset-block-start: calc(var(--m-chrome-h, 6rem) + 0.35rem);
     z-index: 30;
-    box-shadow: 0 8px 20px rgb(0 0 0 / 35%);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
   }
   /* The hint is shown by script only while the table actually overflows and
      the reader has not scrolled it yet. */
@@ -654,7 +574,7 @@
   <button type="button" id="m-csv" class="fit-button">تنزيل CSV</button>
 </div>
 
-<p class="note" id="m-updated" aria-live="polite">آخر تحديث: <span id="m-updated-value" dir="ltr">{% if content.updated_at != "" %}{{ content.updated_at }}{% else %}—{% endif %}</span><span id="m-updated-note"></span></p>
+<p class="note" id="m-updated" aria-live="polite">آخر تحديث: <span id="m-updated-value" class="meta-time" dir="ltr">{% if content.updated_at != "" %}{{ content.updated_at }}{% else %}—{% endif %}</span><span id="m-updated-note"></span></p>
 
 <div class="filter-chips" id="m-filter-chips" role="group" aria-label="الفلاتر النشطة" hidden></div>
 
@@ -676,8 +596,8 @@
         <th rowspan="2" data-key="pace" class="col-pace">وتيرة</th>
         <th colspan="5" class="col-edits">التعديلات</th>
         <th colspan="5" class="col-articles">المقالات</th>
-        <th rowspan="2" data-key="editGap" class="col-gaps">متوسط الفاصل (تعديل)</th>
-        <th rowspan="2" data-key="articleGap" class="col-gaps">متوسط الفاصل (مقالة)</th>
+        <th rowspan="2" data-key="editGap" class="num col-gaps">متوسط الفاصل (تعديل)</th>
+        <th rowspan="2" data-key="articleGap" class="num col-gaps">متوسط الفاصل (مقالة)</th>
         <th rowspan="2" data-key="moving" class="num col-summary">المتوسط المتحرك (7 أيام)</th>
         <th rowspan="2" data-key="lastEdit" class="num col-summary">آخر تعديل</th>
         <th rowspan="2" data-key="change" class="num col-summary">التغير 24 ساعة</th>
@@ -1194,8 +1114,8 @@
         "<td class=\"col-pace\">" + paceBadge(row) + "</td>",
         num(row.edits_1h, "edits"), num(row.edits_6h, "edits"), num(row.edits_24h, "edits"), num(row.edits_7d, "edits"), num(row.edits_total, "edits"),
         num(row.articles_1h, "articles"), num(row.articles_6h, "articles"), num(row.articles_24h, "articles"), num(row.articles_7d, "articles"), num(row.articles_total, "articles"),
-        "<td class=\"col-gaps\">" + gapText(row.avg_gap_s) + "</td>",
-        "<td class=\"col-gaps\">" + gapText(row.avg_article_gap_s) + "</td>",
+        "<td class=\"num col-gaps\">" + gapText(row.avg_gap_s) + "</td>",
+        "<td class=\"num col-gaps\">" + gapText(row.avg_article_gap_s) + "</td>",
         "<td class=\"num col-summary\">" + Number(row.moving_7d || 0).toFixed(1) + "</td>",
         "<td class=\"num col-summary\"" +
           (row.last_ts ? " title=\"آخر تعديل: " + esc(sinceText(row.last_ts)) + " — " + esc(stampText(row.last_ts)) + "\"" : "") +
@@ -1221,8 +1141,8 @@
         "<th class=\"col-pace\">—</th>",
         num(total("edits_1h"), "edits"), num(total("edits_6h"), "edits"), num(e24, "edits"), num(total("edits_7d"), "edits"), num(total("edits_total"), "edits"),
         num(total("articles_1h"), "articles"), num(total("articles_6h"), "articles"), num(total("articles_24h"), "articles"), num(total("articles_7d"), "articles"), num(total("articles_total"), "articles"),
-        "<td class=\"col-gaps\">—</td>",
-        "<td class=\"col-gaps\">—</td>",
+        "<td class=\"num col-gaps\">—</td>",
+        "<td class=\"num col-gaps\">—</td>",
         "<td class=\"num col-summary\">" + (total("edits_7d") / 7).toFixed(1) + "</td>",
         "<td class=\"num col-summary\">—</td>",
         "<td class=\"num col-summary " + cls + "\" dir=\"ltr\">" + (pct > 0 ? "+" : "") + pct + "%</td>",

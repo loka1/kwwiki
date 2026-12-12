@@ -6,14 +6,17 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.2rem;
-    margin-block-end: 0.6rem;
+    margin-block-end: 0.75rem;
   }
   .compare-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 0.75rem;
-    margin-block-end: 0.8rem;
+    margin-block-end: 0.5rem;
+  }
+  .compare-actions:empty {
+    display: none;
   }
   .compare-copy-input {
     flex: 1 1 11rem;
@@ -50,17 +53,10 @@
   }
   .compare-picker {
     min-inline-size: 0;
-    padding: 0.55rem;
+    padding: 0.75rem;
     background: var(--surface);
     border: 1px solid var(--border-soft);
-    border-block-start-width: 2px;
     border-radius: var(--radius);
-  }
-  .compare-picker-a {
-    border-block-start-color: var(--c1);
-  }
-  .compare-picker-b {
-    border-block-start-color: var(--c2);
   }
   .compare-picker-head {
     display: flex;
@@ -110,24 +106,22 @@
     gap: 0.3rem;
     padding: 0.3rem 0.6rem;
     border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--accent);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
     font-size: 0.66rem;
     white-space: nowrap;
+    transition: color 0.12s ease, border-color 0.12s ease;
   }
   .compare-swap:hover {
-    border-color: rgb(79 156 249 / 45%);
-    background: var(--accent-soft);
-  }
-  .compare-swap-icon {
-    font-size: 0.95rem;
-    line-height: 1;
+    border-color: var(--muted);
+    background: transparent;
+    color: var(--fg);
   }
   .compare-guidance {
-    margin: 0 0 0.9rem;
+    margin: 0 0 0.75rem;
     color: var(--muted);
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
   }
   .compare-empty {
     display: grid;
@@ -135,7 +129,7 @@
     margin-block-end: 1rem;
     padding: 0.9rem 1rem;
     background: var(--surface);
-    border: 1px dashed var(--border);
+    border: 1px solid var(--border-soft);
     border-radius: var(--radius);
   }
   .compare-empty-title {
@@ -147,9 +141,10 @@
     font-size: 0.72rem;
   }
   .compare-layout h2 {
-    margin: 1.25rem 0 0.55rem;
-    font-size: 0.98rem;
+    margin: 1.5rem 0 0.5rem;
+    font-size: var(--fs-lg);
     font-weight: 600;
+    line-height: 1.4;
   }
   .compare-list {
     margin: 0;
@@ -219,7 +214,7 @@
     gap: 0.2rem 0.9rem;
     margin-block-end: 0.5rem;
     color: var(--muted);
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     overflow-wrap: anywhere;
   }
   .compare-names strong {
@@ -392,7 +387,7 @@
   </div>
 
   <div class="compare-pickers{% if insufficient %} compare-pickers-empty{% endif %}">
-    <section class="compare-picker compare-picker-a" aria-label="الطرف الأول">
+    <section class="compare-picker" aria-label="الطرف الأول">
       <header class="compare-picker-head">
         <span class="compare-side"><i class="swatch" aria-hidden="true"></i>الطرف أ</span>
         <strong title="{{ selected_a }}" data-picker-name="a">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</strong>
@@ -414,11 +409,11 @@
 
     {% if !insufficient %}
     <div class="compare-swap-wrap">
-      <a class="compare-swap" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}" title="تبديل الطرفين أ و ب مع الحفاظ على المقياس والفترة" aria-label="تبديل الطرفين أ و ب"><span class="compare-swap-icon" aria-hidden="true">⇄</span><span>تبديل</span></a>
+      <a class="compare-swap" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}" title="تبديل الطرفين أ و ب مع الحفاظ على المقياس والفترة" aria-label="تبديل الطرفين أ و ب">تبديل</a>
     </div>
     {% endif %}
 
-    <section class="compare-picker compare-picker-b" aria-label="الطرف الثاني">
+    <section class="compare-picker" aria-label="الطرف الثاني">
       <header class="compare-picker-head">
         <span class="compare-side"><i class="swatch swatch-c2" aria-hidden="true"></i>الطرف ب</span>
         <strong title="{{ selected_b }}" data-picker-name="b">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</strong>
