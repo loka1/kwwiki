@@ -269,6 +269,27 @@
   .compare-action[hidden] {
     display: none;
   }
+  /* Sortable headers keep the whole cell clickable while the real control is
+     the inner button, so keyboard users get a focusable target. */
+  #monitor-table thead th[data-key] > .sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.12rem;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+    font-weight: inherit;
+    text-align: inherit;
+    cursor: pointer;
+  }
+  #monitor-table thead th[data-key] > .sort-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   /* --- Scanability at scale --- */
   /* Sticky header heights are measured at runtime (font/density changes the
      first row), so the second header row never drifts or leaves a gap. */
@@ -362,20 +383,20 @@
     <span class="filter-cluster-label" id="m-cluster-period">الفترة</span>
     <details class="filter" id="m-rangef">
       <summary><span class="filter-label">الفترة</span> <span class="filter-value" id="mv-range">الكل</span> <span class="filter-badge" id="mb-range" hidden>0</span></summary>
-      <div class="filter-menu" data-single>
+      <div class="filter-menu">
         <p class="filter-caption">نوافذ قصيرة</p>
         <div class="check-group" role="group" aria-label="نوافذ قصيرة">
-          <label class="check"><input type="checkbox" name="m-range" value="1h"> آخر ساعة</label>
-          <label class="check"><input type="checkbox" name="m-range" value="6h"> آخر 6 ساعات</label>
-          <label class="check"><input type="checkbox" name="m-range" value="1d"> آخر 24 ساعة</label>
-          <label class="check"><input type="checkbox" name="m-range" value="yesterday"> أمس</label>
+          <label class="check"><input type="radio" name="m-range" value="1h"> آخر ساعة</label>
+          <label class="check"><input type="radio" name="m-range" value="6h"> آخر 6 ساعات</label>
+          <label class="check"><input type="radio" name="m-range" value="1d"> آخر 24 ساعة</label>
+          <label class="check"><input type="radio" name="m-range" value="yesterday"> أمس</label>
         </div>
         <p class="filter-caption">نوافذ أوسع</p>
         <div class="check-group" role="group" aria-label="نوافذ أوسع">
-          <label class="check"><input type="checkbox" name="m-range" value="3d"> آخر 3 أيام</label>
-          <label class="check"><input type="checkbox" name="m-range" value="1w"> آخر 7 أيام</label>
-          <label class="check"><input type="checkbox" name="m-range" value="1m"> آخر 30 يومًا</label>
-          <label class="check"><input type="checkbox" name="m-range" value="all" checked> الكل</label>
+          <label class="check"><input type="radio" name="m-range" value="3d"> آخر 3 أيام</label>
+          <label class="check"><input type="radio" name="m-range" value="1w"> آخر 7 أيام</label>
+          <label class="check"><input type="radio" name="m-range" value="1m"> آخر 30 يومًا</label>
+          <label class="check"><input type="radio" name="m-range" value="all" checked> الكل</label>
         </div>
       </div>
     </details>
@@ -394,13 +415,13 @@
     <span class="filter-cluster-label" id="m-cluster-groups">المجموعات</span>
     <details class="filter" id="m-users">
       <summary><span class="filter-label">كل المستخدمين</span> <span class="filter-value" id="mv-users">الكل</span> <span class="filter-badge" id="mb-users" hidden>0</span></summary>
-      <div class="filter-menu" data-single>
+      <div class="filter-menu">
         <div class="check-group" role="group" aria-label="نطاق المستخدمين">
-          <label class="check"><input type="checkbox" name="m-scope" value="all" checked> الكل</label>
-          <label class="check"><input type="checkbox" name="m-scope" value="rules"> حسب القواعد</label>
-          <label class="check"><input type="checkbox" name="m-scope" value="observer"> الأكثر تغيرًا</label>
-          <label class="check"><input type="checkbox" name="m-scope" value="top"> الأكثر نشاطًا</label>
-          <label class="check"><input type="checkbox" name="m-scope" value="low"> الأقل نشاطًا</label>
+          <label class="check"><input type="radio" name="m-scope" value="all" checked> الكل</label>
+          <label class="check"><input type="radio" name="m-scope" value="rules"> حسب القواعد</label>
+          <label class="check"><input type="radio" name="m-scope" value="observer"> الأكثر تغيرًا</label>
+          <label class="check"><input type="radio" name="m-scope" value="top"> الأكثر نشاطًا</label>
+          <label class="check"><input type="radio" name="m-scope" value="low"> الأقل نشاطًا</label>
         </div>
         <details class="subfilter" id="m-groups" hidden>
           <summary>المجموعات <span class="filter-value" id="mv-groups">الكل</span></summary>
@@ -444,22 +465,22 @@
     </details>
     <details class="filter" id="m-change">
       <summary><span class="filter-label">التغير</span> <span class="filter-value" id="mv-change">الكل</span> <span class="filter-badge" id="mb-change" hidden>0</span></summary>
-      <div class="filter-menu" data-single>
+      <div class="filter-menu">
         <div class="check-group" role="group" aria-label="اتجاه التغير">
-          <label class="check"><input type="checkbox" name="m-change" value="all" checked> الكل</label>
-          <label class="check"><input type="checkbox" name="m-change" value="up"> ارتفاع</label>
-          <label class="check"><input type="checkbox" name="m-change" value="down"> انخفاض</label>
+          <label class="check"><input type="radio" name="m-change" value="all" checked> الكل</label>
+          <label class="check"><input type="radio" name="m-change" value="up"> ارتفاع</label>
+          <label class="check"><input type="radio" name="m-change" value="down"> انخفاض</label>
         </div>
       </div>
     </details>
     <details class="filter" id="m-pacef">
       <summary><span class="filter-label">الوتيرة</span> <span class="filter-value" id="mv-pacef">الكل</span> <span class="filter-badge" id="mb-pacef" hidden>0</span></summary>
-      <div class="filter-menu" data-single>
+      <div class="filter-menu">
         <div class="check-group" role="group" aria-label="وتيرة النشاط">
-          <label class="check"><input type="checkbox" name="m-pace" value="all" checked> الكل</label>
-          <label class="check"><input type="checkbox" name="m-pace" value="up"> صاعدة</label>
-          <label class="check"><input type="checkbox" name="m-pace" value="flat"> مستقرة</label>
-          <label class="check"><input type="checkbox" name="m-pace" value="quiet"> هادئة</label>
+          <label class="check"><input type="radio" name="m-pace" value="all" checked> الكل</label>
+          <label class="check"><input type="radio" name="m-pace" value="up"> صاعدة</label>
+          <label class="check"><input type="radio" name="m-pace" value="flat"> مستقرة</label>
+          <label class="check"><input type="radio" name="m-pace" value="quiet"> هادئة</label>
         </div>
       </div>
     </details>
@@ -525,34 +546,35 @@
   <span class="compare-note" id="m-compare-note" role="status" aria-live="polite"></span>
 </div>
 
-<div class="table-wrap" id="m-table-wrap">
+<div class="table-wrap" id="m-table-wrap" role="region" aria-label="جدول المستخدمين" tabindex="0">
   <table class="monitor-table" id="monitor-table">
+    <caption class="sr-only">جدول المستخدمين</caption>
     <thead>
       <tr>
         <th rowspan="2" scope="col" class="select-col">تحديد</th>
-        <th rowspan="2" data-key="name">المستخدم</th>
-        <th rowspan="2" data-key="group">المجموعة</th>
-        <th rowspan="2" data-key="pace" class="col-pace">وتيرة</th>
-        <th colspan="5" class="col-edits">التعديلات</th>
-        <th colspan="5" class="col-articles">المقالات</th>
-        <th rowspan="2" data-key="editGap" class="num col-gaps">متوسط الفاصل (تعديل)</th>
-        <th rowspan="2" data-key="articleGap" class="num col-gaps">متوسط الفاصل (مقالة)</th>
-        <th rowspan="2" data-key="moving" class="num col-summary">المتوسط المتحرك (7 أيام)</th>
-        <th rowspan="2" data-key="lastEdit" class="num col-summary">آخر تعديل</th>
-        <th rowspan="2" data-key="change" class="num col-summary">التغير 24 ساعة</th>
-        <th rowspan="2" data-key="share" class="num col-summary">الحصة</th>
+        <th rowspan="2" scope="col" data-key="name"><button type="button" class="sort-btn">المستخدم</button></th>
+        <th rowspan="2" scope="col" data-key="group"><button type="button" class="sort-btn">المجموعة</button></th>
+        <th rowspan="2" scope="col" data-key="pace" class="col-pace"><button type="button" class="sort-btn">وتيرة</button></th>
+        <th colspan="5" scope="colgroup" class="col-edits">التعديلات</th>
+        <th colspan="5" scope="colgroup" class="col-articles">المقالات</th>
+        <th rowspan="2" scope="col" data-key="editGap" class="num col-gaps"><button type="button" class="sort-btn">متوسط الفاصل (تعديل)</button></th>
+        <th rowspan="2" scope="col" data-key="articleGap" class="num col-gaps"><button type="button" class="sort-btn">متوسط الفاصل (مقالة)</button></th>
+        <th rowspan="2" scope="col" data-key="moving" class="num col-summary"><button type="button" class="sort-btn">المتوسط المتحرك (7 أيام)</button></th>
+        <th rowspan="2" scope="col" data-key="lastEdit" class="num col-summary"><button type="button" class="sort-btn">آخر تعديل</button></th>
+        <th rowspan="2" scope="col" data-key="change" class="num col-summary"><button type="button" class="sort-btn">التغير 24 ساعة</button></th>
+        <th rowspan="2" scope="col" data-key="share" class="num col-summary"><button type="button" class="sort-btn">الحصة</button></th>
       </tr>
       <tr>
-        <th data-key="e1" class="num col-edits">ساعة واحدة</th>
-        <th data-key="e6" class="num col-edits">6 ساعات</th>
-        <th data-key="e24" class="num col-edits">24 ساعة</th>
-        <th data-key="e7" class="num col-edits">7 أيام</th>
-        <th data-key="e30" class="num col-edits">منذ البداية</th>
-        <th data-key="a1" class="num col-articles">ساعة واحدة</th>
-        <th data-key="a6" class="num col-articles">6 ساعات</th>
-        <th data-key="a24" class="num col-articles">24 ساعة</th>
-        <th data-key="a7" class="num col-articles">7 أيام</th>
-        <th data-key="a30" class="num col-articles">منذ البداية</th>
+        <th scope="col" data-key="e1" class="num col-edits"><button type="button" class="sort-btn">ساعة واحدة</button></th>
+        <th scope="col" data-key="e6" class="num col-edits"><button type="button" class="sort-btn">6 ساعات</button></th>
+        <th scope="col" data-key="e24" class="num col-edits" aria-sort="descending"><button type="button" class="sort-btn">24 ساعة</button></th>
+        <th scope="col" data-key="e7" class="num col-edits"><button type="button" class="sort-btn">7 أيام</button></th>
+        <th scope="col" data-key="e30" class="num col-edits"><button type="button" class="sort-btn">منذ البداية</button></th>
+        <th scope="col" data-key="a1" class="num col-articles"><button type="button" class="sort-btn">ساعة واحدة</button></th>
+        <th scope="col" data-key="a6" class="num col-articles"><button type="button" class="sort-btn">6 ساعات</button></th>
+        <th scope="col" data-key="a24" class="num col-articles"><button type="button" class="sort-btn">24 ساعة</button></th>
+        <th scope="col" data-key="a7" class="num col-articles"><button type="button" class="sort-btn">7 أيام</button></th>
+        <th scope="col" data-key="a30" class="num col-articles"><button type="button" class="sort-btn">منذ البداية</button></th>
       </tr>
     </thead>
     <tbody id="monitor-body"></tbody>
@@ -1456,7 +1478,7 @@
         return "<li>" +
           "<button type=\"button\" class=\"view-apply\" data-apply=\"" + esc(view.id) + "\" title=\"تطبيق العرض\">" + esc(view.name) + "</button>" +
           (isDefault ? "<span class=\"view-default\">افتراضي</span>" : "") +
-          "<button type=\"button\" class=\"view-del\" data-delete=\"" + esc(view.id) + "\" title=\"حذف العرض\" aria-label=\"حذف العرض\">×</button>" +
+          "<button type=\"button\" class=\"view-del\" data-delete=\"" + esc(view.id) + "\" title=\"حذف العرض\" aria-label=\"حذف العرض: " + esc(view.name) + "\">×</button>" +
           "</li>";
       }).join("");
       viewEmpty.hidden = views.length > 0;
@@ -2034,15 +2056,9 @@
       });
     });
 
-    document.querySelectorAll(".monitor-controls input[type=checkbox]").forEach(function (input) {
+    document.querySelectorAll(".monitor-controls input[type=checkbox], .monitor-controls input[type=radio]").forEach(function (input) {
       input.addEventListener("change", function () {
-        if (input.name === "m-col") return;
-        var menu = input.closest(".filter-menu");
-        if (menu && menu.hasAttribute("data-single") && input.checked) {
-          menu.querySelectorAll(":scope > label > input[type=checkbox], :scope > .check-group > label > input[type=checkbox]").forEach(function (other) {
-            if (other !== input) other.checked = false;
-          });
-        }
+        if (input.name === "m-col" || input.name === "m-import-mode") return;
         if (input.name === "m-scope") clearSelection();
         clearPresets();
         syncSummaries();
@@ -2113,8 +2129,10 @@
         }
         document.querySelectorAll("#monitor-table thead th").forEach(function (other) {
           other.classList.remove("sort-asc", "sort-desc");
+          other.removeAttribute("aria-sort");
         });
         th.classList.add(state.dir === 1 ? "sort-asc" : "sort-desc");
+        th.setAttribute("aria-sort", state.dir === 1 ? "ascending" : "descending");
         render();
       });
     });

@@ -192,53 +192,13 @@
   .range-today-note[hidden] {
     display: none;
   }
-  /* ---------- orientation line, jump nav, collapsible sections ---------- */
+  /* ---------- orientation line, collapsible sections ---------- */
   .page-intro {
     margin: 0 0 0.85rem;
     max-inline-size: 74ch;
     color: var(--muted);
     font-size: 0.8rem;
     line-height: 1.65;
-  }
-  .jump-nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-block-end: 1rem;
-  }
-  .jump-nav a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 2rem;
-    padding-block: 0.2rem;
-    padding-inline: 0.65rem;
-    color: var(--muted);
-    background: var(--surface);
-    border: 1px solid var(--border-soft);
-    border-radius: 999px;
-    font-size: 0.7rem;
-    line-height: 1.4;
-    text-decoration: none;
-  }
-  .jump-nav a:hover {
-    color: var(--fg);
-    border-color: var(--border);
-  }
-  .jump-nav a:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  #sec-overview,
-  #sec-progress,
-  #sec-heatmap,
-  #sec-pulse,
-  #sec-compare,
-  #sec-streaks,
-  #sec-arrivals,
-  #sec-rankings,
-  #sec-charts,
-  #sec-recent {
-    scroll-margin-block-start: 1rem;
   }
   details.fold {
     margin-block-end: 1.1rem;
@@ -260,13 +220,18 @@
     display: none;
   }
   details.fold > summary::before {
-    content: "▾";
-    color: var(--accent);
-    font-size: 0.72rem;
-    line-height: 1;
+    content: "";
+    flex: 0 0 auto;
+    align-self: center;
+    inline-size: 0.5rem;
+    block-size: 0.35rem;
+    background-color: var(--accent);
+    -webkit-mask: var(--chevron) center / contain no-repeat;
+    mask: var(--chevron) center / contain no-repeat;
+    transition: transform 0.15s ease;
   }
   details.fold:not([open]) > summary::before {
-    content: "▸";
+    transform: rotate(-90deg);
   }
   details.fold > summary:hover .fold-title {
     color: var(--accent);
@@ -334,28 +299,209 @@
     .page-intro {
       font-size: 0.76rem;
     }
-    /* One compact row: the chip strip scrolls inside itself instead of wrapping
-       into several rows of page chrome. */
-    .jump-nav {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      overscroll-behavior-x: contain;
-      scrollbar-width: none;
-      padding-block-end: 0.15rem;
-    }
-    .jump-nav::-webkit-scrollbar {
-      display: none;
-    }
-    .jump-nav a {
-      flex: 0 0 auto;
-      padding-inline: 0.55rem;
-      font-size: 0.66rem;
-    }
     details.fold > summary {
       align-items: center;
     }
     .fold-hint {
       inline-size: 100%;
+    }
+  }
+  /* ---------- participation indicators: 7-day trend mini-chart ---------- */
+  .participation-indicators {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    margin-block: 0 0.5rem;
+  }
+  .participation-indicators[hidden] {
+    display: none;
+  }
+  .indicator-label {
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+  .ind-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: 1.9rem;
+    padding: 0.1rem 0.55rem;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--border-soft);
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.7rem;
+    cursor: pointer;
+  }
+  .ind-chip:hover {
+    color: var(--fg);
+    border-color: var(--border);
+  }
+  .ind-chip[aria-pressed="true"] {
+    color: var(--fg);
+    border-color: var(--muted);
+  }
+  .ind-chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .ind-swatch {
+    inline-size: 0.95rem;
+    block-size: 0;
+    border-block-start: 1.5px dashed var(--c2);
+  }
+  .ind-swatch-bb {
+    position: relative;
+    block-size: 0.6rem;
+    border-block: 1px dashed var(--muted);
+  }
+  .ind-swatch-bb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--muted);
+    opacity: 0.14;
+  }
+  .participation-trend {
+    margin-block-start: 0.75rem;
+    padding-block-start: 0.5rem;
+    border-block-start: 1px solid var(--border-soft);
+  }
+  .participation-trend-title {
+    margin: 0 0 0.25rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+  .participation-trend-metric {
+    color: var(--fg);
+  }
+  #participation-trend-chart {
+    min-block-size: 210px;
+  }
+  #participation-trend-chart:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: var(--radius-sm);
+  }
+  /* ---------- top contributors: ranked list + 7-day trend ---------- */
+  .top-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.9rem;
+    margin-block-end: 0.7rem;
+  }
+  .top-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .top-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 2.25rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border);
+    border-inline-start: 2px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .top-tab:hover {
+    color: var(--fg);
+    border-color: var(--muted);
+  }
+  .top-tab.active {
+    color: var(--fg);
+    border-color: var(--border);
+    border-inline-start-color: var(--accent);
+    font-weight: 600;
+  }
+  .top-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 0.9rem 1.2rem;
+    align-items: start;
+  }
+  .top-list-head,
+  .top-chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.15rem 0.6rem;
+    margin-block-end: 0.35rem;
+  }
+  .top-list-title {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+  .top-list-note {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  .top-share {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-block-start: 0.3rem;
+  }
+  .top-share .group-bar-track {
+    flex: 1;
+    margin-block-start: 0;
+  }
+  .top-share .group-bar-fill {
+    min-inline-size: 2px;
+  }
+  .top-share-pct {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .top-chart {
+    min-block-size: 220px;
+  }
+  .top-chart:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: var(--radius-sm);
+  }
+  .top-indicators {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    margin-block: 0 0.4rem;
+  }
+  .top-indicators[hidden] {
+    display: none;
+  }
+  .top-indicators .ind-chip:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .top-foot-note {
+    margin-block: 0.75rem 0;
+  }
+  /* These tables are narrow (two to four columns); let them shrink instead of
+     forcing the shared 30rem scroll width at 360 px. */
+  #top-data .chart-data-table,
+  #top-trend-data .chart-data-table {
+    min-inline-size: 0;
+  }
+  @media (max-width: 820px) {
+    .top-grid {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>
@@ -378,16 +524,6 @@
   </select>
   <span class="range-status" id="range-status" role="status" aria-live="polite">يعرض بيانات اليوم الافتراضية.</span>
 </div>
-<nav class="jump-nav" aria-label="انتقال سريع داخل الصفحة">
-  <a href="#sec-overview">ملخص اليوم</a>
-  <a href="#sec-progress">تقدم المسابقة</a>
-  <a href="#sec-heatmap">خريطة الحرارة</a>
-  <a href="#sec-pulse">نبض المجموعات</a>
-  <a href="#sec-compare">المقارنات</a>
-  <a href="#sec-rankings">التصنيفات</a>
-  <a href="#sec-charts">الرسوم الزمنية</a>
-  <a href="#sec-recent">أحدث المقالات</a>
-</nav>
 <div class="top-row" id="sec-overview">
   <section class="today" aria-label="{{ content.today_title }}">
     <h2 class="today-title">{{ content.today_title }}</h2>
@@ -473,11 +609,11 @@
         </summary>
         <div class="filter-menu" data-single>
           <p class="filter-caption">نطاق العرض</p>
-          <label class="check"><input type="checkbox" name="scope" value="all" checked> كل المستخدمين</label>
-          <label class="check"><input type="checkbox" name="scope" value="rules"> حسب القواعد</label>
-          <label class="check"><input type="checkbox" name="scope" value="changed"> الأكثر تغيرًا</label>
-          <label class="check"><input type="checkbox" name="scope" value="top"> الأكثر نشاطًا</label>
-          <label class="check"><input type="checkbox" name="scope" value="low"> الأقل نشاطًا</label>
+          <label class="check"><input type="radio" name="scope" value="all" checked> كل المستخدمين</label>
+          <label class="check"><input type="radio" name="scope" value="rules"> حسب القواعد</label>
+          <label class="check"><input type="radio" name="scope" value="changed"> الأكثر تغيرًا</label>
+          <label class="check"><input type="radio" name="scope" value="top"> الأكثر نشاطًا</label>
+          <label class="check"><input type="radio" name="scope" value="low"> الأقل نشاطًا</label>
           <details class="subfilter" id="f-groups" hidden>
             <summary>المجموعات <span class="filter-value" id="v-groups">—</span></summary>
             <div class="filter-menu" id="group-menu">
@@ -517,17 +653,17 @@
         </summary>
         <div class="filter-menu" data-single>
           <p class="filter-caption">مساحة البطاقة</p>
-          <label class="check"><input type="checkbox" name="metric" value="edits"> عدد التعديلات</label>
-          <label class="check"><input type="checkbox" name="metric" value="bytes"> حجم الإضافات</label>
-          <label class="check"><input type="checkbox" name="metric" value="net"> صافي البايتات</label>
-          <label class="check"><input type="checkbox" name="metric" value="articles" checked> عدد المقالات</label>
+          <label class="check"><input type="radio" name="metric" value="edits"> عدد التعديلات</label>
+          <label class="check"><input type="radio" name="metric" value="bytes"> حجم الإضافات</label>
+          <label class="check"><input type="radio" name="metric" value="net"> صافي البايتات</label>
+          <label class="check"><input type="radio" name="metric" value="articles" checked> عدد المقالات</label>
           <details class="subfilter" id="f-change">
             <summary><span class="filter-label">حد التغير</span> <span class="filter-value" id="v-change">الكل</span> <span class="filter-badge" id="c-change" hidden></span></summary>
             <div class="filter-menu" data-single>
               <p class="filter-caption">الاتجاه مقارنة بالأمس</p>
-              <label class="check"><input type="checkbox" name="change" value="all" checked> الكل</label>
-              <label class="check"><input type="checkbox" name="change" value="up"> المرتفعون فقط</label>
-              <label class="check"><input type="checkbox" name="change" value="down"> المنخفضون فقط</label>
+              <label class="check"><input type="radio" name="change" value="all" checked> الكل</label>
+              <label class="check"><input type="radio" name="change" value="up"> المرتفعون فقط</label>
+              <label class="check"><input type="radio" name="change" value="down"> المنخفضون فقط</label>
               <label class="filter-field">العتبة %
                 <input type="number" id="f-threshold" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
               </label>
@@ -545,8 +681,8 @@
         </summary>
         <div class="filter-menu" data-single>
           <p class="filter-caption">مفتاح ألوان البطاقات</p>
-          <label class="check"><input type="checkbox" name="color" value="change" checked> حسب التغير</label>
-          <label class="check"><input type="checkbox" name="color" value="size"> حجم نسبي</label>
+          <label class="check"><input type="radio" name="color" value="change" checked> حسب التغير</label>
+          <label class="check"><input type="radio" name="color" value="size"> حجم نسبي</label>
         </div>
       </details>
 
@@ -607,16 +743,37 @@
   <section class="panel" aria-label="مشاركة المستخدمين" aria-busy="true">
     <div class="panel-head">
       <h2>مشاركة المستخدمين</h2>
-      <div class="mini-tabs" role="tablist">
-        <button type="button" class="mini-tab active" data-mode="articles" role="tab" aria-selected="true" aria-controls="participation-panel">مقالات منشأة</button>
-        <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false" aria-controls="participation-panel">عدد التعديلات</button>
+      <div class="mini-tabs" role="tablist" aria-label="مقياس المشاركة">
+        <button type="button" class="mini-tab active" data-mode="articles" role="tab" aria-selected="true" aria-controls="participation-panel" tabindex="0">مقالات منشأة</button>
+        <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false" aria-controls="participation-panel" tabindex="-1">عدد التعديلات</button>
       </div>
     </div>
     <div id="participation-panel" role="tabpanel" aria-label="مشاركة المستخدمين">
+      <div class="participation-indicators" id="participation-indicators" role="group" aria-label="مؤشرات مشاركة المستخدمين" hidden>
+        <span class="indicator-label">المؤشرات</span>
+        <button type="button" class="ind-chip" id="ind-toggle-sma" aria-pressed="true">
+          <span class="ind-swatch" aria-hidden="true"></span>
+          <span id="ind-sma-text">متوسط متحرك 7</span>
+        </button>
+        <button type="button" class="ind-chip" id="ind-toggle-bb" aria-pressed="false">
+          <span class="ind-swatch ind-swatch-bb" aria-hidden="true"></span>
+          <span>بولينجر 20±2σ</span>
+        </button>
+      </div>
+      <p class="sr-only" id="participation-indicators-desc">لا مؤشرات معروضة.</p>
       <div id="participation-chart" class="panel-chart" role="img" tabindex="0" aria-label="مشاركة المستخدمين: جارٍ تحميل البيانات">
         <div class="load-placeholder">
           <span class="skeleton"></span>
           <span class="load-note">جارٍ تحميل البيانات…</span>
+        </div>
+      </div>
+      <div class="participation-trend">
+        <p class="participation-trend-title">اتجاه آخر 7 أيام — <span class="participation-trend-metric" id="participation-trend-metric">المقالات</span></p>
+        <div id="participation-trend-chart" role="img" tabindex="0" aria-label="اتجاه آخر 7 أيام: جارٍ تحميل البيانات" aria-describedby="participation-indicators-desc">
+          <div class="load-placeholder">
+            <span class="skeleton skeleton-short"></span>
+            <span class="load-note">جارٍ تحميل البيانات…</span>
+          </div>
         </div>
       </div>
       <details class="chart-data" id="participation-data">
@@ -639,6 +796,96 @@
     </div>
   </section>
 </div>
+
+<section class="panel" id="sec-top" aria-label="أفضل المشاركين" aria-busy="true">
+  <div class="panel-head">
+    <h2>أفضل المشاركين</h2>
+    <span class="panel-note">لقطة البيانات الحالية — القائمة تتغير مع المقياس والفترة.</span>
+  </div>
+  <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة؛ استخدم أزرار الفترة داخله.</p>
+  <div class="top-controls">
+    <div class="top-tabs" role="tablist" aria-label="مقياس أفضل المشاركين">
+      <button type="button" class="top-tab active" data-top-metric="edits" role="tab" aria-selected="true" aria-controls="top-panel" tabindex="0">التعديلات</button>
+      <button type="button" class="top-tab" data-top-metric="articles" role="tab" aria-selected="false" aria-controls="top-panel" tabindex="-1">المقالات المنشأة</button>
+    </div>
+    <div class="top-tabs" role="tablist" aria-label="فترة أفضل المشاركين">
+      <button type="button" class="top-tab active" data-top-window="today" role="tab" aria-selected="true" aria-controls="top-panel" tabindex="0">اليوم</button>
+      <button type="button" class="top-tab" data-top-window="7d" role="tab" aria-selected="false" aria-controls="top-panel" tabindex="-1">آخر 7 أيام</button>
+    </div>
+  </div>
+  <div class="top-grid" id="top-panel" role="tabpanel" aria-label="أفضل المشاركين">
+    <div class="top-list-wrap">
+      <div class="top-list-head">
+        <span class="top-list-title" id="top-list-title">العشرة الأوائل — التعديلات · اليوم</span>
+        <span class="top-list-note">الحصة من مجموع الفترة</span>
+      </div>
+      <ol class="rank-list" id="top-list">
+        <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      </ol>
+      <details class="chart-data" id="top-data">
+        <summary>عرض القائمة كجدول <span class="chart-data-count" id="top-data-count"></span></summary>
+        <div class="chart-data-scroll">
+          <table class="chart-data-table">
+            <caption class="chart-data-caption" id="top-data-caption">أفضل المشاركين — جارٍ تحميل البيانات.</caption>
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">المستخدم</th>
+                <th scope="col" class="num" id="top-data-head">التعديلات</th>
+                <th scope="col" class="num">الحصة</th>
+              </tr>
+            </thead>
+            <tbody id="top-data-body">
+              <tr><td colspan="4" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+    <div class="top-chart-wrap">
+      <div class="top-chart-head">
+        <span class="top-list-title" id="top-chart-title">اتجاه التعديلات — آخر 7 أيام</span>
+        <span class="top-list-note">إجمالي المشاركين يوميًا (UTC)</span>
+      </div>
+      <div class="top-indicators" id="top-indicators" role="group" aria-label="مؤشرات اتجاه أفضل المشاركين" hidden>
+        <span class="indicator-label">المؤشرات</span>
+        <button type="button" class="ind-chip" id="top-toggle-sma" aria-pressed="true">
+          <span class="ind-swatch" aria-hidden="true"></span>
+          <span id="top-sma-text">متوسط متحرك 3</span>
+        </button>
+        <button type="button" class="ind-chip" id="top-toggle-bb" aria-pressed="false">
+          <span class="ind-swatch ind-swatch-bb" aria-hidden="true"></span>
+          <span>نطاق ±2σ</span>
+        </button>
+      </div>
+      <p class="sr-only" id="top-indicators-desc">لا مؤشرات معروضة.</p>
+      <div id="top-chart" class="top-chart" role="img" tabindex="0" aria-label="اتجاه أفضل المشاركين: جارٍ تحميل البيانات" aria-describedby="top-indicators-desc">
+        <div class="load-placeholder">
+          <span class="skeleton"></span>
+          <span class="load-note">جارٍ تحميل البيانات…</span>
+        </div>
+      </div>
+      <details class="chart-data" id="top-trend-data">
+        <summary>بيانات الاتجاه كجدول <span class="chart-data-count" id="top-trend-count"></span></summary>
+        <div class="chart-data-scroll">
+          <table class="chart-data-table">
+            <caption class="chart-data-caption" id="top-trend-caption">اتجاه آخر 7 أيام — جارٍ تحميل البيانات.</caption>
+            <thead>
+              <tr>
+                <th scope="col">اليوم</th>
+                <th scope="col" class="num" id="top-trend-head">التعديلات</th>
+              </tr>
+            </thead>
+            <tbody id="top-trend-body">
+              <tr><td colspan="2" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </div>
+  <noscript><p class="panel-note top-foot-note">تحتاج القوائم والرسم إلى JavaScript؛ تُحدَّث البيانات تلقائيًا كل خمس دقائق.</p></noscript>
+</section>
 
 <details class="fold" id="sec-compare" open>
   <summary>
@@ -993,6 +1240,14 @@
     var loading = null;
     var heatmapChart = null;
     var partChart = null;
+    var partRows = [];
+    var partOverlayFrame = 0;
+    var SVG_NS = "http://www.w3.org/2000/svg";
+    var IND_KEY = "kwwiki:home:participation-indicators";
+    var IND_PERIODS = [7, 14];
+    var IND_BB_PERIOD = 20;
+    var IND_BB_MULT = 2;
+    var partIndicators = loadPartIndicators();
     var dailyChart = null;
     var activityChart = null;
     var groupsChart = null;
@@ -1137,7 +1392,7 @@
         scope: "all", metric: "articles",
         color: rangeActive() ? "size" : "change", change: "all",
       };
-      document.querySelectorAll('.heatmap-controls input[type="checkbox"]').forEach(function (input) {
+      document.querySelectorAll('.heatmap-controls input[type="checkbox"], .heatmap-controls input[type="radio"]').forEach(function (input) {
         input.checked = defaults[input.name] !== undefined && input.value === defaults[input.name];
       });
       ["f-search", "f-minedits", "f-threshold"].forEach(function (id) {
@@ -1174,64 +1429,6 @@
         badge.setAttribute("aria-label", fmt(count) + " عنصرًا");
       });
     }
-    var hashAnchorAt = location.hash ? Date.now() : 0;
-    var hashAnchorTimer = null;
-    function hashTarget() {
-      var id = "";
-      try { id = decodeURIComponent(location.hash.replace(/^#/, "")); } catch (error) { id = ""; }
-      return id ? document.getElementById(id) : null;
-    }
-    function jumpScroll(top) {
-      // page CSS sets scroll-behavior: smooth, which would animate and fight
-      // the settle loop; force one synchronous jump instead.
-      var root = document.documentElement;
-      var previous = root.style.scrollBehavior;
-      root.style.scrollBehavior = "auto";
-      window.scrollTo(0, Math.max(0, top));
-      root.style.scrollBehavior = previous;
-    }
-    function scrollToHashTarget() {
-      var el = hashTarget();
-      if (!el) { hashAnchorAt = 0; return; }
-      jumpScroll(window.scrollY + el.getBoundingClientRect().top - 16);
-    }
-    var hashSettleTries = 0;
-    function scheduleHashSettle(delay) {
-      window.clearTimeout(hashAnchorTimer);
-      hashSettleTries = 0;
-      hashAnchorTimer = window.setTimeout(function () {
-        if (!location.hash || !hashAnchorAt) return;
-        if (!hashTarget()) { hashAnchorAt = 0; return; }
-        var stable = 0;
-        function step() {
-          var el = hashTarget();
-          if (!el || !location.hash) { hashAnchorAt = 0; return; }
-          var top = el.getBoundingClientRect().top;
-          // The user scrolled away from the jump target: stop chasing it.
-          if (top < -400 || top > window.innerHeight * 2) { hashAnchorAt = 0; return; }
-          if (Math.abs(top - 16) > 8) {
-            stable = 0;
-            jumpScroll(window.scrollY + top - 16);
-          } else if (++stable >= 3) {
-            hashAnchorAt = 0;
-            return;
-          }
-          hashSettleTries++;
-          if (hashSettleTries > 20) { hashAnchorAt = 0; return; }
-          hashAnchorTimer = window.setTimeout(step, 150);
-        }
-        step();
-      }, delay);
-    }
-    function settleHashTarget() {
-      if (!hashAnchorAt) return;
-      if (!location.hash || Date.now() - hashAnchorAt > 8000) { hashAnchorAt = 0; return; }
-      // Deferred sections and charts grow the page after a jump starts, so the
-      // smooth scroll can stop short. Re-apply the landing until the target has
-      // sat at the top of the viewport for two consecutive checks.
-      scrollToHashTarget();
-      scheduleHashSettle(650);
-    }
     function markReady() {
       document.querySelectorAll('main [aria-busy="true"]').forEach(function (el) {
         el.setAttribute("aria-busy", "false");
@@ -1241,19 +1438,18 @@
       var track = document.getElementById("progress-bar");
       if (track) track.classList.remove("is-loading");
       updateCountBadges();
-      settleHashTarget();
     }
     function showLoadError() {
       var message = "تعذّر تحميل البيانات. أعد تحميل الصفحة للمحاولة من جديد.";
       [
         "#pulse-list", "#rank-creators", "#rank-editors", "#rank-active",
         "#rank-bytes", "#review-list", "#best-list", "#new-users",
-        "#streak-list", "#arrivals-list", "#review-flag-list",
+        "#streak-list", "#arrivals-list", "#review-flag-list", "#top-list",
       ].forEach(function (selector) {
         var el = document.querySelector(selector);
         if (el) el.innerHTML = "<li class=\"empty-cell\">" + message + "</li>";
       });
-      ["#heatmap", "#participation-chart", "#daily-chart", "#activity-chart", "#groups-chart", "#records-grid"].forEach(function (selector) {
+      ["#heatmap", "#participation-chart", "#daily-chart", "#activity-chart", "#groups-chart", "#records-grid", "#top-chart"].forEach(function (selector) {
         showMessage(selector, message);
       });
       var heatEl = document.getElementById("heatmap");
@@ -1270,6 +1466,12 @@
       if (pulseBody) pulseBody.innerHTML = "<tr><td colspan=\"3\" class=\"chart-data-empty\">" + message + "</td></tr>";
       var partBody = document.getElementById("participation-data-body");
       if (partBody) partBody.innerHTML = "<tr><td colspan=\"2\" class=\"chart-data-empty\">" + message + "</td></tr>";
+      var topEl = document.getElementById("top-chart");
+      if (topEl) topEl.setAttribute("aria-label", message);
+      var topBody = document.getElementById("top-data-body");
+      if (topBody) topBody.innerHTML = "<tr><td colspan=\"4\" class=\"chart-data-empty\">" + message + "</td></tr>";
+      var topTrendBody = document.getElementById("top-trend-body");
+      if (topTrendBody) topTrendBody.innerHTML = "<tr><td colspan=\"2\" class=\"chart-data-empty\">" + message + "</td></tr>";
       var groupMenu = document.getElementById("group-menu");
       if (groupMenu) {
         groupMenu.innerHTML = "<p class=\"filter-hint\">تعذّر تحميل المجموعات.</p>";
@@ -1607,6 +1809,11 @@
       heatmapChart = null;
     }
     function discardParticipation() {
+      var target = document.getElementById("participation-chart");
+      if (target) {
+        var overlay = target.querySelector(".participation-overlay");
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      }
       if (!partChart) return;
       try { partChart.destroy(); } catch (error) { /* already detached */ }
       partChart = null;
@@ -2105,6 +2312,7 @@
       setBadge("c-change", change.mode !== "all" ? 1 : 0);
       setBadge("c-color", colorActive ? 1 : 0);
       document.getElementById("f-groups").hidden = scope !== "rules";
+      if (scope !== "rules") document.getElementById("f-groups").removeAttribute("open");
       var active = activeFilterCount();
       var countEl = document.getElementById("filter-count");
       if (countEl) {
@@ -2468,6 +2676,7 @@
             : (ranged ? user.articles : user.articles_today),
         };
       }).sort(function (a, b) { return b.value - a.value; }).slice(0, 20);
+      partRows = rows;
       renderParticipationTable(mode, rows, target);
       if (typeof ApexCharts === "undefined") {
         discardParticipation();
@@ -2484,6 +2693,7 @@
           type: "bar", height: 520, background: "transparent",
           fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
           toolbar: { show: false }, animations: { enabled: false },
+          events: { mounted: schedulePartIndicators, updated: schedulePartIndicators },
         },
         series: [{
           name: mode === "edits" ? "تعديلات" : "مقالات",
@@ -2507,6 +2717,229 @@
         partChart.render();
       } else {
         partChart.updateOptions(options, false, false);
+      }
+      schedulePartIndicators();
+    }
+
+    function loadPartIndicators() {
+      var state = { sma: true, bb: false, period: 7 };
+      try {
+        var raw = window.localStorage.getItem(IND_KEY);
+        if (!raw) return state;
+        var saved = JSON.parse(raw);
+        if (!saved || typeof saved !== "object") return state;
+        if (typeof saved.sma === "boolean") state.sma = saved.sma;
+        if (typeof saved.bb === "boolean") state.bb = saved.bb;
+        var period = Number(saved.period);
+        if (IND_PERIODS.indexOf(period) !== -1) state.period = period;
+      } catch (error) { /* storage can be unavailable */ }
+      return state;
+    }
+
+    function savePartIndicators() {
+      try {
+        window.localStorage.setItem(IND_KEY, JSON.stringify(partIndicators));
+      } catch (error) { /* storage can be unavailable */ }
+    }
+
+    function syncPartIndicatorControls() {
+      var smaToggle = document.getElementById("ind-toggle-sma");
+      var bbToggle = document.getElementById("ind-toggle-bb");
+      var smaText = document.getElementById("ind-sma-text");
+      var periodSelect = document.getElementById("ind-ma-period");
+      var desc = document.getElementById("participation-indicators-desc");
+      if (smaToggle) smaToggle.setAttribute("aria-pressed", partIndicators.sma ? "true" : "false");
+      if (bbToggle) bbToggle.setAttribute("aria-pressed", partIndicators.bb ? "true" : "false");
+      if (smaText) smaText.textContent = "متوسط متحرك " + partIndicators.period;
+      if (periodSelect) periodSelect.value = String(partIndicators.period);
+      if (desc) {
+        var parts = [];
+        if (partIndicators.sma) parts.push("متوسط متحرك بسيط " + partIndicators.period + " فترة");
+        if (partIndicators.bb) parts.push("نطاقات بولينجر 20 فترة (±2σ)");
+        desc.textContent = parts.length ? "المؤشرات المعروضة: " + parts.join("، ") + "." : "لا مؤشرات معروضة.";
+      }
+    }
+
+    function wirePartIndicatorControls() {
+      var bar = document.getElementById("participation-indicators");
+      if (!bar) return;
+      bar.hidden = false;
+      var smaToggle = document.getElementById("ind-toggle-sma");
+      if (smaToggle) {
+        smaToggle.addEventListener("click", function () {
+          partIndicators.sma = !partIndicators.sma;
+          savePartIndicators();
+          syncPartIndicatorControls();
+          schedulePartIndicators();
+        });
+      }
+      var bbToggle = document.getElementById("ind-toggle-bb");
+      if (bbToggle) {
+        bbToggle.addEventListener("click", function () {
+          partIndicators.bb = !partIndicators.bb;
+          savePartIndicators();
+          syncPartIndicatorControls();
+          schedulePartIndicators();
+        });
+      }
+      var periodSelect = document.getElementById("ind-ma-period");
+      if (periodSelect) {
+        periodSelect.addEventListener("change", function () {
+          var period = Number(periodSelect.value);
+          if (IND_PERIODS.indexOf(period) === -1) return;
+          partIndicators.period = period;
+          savePartIndicators();
+          syncPartIndicatorControls();
+          schedulePartIndicators();
+        });
+      }
+      syncPartIndicatorControls();
+    }
+
+    function schedulePartIndicators() {
+      window.cancelAnimationFrame(partOverlayFrame);
+      partOverlayFrame = window.requestAnimationFrame(function () {
+        partOverlayFrame = window.requestAnimationFrame(paintParticipationIndicators);
+      });
+    }
+
+    // Trailing simple moving average. The window shrinks at the series start
+    // (expanding warm-up) so the line spans the ranked bars; a series shorter
+    // than the period is hidden by the caller instead.
+    function movingAverageSeries(values, period) {
+      var series = [];
+      for (var i = 0; i < values.length; i++) {
+        var start = Math.max(0, i - period + 1);
+        var sum = 0;
+        for (var j = start; j <= i; j++) sum += values[j];
+        series.push(sum / (i - start + 1));
+      }
+      return series;
+    }
+
+    // Bollinger Bands: rolling mean ± mult population standard deviations over
+    // the same trailing window (warm-up uses the values seen so far).
+    function bollingerSeries(values, period, mult) {
+      if (values.length < period) return null;
+      var upper = [];
+      var lower = [];
+      for (var i = 0; i < values.length; i++) {
+        var start = Math.max(0, i - period + 1);
+        var count = i - start + 1;
+        var sum = 0;
+        var sumSq = 0;
+        for (var j = start; j <= i; j++) {
+          sum += values[j];
+          sumSq += values[j] * values[j];
+        }
+        var mean = sum / count;
+        var variance = Math.max(0, sumSq / count - mean * mean);
+        var deviation = Math.sqrt(variance) * mult;
+        upper.push(mean + deviation);
+        lower.push(mean - deviation);
+      }
+      return { upper: upper, lower: lower };
+    }
+
+    // The overlay maps values onto the plot Apex actually laid out: the bar
+    // strip starts at the grid's translateX and categories sit on equal bands.
+    function participationGeometry(target) {
+      if (!partChart || !partChart.w || !partChart.w.globals) return null;
+      var globals = partChart.w.globals;
+      if (!(globals.gridWidth > 0) || !(globals.gridHeight > 0) || !partRows.length) return null;
+      var bars = target.querySelectorAll(".apexcharts-bar-area");
+      if (!bars.length) return null;
+      var maxValue = 0;
+      partRows.forEach(function (row) {
+        var value = Number(row.value) || 0;
+        if (value > maxValue) maxValue = value;
+      });
+      if (!(maxValue > 0)) return null;
+      var maxWidth = 0;
+      bars.forEach(function (bar) {
+        var width = bar.getBoundingClientRect().width;
+        if (width > maxWidth) maxWidth = width;
+      });
+      if (!(maxWidth > 0)) return null;
+      return {
+        left: globals.translateX,
+        top: globals.translateY,
+        width: globals.gridWidth,
+        band: globals.gridHeight / partRows.length,
+        scale: maxWidth / maxValue,
+      };
+    }
+
+    function paintParticipationIndicators() {
+      var target = document.getElementById("participation-chart");
+      if (!target) return;
+      var overlay = target.querySelector(".participation-overlay");
+      var values = partRows.map(function (row) { return Number(row.value) || 0; });
+      var smaOn = partIndicators.sma && values.length >= partIndicators.period;
+      var bbOn = partIndicators.bb && values.length >= IND_BB_PERIOD;
+      if (!smaOn && !bbOn) {
+        if (overlay) overlay.style.display = "none";
+        return;
+      }
+      var geometry = participationGeometry(target);
+      if (!geometry) {
+        if (overlay) overlay.style.display = "none";
+        return;
+      }
+      if (!overlay) {
+        overlay = document.createElementNS(SVG_NS, "svg");
+        overlay.setAttribute("class", "participation-overlay");
+        overlay.setAttribute("aria-hidden", "true");
+        overlay.setAttribute("focusable", "false");
+        target.appendChild(overlay);
+      }
+      var width = target.clientWidth;
+      var height = target.clientHeight;
+      overlay.style.display = "";
+      overlay.setAttribute("width", width);
+      overlay.setAttribute("height", height);
+      overlay.setAttribute("viewBox", "0 0 " + width + " " + height);
+      overlay.setAttribute("preserveAspectRatio", "none");
+      while (overlay.firstChild) overlay.removeChild(overlay.firstChild);
+      function xFor(value) {
+        var x = geometry.left + value * geometry.scale;
+        return Math.min(geometry.left + geometry.width, Math.max(geometry.left, x));
+      }
+      function yFor(index) {
+        return geometry.top + (index + 0.5) * geometry.band;
+      }
+      function addPath(className, points) {
+        var path = document.createElementNS(SVG_NS, "path");
+        path.setAttribute("class", className);
+        path.setAttribute("d", "M" + points.join(" L "));
+        overlay.appendChild(path);
+      }
+      var i;
+      if (bbOn) {
+        var bands = bollingerSeries(values, IND_BB_PERIOD, IND_BB_MULT);
+        if (bands) {
+          var upperPoints = [];
+          var lowerPoints = [];
+          for (i = 0; i < values.length; i++) {
+            upperPoints.push(xFor(bands.upper[i]).toFixed(1) + " " + yFor(i).toFixed(1));
+            lowerPoints.push(xFor(bands.lower[i]).toFixed(1) + " " + yFor(i).toFixed(1));
+          }
+          var fill = document.createElementNS(SVG_NS, "path");
+          fill.setAttribute("class", "ind-band");
+          fill.setAttribute("d", "M" + upperPoints.join(" L ") + " L " +
+            lowerPoints.slice().reverse().join(" L ") + " Z");
+          overlay.appendChild(fill);
+          addPath("ind-bollinger", upperPoints);
+          addPath("ind-bollinger", lowerPoints);
+        }
+      }
+      if (smaOn) {
+        var average = movingAverageSeries(values, partIndicators.period);
+        var smaPoints = [];
+        for (i = 0; i < values.length; i++) {
+          smaPoints.push(xFor(average[i]).toFixed(1) + " " + yFor(i).toFixed(1));
+        }
+        addPath("ind-sma", smaPoints);
       }
     }
 
@@ -3325,6 +3758,395 @@
       });
     }
 
+    // ---------- top contributors: ranked list + 7-day trend ----------
+    var TOP_TREND_DAYS = 7;
+    var TOP_SMA_MAX = 3;
+    var topState = { metric: "edits", window: "today" };
+    var topIndicators = { sma: true, bb: false };
+    var topChart = null;
+
+    function topMetricName(metric) {
+      return metric === "articles" ? "المقالات المنشأة" : "التعديلات";
+    }
+    function topPeriodName(period) {
+      return period === "7d" ? "آخر 7 أيام" : "اليوم";
+    }
+    function topField(metric, period) {
+      if (metric === "articles") return period === "7d" ? "articles_7d" : "articles_today";
+      return period === "7d" ? "edits_7d" : "edits_today";
+    }
+    function topValue(user, metric, period) {
+      return Number(user[topField(metric, period)] || 0);
+    }
+    function topTrendDays() {
+      return daily.slice(-TOP_TREND_DAYS);
+    }
+    // One ranking for the selected metric and window, straight from the
+    // snapshot columns the API already ships: edits_today/edits_7d and
+    // articles_today/articles_7d. No per-user history is invented.
+    function topRanking() {
+      var metric = topState.metric;
+      var period = topState.window;
+      var total = users.reduce(function (sum, user) {
+        return sum + topValue(user, metric, period);
+      }, 0);
+      var rows = users.map(function (user) {
+        return { name: user.name, value: topValue(user, metric, period) };
+      }).filter(function (row) {
+        return row.value > 0;
+      }).sort(function (a, b) {
+        return b.value - a.value || a.name.localeCompare(b.name);
+      }).slice(0, 10);
+      return { rows: rows, total: total };
+    }
+    function renderTopList() {
+      var list = document.getElementById("top-list");
+      var result = topRanking();
+      if (!list) return result;
+      var title = document.getElementById("top-list-title");
+      if (title) {
+        title.textContent = "العشرة الأوائل — " + topMetricName(topState.metric) +
+          " · " + topPeriodName(topState.window);
+      }
+      list.innerHTML = "";
+      if (!users.length) {
+        list.innerHTML = '<li class="rank-item muted">لا بيانات بعد.</li>';
+        list.setAttribute("aria-label", "أفضل المشاركين — لا بيانات بعد.");
+        return result;
+      }
+      if (!result.rows.length) {
+        list.innerHTML = '<li class="rank-item muted">لا نشاط في هذه الفترة.</li>';
+        list.setAttribute("aria-label", "أفضل المشاركين — لا نشاط في " + topPeriodName(topState.window) + ".");
+        return result;
+      }
+      result.rows.forEach(function (row, index) {
+        var item = document.createElement("li");
+        item.className = "rank-item";
+        var top = document.createElement("div");
+        top.className = "rank-top";
+        var position = document.createElement("span");
+        position.className = "rank-pos";
+        position.textContent = index + 1;
+        var count = document.createElement("span");
+        count.className = "rank-count";
+        count.textContent = fmt(row.value);
+        top.appendChild(position);
+        top.appendChild(userNamedLink(row.name));
+        top.appendChild(count);
+
+        var share = result.total > 0 ? (row.value / result.total) * 100 : 0;
+        var shareRow = document.createElement("div");
+        shareRow.className = "top-share";
+        var track = document.createElement("div");
+        track.className = "group-bar-track";
+        var fill = document.createElement("span");
+        fill.className = "group-bar-fill";
+        fill.style.inlineSize = Math.min(100, share).toFixed(1) + "%";
+        track.appendChild(fill);
+        var shareText = document.createElement("span");
+        shareText.className = "top-share-pct";
+        shareText.dir = "ltr";
+        shareText.textContent = share.toFixed(1) + "%";
+        shareRow.appendChild(track);
+        shareRow.appendChild(shareText);
+        item.appendChild(top);
+        item.appendChild(shareRow);
+        list.appendChild(item);
+      });
+      var first = result.rows[0];
+      list.setAttribute("aria-label",
+        "أفضل المشاركين — " + topMetricName(topState.metric) + " " + topPeriodName(topState.window) +
+        " · الأعلى: " + first.name + " (" + fmt(first.value) + ")" +
+        " · " + arCount(result.rows.length, AR_COUNT_FORMS.rows) + " من " + usersText(users.length));
+      return result;
+    }
+    function renderTopTable(result) {
+      var body = document.getElementById("top-data-body");
+      var caption = document.getElementById("top-data-caption");
+      var countEl = document.getElementById("top-data-count");
+      var head = document.getElementById("top-data-head");
+      var label = topMetricName(topState.metric);
+      if (head) head.textContent = label;
+      if (caption) {
+        caption.textContent = "أفضل المشاركين — " + label + " · " + topPeriodName(topState.window) +
+          "، تنازليًا (" + arCount(result.rows.length, AR_COUNT_FORMS.rows) + ").";
+      }
+      if (countEl) countEl.textContent = "(" + result.rows.length + ")";
+      if (!body) return;
+      body.innerHTML = "";
+      if (!result.rows.length) {
+        var emptyRow = document.createElement("tr");
+        var emptyCell = document.createElement("td");
+        emptyCell.className = "chart-data-empty";
+        emptyCell.colSpan = 4;
+        emptyCell.textContent = users.length ? "لا نشاط في هذه الفترة." : "لا بيانات بعد.";
+        emptyRow.appendChild(emptyCell);
+        body.appendChild(emptyRow);
+        return;
+      }
+      result.rows.forEach(function (row, index) {
+        var tr = document.createElement("tr");
+        var rank = document.createElement("td");
+        rank.textContent = index + 1;
+        var name = document.createElement("td");
+        name.textContent = row.name;
+        var value = document.createElement("td");
+        value.className = "num";
+        value.dir = "ltr";
+        value.textContent = fmt(row.value);
+        var share = document.createElement("td");
+        share.className = "num";
+        share.dir = "ltr";
+        share.textContent = (result.total > 0 ? (row.value / result.total) * 100 : 0).toFixed(1) + "%";
+        tr.appendChild(rank);
+        tr.appendChild(name);
+        tr.appendChild(value);
+        tr.appendChild(share);
+        body.appendChild(tr);
+      });
+    }
+    // The daily series is the contest-wide total per day, so the trend text
+    // says so instead of implying a per-user history.
+    function renderTopTrendTable(days, values) {
+      var body = document.getElementById("top-trend-body");
+      var caption = document.getElementById("top-trend-caption");
+      var head = document.getElementById("top-trend-head");
+      var countEl = document.getElementById("top-trend-count");
+      var label = topMetricName(topState.metric);
+      if (head) head.textContent = label;
+      if (caption) caption.textContent = "اتجاه " + label + " — آخر " + days.length + " أيام (UTC).";
+      if (countEl) countEl.textContent = days.length ? "(" + days.length + ")" : "";
+      if (!body) return;
+      body.innerHTML = "";
+      if (!days.length) {
+        body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">لا بيانات يومية بعد.</td></tr>';
+        return;
+      }
+      days.forEach(function (day, index) {
+        var tr = document.createElement("tr");
+        var dayCell = document.createElement("td");
+        dayCell.dir = "ltr";
+        dayCell.textContent = day.day;
+        var valueCell = document.createElement("td");
+        valueCell.className = "num";
+        valueCell.dir = "ltr";
+        valueCell.textContent = fmt(values[index]);
+        tr.appendChild(dayCell);
+        tr.appendChild(valueCell);
+        body.appendChild(tr);
+      });
+    }
+    // SMA period caps at min(3, days); the ±2σ band needs three points so it
+    // is skipped, never stretched, when the snapshot has fewer days.
+    function topTrendSeries(values) {
+      var period = Math.min(TOP_SMA_MAX, values.length);
+      var smaOn = topIndicators.sma && values.length >= 2;
+      var bbOn = topIndicators.bb && values.length >= 3;
+      var series = [{ name: topMetricName(topState.metric), type: "line", data: values }];
+      var colors = ["#58a6ff"];
+      var widths = [2];
+      var dashes = [0];
+      var opacities = [1];
+      if (smaOn) {
+        series.push({
+          name: "متوسط متحرك " + period,
+          type: "line",
+          data: movingAverageSeries(values, period),
+        });
+        colors.push("#f0883e");
+        widths.push(2);
+        dashes.push(5);
+        opacities.push(1);
+      }
+      if (bbOn) {
+        var bands = bollingerSeries(values, period, 2);
+        if (bands) {
+          series.push({
+            name: "نطاق ±2σ",
+            type: "rangeArea",
+            data: bands.lower.map(function (low, index) {
+              return [low, bands.upper[index]];
+            }),
+          });
+          colors.push("#92a3b8");
+          widths.push(0);
+          dashes.push(0);
+          opacities.push(0.12);
+        }
+      }
+      return { series: series, colors: colors, widths: widths, dashes: dashes, opacities: opacities };
+    }
+    function renderTopChart() {
+      var target = document.getElementById("top-chart");
+      if (!target) return;
+      var title = document.getElementById("top-chart-title");
+      if (title) title.textContent = "اتجاه " + topMetricName(topState.metric) + " — آخر 7 أيام";
+      var days = topTrendDays();
+      var values = days.map(function (day) {
+        return Number(day[topState.metric] || 0);
+      });
+      renderTopTrendTable(days, values);
+      if (!days.length) {
+        if (topChart) {
+          try { topChart.destroy(); } catch (error) { /* already detached */ }
+          topChart = null;
+        }
+        target.textContent = "لا بيانات يومية بعد.";
+        target.setAttribute("aria-label", "اتجاه " + topMetricName(topState.metric) + " — لا بيانات يومية بعد.");
+        return;
+      }
+      var total = values.reduce(function (sum, value) { return sum + value; }, 0);
+      var peak = Math.max.apply(null, values);
+      var peakIndex = values.indexOf(peak);
+      target.setAttribute("aria-label",
+        "اتجاه " + topMetricName(topState.metric) + " في آخر " + days.length + " أيام: " +
+        fmt(total) + " إجمالًا، والأعلى " + fmt(peak) + " في " + days[peakIndex].day + ".");
+      if (!chartsReady) {
+        if (topChart) {
+          try { topChart.destroy(); } catch (error) { /* already detached */ }
+          topChart = null;
+        }
+        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+        return;
+      }
+      var built = topTrendSeries(values);
+      var options = {
+        chart: {
+          type: "line", height: 220, width: "100%", background: "transparent",
+          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          toolbar: { show: false }, animations: { enabled: false },
+        },
+        series: built.series,
+        colors: built.colors,
+        stroke: { curve: "straight", width: built.widths, dashArray: built.dashes },
+        fill: { type: "solid", opacity: built.opacities },
+        markers: { size: 0 },
+        dataLabels: { enabled: false },
+        xaxis: {
+          categories: days.map(function (day) { return day.day.slice(5); }),
+          labels: { style: { fontSize: "10px" } },
+        },
+        yaxis: {
+          min: 0,
+          labels: {
+            style: { fontSize: "10px" },
+            formatter: function (value) { return fmt(Math.round(value)); },
+          },
+        },
+        grid: { borderColor: "#30363d" },
+        legend: { show: true, fontSize: "10px", labels: { colors: "#9aa7b4" }, markers: { size: 4 } },
+        tooltip: { theme: "dark" },
+        theme: { mode: "dark" },
+      };
+      // Series count changes with the indicator toggles; a fresh chart keeps
+      // Apex from mixing a stale rangeArea series into a line-only update.
+      if (topChart) {
+        try { topChart.destroy(); } catch (error) { /* already detached */ }
+        topChart = null;
+      }
+      target.textContent = "";
+      topChart = new ApexCharts(target, options);
+      topChart.render();
+    }
+    function syncTopIndicatorControls() {
+      var days = topTrendDays().length;
+      var period = Math.min(TOP_SMA_MAX, days);
+      var bar = document.getElementById("top-indicators");
+      var smaToggle = document.getElementById("top-toggle-sma");
+      var bbToggle = document.getElementById("top-toggle-bb");
+      var smaText = document.getElementById("top-sma-text");
+      var desc = document.getElementById("top-indicators-desc");
+      var smaEligible = days >= 2;
+      var bbEligible = days >= 3;
+      if (bar) bar.hidden = !smaEligible;
+      if (smaToggle) {
+        smaToggle.disabled = !smaEligible;
+        smaToggle.setAttribute("aria-pressed", smaEligible && topIndicators.sma ? "true" : "false");
+      }
+      if (bbToggle) {
+        bbToggle.disabled = !bbEligible;
+        bbToggle.setAttribute("aria-pressed", bbEligible && topIndicators.bb ? "true" : "false");
+      }
+      if (smaText) smaText.textContent = "متوسط متحرك " + period;
+      if (!desc) return;
+      if (!smaEligible) {
+        desc.textContent = "السلسلة أقصر من يومين؛ لا مؤشرات معروضة.";
+        return;
+      }
+      var span = arCount(period, ["يوم واحد", "يومين", "أيام", "يومًا"]);
+      var parts = [];
+      if (topIndicators.sma) parts.push("متوسط متحرك بسيط خلال " + span);
+      if (bbEligible && topIndicators.bb) parts.push("نطاق ±2σ حول المتوسط خلال " + span);
+      desc.textContent = parts.length ? "المؤشرات المعروضة: " + parts.join("، ") + "." : "لا مؤشرات معروضة.";
+    }
+    function wireTopIndicatorControls() {
+      var smaToggle = document.getElementById("top-toggle-sma");
+      if (smaToggle) {
+        smaToggle.addEventListener("click", function () {
+          if (smaToggle.disabled) return;
+          topIndicators.sma = !topIndicators.sma;
+          syncTopIndicatorControls();
+          renderTopChart();
+        });
+      }
+      var bbToggle = document.getElementById("top-toggle-bb");
+      if (bbToggle) {
+        bbToggle.addEventListener("click", function () {
+          if (bbToggle.disabled) return;
+          topIndicators.bb = !topIndicators.bb;
+          syncTopIndicatorControls();
+          renderTopChart();
+        });
+      }
+      syncTopIndicatorControls();
+    }
+    function renderTop() {
+      if (!loaded) return;
+      var result = renderTopList();
+      renderTopTable(result);
+      renderTopChart();
+      syncTopIndicatorControls();
+    }
+    function activateTopTab(tabs, tab, key, moveFocus) {
+      tabs.forEach(function (item) {
+        var on = item === tab;
+        item.classList.toggle("active", on);
+        item.setAttribute("aria-selected", on ? "true" : "false");
+        item.tabIndex = on ? 0 : -1;
+      });
+      topState[key] = tab.getAttribute(key === "metric" ? "data-top-metric" : "data-top-window");
+      if (moveFocus) tab.focus();
+      renderTop();
+    }
+    function wireTopTabGroup(tabs, key) {
+      if (!tabs.length) return;
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          if (tab.getAttribute("aria-selected") === "true") return;
+          activateTopTab(tabs, tab, key, false);
+        });
+      });
+      var list = tabs[0].parentNode;
+      if (!list) return;
+      // RTL: the next tab sits to the left of the current one.
+      list.addEventListener("keydown", function (event) {
+        var navKey = event.key;
+        if (navKey !== "ArrowLeft" && navKey !== "ArrowRight" && navKey !== "Home" && navKey !== "End") return;
+        var current = tabs.indexOf(document.activeElement);
+        if (current === -1) return;
+        event.preventDefault();
+        var next;
+        if (navKey === "Home") next = 0;
+        else if (navKey === "End") next = tabs.length - 1;
+        else if (navKey === "ArrowLeft") next = (current + 1) % tabs.length;
+        else next = (current - 1 + tabs.length) % tabs.length;
+        activateTopTab(tabs, tabs[next], key, true);
+      });
+    }
+    wireTopTabGroup(Array.prototype.slice.call(document.querySelectorAll("[data-top-metric]")), "metric");
+    wireTopTabGroup(Array.prototype.slice.call(document.querySelectorAll("[data-top-window]")), "window");
+    wireTopIndicatorControls();
+
     function renderAll() {
       renderGroupMenu();
       syncSummaries();
@@ -3349,24 +4171,97 @@
       renderQuality();
       paintHeatmap();
       renderParticipation(document.querySelector(".mini-tab.active")?.getAttribute("data-mode") || "articles");
+      renderTop();
       markReady();
     }
 
-    document.querySelectorAll(".mini-tab").forEach(function (button) {
+    var miniTabs = Array.prototype.slice.call(document.querySelectorAll(".mini-tab"));
+    function activateTab(button, moveFocus) {
+      miniTabs.forEach(function (other) {
+        var active = other === button;
+        other.classList.toggle("active", active);
+        other.setAttribute("aria-selected", active ? "true" : "false");
+        other.tabIndex = active ? 0 : -1;
+      });
+      if (moveFocus) button.focus();
+      if (loaded) renderParticipation(button.getAttribute("data-mode"));
+    }
+    miniTabs.forEach(function (button) {
       button.addEventListener("click", function () {
-        document.querySelectorAll(".mini-tab").forEach(function (other) {
-          var active = other === button;
-          other.classList.toggle("active", active);
-          other.setAttribute("aria-selected", active ? "true" : "false");
-        });
-        if (loaded) renderParticipation(button.getAttribute("data-mode"));
+        activateTab(button, false);
       });
     });
+    var miniTabList = document.querySelector('.mini-tabs[role="tablist"]');
+    if (miniTabList) {
+      miniTabList.addEventListener("keydown", function (event) {
+        var key = event.key;
+        if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") return;
+        var current = miniTabs.indexOf(document.activeElement);
+        if (current === -1) return;
+        event.preventDefault();
+        var next;
+        if (key === "Home") next = 0;
+        else if (key === "End") next = miniTabs.length - 1;
+        // RTL: the next tab sits to the left of the current one.
+        else if (key === "ArrowLeft") next = (current + 1) % miniTabs.length;
+        else next = (current - 1 + miniTabs.length) % miniTabs.length;
+        activateTab(miniTabs[next], true);
+      });
+    }
 
     var filters = Array.prototype.slice.call(document.querySelectorAll("details.filter"));
+    var subfilters = Array.prototype.slice.call(document.querySelectorAll(".heatmap-controls details.subfilter"));
+    var desktopSubmenu = window.matchMedia("(min-width: 701px)");
+
+    function closeSubfilters(except) {
+      subfilters.forEach(function (item) {
+        if (item !== except && item.open) item.removeAttribute("open");
+      });
+    }
+
+    function subfilterMenu(item) {
+      return item.querySelector(":scope > .filter-menu");
+    }
+
+    // The browser resolves the flyout side from position-try-fallbacks and keeps
+    // it aligned to its row; this only reads that result to point the chevron at
+    // the side it landed on and to decide when no side has room at all.
+    function placeSubfilter(item) {
+      var menu = subfilterMenu(item);
+      if (!menu || !item.open) return;
+      if (!desktopSubmenu.matches) {
+        item.removeAttribute("data-side");
+        item.removeAttribute("data-inline");
+        return;
+      }
+      var row = item.querySelector(":scope > summary").getBoundingClientRect();
+      // Neither side can hold a 15rem flyout (narrow desktop layouts): keep the
+      // in-flow expansion rather than covering the parent's own options. The
+      // width mirrors the CSS clamp(15rem, 20vw, 17rem).
+      var width = Math.min(272, Math.max(240, window.innerWidth * 0.2));
+      if (Math.max(row.left, window.innerWidth - row.right) < width + 12) {
+        item.removeAttribute("data-side");
+        item.setAttribute("data-inline", "true");
+        return;
+      }
+      item.removeAttribute("data-inline");
+      var box = menu.getBoundingClientRect();
+      if (!box.width) return;
+      item.setAttribute("data-side", (box.left + box.right) / 2 < (row.left + row.right) / 2 ? "left" : "right");
+    }
+
+    function placeOpenSubfilters() {
+      subfilters.forEach(function (item) {
+        if (item.open) placeSubfilter(item);
+      });
+    }
+
     filters.forEach(function (item) {
       item.addEventListener("toggle", function () {
-        if (!item.open) return;
+        if (!item.open) {
+          closeSubfilters();
+          return;
+        }
         // Range payloads disable change/color; keep the panel shut rather than
         // showing a tray of disabled checkboxes.
         if (item.getAttribute("aria-disabled") === "true") {
@@ -3378,16 +4273,39 @@
         });
       });
     });
+
+    subfilters.forEach(function (item) {
+      item.addEventListener("toggle", function () {
+        if (!item.open) {
+          item.removeAttribute("data-side");
+          item.removeAttribute("data-inline");
+          var menu = subfilterMenu(item);
+          if (menu) menu.style.translate = "";
+          return;
+        }
+        if (item.getAttribute("aria-disabled") === "true") {
+          item.removeAttribute("open");
+          return;
+        }
+        // One submenu at a time: opening a second one replaces the first.
+        closeSubfilters(item);
+        placeSubfilter(item);
+        window.requestAnimationFrame(function () { placeSubfilter(item); });
+      });
+    });
+
     document.addEventListener("click", function (event) {
       filters.forEach(function (item) {
         if (item.open && !item.contains(event.target)) item.removeAttribute("open");
       });
-    });
-    document.querySelectorAll(".heatmap-controls details.subfilter").forEach(function (item) {
-      item.addEventListener("toggle", function () {
-        if (item.open && item.getAttribute("aria-disabled") === "true") item.removeAttribute("open");
+      subfilters.forEach(function (item) {
+        if (item.open && !item.contains(event.target)) item.removeAttribute("open");
       });
     });
+
+    // A resize can flip the resolved side or squeeze the flyout out of the
+    // layout; refresh the chevron/fallback once the new size settles.
+    window.addEventListener("resize", placeOpenSubfilters);
 
     var heatmapControls = document.querySelector(".heatmap-controls");
     if (heatmapControls) {
@@ -3403,9 +4321,9 @@
       });
       heatmapControls.addEventListener("change", function (event) {
         var input = event.target;
-        if (!input || input.type !== "checkbox") return;
+        if (!input || (input.type !== "checkbox" && input.type !== "radio")) return;
         var menu = input.closest(".filter-menu");
-        if (menu && menu.hasAttribute("data-single") && input.checked) {
+        if (input.type === "checkbox" && menu && menu.hasAttribute("data-single") && input.checked) {
           menu.querySelectorAll(":scope > label > input[type=checkbox]").forEach(function (other) {
             if (other !== input) other.checked = false;
           });
@@ -3473,40 +4391,23 @@
     setTodayNotes();
     setFilterHints(rangeActive());
     applyRangeControlState(rangeActive());
+    wirePartIndicatorControls();
     setRangeStatus(
       rangeActive() ? "جارٍ تحميل بيانات " + rangeName(rangeKey) + "…" : "يعرض بيانات اليوم الافتراضية.",
       rangeActive() ? "loading" : "",
     );
     syncSummaries();
     if (rangeActive()) loadData();
-    window.addEventListener("hashchange", function () { hashAnchorAt = Date.now(); });
-    document.querySelectorAll(".jump-nav a").forEach(function (link) {
-      link.addEventListener("click", function (event) {
-        if (!link.hash) return;
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        var id = "";
-        try { id = decodeURIComponent(link.hash.replace(/^#/, "")); } catch (error) { id = ""; }
-        var el = id ? document.getElementById(id) : null;
-        if (!el) return;
-        // Own the scroll instead of racing the native smooth jump while deferred
-        // sections change the page height under the pointer.
-        event.preventDefault();
-        hashAnchorAt = Date.now();
-        if (window.history && history.pushState) {
-          try { history.pushState(null, "", link.hash); } catch (error) { /* file: URLs */ }
-        }
-        jumpScroll(window.scrollY + el.getBoundingClientRect().top - 16);
-        scheduleHashSettle(700);
-      });
-    });
     whenVisible(document.querySelector(".progress-panel"), loadData);
     whenVisible(document.querySelector(".heatmap"), loadData);
     whenVisible(document.querySelector(".dual-row"), loadData);
+    whenVisible(document.getElementById("sec-top"), loadData);
     whenVisible(document.querySelector(".help-row"), loadData);
     whenVisible(document.getElementById("feature-streaks-row"), loadData);
     whenVisible(document.getElementById("feature-arrivals-row"), loadData);
     whenVisible(document.querySelector(".triple-row"), loadData);
     window.addEventListener("resize", function () {
+      schedulePartIndicators();
       window.clearTimeout(heatLabelTimer);
       heatLabelTimer = window.setTimeout(function () {
         window.requestAnimationFrame(function () {
@@ -3518,8 +4419,7 @@
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(function () {
         scheduleHeatLabels(80);
-        // Web fonts change row heights; keep a pending jump landing on target.
-        if (hashAnchorAt && location.hash) scrollToHashTarget();
+        schedulePartIndicators();
       });
     }
   })();

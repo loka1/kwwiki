@@ -236,6 +236,123 @@
       align-items: stretch;
     }
   }
+
+  /* Controls sit above the chart: one compact row, captioned groups. */
+  .stock-layout .chart-controls {
+    margin-block: 0.7rem 0.85rem;
+    padding-block-end: 0.7rem;
+    border-block-end: 1px solid var(--border-soft);
+  }
+  .filter-sub-label {
+    padding-inline: 0.25rem 0.1rem;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  .active-index {
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--border);
+    border-inline-start: 2px solid var(--accent);
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+  /* The active choice must read at a glance, not just by a 2px edge. */
+  .stock-layout .mini-tab.active,
+  .stock-layout .interval-tab.active,
+  .stock-layout .metric-tab.active,
+  .stock-layout .chart-type-tab.active {
+    background: rgba(88, 166, 255, 0.14);
+    border-color: var(--accent);
+    color: var(--fg);
+  }
+  .chart-controls details.advanced {
+    flex-basis: 100%;
+    display: block;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  .chart-controls details.advanced > summary {
+    padding-block: 0.3rem;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chart-controls details.advanced[open] > summary {
+    color: var(--fg);
+  }
+  .chart-controls details.advanced > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .chart-controls details.advanced .indicator-toggles {
+    margin-block-start: 0.35rem;
+  }
+
+  /* Sidebar search stays a compact toolbar control, never a banner. */
+  .stock-sidebar .search-box {
+    flex: 0 0 auto;
+    inline-size: 100%;
+    max-inline-size: 18rem;
+    block-size: 2.25rem;
+    padding-inline: 0.55rem;
+    border-radius: var(--radius-sm);
+  }
+  .stock-sidebar .search-box input {
+    font-size: 0.74rem;
+  }
+
+  /* Counts for the active range/symbol/filter, above the chart. */
+  .stock-summary {
+    margin-block: 0 0.75rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .summary-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .summary-card {
+    flex: 1 1 9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-inline-size: 0;
+    padding: 0.5rem 0.65rem;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+  }
+  .summary-label {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  .summary-value {
+    color: var(--fg);
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+  .summary-caption {
+    margin-block: 0.3rem 0;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+  }
+
+  @media (max-width: 620px) {
+    .stock-sidebar .search-box {
+      max-inline-size: none;
+    }
+    .summary-card {
+      flex: 1 1 7rem;
+    }
+    .summary-value {
+      font-size: 1rem;
+    }
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 {% endblock %}
@@ -254,7 +371,7 @@
     <div class="stock-sidebar-body" id="stock-sidebar-body">
       <label class="search-box">
         <span>{% if mode == "user" %}بحث{% else %}تصفية{% endif %}</span>
-        <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}ابحث عن مستخدم{% else %}ابحث عن مؤشر{% endif %}" aria-label="{% if mode == "user" %}بحث في المستخدمين{% else %}بحث في المؤشرات{% endif %}">
+        <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}ابحث عن مشارك{% else %}ابحث عن مؤشر{% endif %}" aria-label="{% if mode == "user" %}بحث في المشاركين{% else %}بحث في المؤشرات{% endif %}">
       </label>
       {% if mode == "user" %}
       <div class="mini-tabs" id="user-sort" role="group" aria-label="ترتيب المستخدمين">
@@ -318,6 +435,93 @@
     </div>
     {% endif %}
 
+    <div class="chart-controls" aria-label="عناصر التحكم في الرسم">
+      <section class="filter-cluster" aria-labelledby="tool-range-label">
+        <span class="filter-cluster-label" id="tool-range-label">الفترة</span>
+        <div class="mini-tabs" id="range-tabs" role="group" aria-label="اختر الفترة">
+          <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
+          <button type="button" class="mini-tab range-tab" data-range="1d" aria-pressed="false">اليوم</button>
+          <button type="button" class="mini-tab range-tab" data-range="3d" aria-pressed="false">3 أيام</button>
+          <button type="button" class="mini-tab range-tab" data-range="1w" aria-pressed="false">الأسبوع</button>
+          <button type="button" class="mini-tab range-tab" data-range="1M" aria-pressed="false">الشهر</button>
+          <button type="button" class="mini-tab range-tab" data-range="all" aria-pressed="false">الكل</button>
+        </div>
+        <span class="filter-sub-label" id="tool-interval-label">كل</span>
+        <div class="interval-tabs" id="interval-tabs" role="group" aria-label="مدة كل عمود">
+          <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false" title="كل دقيقة">1د</button>
+          <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true" title="كل 5 دقائق">5د</button>
+          <button type="button" class="interval-tab" data-interval="10m" aria-pressed="false" title="كل 10 دقائق">10د</button>
+          <button type="button" class="interval-tab" data-interval="15m" aria-pressed="false" title="كل 15 دقيقة">15د</button>
+          <button type="button" class="interval-tab" data-interval="1h" aria-pressed="false" title="كل ساعة">ساعة</button>
+          <button type="button" class="interval-tab" data-interval="2h" aria-pressed="false" title="كل ساعتين">ساعتان</button>
+          <button type="button" class="interval-tab" data-interval="1d" aria-pressed="false" title="كل يوم">يوم</button>
+          <button type="button" class="interval-tab" data-interval="1w" aria-pressed="false" title="كل أسبوع">أسبوع</button>
+          <button type="button" class="interval-tab" data-interval="1M" aria-pressed="false" title="كل شهر">شهر</button>
+        </div>
+        <span class="tool-current" id="range-summary" aria-live="polite">كل البيانات</span>
+      </section>
+      {% if mode == "user" %}
+      <section class="filter-cluster" aria-labelledby="tool-indicator-label">
+        <span class="filter-cluster-label" id="tool-indicator-label">المؤشر</span>
+        <div class="metric-tabs" id="metric-tabs" role="group" aria-label="المؤشر المعروض">
+          <button type="button" class="metric-tab" data-metric="edits" aria-pressed="false">التعديلات</button>
+          <button type="button" class="metric-tab active" data-metric="articles" aria-pressed="true">المقالات المنشأة</button>
+          <button type="button" class="metric-tab" data-metric="bytes" aria-pressed="false">البايتات المضافة</button>
+          <button type="button" class="metric-tab" data-metric="net" aria-pressed="false">صافي البايتات</button>
+          <button type="button" class="metric-tab" data-metric="perArticle" aria-pressed="false">تعديلات/مقالة</button>
+        </div>
+      </section>
+      {% else %}
+      <section class="filter-cluster" aria-labelledby="tool-indicator-label">
+        <span class="filter-cluster-label" id="tool-indicator-label">المؤشر</span>
+        <strong class="active-index" id="active-index-label">{% if selected_key == "articles" %}المقالات المنشأة{% else %}{{ selected }}{% endif %}</strong>
+        <span class="filter-sub-label">من القائمة</span>
+      </section>
+      {% endif %}
+      <section class="filter-cluster" aria-labelledby="tool-display-label">
+        <span class="filter-cluster-label" id="tool-display-label">العرض</span>
+        <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم">
+          <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">شموع</button>
+          <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">خط</button>
+          <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">مساحة</button>
+        </div>
+        <button type="button" id="fit-chart" class="fit-button" title="اعرض السلسلة المحمّلة كاملة">ملاءمة</button>
+      </section>
+      <details class="filter-cluster advanced" id="advanced-indicators">
+        <summary>مؤشرات إضافية (اختياري)</summary>
+        <div class="filter-cluster indicator-toggles" id="indicator-toggles" role="group" aria-label="مؤشرات إضافية على الرسم">
+          <label class="check" title="متوسط متحرك بسيط لـ 9 فترات"><input type="checkbox" id="ind-sma9" checked> SMA 9 — متوسط بسيط</label>
+          <label class="check" title="متوسط متحرك بسيط لـ 21 فترة"><input type="checkbox" id="ind-sma21"> SMA 21 — متوسط بسيط</label>
+          <label class="check" title="متوسط متحرك أسّي لـ 9 فترات"><input type="checkbox" id="ind-ema9" checked> EMA 9 — متوسط أسّي</label>
+          <label class="check" title="متوسط متحرك أسّي لـ 21 فترة"><input type="checkbox" id="ind-ema21"> EMA 21 — متوسط أسّي</label>
+          <label class="check" title="متوسط مرجّح بالحجم"><input type="checkbox" id="ind-vwap"> VWAP — متوسط مرجّح</label>
+          <label class="check" title="نطاق بولينجر لـ 20 فترة"><input type="checkbox" id="ind-bb" checked> بولينجر 20 — نطاق</label>
+          <label class="check" title="مؤشر القوة النسبية 14"><input type="checkbox" id="ind-rsi"> RSI 14 — قوة نسبية</label>
+          <label class="check" title="متوسط المدى الحقيقي 14"><input type="checkbox" id="ind-atr"> ATR 14 — مدى حقيقي</label>
+          <label class="check" title="أعمدة عدد التعديلات"><input type="checkbox" id="ind-volume" checked> الحجم</label>
+          <label class="check" title="مقياس لوغاريتمي للقيم"><input type="checkbox" id="ind-log"> لوغاريتمي</label>
+        </div>
+      </details>
+    </div>
+
+    <div class="stock-summary" id="stock-summary" aria-label="ملخص الفترة الحالية">
+      <div class="summary-cards">
+        <div class="summary-card">
+          <span class="summary-label">إجمالي التعديلات</span>
+          <strong class="summary-value" id="summary-edits">—</strong>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">المقالات المنشأة</span>
+          <strong class="summary-value" id="summary-created">—</strong>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">متوسط التعديلات لكل فترة</span>
+          <strong class="summary-value" id="summary-avg">—</strong>
+        </div>
+      </div>
+      <p class="summary-caption" id="summary-caption" role="status" aria-live="polite">جارٍ تحميل الملخص…</p>
+    </div>
+
     <div id="candle-chart" class="candle-chart" role="img" aria-label="مخطط شموع للبيانات المحمّلة">
       <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
       <div class="chart-legend" id="chart-legend">
@@ -372,71 +576,6 @@
     </details>
     <p class="chart-status {% if mode == "user" && items.is_empty() %}is-empty{% else %}is-loading{% endif %}" id="chart-status" role="status" aria-live="polite">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</p>
 
-    <div class="chart-controls" aria-label="عناصر التحكم في الرسم">
-      <section class="filter-cluster" aria-labelledby="tool-range-label">
-        <span class="filter-cluster-label" id="tool-range-label">النطاق</span>
-        <div class="mini-tabs" id="range-tabs" role="group" aria-label="نطاق العرض">
-          <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
-          <button type="button" class="mini-tab range-tab" data-range="1d" aria-pressed="false">اليوم</button>
-          <button type="button" class="mini-tab range-tab" data-range="3d" aria-pressed="false">3 أيام</button>
-          <button type="button" class="mini-tab range-tab" data-range="1w" aria-pressed="false">الأسبوع</button>
-          <button type="button" class="mini-tab range-tab" data-range="1M" aria-pressed="false">الشهر</button>
-          <button type="button" class="mini-tab range-tab" data-range="all" aria-pressed="false">الكل</button>
-        </div>
-      </section>
-      <section class="filter-cluster" aria-labelledby="tool-interval-label">
-        <span class="filter-cluster-label" id="tool-interval-label">الفاصل</span>
-        <div class="interval-tabs" id="interval-tabs" role="group" aria-label="الفاصل الزمني لكل شمعة">
-          <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false">1د</button>
-          <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true">5د</button>
-          <button type="button" class="interval-tab" data-interval="10m" aria-pressed="false">10د</button>
-          <button type="button" class="interval-tab" data-interval="15m" aria-pressed="false">15د</button>
-          <button type="button" class="interval-tab" data-interval="1h" aria-pressed="false">ساعة واحدة</button>
-          <button type="button" class="interval-tab" data-interval="2h" aria-pressed="false">ساعتان</button>
-          <button type="button" class="interval-tab" data-interval="1d" aria-pressed="false">يوم</button>
-          <button type="button" class="interval-tab" data-interval="1w" aria-pressed="false">أسبوع</button>
-          <button type="button" class="interval-tab" data-interval="1M" aria-pressed="false">شهر</button>
-        </div>
-        <span class="tool-current" id="range-summary" aria-live="polite">كل البيانات</span>
-      </section>
-      {% if mode == "user" %}
-      <section class="filter-cluster" aria-labelledby="tool-indicator-label">
-        <span class="filter-cluster-label" id="tool-indicator-label">المؤشر</span>
-        <div class="metric-tabs" id="metric-tabs" role="group" aria-label="المؤشر المعروض">
-          <button type="button" class="metric-tab" data-metric="edits" aria-pressed="false">التعديلات</button>
-          <button type="button" class="metric-tab active" data-metric="articles" aria-pressed="true">المقالات</button>
-          <button type="button" class="metric-tab" data-metric="bytes" aria-pressed="false">البايتات المضافة</button>
-          <button type="button" class="metric-tab" data-metric="net" aria-pressed="false">صافي البايتات</button>
-          <button type="button" class="metric-tab" data-metric="perArticle" aria-pressed="false">تعديلات/مقالة</button>
-        </div>
-      </section>
-      {% endif %}
-      <section class="filter-cluster" aria-labelledby="tool-technical-label">
-        <span class="filter-cluster-label" id="tool-technical-label">المؤشرات الفنية</span>
-        <div class="filter-cluster indicator-toggles" id="indicator-toggles" role="group" aria-label="المؤشرات الفنية على الرسم">
-          <label class="check"><input type="checkbox" id="ind-sma9" checked> SMA 9</label>
-          <label class="check"><input type="checkbox" id="ind-sma21"> SMA 21</label>
-          <label class="check"><input type="checkbox" id="ind-ema9" checked> EMA 9</label>
-          <label class="check"><input type="checkbox" id="ind-ema21"> EMA 21</label>
-          <label class="check"><input type="checkbox" id="ind-vwap"> VWAP</label>
-          <label class="check"><input type="checkbox" id="ind-bb" checked> بولينجر 20</label>
-          <label class="check"><input type="checkbox" id="ind-rsi"> RSI 14</label>
-          <label class="check"><input type="checkbox" id="ind-atr"> ATR 14</label>
-          <label class="check"><input type="checkbox" id="ind-volume" checked> الحجم</label>
-          <label class="check"><input type="checkbox" id="ind-log"> لوغاريتمي</label>
-        </div>
-      </section>
-      <section class="filter-cluster" aria-labelledby="tool-display-label">
-        <span class="filter-cluster-label" id="tool-display-label">العرض</span>
-        <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم">
-          <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">شموع</button>
-          <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">خط</button>
-          <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">مساحة</button>
-        </div>
-        <button type="button" id="fit-chart" class="fit-button" title="اعرض السلسلة المحمّلة كاملة">ملاءمة</button>
-      </section>
-    </div>
-
     {% if mode == "user" %}
     <section class="panel recent-panel" aria-label="أحدث مقالات المستخدم">
       <div class="panel-head">
@@ -460,7 +599,7 @@
     </section>
     {% endif %}
 
-    <p class="stock-note">شموع يابانية مبنية على التعديلات المخزنة كل خمس دقائق، مع متوسطات متحركة ومؤشرات إضافية (بولينجر، RSI، ATR) فوق السلسلة.</p>
+    <p class="stock-note">شموع يابانية مبنية على التعديلات المخزنة كل خمس دقائق، مع متوسطات متحركة ومؤشرات إضافية (بولينجر، RSI، ATR) فوق السلسلة. أرقام الملخص محسوبة من بيانات السلسلة نفسها: مجموع النشاط لكل فترة، وفرق الرصيد التراكمي في عمود «المقالات المنشأة».</p>
   </section>
 </div>
 {% endblock %}
@@ -517,6 +656,14 @@
     var dataTableCaption = document.getElementById("chart-data-caption");
     var dataTableCount = document.getElementById("chart-data-count");
     var dataTableMetricHead = document.getElementById("chart-data-metric-head");
+    var summaryEdits = document.getElementById("summary-edits");
+    var summaryCreated = document.getElementById("summary-created");
+    var summaryAvg = document.getElementById("summary-avg");
+    var summaryCaption = document.getElementById("summary-caption");
+    var activeIndexLabel = document.getElementById("active-index-label");
+    // Cumulative creations series, kept separately so the summary can show
+    // «المقالات المنشأة» even when the chart displays another metric.
+    var articlesCache = new Map();
 
     function setLoading(active) {
       if (loadBar) loadBar.hidden = !active;
@@ -616,6 +763,92 @@
     }
     function fmt(value) {
       return Number(value || 0).toLocaleString("en-US");
+    }
+
+    // ---------- counts for the active range/symbol/filter ----------
+    // «التعديلات» is the summed volume of the visible buckets; the volume
+    // series counts stored events per bucket for every metric. Creations come
+    // from the cumulative «articles» series: last close minus the close/open
+    // balance before the first visible bucket.
+    function setSummaryText(edits, created, avg) {
+      if (summaryEdits) summaryEdits.textContent = edits;
+      if (summaryCreated) summaryCreated.textContent = created;
+      if (summaryAvg) summaryAvg.textContent = avg;
+    }
+    function setSummaryCaption(text) {
+      if (summaryCaption) summaryCaption.textContent = text;
+    }
+    function summaryNeedsArticles() {
+      return (mode === "index" ? currentSymbol : currentMetric) !== "articles";
+    }
+    function updateSummary(main, articles) {
+      var candles = (main && main.candles) || [];
+      if (!candles.length) {
+        setSummaryText("0", "0", "—");
+        setSummaryCaption(emptyDataMessage());
+        return;
+      }
+      var total = candles.length;
+      var take = rangeBars > 0 && rangeBars < total ? rangeBars : total;
+      var offset = total - take;
+      var volume = (main && main.volume) || [];
+      var edits = 0;
+      for (var i = offset; i < total; i++) {
+        edits += Number(volume[i] && volume[i].value) || 0;
+      }
+      edits = Math.round(edits);
+      var aux = (articles && articles.candles) || [];
+      var createdText = "—";
+      if (aux.length === total) {
+        var created = Number(aux[total - 1].close) - Number(aux[offset].open);
+        createdText = fmt(Math.max(0, Math.round(created)));
+      }
+      var avg = take > 0 ? Math.round((edits / take) * 10) / 10 : 0;
+      setSummaryText(
+        fmt(edits),
+        createdText,
+        avg.toLocaleString("en-US", { maximumFractionDigits: 1 })
+      );
+      var rangeText = currentRange
+        ? timeLabel(rangeButtons, "data-range", currentRange)
+        : "كل البيانات المحمّلة";
+      var note = "خلال " + rangeText + " · الفاصل " +
+        (INTERVAL_LABELS[currentInterval] || currentInterval) + " · " + take + " فترة";
+      if (createdText === "—") note += " · تعذّر جلب عدّاد المقالات";
+      setSummaryCaption(note);
+    }
+    function afterData(data, seq) {
+      if (seq !== requestSeq) return;
+      if (!summaryNeedsArticles()) {
+        updateSummary(data, data);
+        return;
+      }
+      var key = [mode, currentSymbol, currentInterval, "articles"].join("|");
+      if (articlesCache.has(key)) {
+        updateSummary(data, articlesCache.get(key));
+        return;
+      }
+      var params = new URLSearchParams({
+        mode: mode,
+        symbol: currentSymbol,
+        interval: currentInterval,
+        metric: "articles",
+      });
+      fetch("/api/series?" + params.toString(), { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("http " + response.status);
+          return response.json();
+        })
+        .then(function (articles) {
+          if (seq !== requestSeq) return;
+          if (articles && articles.candles && articles.candles.length) {
+            articlesCache.set(key, articles);
+          }
+          updateSummary(data, articles);
+        })
+        .catch(function () {
+          if (seq === requestSeq) updateSummary(data, null);
+        });
     }
     function statValue(label, value) {
       var box = document.createElement("article");
@@ -1687,6 +1920,9 @@
       }
       var link = links.find(function (item) { return keyOf(item) === currentSymbol; });
       if (link) heading.textContent = nameOf(link);
+      if (activeIndexLabel && mode === "index" && link) {
+        activeIndexLabel.textContent = currentSymbol === "articles" ? "المقالات المنشأة" : nameOf(link);
+      }
       links.forEach(function (item) {
         var active = keyOf(item) === currentSymbol;
         item.classList.toggle("active", active);
@@ -1700,6 +1936,8 @@
     function load() {
       if (noSymbols) {
         setStatus(EMPTY_MESSAGE, "empty");
+        setSummaryText("—", "—", "—");
+        setSummaryCaption(EMPTY_MESSAGE);
         return;
       }
       var key = [mode, currentSymbol, currentInterval, currentMetric].join("|");
@@ -1709,10 +1947,12 @@
       if (cache.has(key)) {
         setLoading(false);
         apply(cache.get(key));
+        afterData(cache.get(key), seq);
         return;
       }
       setLoading(true);
       setStatus("جارٍ تحميل البيانات…", "loading");
+      setSummaryCaption("جارٍ تحديث الملخص…");
       var loadingName = seriesName();
       dataTableMessage(
         "جارٍ تحميل بيانات «" + loadingName + "»…",
@@ -1734,6 +1974,7 @@
           setLoading(false);
           if (data.candles && data.candles.length) cache.set(key, data);
           apply(data);
+          afterData(data, seq);
         })
         .catch(function () {
           if (seq !== requestSeq) return;
@@ -1741,6 +1982,7 @@
           // A failed first load has no candles to summarise; keep the legend
           // out of the way instead of showing labels without values.
           if (!latest) legend.hidden = true;
+          setSummaryCaption("تعذّر تحديث الملخص. تحقّق من الاتصال ثم أعد المحاولة.");
           setStatus(
             "تعذّر تحميل بيانات «" + loadingName + "». تحقّق من الاتصال ثم أعد المحاولة أو اضغط مفتاح R.",
             "error"
@@ -1934,6 +2176,7 @@
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) return;
       event.preventDefault();
       cache.clear();
+      articlesCache.clear();
       load();
     });
 

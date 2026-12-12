@@ -269,6 +269,16 @@
         for (var i = 0; i < open.length; i++) open[i].open = false;
       });
 
+      // On the mobile sheet a panel covers the page, so tabbing out of it
+      // dismisses it instead of leaving an orphaned tray open behind focus.
+      document.addEventListener("focusin", function (e) {
+        if (!mq.matches) return;
+        var open = document.querySelectorAll("details.filter[open], details.subfilter[open]");
+        for (var i = 0; i < open.length; i++) {
+          if (!open[i].contains(e.target)) open[i].open = false;
+        }
+      });
+
       document.addEventListener("toggle", function (e) {
         var d = e.target;
         if (!d.matches || !d.matches("details.filter, details.subfilter")) return;

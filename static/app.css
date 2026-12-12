@@ -7,6 +7,9 @@
   --muted: #92a3b8;
   --border: #223041;
   --border-soft: #1a2532;
+  /* 3.2:1 on --surface-2 and 3.5:1 on --surface: custom control edges. */
+  --control-border: #607085;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --accent: #4f9cf9;
   --accent-soft: rgb(79 156 249 / 12%);
   --success: #2ecc71;
@@ -577,21 +580,25 @@ details.fold > summary {
   display: none;
 }
 
+/* Decorative chevron as a masked box: empty content keeps the glyph out of
+   the summary's accessible name, while the mask preserves the rotation. */
 .filter > summary::after {
-  content: "▾";
+  content: "";
   flex: 0 0 auto;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  line-height: 1;
-  transition: transform 0.15s ease, color 0.15s ease;
+  inline-size: 0.55rem;
+  block-size: 0.38rem;
+  background-color: var(--muted);
+  -webkit-mask: var(--chevron) center / contain no-repeat;
+  mask: var(--chevron) center / contain no-repeat;
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
 .filter:hover > summary::after {
-  color: var(--fg);
+  background-color: var(--fg);
 }
 
 .filter[open] > summary::after {
-  color: var(--muted);
+  background-color: var(--muted);
   transform: rotate(180deg);
 }
 
@@ -758,7 +765,7 @@ details.fold > summary {
   block-size: 1rem;
   margin: 0;
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 3px;
   cursor: pointer;
   transition: background 0.12s ease, border-color 0.12s ease;
@@ -852,7 +859,7 @@ details.fold > summary {
   min-block-size: 2rem;
   padding-inline: 0.5rem;
   background: var(--surface-2);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
   color: var(--fg);
   font-family: inherit;
@@ -863,7 +870,7 @@ details.fold > summary {
 }
 
 .filter-number:hover {
-  border-color: var(--border);
+  border-color: var(--muted);
 }
 
 .filter-number:focus-visible {
@@ -990,11 +997,14 @@ details.fold > summary {
 }
 
 .subfilter > summary::after {
-  content: "▾";
+  content: "";
+  flex: 0 0 auto;
+  inline-size: 0.55rem;
+  block-size: 0.38rem;
   margin-inline-start: auto;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  line-height: 1;
+  background-color: var(--muted);
+  -webkit-mask: var(--chevron) center / contain no-repeat;
+  mask: var(--chevron) center / contain no-repeat;
   transition: transform 0.15s ease;
 }
 
@@ -1018,6 +1028,121 @@ details.fold > summary {
   border-radius: 0;
   box-shadow: none;
   animation: none;
+}
+
+/*
+ * Desktop: a nested filter opens as a side flyout beside the panel, never as an
+ * inset block that pushes the parent's options around. It is viewport-fixed, so
+ * the panel's own scroll container cannot clip it, and anchored to its summary
+ * row so it stays aligned while the panel scrolls. The preferred side is the
+ * row's inline-end; position-try-fallbacks flips it to the other side or upward
+ * whenever the flyout would leave the viewport.
+ */
+@media (min-width: 701px) {
+  @supports (position-anchor: --subfilter-trigger) and (position-try-fallbacks: --subfilter-flip) {
+    /* Only an open row publishes an anchor: three nested rows share the name,
+       and scoping keeps a closed one from resolving the open one's flyout. */
+    .subfilter {
+      anchor-scope: --subfilter-trigger;
+    }
+
+    .subfilter[open] > summary {
+      anchor-name: --subfilter-trigger;
+      background: var(--surface-2);
+      border-block-end: 0;
+      border-radius: var(--radius-sm);
+    }
+
+    .subfilter .filter-menu {
+      position: fixed;
+      inset: auto;
+      inset-block-start: anchor(start);
+      inset-inline-start: calc(anchor(end) + 0.6rem);
+      inset-inline-end: auto;
+      z-index: 3;
+      position-anchor: --subfilter-trigger;
+      position-try-fallbacks: --subfilter-flip, --subfilter-up, --subfilter-up-flip;
+      inline-size: clamp(15rem, 20vw, 17rem);
+      min-inline-size: 0;
+      max-inline-size: min(20rem, calc(100vw - 1.5rem));
+      max-block-size: min(60vh, 22rem);
+      margin: 0;
+      padding: 0.3rem 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-pop);
+    }
+
+    @position-try --subfilter-flip {
+      inset-inline-start: auto;
+      inset-inline-end: calc(anchor(start) + 0.6rem);
+    }
+
+    @position-try --subfilter-up {
+      inset-block-start: auto;
+      inset-block-end: anchor(end);
+    }
+
+    @position-try --subfilter-up-flip {
+      inset-inline-start: auto;
+      inset-inline-end: calc(anchor(start) + 0.6rem);
+      inset-block-start: auto;
+      inset-block-end: anchor(end);
+    }
+
+    /* The chevron points at the side the flyout actually opened on; script
+       records the resolved side, and the default matches the preferred side. */
+    .subfilter[open] > summary::after {
+      transform: rotate(90deg);
+    }
+
+    .subfilter[data-side="left"][open] > summary::after {
+      transform: rotate(90deg);
+    }
+
+    .subfilter[data-side="right"][open] > summary::after {
+      transform: rotate(-90deg);
+    }
+
+    /* Last resort where neither side can hold a 15rem flyout: fall back to the
+       in-flow block (as on mobile) instead of covering the parent's own rows. */
+    .subfilter[data-inline="true"] .filter-menu {
+      position: static;
+      inset: auto;
+      z-index: auto;
+      inline-size: auto;
+      min-inline-size: 0;
+      max-inline-size: none;
+      max-block-size: none;
+      margin: 0;
+      padding: 0.25rem 0;
+      overflow: visible;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      translate: none;
+    }
+
+    .subfilter[data-inline="true"][open] > summary {
+      background: transparent;
+      border-block-end: 1px solid var(--border-soft);
+      border-start-start-radius: var(--radius-sm);
+      border-start-end-radius: var(--radius-sm);
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    .subfilter[data-inline="true"][open] > summary::after {
+      transform: rotate(180deg);
+    }
+  }
 }
 
 /* ---------- panel / toolbar footer ---------- */
@@ -2591,10 +2716,6 @@ section.articles-summary {
     min-block-size: 2.75rem;
   }
 
-  .jump-nav a {
-    min-block-size: 2.75rem !important;
-  }
-
   .skip-link,
   .filter-action,
   .filter-chip,
@@ -3250,6 +3371,7 @@ a.record-sub:hover {
     --muted: #222;
     --border: #999;
     --border-soft: #bbb;
+    --control-border: #6b6b6b;
     --accent: #000;
     --accent-soft: #eee;
     --success: #000;
