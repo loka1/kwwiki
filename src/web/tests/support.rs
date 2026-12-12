@@ -42,6 +42,7 @@ pub(super) fn test_user(name: &str) -> UserRow {
         edits_24h: 2,
         edits_72h: 3,
         edits_7d: 3,
+        edits_month: 3,
         edits_prev_24h: 1,
         articles_1h: 0,
         articles_6h: 0,

@@ -132,6 +132,7 @@ pub fn build_snapshot(
         let mut edits_24h = 0;
         let mut edits_72h = 0;
         let mut edits_7d = 0;
+        let mut edits_month = 0;
         let mut edits_prev_24h = 0;
         let mut articles_1h = 0;
         let mut articles_6h = 0;
@@ -183,6 +184,9 @@ pub fn build_snapshot(
                 edits_7d += 1;
                 articles_7d += articles;
             }
+            if event.ts >= now - 30 * 86_400 {
+                edits_month += 1;
+            }
         }
 
         timestamps.sort_unstable();
@@ -215,6 +219,7 @@ pub fn build_snapshot(
             edits_24h,
             edits_72h,
             edits_7d,
+            edits_month,
             edits_prev_24h,
             articles_1h,
             articles_6h,

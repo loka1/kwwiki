@@ -63,6 +63,9 @@ pub struct UserRow {
     #[serde(default)]
     pub edits_72h: i64,
     pub edits_7d: i64,
+    /// Rolling 30-day edit count used by the monitor's «آخر 30 يومًا» window.
+    #[serde(default)]
+    pub edits_month: i64,
     pub edits_prev_24h: i64,
     pub articles_1h: i64,
     pub articles_6h: i64,

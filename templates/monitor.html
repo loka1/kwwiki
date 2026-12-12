@@ -2077,16 +2077,22 @@
       });
     })();
 
+    var monitorRenderTimer = 0;
+    function scheduleMonitorRender() {
+      window.clearTimeout(monitorRenderTimer);
+      monitorRenderTimer = window.setTimeout(render, 120);
+    }
+
     document.getElementById("m-min-1h").addEventListener("input", function () {
       clearPresets();
       syncSummaries();
-      render();
+      scheduleMonitorRender();
     });
 
     document.getElementById("m-search").addEventListener("input", function () {
       clearPresets();
       syncSummaries();
-      render();
+      scheduleMonitorRender();
     });
 
     document.querySelectorAll("#monitor-table thead th[data-key]").forEach(function (th) {

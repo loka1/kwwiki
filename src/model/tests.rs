@@ -82,6 +82,7 @@ fn counts_edits_in_the_72_hour_window() {
     // The window includes exactly 72 hours back; one second older is out.
     assert_eq!(alpha.edits_72h, 2);
     assert_eq!(alpha.edits_7d, 3);
+    assert_eq!(alpha.edits_month, 3);
 }
 
 #[test]
