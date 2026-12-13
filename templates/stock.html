@@ -595,6 +595,8 @@
         <span class="filter-cluster-label" id="tool-display-label">العرض</span>
         <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم">
           <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">شموع</button>
+          <button type="button" class="chart-type-tab" data-chart="heikin" aria-pressed="false" title="شموع هيكن آشي المعدّلة">هيكن آشي</button>
+          <button type="button" class="chart-type-tab" data-chart="bars" aria-pressed="false" title="أعمدة سعر الافتتاح والإغلاق">أعمدة</button>
           <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">خط</button>
           <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">مساحة</button>
         </div>
@@ -1694,6 +1696,11 @@
       wickUpColor: "#22c55e",
       wickDownColor: "#ef4444",
     });
+    var barSeries = chart.addBarSeries({
+      upColor: "#22c55e",
+      downColor: "#ef4444",
+      thinBars: false,
+    });
     var lineSeries = chart.addLineSeries({
       color: "#58a6ff", lineWidth: 2, priceLineVisible: false,
       lastValueVisible: false, crosshairMarkerVisible: false,
@@ -1791,6 +1798,29 @@
     chart.timeScale().subscribeVisibleTimeRangeChange(function (range) {
       updateRangeLegend(range);
     });
+
+    // Heikin-Ashi transform: every bar is smoothed and its open continues from
+    // the previous bar's open/close pair, so colour runs persist instead of
+    // flipping on each single-bar reversal. Computed from the raw candles only;
+    // indicators keep using the raw values.
+    function heikinCandles(candles) {
+      var result = [];
+      for (var i = 0; i < candles.length; i++) {
+        var candle = candles[i];
+        var close = (candle.open + candle.high + candle.low + candle.close) / 4;
+        var open = i === 0
+          ? (candle.open + candle.close) / 2
+          : (result[i - 1].open + result[i - 1].close) / 2;
+        result.push({
+          time: candle.time,
+          open: open,
+          high: Math.max(candle.high, open, close),
+          low: Math.min(candle.low, open, close),
+          close: close,
+        });
+      }
+      return result;
+    }
 
     function smaValues(candles, period) {
       var values = [];
@@ -2054,7 +2084,15 @@
         return { time: candle.time, value: candle.close };
       });
       applyPriceMargins();
-      candleSeries.setData(currentChartType === "candles" ? candles : []);
+      // Exactly one price series carries data per mode; the rest are cleared so
+      // no stale marks survive a switch (line/area plot closes, bars and
+      // candles plot OHLC levels, heikin plots the smoothed transform).
+      candleSeries.setData(
+        currentChartType === "candles" ? candles
+          : currentChartType === "heikin" ? heikinCandles(candles)
+            : []
+      );
+      barSeries.setData(currentChartType === "bars" ? candles : []);
       lineSeries.setData(currentChartType === "line" ? closes : []);
       areaSeries.setData(currentChartType === "area" ? closes : []);
       volumeSeries.setData(volumeToggle.checked ? (latest.volume || []) : []);
