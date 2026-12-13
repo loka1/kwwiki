@@ -7,6 +7,12 @@ use crate::model::{Event, HourRow};
 
 use super::{Db, DbResult};
 
+/// How long recorded refresh runs are kept. Rows older than this (by
+/// `started_at`) are dropped when a new run is recorded, so the five-minute
+/// job cannot grow the table without bound; the status surface only reads the
+/// latest row anyway.
+const REFRESH_RUN_RETENTION_S: i64 = 30 * 24 * 3_600;
+
 impl Db {
     /// Insert or update revisions. Old rows outside the competition window are
     /// kept: they are tiny and make the series query independent of the fetch.
@@ -139,11 +145,21 @@ impl Db {
         source: &str,
         detail: &str,
     ) -> DbResult<()> {
-        self.conn().execute(
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
             "INSERT INTO refresh_runs(started_at, finished_at, status, source, detail)
              VALUES(?1, ?2, ?3, ?4, ?5)",
             params![started_at, crate::time::now(), status, source, detail],
         )?;
+        // Prune in the same transaction so the table keeps a rolling window
+        // without a separate maintenance pass. `started_at` is the run's own
+        // clock (the same value `/api/status` reports), not the write time.
+        tx.execute(
+            "DELETE FROM refresh_runs WHERE started_at < ?1",
+            [started_at - REFRESH_RUN_RETENTION_S],
+        )?;
+        tx.commit()?;
         Ok(())
     }
 }
@@ -216,5 +232,46 @@ mod tests {
 
         // The window length is capped so one request cannot ask for a year.
         assert_eq!(db.hourly_activity(now, 100_000).unwrap().len(), 168);
+    }
+
+    #[test]
+    fn recording_a_run_prunes_rows_older_than_thirty_days() {
+        let db = Db::in_memory().unwrap();
+        let now = crate::time::now();
+        db.record_refresh_run(now - 31 * 86_400, "ok", "replica+api", "old")
+            .unwrap();
+        db.record_refresh_run(now - 86_400, "ok", "replica+api", "recent")
+            .unwrap();
+
+        db.record_refresh_run(now, "error", "replica+api", "new")
+            .unwrap();
+
+        let conn = db.conn();
+        let mut stmt = conn
+            .prepare("SELECT started_at, detail FROM refresh_runs ORDER BY id")
+            .unwrap();
+        let kept: Vec<(i64, String)> = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            kept,
+            vec![
+                (now - 86_400, "recent".to_string()),
+                (now, "new".to_string())
+            ]
+        );
+        drop(stmt);
+
+        // The status surface's query still finds the newest run.
+        let latest: (i64, String) = conn
+            .query_row(
+                "SELECT started_at, status FROM refresh_runs ORDER BY id DESC LIMIT 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(latest, (now, "error".to_string()));
     }
 }

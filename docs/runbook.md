@@ -1061,10 +1061,13 @@ nothing in the current configuration was changed to produce them.
   up to a few minutes earlier. A fresh footer or `/api/status` therefore proves
   the job ran, not that the newest stored revision is current; check
   `max(ts)` in `revisions` for that.
-- **Free pages and an unpruned run log.** Each snapshot rewrite leaves free
-  pages in the file (`PRAGMA freelist_count` above zero), and `refresh_runs`
-  gains a row every five minutes and is never pruned. Both are negligible now
-  (about 1.6 MiB total by the competition end) but grow monotonically.
+- **Free pages; a bounded run log.** Each snapshot rewrite leaves free pages in
+  the file (`PRAGMA freelist_count` above zero). `refresh_runs` gains a row every
+  five minutes, but the insert prunes rows whose `started_at` is more than 30
+  days old in the same transaction, so the table holds at most ~30 days of runs
+  (about 8.6k rows) and its growth is bounded rather than monotonic. The status
+  surface only reads the latest row, so pruning changes no reported status.
+  Free pages remain the one unbounded file-level effect.
 
 The audit used only read-only commands:
 
