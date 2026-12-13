@@ -12,8 +12,12 @@ one optional `siteinfo` request at startup when `ARWIKI_PROBE=1` is set.
 - Send a descriptive `User-Agent`: both the server client
   (`USER_AGENT` in `src/arwiki/mod.rs`) and `scripts/probe.sh` send
   `kwwiki/0.1 (competition analysis; contact: lokashafeek7755@gmail.com)`.
-- Send `maxlag=5`. There is no automatic backoff or retry: a `maxlag`, 429 or
-  503 response fails that request, and the caller applies its failure policy.
+- Send `maxlag=5`. The client (`src/arwiki/http.rs`) makes up to three
+  attempts: it retries HTTP 429/503 and MediaWiki `maxlag`/`ratelimited` error
+  codes, honouring `Retry-After` seconds when at most 5 s, otherwise backing off
+  500 ms then 1000 ms (each retry logged at `warn`). Other 4xx statuses and
+  malformed bodies are not retried; after the final attempt the error reaches
+  the caller as before.
 - Pace batches with a fixed 150 ms sleep after each request (`users_info` and
   `article_metadata` in `src/arwiki/`); a single ingest run is sequential.
 - No query follows `continue`: every request is one page. `uclimit`/`rclimit`
@@ -138,8 +142,9 @@ per-article wikitext scan.
 
 ## Failure handling
 
-- There is no automatic retry or backoff on the API client: a request either
-  succeeds or returns an error to its caller.
+- The API client retries up to three attempts on 429/503/`maxlag`/`ratelimited`
+  (see «Common rules»); when the attempts are exhausted the error returns to its
+  caller unchanged. Other statuses and decode errors fail immediately.
 - A failed participant-list fetch or replica query aborts the run:
   `refresh` records `error` in `refresh_runs` and the previous snapshot stays
   in place.

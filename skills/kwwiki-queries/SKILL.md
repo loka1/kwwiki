@@ -16,8 +16,11 @@ and `articles.rs` (`siteinfo`, article refs). Series bucketing is
 - `format=json&formatversion=2`; `maxlag=5` on every request.
 - User-Agent is `kwwiki/0.1 (competition analysis; contact: lokashafeek7755@gmail.com)`
   (`USER_AGENT` in `src/arwiki/mod.rs`; `scripts/probe.sh` sends the same).
-- There is no automatic backoff or retry: `maxlag`/429/503 fails the request
-  and the caller decides (abort the run or keep cached values).
+- The client (`src/arwiki/http.rs`) makes up to 3 attempts for HTTP 429/503 and
+  `maxlag`/`ratelimited` errors. `Retry-After` ≤5 s is honoured; otherwise it
+  backs off 500 ms then 1000 ms, logging each retry at `warn`. Other 4xx
+  statuses and decode errors are not retried; the final error reaches the
+  caller (abort the run or keep cached values).
 - A fixed 150 ms sleep follows each batch request; batch titles/users 50 per
   call.
 - No request follows `continue` — every query is a single page, so a page is
