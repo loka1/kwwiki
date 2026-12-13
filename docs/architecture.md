@@ -45,9 +45,10 @@ keeps the last good data until a load succeeds instead of blanking. Only a row
 that no longer exists replaces the cached copy with the empty snapshot. The
 same guarantee applies at runtime; at process start a corrupt or unreadable
 payload still starts empty and is logged. Handlers read SQLite only —
-no wiki or replica query runs in a request; `/api/series` computation and the
-`/status` + `/api/status` snapshot/backup/refresh reads move to blocking threads
-so SQLite and NFS work never holds a Tokio worker (see Lazy endpoints).
+no wiki or replica query runs in a request; `/api/series` computation, the
+`/api/home` snapshot/range payload, and the `/status` + `/api/status`
+snapshot/backup/refresh reads move to blocking threads so SQLite and NFS work
+never holds a Tokio worker (see Lazy endpoints).
 
 The crawl surface is two fixed documents that never render the shell.
 `/robots.txt` is a constant file: `Allow: /` keeps the eight pages indexable and

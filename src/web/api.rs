@@ -77,46 +77,58 @@ pub(super) async fn api_home(
     query: Result<Query<RangeQuery>, QueryRejection>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let query = query_or_bad_request(query)?;
-    let snapshot = state.cache.get();
     let now = time::now();
-    // Monitor only needs the per-user counts for a rolling window; keep that
-    // response small instead of re-sending the whole snapshot. An explicit
-    // stats-only request with a missing/unknown range is a client error rather
-    // than a silent full payload.
-    if matches!(query.stats_only.as_deref(), Some("1") | Some("true")) {
-        let key = RangeKey::parse(query_value(&query.range)).ok_or_else(bad_request)?;
-        return Ok(Json(serde_json::json!({
+    let stats_only = matches!(query.stats_only.as_deref(), Some("1") | Some("true"));
+    let key = RangeKey::parse(query_value(&query.range));
+    if stats_only && key.is_none() {
+        return Err(bad_request());
+    }
+    // Snapshot reads, range SQL and JSON assembly all run on a blocking
+    // thread: /api/home is the hottest endpoint and must not hold a Tokio
+    // worker while SQLite/NFS serves the payload.
+    let value = tokio::task::spawn_blocking(move || -> Result<serde_json::Value, ApiError> {
+        let snapshot = state.cache.get();
+        if stats_only {
+            let key = key.ok_or_else(bad_request)?;
+            return Ok(serde_json::json!({
+                "generated_at": snapshot.generated_at,
+                "range": key.key(),
+                "range_stats": range_stats(&state, key, now)?,
+            }));
+        }
+        let hours = state
+            .db
+            .hourly_activity(now, HOME_ACTIVITY_HOURS)
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "hourly activity query failed");
+                Vec::new()
+            });
+        let mut value = serde_json::json!({
             "generated_at": snapshot.generated_at,
-            "range": key.key(),
-            "range_stats": range_stats(&state, key, now)?,
-        })));
-    }
-    let hours = state
-        .db
-        .hourly_activity(now, HOME_ACTIVITY_HOURS)
-        .unwrap_or_else(|error| {
-            tracing::warn!(%error, "hourly activity query failed");
-            Vec::new()
+            "source": snapshot.source,
+            "window_start": snapshot.window_start,
+            "window_end": snapshot.window_end,
+            "participants_total": snapshot.participants_total,
+            "users": snapshot.users,
+            "groups": snapshot.groups,
+            "daily": snapshot.daily,
+            "daily_top": snapshot.daily_top,
+            "articles": snapshot.articles,
+            "hours": hours,
         });
-    let mut value = serde_json::json!({
-        "generated_at": snapshot.generated_at,
-        "source": snapshot.source,
-        "window_start": snapshot.window_start,
-        "window_end": snapshot.window_end,
-        "participants_total": snapshot.participants_total,
-        "users": snapshot.users,
-        "groups": snapshot.groups,
-        "daily": snapshot.daily,
-        "daily_top": snapshot.daily_top,
-        "articles": snapshot.articles,
-        "hours": hours,
-    });
-    // An absent, `today` or unknown `range` keeps the payload above exactly
-    // as before: the home page's current numbers are the default view.
-    if let Some(key) = RangeKey::parse(query_value(&query.range)) {
-        value["range"] = serde_json::Value::String(key.key().into());
-        value["range_stats"] = range_stats(&state, key, now)?;
-    }
+        // An absent, `today` or unknown `range` keeps the payload above exactly
+        // as before: the home page's current numbers are the default view.
+        if let Some(key) = key {
+            value["range"] = serde_json::Value::String(key.key().into());
+            value["range_stats"] = range_stats(&state, key, now)?;
+        }
+        Ok(value)
+    })
+    .await
+    .map_err(|error| {
+        tracing::error!(%error, "home payload task failed");
+        internal_error()
+    })??;
     Ok(Json(value))
 }
 
