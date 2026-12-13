@@ -610,6 +610,8 @@
           <button type="button" class="fit-button chart-tool" id="magnet-toggle" aria-pressed="false" title="التصاق المؤشر بأقرب سعر">مغناطيس</button>
           <button type="button" class="fit-button chart-tool" id="chart-fullscreen" aria-pressed="false" title="عرض الرسم على كامل الشاشة">ملء الشاشة</button>
           <button type="button" class="fit-button chart-tool" id="chart-snapshot" title="تنزيل صورة الرسم">صورة</button>
+          <button type="button" class="fit-button chart-tool" id="line-tool" aria-pressed="false" title="خط سعر أفقي: اضغط على الرسم لإضافة خط">خط سعر</button>
+          <button type="button" class="fit-button chart-tool" id="line-clear" disabled title="لا توجد خطوط لمسحها">مسح الخطوط</button>
         </div>
       </section>
       <details class="filter-cluster advanced" id="advanced-indicators" open>
@@ -1640,9 +1642,10 @@
       });
       document.addEventListener("fullscreenchange", paintFullscreenButton);
       document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && document.fullscreenElement === chartFrame && document.exitFullscreen) {
-          document.exitFullscreen();
-        }
+        if (event.key !== "Escape" || document.fullscreenElement !== chartFrame) return;
+        // Line mode cancels first; leaving fullscreen takes a second Escape.
+        if (lineModeOn) return;
+        if (document.exitFullscreen) document.exitFullscreen();
       });
     }
     if (snapshotButton) {
@@ -1783,6 +1786,93 @@
     ["rsi", "atr"].forEach(function (scaleId) {
       chart.priceScale(scaleId).applyOptions({ visible: false, borderVisible: false });
     });
+
+    // ---------- horizontal price lines (drawing tool) ----------
+    var lineToolButton = document.getElementById("line-tool");
+    var lineClearButton = document.getElementById("line-clear");
+    var lineModeOn = false;
+    var priceLines = [];
+    // Lines live on whichever price series currently carries data; they are
+    // re-created there after a chart-type switch so they never vanish.
+    var priceLineHost = candleSeries;
+
+    function priceHostSeries() {
+      if (currentChartType === "bars") return barSeries;
+      if (currentChartType === "line") return lineSeries;
+      if (currentChartType === "area") return areaSeries;
+      return candleSeries;
+    }
+    function createTrackedPriceLine(host, price, index) {
+      return host.createPriceLine({
+        price: price,
+        color: "#f59e0b",
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: "خط " + index,
+      });
+    }
+    function paintLineControls() {
+      var count = priceLines.length;
+      if (!lineClearButton) return;
+      lineClearButton.disabled = count === 0;
+      lineClearButton.textContent = count ? "مسح الخطوط (" + count + ")" : "مسح الخطوط";
+      lineClearButton.title = count
+        ? "امسح " + count + (count === 1 ? " خط سعر" : " من خطوط السعر")
+        : "لا توجد خطوط لمسحها";
+    }
+    function setLineMode(on) {
+      lineModeOn = !!on;
+      if (lineToolButton) {
+        lineToolButton.setAttribute("aria-pressed", lineModeOn ? "true" : "false");
+        lineToolButton.classList.toggle("active", lineModeOn);
+      }
+      container.classList.toggle("line-mode", lineModeOn);
+    }
+    function detachPriceLines() {
+      priceLines.forEach(function (item) {
+        if (item.line) priceLineHost.removePriceLine(item.line);
+        item.line = null;
+      });
+    }
+    function attachPriceLines() {
+      priceLineHost = priceHostSeries();
+      priceLines.forEach(function (item, index) {
+        item.line = createTrackedPriceLine(priceLineHost, item.price, index + 1);
+      });
+    }
+    function addPriceLine(price) {
+      var index = priceLines.length + 1;
+      priceLines.push({ price: price, line: createTrackedPriceLine(priceLineHost, price, index) });
+      paintLineControls();
+    }
+    function clearPriceLines() {
+      detachPriceLines();
+      priceLines = [];
+      paintLineControls();
+      setLineMode(false);
+    }
+
+    chart.subscribeClick(function (param) {
+      if (!lineModeOn || !param || !param.point || param.time === undefined) return;
+      if (param.point.y === null || param.point.y === undefined) return;
+      var price = priceLineHost.coordinateToPrice(param.point.y);
+      if (price === null || !isFinite(price)) return;
+      addPriceLine(price);
+    });
+    if (lineToolButton) {
+      lineToolButton.addEventListener("click", function () {
+        setLineMode(!lineModeOn);
+      });
+    }
+    if (lineClearButton) {
+      lineClearButton.addEventListener("click", clearPriceLines);
+    }
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || !lineModeOn) return;
+      setLineMode(false);
+    });
+    paintLineControls();
 
     chart.subscribeCrosshairMove(function (param) {
       if (!latest || legend.hidden) return;
@@ -2578,7 +2668,9 @@
           other.classList.toggle("active", active);
           other.setAttribute("aria-pressed", active ? "true" : "false");
         });
+        detachPriceLines();
         redraw();
+        attachPriceLines();
         if (latest && latest.candles && latest.candles.length) fitView(latest.candles.length);
       });
     });

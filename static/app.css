@@ -2721,6 +2721,22 @@ section.articles-summary {
   color: var(--fg);
 }
 
+.chart-tool:disabled {
+  border-color: var(--border);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.chart-tool:disabled:hover {
+  border-color: var(--border);
+}
+
+/* Price-line tool armed: the whole plot shows a crosshair to invite a click. */
+#candle-chart.line-mode,
+#candle-chart.line-mode canvas {
+  cursor: crosshair !important;
+}
+
 .chart-frame:fullscreen {
   inline-size: 100vw;
   block-size: 100vh;
