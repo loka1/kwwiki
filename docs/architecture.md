@@ -465,12 +465,14 @@ field enters the list and Escape clears the filter.
 
 **`/users`.** A stock-style page over the participant list: searchable sidebar
 plus three sort toggles — name (Arabic collation), total edits, today's edits —
-whose counts (`edits_total`, `edits_today`) come from the same `/api/home`
-payload; numeric sorts start descending, name ascending. The selected user's
+whose counts (`edits_total`, `edits_today`) come from the scoped
+`/api/home?view=users` payload (four projected fields per participant);
+numeric sorts start descending, name ascending. The selected user's
 «صفحة المستخدم» and «مساهماته» links point at arwiki and follow the selection,
 as do the `/api/user` summary cards, the `/api/series?mode=user` chart and the
-«أحدث مقالات المستخدم» panel: that creator's newest eight rows filtered
-client-side from `/api/home.articles`. With no participants the sidebar reads
+«أحدث مقالات المستخدم» panel: it fetches that creator's rows from
+`/api/home?view=user-articles&u=<name>`, caches them per participant, and shows
+the newest eight. With no participants the sidebar reads
 «لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.»; a
 selected user with no chart points shows «لا توجد بيانات كافية لهذا المستخدم
 بعد؛ ستظهر بعد أول تحديث.», and an unknown `?u=` is rewritten to the first
