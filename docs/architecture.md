@@ -979,10 +979,10 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 | Route | Returns |
 |---|---|
 | `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract; `stale` uses the shell's 900 s window |
-| `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `latest_revision_at`/`replica_lag_s` (newest stored revision and `max(0, generated_at - latest_revision_at)`, both null without a snapshot or revisions), `articles_total`, `participants_total`, `schema_version`, optional `last_backup_at`/`last_backup_size` (newest `kwwiki-*.sqlite3` archive's UTC stamp and byte size; both null when the backup directory is missing, empty or unreadable), `backup_stale` (true with no archive or when `now - last_backup_at > 93,600` s — the daily 03:10 UTC job plus two hours of grace), and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
+| `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `latest_revision_at` (newest stored revision; null only when no revision exists) and `replica_lag_s` (`max(0, generated_at - latest_revision_at)`; null when either the snapshot or the revision frontier is missing, so revisions without a snapshot still yield a non-null `latest_revision_at`), `articles_total`, `participants_total`, `schema_version`, optional `last_backup_at`/`last_backup_size` (newest `kwwiki-*.sqlite3` archive's UTC stamp and byte size; both null when the backup directory is missing, empty or unreadable), `backup_stale` (true with no archive or when `now - last_backup_at > 93,600` s — the daily 03:10 UTC job plus two hours of grace), and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
 | `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups` and the rolling `edits_month`), wiki groups, daily rows, `daily_top` (up to seven newest-first day leaders with `date`, `edits` and `articles` name/count pairs), article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel. `?range=<key>` additionally returns `range` and `range_stats` (key, inclusive `since`/`until`, `totals`, per-user rows), computed from `revisions` per request; absent/blank/`today`/unknown keeps the plain payload |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
-| `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume from `revisions`, computed in `spawn_blocking` so the SQLite mutex is never held on a Tokio worker; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices). Results are cached for 60 s (max 32 entries), keyed by database identity + snapshot version + mode/symbol/interval/metric, so a refresh invalidates the entry; a failed computation is a 500 `{"error":"internal"}` |
+| `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume from `revisions`, computed in `spawn_blocking` so the SQLite mutex is never held on a Tokio worker; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices). Results are cached for 60 s (max 32 entries), keyed by database identity + snapshot version + mode/symbol/interval/metric, so a refresh invalidates the entry; an invalid `mode`/`interval`/`metric` is a 400 `{"error":"bad_request"}`, `mode=index` ignores `symbol`, and a failed computation is a 500 `{"error":"internal"}` |
 | `/api/user?u=…` | one participant row for the stock-page summary cards; an unknown or absent `u` is 404 `{"error":"not_found"}` |
 
 All six return JSON, never HTML, and read only SQLite (the snapshot or revision
@@ -993,6 +993,21 @@ and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled
 `/api/status` by `/status` every 60 s; the overview fetches `/api/home`
 immediately and the monitor table on visibility, and `/api/series` refetches
 after a symbol/interval/metric change.
+
+The query-taking `/api/*` endpoints share one parameter contract
+(`/api/monitor`, `/api/meta` and `/api/status` accept no parameters): a
+malformed query string (bad percent-encoding) or a repeated key such as
+`?range=1d&range=1w` returns `400` with `{"error":"bad_request"}`, never HTML
+and never a silent default. `/api/series` additionally rejects an unknown
+`mode`/`interval`/`metric` with the same 400: `mode=user|index`, intervals
+`1m/5m/10m/15m/1h/2h/1d/1w/1M`, and metrics
+`edits/articles/bytes/net/creationShare/avgBytes/perArticle` in user mode, or
+all of those plus `existing/editors/newEditors/articlesPerEditor` in index
+mode. `mode=index`
+ignores and normalizes `symbol`, so it is not required to name a participant.
+This joins the existing failure codes: 404 `{"error":"not_found"}` for an
+unknown `/api/user` `u`, and 500 `{"error":"internal"}` for a failed series
+computation.
 
 `/api/user` and `/api/series` are the fallible JSON endpoints: the former
 answers 404, the latter 500 `{"error":"internal"}` when its query fails or the

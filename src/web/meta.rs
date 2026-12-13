@@ -569,9 +569,6 @@ pub(super) async fn not_found(
         }
         return response;
     }
-    if head {
-        return StatusCode::NOT_FOUND.into_response();
-    }
     let snapshot = state.cache.get();
     let template = NotFoundTemplate {
         css: include_str!("../../static/app.css"),
@@ -581,7 +578,11 @@ pub(super) async fn not_found(
         active_tab: "",
         path: display_path(path),
     };
-    (StatusCode::NOT_FOUND, template).into_response()
+    let mut response = (StatusCode::NOT_FOUND, template).into_response();
+    if head {
+        *response.body_mut() = axum::body::Body::empty();
+    }
+    response
 }
 
 /// Percent-decode a request path for display, leaving malformed escapes as

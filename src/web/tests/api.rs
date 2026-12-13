@@ -1,7 +1,23 @@
 use super::super::STALE_AFTER_S;
-use super::support::{get_json, get_with_state, live_state, test_event, test_state, test_user};
+use super::support::{
+    get_full, get_json, get_with_state, live_state, test_event, test_state, test_user,
+};
 use crate::model::{RangeKey, Snapshot};
+use axum::http::header::CONTENT_TYPE;
 use axum::http::StatusCode;
+
+/// A rejected API query must stay JSON: status, content type and body shape.
+fn assert_bad_request(status: StatusCode, headers: &axum::http::HeaderMap, body: &str, path: &str) {
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{path}");
+    assert_eq!(
+        headers
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok()),
+        Some("application/json"),
+        "{path}"
+    );
+    assert_eq!(body, "{\"error\":\"bad_request\"}", "{path}");
+}
 
 #[tokio::test]
 async fn api_reads_a_saved_snapshot() {
@@ -312,4 +328,93 @@ async fn api_series_reads_stored_events() {
         get_with_state(state, "/api/series?mode=user&symbol=Alpha&interval=1h").await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("\"metric\":\"articles\""));
+}
+
+#[tokio::test]
+async fn api_series_defaults_stay_valid() {
+    let state = test_state();
+    let now = crate::time::now();
+    state
+        .db
+        .upsert_events(&[test_event(1, "Alpha", now - 30, true, 1_000)])
+        .unwrap();
+
+    let (status, value) = get_json(state, "/api/series").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["meta"]["mode"], "user");
+    assert_eq!(value["meta"]["interval"], "1m");
+    assert_eq!(value["meta"]["metric"], "articles");
+    assert_eq!(value["meta"]["symbol"], "");
+}
+
+#[tokio::test]
+async fn api_series_rejects_unknown_mode_interval_and_metric() {
+    let state = test_state();
+    for path in [
+        "/api/series?mode=bogus",
+        "/api/series?interval=3m",
+        "/api/series?metric=bogus",
+        "/api/series?mode=user&metric=editors",
+        "/api/series?mode=index&metric=bogus",
+        "/api/series?mode=INDEX",
+    ] {
+        let (status, headers, body) = get_full(state.clone(), path).await;
+        assert_bad_request(status, &headers, &body, path);
+    }
+}
+
+#[tokio::test]
+async fn api_rejects_duplicate_query_parameters_with_json() {
+    let state = test_state();
+    for path in [
+        "/api/series?mode=user&mode=index",
+        "/api/series?interval=1h&interval=1d",
+        "/api/home?range=1h&range=3d",
+        "/api/user?u=Alpha&u=Beta",
+    ] {
+        let (status, headers, body) = get_full(state.clone(), path).await;
+        assert_bad_request(status, &headers, &body, path);
+    }
+}
+
+#[tokio::test]
+async fn api_series_index_ignores_display_symbol_and_shares_cache() {
+    let state = test_state();
+    let now = crate::time::now();
+    state
+        .db
+        .upsert_events(&[
+            test_event(1, "Alpha", now - 60, true, 1_000),
+            test_event(2, "Beta", now - 30, false, 500),
+        ])
+        .unwrap();
+
+    let (status, first) = get_json(
+        state.clone(),
+        "/api/series?mode=index&symbol=Alpha&interval=1h&metric=articles",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(first["meta"]["symbol"], "");
+    assert_eq!(first["meta"]["mode"], "index");
+    assert!(!first["candles"].as_array().unwrap().is_empty());
+
+    // A different symbol must reuse the normalized entry: breaking the table
+    // would surface a 500 if the second request recomputed instead.
+    state.db.conn().execute("DROP TABLE revisions", []).unwrap();
+    let (status, second) = get_json(
+        state.clone(),
+        "/api/series?mode=index&symbol=NotAUser&interval=1h&metric=articles",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(second, first);
+
+    // Another interval is a different entry, so the broken table is visible.
+    let (status, _) = get_json(
+        state,
+        "/api/series?mode=index&symbol=Third&interval=1m&metric=articles",
+    )
+    .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
 }

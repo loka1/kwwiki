@@ -68,6 +68,27 @@ a {
   text-decoration: none;
 }
 
+/* Links inside body copy are underlined; nav, cards and chips keep the
+   borderless chrome. */
+.contest-hint a,
+.faq-item p a,
+.compare-empty-text a,
+.chart-data-caption a,
+.chart-status a,
+.compare-note a,
+.panel-note a,
+.filter-hint a,
+.stock-note a,
+.heatmap-note a,
+.range-status a,
+.empty-cell a,
+.progress-dates a,
+.fold-hint a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
 /* One 2px accent ring for every keyboard target. */
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -1228,6 +1249,7 @@ details.fold > summary {
   cursor: default;
   background: var(--surface-2);
   border-color: var(--border-soft);
+  color: var(--muted);
 }
 
 .filter-badge,
@@ -1264,7 +1286,7 @@ details.fold > summary {
   min-block-size: 2.25rem;
   padding: 0 0.5rem;
   background: var(--surface);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   transition: border-color 0.12s ease;
@@ -1272,7 +1294,7 @@ details.fold > summary {
 
 .search-box:hover,
 .filter-search:hover {
-  border-color: var(--border);
+  border-color: var(--control-border);
 }
 
 .search-box:focus-within,
@@ -1382,14 +1404,14 @@ select:disabled {
   margin: 0.25rem 0.35rem;
   padding: 0 0.5rem;
   background: var(--surface-2);
-  border: 1px solid var(--border-soft);
-  border-inline-start: 1px solid var(--border-soft);
+  border: 1px solid var(--control-border);
+  border-inline-start: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
 }
 
 .filter-menu .search-box:hover {
   background: var(--surface-2);
-  border-color: var(--border);
+  border-color: var(--control-border);
 }
 
 .filter-menu .search-box:focus-within {

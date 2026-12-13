@@ -300,3 +300,42 @@ async fn crawl_and_health_routes_carry_security_headers() {
         assert_security_headers(&headers);
     }
 }
+
+#[tokio::test]
+async fn pages_have_unique_titles_and_matching_og_titles() {
+    let pages = [
+        ("/", "المسابقات"),
+        ("/overview", "نظرة عامة — تحليل مساهمات المسابقة"),
+        ("/monitor", "مراقبة المسابقة — تحليل مساهمات المسابقة"),
+        ("/articles", "المقالات — تحليل مساهمات المسابقة"),
+        ("/users", "المستخدمون — تحليل مساهمات المسابقة"),
+        ("/indices", "المؤشرات — تحليل مساهمات المسابقة"),
+        ("/compare", "مقارنة — تحليل مساهمات المسابقة"),
+        ("/status", "حالة النظام"),
+    ];
+    let mut seen = std::collections::HashSet::new();
+    for (path, title) in pages {
+        let (status, html) = get_html(path).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        assert!(html.contains(&format!("<title>{title}</title>")), "{path}");
+        assert!(
+            html.contains(&format!("<meta property=\"og:title\" content=\"{title}\">")),
+            "{path} og:title"
+        );
+        assert!(seen.insert(title), "duplicate title {title}");
+    }
+}
+
+#[tokio::test]
+async fn head_404_keeps_the_get_content_type_without_a_body() {
+    let res = router(test_state())
+        .oneshot(Request::head("/no-such-page").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert!(content_type(res.headers()).starts_with("text/html"));
+    let body = axum::body::to_bytes(res.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    assert!(body.is_empty());
+}

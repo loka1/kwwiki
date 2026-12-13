@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{% block title %}نظرة عامة — تحليل مساهمات المسابقة{% endblock %}
+
+{% block og_title %}نظرة عامة — تحليل مساهمات المسابقة{% endblock %}
+
 {% block head %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/apexcharts@4.7.0/dist/apexcharts.css" integrity="sha384-GF1s8jF32zLD57ceFeeUbNlkqBeskIzefks9OiUhn+m5GiKoRcZwv97Mdfhv30dy" crossorigin="anonymous">
 <style>
@@ -170,7 +174,7 @@
     padding-inline: 0.6rem 1.8rem;
     color: var(--fg);
     background: var(--bg);
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: var(--radius-sm);
     font-size: 0.78rem;
   }
@@ -659,7 +663,7 @@
       <div class="filter-bar">
         <span class="filter-count" id="filter-count">لا فلاتر نشطة</span>
         <div class="filter-actions">
-          <button type="button" class="filter-action" id="filter-close">إغلاق</button>
+          <button type="button" class="filter-action" id="filter-close" disabled>إغلاق</button>
           <button type="button" class="filter-action" id="filter-clear" disabled>مسح</button>
         </div>
       </div>
@@ -692,7 +696,7 @@
     </div>
     <details class="chart-data" id="pulse-data">
       <summary>عرض البيانات كجدول <span class="chart-data-count" id="pulse-data-count"></span></summary>
-      <div class="chart-data-scroll">
+      <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول نبض المجموعات">
         <table class="chart-data-table">
           <caption class="chart-data-caption" id="pulse-data-caption">نبض المجموعات — جارٍ تحميل البيانات.</caption>
           <thead>
@@ -748,7 +752,7 @@
       </div>
       <details class="chart-data" id="participation-data">
         <summary>عرض البيانات كجدول <span class="chart-data-count" id="participation-data-count"></span></summary>
-        <div class="chart-data-scroll">
+        <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول مشاركة المستخدمين">
           <table class="chart-data-table">
             <caption class="chart-data-caption" id="participation-data-caption">مشاركة المستخدمين — جارٍ تحميل البيانات.</caption>
             <thead>
@@ -778,7 +782,7 @@
       <span class="top-list-title" id="top-daily-title">أفضل كل يوم — آخر 7 أيام</span>
       <span class="top-list-note">الأحدث أولًا؛ الشرطة تعني يومًا بلا نشاط.</span>
     </div>
-    <div class="chart-data-scroll">
+    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول أفضل المشاركين يوميًا">
       <table class="chart-data-table top-daily-table">
         <caption class="chart-data-caption" id="top-daily-caption">أفضل كل يوم — جارٍ تحميل البيانات.</caption>
         <thead>
@@ -811,7 +815,7 @@
       <span class="panel-note" id="compare-note">التغير بالنسبة المئوية</span>
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
-    <div class="table-wrap compare-wrap">
+    <div class="table-wrap compare-wrap" tabindex="0" role="region" aria-label="جدول خلاصة اليوم مقابل الأمس">
       <table class="compare-table">
         <thead>
           <tr>
@@ -1069,7 +1073,7 @@
   </div>
   <details class="chart-data" id="activity-data">
     <summary>عرض البيانات كجدول <span class="chart-data-count" id="activity-data-count"></span></summary>
-    <div class="chart-data-scroll">
+    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول نشاط الساعة">
       <table class="chart-data-table">
         <caption class="chart-data-caption" id="activity-data-caption">نشاط الساعة — جارٍ تحميل البيانات.</caption>
         <thead>
@@ -1096,7 +1100,7 @@
     <a class="panel-link" href="/articles">كل المقالات</a>
   </div>
   <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="جدول أحدث المقالات المنشأة">
     <table class="articles-table recent-table">
       <thead>
         <tr>
@@ -1302,10 +1306,16 @@
     function ltr(text) {
       return "\u2066" + text + "\u2069";
     }
+    function syncFilterClose() {
+      var closeButton = document.getElementById("filter-close");
+      if (!closeButton) return;
+      closeButton.disabled = !document.querySelector(".heatmap-controls details[open]");
+    }
     function closeTrays() {
       document.querySelectorAll(".heatmap-controls details[open]").forEach(function (item) {
         item.removeAttribute("open");
       });
+      syncFilterClose();
     }
     function resetFilters() {
       var defaults = {
@@ -3951,6 +3961,7 @@
 
     filters.forEach(function (item) {
       item.addEventListener("toggle", function () {
+        syncFilterClose();
         if (!item.open) {
           closeSubfilters();
           return;
@@ -3969,6 +3980,7 @@
 
     subfilters.forEach(function (item) {
       item.addEventListener("toggle", function () {
+        syncFilterClose();
         if (!item.open) {
           item.removeAttribute("data-side");
           item.removeAttribute("data-inline");
@@ -4040,10 +4052,15 @@
     var clearButton = document.getElementById("filter-clear");
     if (clearButton) clearButton.addEventListener("click", resetFilters);
     var closeButton = document.getElementById("filter-close");
+    syncFilterClose();
     if (closeButton) closeButton.addEventListener("click", function () {
       var summary = document.querySelector(".heatmap-controls details[open] > summary");
       closeTrays();
-      if (summary) summary.focus();
+      // The button disables itself here, so focus moves after the click's
+      // default focus handling settles.
+      window.requestAnimationFrame(function () {
+        if (summary) summary.focus();
+      });
     });
 
     var heatmapEl = document.getElementById("heatmap");

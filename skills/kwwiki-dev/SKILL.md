@@ -48,10 +48,12 @@ the web process makes no replica query, and its only wiki call is the optional
 
 ## Adding code
 
-1. Keep the release route set: the seven pages (`/`, `/monitor`, `/articles`,
-   `/users`, `/indices`, `/compare`, `/status`), `/articles.csv`, `/healthz`,
-   `/robots.txt`, `/sitemap.xml`, and `/api/{home,monitor,series,user,meta,status}`;
-   debug adds `/__dev/version`. Ask before adding another page.
+1. Keep the release route set: the eight SSR pages (the seven in `pages.rs` —
+   `/` contests index, `/overview`, `/monitor`, `/articles`, `/users`,
+   `/indices`, `/compare` — plus `/status` from `meta.rs`), `/articles.csv`,
+   `/healthz`, `/robots.txt`, `/sitemap.xml`, and
+   `/api/{home,monitor,series,user,meta,status}`; debug adds `/__dev/version`.
+   Ask before adding another page.
 2. New page = Askama struct + handler + route + `oneshot` test asserting status,
    Arabic text, and `dir="rtl"`.
 3. Handlers read only `SnapshotCache` / SQLite. The cache must keep the last

@@ -2,7 +2,7 @@ use axum::extract::Request;
 use axum::http::header;
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use tower_http::compression::CompressionLayer;
+use tower_http::compression::{CompressionLayer, CompressionLevel};
 use tracing_subscriber::EnvFilter;
 
 /// Bodies smaller than this are cheaper to send raw than to compress.
@@ -151,7 +151,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let app = kwwiki::web::router(state)
         .layer(middleware::from_fn(cache_control))
-        .layer(CompressionLayer::new().compress_when(Compressible));
+        .layer(
+            CompressionLayer::new()
+                .quality(CompressionLevel::Precise(6))
+                .compress_when(Compressible),
+        );
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

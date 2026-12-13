@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::Json;
@@ -20,10 +21,57 @@ use super::{snapshot_stale, AppState, RangeQuery, SeriesQuery, SymbolQuery};
 /// caps the window at a week independently.
 const HOME_ACTIVITY_HOURS: i64 = 48;
 
+/// Intervals the series store knows how to bucket.
+const SERIES_INTERVALS: [&str; 9] = ["1m", "5m", "10m", "15m", "1h", "2h", "1d", "1w", "1M"];
+
+/// Metrics a single participant's candles can show.
+const USER_METRICS: [&str; 7] = [
+    "edits",
+    "articles",
+    "bytes",
+    "net",
+    "creationShare",
+    "avgBytes",
+    "perArticle",
+];
+
+/// The whole-site index adds metrics that are meaningless per participant.
+const INDEX_METRICS: [&str; 11] = [
+    "edits",
+    "articles",
+    "bytes",
+    "net",
+    "creationShare",
+    "avgBytes",
+    "perArticle",
+    "existing",
+    "editors",
+    "newEditors",
+    "articlesPerEditor",
+];
+
+/// JSON shape every API failure uses, so a malformed query never escapes as
+/// axum's text/plain rejection.
+type ApiError = (StatusCode, Json<serde_json::Value>);
+
+fn bad_request() -> ApiError {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({ "error": "bad_request" })),
+    )
+}
+
+/// Unwrap a query extractor, turning axum's rejection (duplicate or malformed
+/// parameters) into the API's JSON 400.
+fn query_or_bad_request<T>(query: Result<Query<T>, QueryRejection>) -> Result<T, ApiError> {
+    query.map(|Query(query)| query).map_err(|_| bad_request())
+}
+
 pub(super) async fn api_home(
     State(state): State<AppState>,
-    Query(query): Query<RangeQuery>,
-) -> Json<serde_json::Value> {
+    query: Result<Query<RangeQuery>, QueryRejection>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let query = query_or_bad_request(query)?;
     let snapshot = state.cache.get();
     let now = time::now();
     let hours = state
@@ -74,7 +122,7 @@ pub(super) async fn api_home(
             "users": activity.users,
         });
     }
-    Json(value)
+    Ok(Json(value))
 }
 
 pub(super) async fn api_monitor(State(state): State<AppState>) -> Json<serde_json::Value> {
@@ -108,8 +156,9 @@ pub(super) async fn api_status(State(state): State<AppState>) -> Json<serde_json
 
 pub(super) async fn api_user(
     State(state): State<AppState>,
-    Query(query): Query<SymbolQuery>,
-) -> Result<Json<UserRow>, (StatusCode, Json<serde_json::Value>)> {
+    query: Result<Query<SymbolQuery>, QueryRejection>,
+) -> Result<Json<UserRow>, ApiError> {
+    let query = query_or_bad_request(query)?;
     let snapshot = state.cache.get();
     let name = query.u.unwrap_or_default();
     snapshot
@@ -128,13 +177,36 @@ pub(super) async fn api_user(
 
 pub(super) async fn api_series(
     State(state): State<AppState>,
-    Query(query): Query<SeriesQuery>,
-) -> Result<Json<SeriesResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let mode = query.mode.unwrap_or_else(|| "user".into());
-    let symbol = query.symbol.unwrap_or_default();
+    query: Result<Query<SeriesQuery>, QueryRejection>,
+) -> Result<Json<SeriesResponse>, ApiError> {
+    let query = query_or_bad_request(query)?;
+    let mode = match query.mode.as_deref().unwrap_or("user") {
+        "user" => "user",
+        "index" => "index",
+        _ => return Err(bad_request()),
+    };
+    // The index is whole-site: any client-supplied symbol is dropped before
+    // both the key and the computation, so junk symbols can neither trigger a
+    // full-history recompute nor occupy cache entries of their own.
+    let symbol = if mode == "index" {
+        String::new()
+    } else {
+        query.symbol.unwrap_or_default()
+    };
     let interval = query.interval.unwrap_or_else(|| "1m".into());
+    if !SERIES_INTERVALS.contains(&interval.as_str()) {
+        return Err(bad_request());
+    }
     let metric = query.metric.unwrap_or_else(|| "articles".into());
-    let key = series_key(&state.db, &mode, &symbol, &interval, &metric);
+    let metrics: &[&str] = if mode == "index" {
+        &INDEX_METRICS
+    } else {
+        &USER_METRICS
+    };
+    if !metrics.contains(&metric.as_str()) {
+        return Err(bad_request());
+    }
+    let key = series_key(&state.db, mode, &symbol, &interval, &metric);
     if let Some(response) = cached_series(&key) {
         return Ok(Json((*response).clone()));
     }
@@ -143,14 +215,10 @@ pub(super) async fn api_series(
     // it runs on a blocking thread: it must not hold the SQLite mutex on a
     // Tokio worker (the same pattern as the refresh job).
     let db = state.db.clone();
-    let (task_mode, task_symbol, task_interval, task_metric) = (
-        mode.clone(),
-        symbol.clone(),
-        interval.clone(),
-        metric.clone(),
-    );
+    let (task_mode, task_symbol, task_interval, task_metric) =
+        (mode, symbol.clone(), interval.clone(), metric.clone());
     let computed = tokio::task::spawn_blocking(move || {
-        crate::series::compute(&db, &task_mode, &task_symbol, &task_interval, &task_metric)
+        crate::series::compute(&db, task_mode, &task_symbol, &task_interval, &task_metric)
     })
     .await;
     match computed {
@@ -263,7 +331,7 @@ mod tests {
         let query = SymbolQuery {
             u: Some("Nope".into()),
         };
-        let (status, Json(body)) = api_user(State(state), Query(query))
+        let (status, Json(body)) = api_user(State(state), Ok(Query(query)))
             .await
             .expect_err("an unknown user must not resolve");
         assert_eq!(status, StatusCode::NOT_FOUND);
@@ -294,7 +362,7 @@ mod tests {
             interval: Some("1h".into()),
             metric: Some("edits".into()),
         };
-        let Json(first) = api_series(State(state.clone()), Query(query()))
+        let Json(first) = api_series(State(state.clone()), Ok(Query(query())))
             .await
             .expect("the first request computes the series");
         assert!(!first.candles.is_empty());
@@ -302,7 +370,7 @@ mod tests {
         // Breaking the table proves the repeat request never reached SQLite:
         // the payload came from the response cache.
         db.conn().execute("DROP TABLE revisions", []).unwrap();
-        let Json(second) = api_series(State(state), Query(query()))
+        let Json(second) = api_series(State(state), Ok(Query(query())))
             .await
             .expect("the cached series is served without a query");
         assert_eq!(second.candles.len(), first.candles.len());
@@ -333,14 +401,14 @@ mod tests {
             interval: Some("1h".into()),
             metric: Some("edits".into()),
         };
-        let Json(filled) = api_series(State(state(with_events)), Query(query()))
+        let Json(filled) = api_series(State(state(with_events)), Ok(Query(query())))
             .await
             .expect("stored events produce a series");
         assert!(!filled.candles.is_empty());
 
         // Same parameters, different (empty) database: the cached payload of
         // the first one must not leak.
-        let Json(empty) = api_series(State(state(Db::in_memory().unwrap())), Query(query()))
+        let Json(empty) = api_series(State(state(Db::in_memory().unwrap())), Ok(Query(query())))
             .await
             .expect("an empty database still answers");
         assert!(empty.candles.is_empty());
@@ -360,7 +428,7 @@ mod tests {
             interval: Some("1h".into()),
             metric: Some("edits".into()),
         };
-        let (status, Json(body)) = api_series(State(state), Query(query))
+        let (status, Json(body)) = api_series(State(state), Ok(Query(query)))
             .await
             .expect_err("a failed query must not resolve");
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);

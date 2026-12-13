@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{% block title %}مقارنة — تحليل مساهمات المسابقة{% endblock %}
+
+{% block og_title %}مقارنة — تحليل مساهمات المسابقة{% endblock %}
+
 {% block head %}
 <style>
   .compare-mode {
@@ -398,7 +402,7 @@
       <ul class="compare-list" data-side="a">
         {% for item in items %}
         <li>
-          <a class="stock-link{% if item.active_a %} active{% endif %}" data-key="{{ item.key }}" data-side="a" href="{{ item.href_a }}" title="{{ item.name }}">{{ item.name }}</a>
+          <a class="stock-link{% if item.active_a %} active{% endif %}" data-key="{{ item.key }}" data-side="a"{% if item.active_a %} aria-current="true"{% endif %} href="{{ item.href_a }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
         {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">لا توجد خيارات متاحة بعد.</li>{% endif %}
@@ -424,7 +428,7 @@
       <ul class="compare-list" data-side="b">
         {% for item in items %}
         <li>
-          <a class="stock-link{% if item.active_b %} active{% endif %}" data-key="{{ item.key }}" data-side="b" href="{{ item.href_b }}" title="{{ item.name }}">{{ item.name }}</a>
+          <a class="stock-link{% if item.active_b %} active{% endif %}" data-key="{{ item.key }}" data-side="b"{% if item.active_b %} aria-current="true"{% endif %} href="{{ item.href_b }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
         {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">لا توجد خيارات متاحة بعد.</li>{% endif %}
@@ -461,7 +465,7 @@
   </div>
   <details class="chart-data" id="compare-data">
     <summary>عرض البيانات كجدول <span class="chart-data-count" id="compare-data-count"></span></summary>
-    <div class="chart-data-scroll">
+    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول بيانات المقارنة">
       <table class="chart-data-table">
         <caption class="chart-data-caption" id="compare-data-caption">بيانات المقارنة المحمّلة بتوقيت UTC.</caption>
         <thead>
@@ -495,15 +499,15 @@
     <div class="filter-cluster" role="group" aria-labelledby="compare-interval-label">
       <span class="filter-cluster-label" id="compare-interval-label">الفترة</span>
       <div class="interval-tabs" id="interval-tabs" role="group" aria-label="الفترة">
-        <button type="button" class="interval-tab{% if interval == "1m" %} active{% endif %}" data-interval="1m">1د</button>
-        <button type="button" class="interval-tab{% if interval == "5m" %} active{% endif %}" data-interval="5m">5د</button>
-        <button type="button" class="interval-tab{% if interval == "10m" %} active{% endif %}" data-interval="10m">10د</button>
-        <button type="button" class="interval-tab{% if interval == "15m" %} active{% endif %}" data-interval="15m">15د</button>
-        <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h">ساعة واحدة</button>
-        <button type="button" class="interval-tab{% if interval == "2h" %} active{% endif %}" data-interval="2h">ساعتان</button>
-        <button type="button" class="interval-tab{% if interval == "1d" %} active{% endif %}" data-interval="1d">يوم</button>
-        <button type="button" class="interval-tab{% if interval == "1w" %} active{% endif %}" data-interval="1w">أسبوع</button>
-        <button type="button" class="interval-tab{% if interval == "1M" %} active{% endif %}" data-interval="1M">شهر</button>
+        <button type="button" class="interval-tab{% if interval == "1m" %} active{% endif %}" data-interval="1m" aria-pressed="{% if interval == "1m" %}true{% else %}false{% endif %}">1د</button>
+        <button type="button" class="interval-tab{% if interval == "5m" %} active{% endif %}" data-interval="5m" aria-pressed="{% if interval == "5m" %}true{% else %}false{% endif %}">5د</button>
+        <button type="button" class="interval-tab{% if interval == "10m" %} active{% endif %}" data-interval="10m" aria-pressed="{% if interval == "10m" %}true{% else %}false{% endif %}">10د</button>
+        <button type="button" class="interval-tab{% if interval == "15m" %} active{% endif %}" data-interval="15m" aria-pressed="{% if interval == "15m" %}true{% else %}false{% endif %}">15د</button>
+        <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h" aria-pressed="{% if interval == "1h" %}true{% else %}false{% endif %}">ساعة واحدة</button>
+        <button type="button" class="interval-tab{% if interval == "2h" %} active{% endif %}" data-interval="2h" aria-pressed="{% if interval == "2h" %}true{% else %}false{% endif %}">ساعتان</button>
+        <button type="button" class="interval-tab{% if interval == "1d" %} active{% endif %}" data-interval="1d" aria-pressed="{% if interval == "1d" %}true{% else %}false{% endif %}">يوم</button>
+        <button type="button" class="interval-tab{% if interval == "1w" %} active{% endif %}" data-interval="1w" aria-pressed="{% if interval == "1w" %}true{% else %}false{% endif %}">أسبوع</button>
+        <button type="button" class="interval-tab{% if interval == "1M" %} active{% endif %}" data-interval="1M" aria-pressed="{% if interval == "1M" %}true{% else %}false{% endif %}">شهر</button>
       </div>
     </div>
     <div class="filter-cluster" role="group" aria-labelledby="compare-scale-label">
@@ -523,7 +527,7 @@
 
   {% if mode == "user" %}
   <h2>ملخص المشاركين</h2>
-  <div class="table-wrap compare-wrap">
+  <div class="table-wrap compare-wrap" tabindex="0" role="region" aria-label="جدول ملخص المشاركين">
     <table class="compare-table">
       <thead>
         <tr>
@@ -551,7 +555,7 @@
   {% endif %}
 
   <h2>ملخص السلسلة</h2>
-  <div class="table-wrap compare-wrap">
+  <div class="table-wrap compare-wrap" tabindex="0" role="region" aria-label="جدول ملخص السلسلة">
     <table class="compare-table">
       <thead>
         <tr>
@@ -737,7 +741,9 @@
         button.setAttribute("aria-pressed", active ? "true" : "false");
       });
       intervalButtons.forEach(function (button) {
-        button.classList.toggle("active", button.getAttribute("data-interval") === currentInterval);
+        var active = button.getAttribute("data-interval") === currentInterval;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
       });
       scaleButtons.forEach(function (button) {
         var active = button.getAttribute("data-scale") === scale;
@@ -752,7 +758,10 @@
       pickerLinks.forEach(function (link) {
         var side = link.getAttribute("data-side");
         var key = link.getAttribute("data-key");
-        link.classList.toggle("active", key === (side === "a" ? keyA : keyB));
+        var active = key === (side === "a" ? keyA : keyB);
+        link.classList.toggle("active", active);
+        if (active) link.setAttribute("aria-current", "true");
+        else link.removeAttribute("aria-current");
       });
       // An empty snapshot has no side names: keep the server placeholders
       // instead of overwriting them with empty strings.
@@ -1368,7 +1377,7 @@
         if (!response.ok) throw new Error("http " + response.status);
         return response.json();
       }).then(function (data) {
-        if (data && data.candles && data.candles.length) cache.set(key, data);
+        if (data) cache.set(key, data);
         return data;
       });
     }

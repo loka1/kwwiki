@@ -65,7 +65,7 @@ curl -sS https://quarry-documentation.toolforge.org/api/status | jq
 | `now` | server time (Unix seconds) used for `age_s` |
 | `generated_at` / `age_s` | snapshot `generated_at` (the refresh run's start) and `now - generated_at`; both `null` without a snapshot |
 | `stale` | `true` when there is no snapshot **or** `age_s >= 300` |
-| `latest_revision_at` / `replica_lag_s` | `MAX(ts)` from `revisions` and `max(0, generated_at - latest_revision_at)`; both `null` without a snapshot or without any revision row |
+| `latest_revision_at` / `replica_lag_s` | `MAX(ts)` from `revisions` (null only when no revision row exists) and `max(0, generated_at - latest_revision_at)` (null when either the snapshot or the revision frontier is missing, so revisions without a snapshot still expose `latest_revision_at`) |
 | `articles_total` / `participants_total` | counts from the loaded snapshot (`0` without one) |
 | `schema_version` | SQLite `meta.schema_version` (currently `4`) |
 | `refresh` | last `refresh_runs` row: `finished_at` (write time of the row), raw `status` (`ok`/`error`) and `duration_s = finished_at - started_at` (`null` if `finished_at < started_at`); `detail` is never exposed; `null` before the first run |
@@ -726,7 +726,8 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
   peak hour and current hour; the «خريطة الحرارة» tiles use one roving tab stop
   (arrows move, Home/End jump). A «المدة» selector above the cards switches
   the index cards, heatmap and participation chart to `?range=` (`1h`/`6h`/
-  `3d`/`yesterday`/`1w`/`1m`/`all`; the default اليوم removes the query); each
+  `12h`/`1d`/`2d`/`3d`/`yesterday`/`1w`/`2w`/`1m`/`3m`/`all`; the default اليوم
+  removes the query); each
   today-only section keeps its snapshot data and shows «هذا القسم يعرض بيانات
   اليوم فقط». The status line reports the range and its UTC window.
 - `/monitor` — filters and table markup are static; rows arrive from
@@ -1106,7 +1107,7 @@ the first rollout or any change to the component definition.
 | article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
 | «تنزيل CSV» says «البيانات لم تُحمَّل بعد» | rows have not arrived from `/api/monitor`; wait for the table or press «تحديث» |
 | monitor «الفترة» hides every row | the chosen window has a zero count for all loaded rows; snapshots older than the 72-hour/yesterday fields can lag by one refresh; «آخر 30 يومًا» reads `/api/home?range=1m` and shows nothing if that request fails; choose «الكل» or press «تحديث» |
-| `/api/home?range=…` has no `range_stats` | the value was absent, blank, `today` or unknown (the default payload deliberately omits both fields); use one of the eight documented keys |
+| `/api/home?range=…` has no `range_stats` | the value was absent, blank, `today` or unknown (the default payload deliberately omits both fields); use one of the twelve documented keys |
 | `/api/home?range=…` returns zero totals | the rows in that window have no stored revisions yet (common right after a refresh), or the SQLite range query failed and was logged; compare `/api/meta` and the refresh run |
 | third «تحديد» click unchecks itself | comparison picks are capped at two; uncheck one user first — «قارن المحددين» appears only with exactly two picks |
 | «استيراد العروض» rejects a file | version-4 exports and version-3 (migrated) are accepted; the tray alert names the failed check (invalid JSON, wrong structure, unsupported version, invalid view); re-export from a current page |

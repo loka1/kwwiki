@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{% block title %}{% if active_tab == "indices" %}المؤشرات{% else %}المستخدمون{% endif %} — تحليل مساهمات المسابقة{% endblock %}
+
+{% block og_title %}{% if active_tab == "indices" %}المؤشرات{% else %}المستخدمون{% endif %} — تحليل مساهمات المسابقة{% endblock %}
+
 {% block head %}
 <style>
   .stock-head-actions,
@@ -699,7 +703,7 @@
     <p class="chart-keys-hint" id="chart-keys-hint">لوحة المفاتيح: الأسهم للتنقل، +/− للتكبير، Home للملاءمة.</p>
     <details class="chart-data" id="chart-data">
       <summary>عرض البيانات كجدول <span class="chart-data-count" id="chart-data-count"></span></summary>
-      <div class="chart-data-scroll">
+      <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول بيانات الشموع">
         <table class="chart-data-table">
           <caption class="chart-data-caption" id="chart-data-caption">بيانات الشموع المحمّلة بتوقيت UTC.</caption>
           <thead>
@@ -727,7 +731,7 @@
         <h2>أحدث مقالات المستخدم</h2>
         <span class="panel-note" id="user-articles-note">حتى 8 مقالات</span>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول أحدث مقالات المستخدم">
         <table class="articles-table recent-table">
           <thead>
             <tr>
