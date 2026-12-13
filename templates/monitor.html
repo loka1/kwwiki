@@ -297,11 +297,24 @@
     --m-head-h: 1.55rem;
   }
   #monitor-table thead th {
-    inset-block-start: 0;
+    inset-block-start: var(--m-page-offset, 0px);
     z-index: 4;
   }
+  /* Rows scroll behind the offset header; mask the band it vacates so no
+     digits peek between the chrome, compare bar, and the stuck header. The
+     pseudo paints in the cell's own stacking context, above the tbody. */
+  #monitor-table thead th::before {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(-1 * var(--m-page-offset, 0px));
+    inset-inline: 0;
+    block-size: var(--m-page-offset, 0px);
+    background: var(--surface-2);
+    z-index: -1;
+    pointer-events: none;
+  }
   #monitor-table thead tr:nth-child(2) th {
-    inset-block-start: var(--m-head-h);
+    inset-block-start: calc(var(--m-page-offset, 0px) + var(--m-head-h));
     z-index: 3;
   }
   #monitor-table thead th.select-col {
@@ -1056,6 +1069,7 @@
         hint.textContent = count === 1 ? "اختر مستخدمًا آخر للمقارنة" : "";
       }
       compareNote("");
+      syncHeaderOffset();
     }
     function clearSelection() {
       selectedUsers = [];
@@ -1974,7 +1988,40 @@
         "--m-chrome-h",
         (chrome ? Math.ceil(chrome.getBoundingClientRect().height) : 0) + "px",
       );
+      syncHeaderOffset();
     }
+    // The table scrolls inside #m-table-wrap, so a stuck header is pinned to the
+    // wrapper's own top edge. When page scrolling pushes that edge under the
+    // sticky site chrome, shift both header rows by the overlap so they stay
+    // visible below the chrome instead of painting underneath it.
+    function syncHeaderOffset() {
+      if (!tableWrap) return;
+      var chrome = document.querySelector(".site-chrome");
+      var wrapTop = tableWrap.getBoundingClientRect().top;
+      var offset = 0;
+      if (chrome) {
+        offset = chrome.getBoundingClientRect().bottom - wrapTop;
+      }
+      // The compare bar is sticky right under the chrome while a selection
+      // exists; the header has to clear it as well, or it paints over the
+      // group labels. Its height changes with its hint text, so read it live.
+      var bar = document.getElementById("m-compare-bar");
+      if (bar && !bar.hidden) {
+        var barBottom = bar.getBoundingClientRect().bottom;
+        if (barBottom - wrapTop + 4 > offset) offset = barBottom - wrapTop + 4;
+      }
+      if (offset < 0) offset = 0;
+      tableWrap.style.setProperty("--m-page-offset", offset + "px");
+    }
+    var headerOffsetFrame = 0;
+    function scheduleHeaderOffset() {
+      if (headerOffsetFrame) return;
+      headerOffsetFrame = window.requestAnimationFrame(function () {
+        headerOffsetFrame = 0;
+        syncHeaderOffset();
+      });
+    }
+    window.addEventListener("scroll", scheduleHeaderOffset, { passive: true });
     function updateScrollHint() {
       if (!scrollHint || !tableWrap) return;
       var overflow = tableWrap.scrollWidth - tableWrap.clientWidth > 8;

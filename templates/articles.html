@@ -206,6 +206,12 @@
     .scroll-hint.articles-hint {
       display: flex;
     }
+    /* The shared mobile rule leaves .table-wrap unbounded, which also leaves
+       the sticky thead nothing to stick to. Give the articles scroller its own
+       block limit so the header stays put while the rows scroll. */
+    .table-wrap.articles-table-wrap {
+      max-block-size: 70vh;
+    }
   }
   /* An empty table drops its column headers so the message fits 360px. */
   .articles-table:has(.empty-cell) {
@@ -479,7 +485,7 @@
 <p class="scroll-hint articles-hint">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
 {% endif %}
 
-<div class="table-wrap" role="region" aria-label="جدول المقالات" tabindex="0">
+<div class="table-wrap articles-table-wrap" role="region" aria-label="جدول المقالات" tabindex="0">
   <table class="articles-table">
     <caption class="sr-only">المقالات المنشأة خلال المسابقة</caption>
     <thead>
