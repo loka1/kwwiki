@@ -474,34 +474,6 @@
 
 {% block content %}
 <h1 class="sr-only">تحليل مساهمات مسابقة ويكيبيديا العربية الكبرى</h1>
-<section class="contests" aria-labelledby="contests-title">
-  <div class="contests-head">
-    <h2 id="contests-title">المسابقات</h2>
-    <p class="contests-note">اختر مسابقة لعرض صفحات التحليل الخاصة بها.</p>
-  </div>
-  <div class="contest-grid">
-    {% for contest in contests %}
-    <article class="contest-card">
-      <div class="contest-top">
-        <h3 class="contest-name"><a href="{{ contest.href }}">{{ contest.name }}</a></h3>
-        <span class="contest-status">{{ contest.status }}</span>
-      </div>
-      <p class="contest-period">{{ contest.period }}</p>
-      <nav class="contest-pages" aria-label="صفحات {{ contest.name }}">
-        {% for page in contest.pages %}<a href="{{ page.href }}">{{ page.label }}</a>{% endfor %}
-      </nav>
-    </article>
-    {% endfor %}
-    <article class="contest-card contest-new">
-      <div class="contest-top">
-        <h3 class="contest-name">مسابقة جديدة</h3>
-        <span class="contest-status">غير مفعّلة</span>
-      </div>
-      <p class="contest-period" id="contest-new-hint">إضافة مسابقات جديدة غير مفعّلة بعد. لتفعيلها أو لإضافة مسابقة أخرى، تواصل مع <a href="https://ar.wikipedia.org/wiki/مستخدم:لوقا" target="_blank" rel="noopener noreferrer">لوقا</a> في ويكيبيديا العربية.</p>
-      <button class="contest-add" type="button" disabled aria-describedby="contest-new-hint">إضافة مسابقة</button>
-    </article>
-  </div>
-</section>
 <p class="page-intro">نظرة سريعة: ملخص اليوم، ثم تقدم المسابقة وخريطة الحرارة، وبعدها المقارنات والتصنيفات والرسوم الزمنية وأحدث المقالات — اختر المدة من الشريط التالي لتحديث كل الأرقام معًا.</p>
 <div class="range-bar" role="group" aria-label="المدة الزمنية">
   <label class="range-label" for="range-select">المدة</label>
@@ -800,6 +772,7 @@
     <h2>أفضل المشاركين</h2>
     <span class="panel-note">أعلى محرر وأعلى منشئ مقالات في كل يوم من آخر سبعة أيام (UTC).</span>
   </div>
+<p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
   <div class="top-daily">
     <div class="top-list-head">
       <span class="top-list-title" id="top-daily-title">أفضل كل يوم — آخر 7 أيام</span>
@@ -865,6 +838,7 @@
       <h2>تحتاج اهتمامًا</h2>
       <a class="panel-link" href="/articles">كل المقالات</a>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="review-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -954,6 +928,7 @@
       <h2>أفضل المقالات</h2>
       <a class="panel-link" href="/articles">كل المقالات</a>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="best-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ol>
@@ -965,6 +940,7 @@
       <h2>المشاركون الجدد</h2>
       <span class="panel-note">حسب حالة الانضمام أو غياب المساهمات</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ul class="rank-list new-list" id="new-users">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
     </ul>
@@ -975,6 +951,7 @@
       <h2>توزيع المجموعات</h2>
       <span class="panel-note">عدد الأعضاء في كل مجموعة</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <div id="groups-chart" class="groups-chart">
       <div class="load-placeholder">
         <span class="skeleton"></span>
@@ -1061,6 +1038,7 @@
       <h2>جودة المقالات</h2>
       <span class="panel-note">من بيانات المراجع المخزنة</span>
     </div>
+    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <div class="quality-grid" id="quality-grid">
       <div class="load-placeholder quality-load">
         <span class="skeleton skeleton-short"></span>
@@ -1075,6 +1053,7 @@
     <h2>نشاط الساعة</h2>
     <span class="panel-note">التعديلات والمقالات لكل ساعة — آخر 48 ساعة (UTC)</span>
   </div>
+  <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
   <p class="activity-legend" aria-hidden="true">
     <span class="legend-edits">تعديلات</span>
     <span class="legend-articles">مقالات</span>
@@ -1116,6 +1095,7 @@
     <h2>أحدث المقالات المنشأة <span class="head-count" data-count="#recent-body">—</span></h2>
     <a class="panel-link" href="/articles">كل المقالات</a>
   </div>
+  <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
   <div class="table-wrap">
     <table class="articles-table recent-table">
       <thead>
@@ -2796,9 +2776,17 @@
       if (periodSelect) periodSelect.value = String(partIndicators.period);
       if (desc) {
         var parts = [];
-        if (partIndicators.sma) parts.push("متوسط متحرك بسيط " + partIndicators.period + " فترة");
-        if (partIndicators.bb) parts.push("نطاقات بولينجر 20 فترة (±2σ)");
-        desc.textContent = parts.length ? "المؤشرات المعروضة: " + parts.join("، ") + "." : "لا مؤشرات معروضة.";
+        var waiting = false;
+        if (partIndicators.sma) {
+          parts.push("متوسط متحرك بسيط " + partIndicators.period + " فترة");
+          if (partRows.length < partIndicators.period) waiting = true;
+        }
+        if (partIndicators.bb) {
+          parts.push("نطاقات بولينجر 20 فترة (±2σ)");
+          if (partRows.length < IND_BB_PERIOD) waiting = true;
+        }
+        var text = parts.length ? "المؤشرات المختارة: " + parts.join("، ") + "." : "لا مؤشرات مختارة.";
+        desc.textContent = waiting ? text + " تظهر عند توفر نقاط كافية." : text;
       }
     }
 

@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   client[Browser] --> axum["axum router<br/>src/web/mod.rs"]
-  axum --> pages["seven SSR pages<br/>+ /articles.csv"]
+  axum --> pages["eight SSR pages<br/>+ /articles.csv"]
   axum --> api["lazy JSON<br/>/api/home, /api/monitor, /api/series,<br/>/api/user, /api/meta, /api/status"]
   axum --> nf["fallback<br/>HTML 404; JSON 404 on /api/*"]
   axum --> crawl["/robots.txt<br/>allow pages, block /api/<br/>/sitemap.xml<br/>urlset"]
@@ -49,7 +49,7 @@ no wiki or replica query runs in a request; `/api/series` computation moves to
 a blocking thread (see Lazy endpoints).
 
 The crawl surface is two fixed documents that never render the shell.
-`/robots.txt` is a constant file: `Allow: /` keeps the seven pages indexable and
+`/robots.txt` is a constant file: `Allow: /` keeps the eight pages indexable and
 three `Disallow:` lines (`/api/`, `/articles.csv`, `/healthz`) keep crawlers off
 the machine surfaces; it ends in a `Sitemap:` pointer. `/sitemap.xml` writes one
 `<url>` per entry of `SITEMAP_PATHS`, all against the constant `SITE_ORIGIN`.
@@ -94,7 +94,7 @@ starting with `/api/` stays machine-readable: `404` with
 extended from the base shell with `active_tab = ""` and the title «الصفحة غير
 موجودة». `display_path` percent-decodes the attempted URI (malformed escapes
 stay literal), Askama escapes it for HTML, and the template shows it in an LTR
-monospace pill above links to all six sections. The page renders from
+monospace pill above links back to the root and the site sections. The page renders from
 `SnapshotCache` and the editable labels, so its header countdown, footer status
 and nav match any other page. `HEAD` is handled first and returns `404` with an
 empty body for both the HTML and JSON branches. The router's 404 is a non-2xx
@@ -132,7 +132,8 @@ deepest home/monitor filter and returns focus to its `summary`. The skip link
 targets `main#main-content`; the active tab carries `aria-current="page"`. The
 visual/token contract is in `docs/design.md`.
 
-The overview and the monitor table have different load paths. The overview
+The contests index ships no page script and renders only the shell and the
+registry list. The overview and the monitor table have different load paths. The overview
 starts its one memoized `/api/home` fetch as soon as the inline script runs, so
 the charts and the daily leaderboard leave their skeletons without waiting for
 a scroll; later `IntersectionObserver` hooks (`.progress-panel`, `.heatmap`,
@@ -149,13 +150,18 @@ page stays open. All are cached in the page.
 
 ## Pages
 
-**`/` (overview).** The top of the page is the «المسابقات» list from the
-static registry (`src/content.rs`: `Contest`, `ContestPage`, `contests()`):
-one active contest («مسابقة ويكيبيديا العربية الكبرى») with its period, status
-«نشطة» and links to all six pages, beside a disabled «مسابقة جديدة» card whose
-hint links developer لوقا on arwiki. There is no schema, no route and no
-runtime write path — adding a contest is a code/registry edit. The header
-metrics, today cards and index cards render from
+**`/` (contests index).** A static selector, not the dashboard: the
+«المسابقات» heading, a one-line note and one card per registered competition
+from the static registry (`src/content.rs`: `Contest`, `contests()`), each card
+showing the contest name, period and status «نشطة» and linking `/overview`.
+Below the list is a disabled «إضافة مسابقة» button and a hint that links
+developer لوقا on arwiki. The page renders the shell only — no snapshot
+metrics, cards or charts — and there is no schema, no route and no runtime
+write path: adding a contest is a code/registry edit. It is not a nav tab; the
+nav's «نظرة عامة» tab and the `/status` back link both target `/overview`.
+
+**`/overview` (dashboard).** The dashboard keeps the former home content and
+scripts. Its header metrics, today cards and index cards render from
 the snapshot; the four index cards are today-scoped («مقالات أُنشئت اليوم»,
 «تعديلات اليوم», «تعديلات اليوم على المقالات القائمة», «مستخدمون نشطون اليوم»)
 and label their signed change «مقارنة بالأمس». A «المدة» selector above the
@@ -283,20 +289,16 @@ shows «صاعدة» when the last hour has activity and «هادئة» otherwis
 
 «الفترة» is a single-select filter over one row counter per option:
 `1h`→`edits_1h`, `6h`→`edits_6h`, `1d`→`edits_24h`, `3d`→`edits_72h`,
-`yesterday`→`edits_yesterday`, `1w`→`edits_7d`, `1m`→`edits_month`, and
-`all`→`edits_total` (no filter). The newer `12h`/`2d`/`2w`/`3m` options have no
-snapshot column: the page lazily fetches `/api/home?range=<key>` once per key and
-uses that per-user edit count instead. A non-`all` selection keeps only rows with a
-positive count in that field, composes with every other filter, and feeds the
-totals/CSV/«نسخ أسماء المعروضين». `edits_72h`, `edits_yesterday` and
-`edits_month` ship in `/api/monitor`; `edits_month` is the rolling 30-day count
-on `UserRow` (serde-defaulted, so older snapshots deserialize it as 0). A missing
-month count — or a zero month count attached to a positive seven-day count,
-which can only come from a stale snapshot — triggers a
-`/api/home?range=1m` fetch that fills the row's 30-day window (zero on
-failure). The page likewise repairs a legacy snapshot whose 72-hour counts are
-all zero but whose seven-day counts are not from `/api/home?range=3d`. The
-monitor counters therefore lag by up to one refresh, unlike the request-time
+`yesterday`→`edits_yesterday`, `1w`→`edits_7d`, and `all`→`edits_total`
+(no filter). The rolling `12h`/`2d`/`2w`/`1m`/`3m` options have no snapshot
+column: the page lazily fetches `/api/home?range=<key>` once per key and uses
+that per-user edit count instead, so the 30-day option includes users with no
+seven-day activity. A non-`all` selection keeps only rows with a positive count
+in that field, composes with every other filter, and feeds the
+totals/CSV/«نسخ أسماء المعروضين». `edits_72h` and `edits_yesterday` ship in
+`/api/monitor`; the page repairs a legacy snapshot whose 72-hour counts are all
+zero but whose seven-day counts are not from `/api/home?range=3d`. The
+snapshot-backed counters therefore lag by up to one refresh, unlike the request-time
 range statistics above.
 
 Each row starts with a «تحديد» checkbox that is not a data column: it is absent
@@ -346,8 +348,10 @@ JSON named `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (local time):
 `{version: 4, exported_at: <ISO timestamp>, views: [...]}` where each view
 carries `id`, `name`, `search`, `preset`, `columns`, `scope`, `scopeGroups`,
 `size`, `change`, the wiki groups under `wikiGroups`, `pace`, `range` and
-`min1h`. The default id is not part of the payload. A view never stores the
-«تحديد» picks; applying a view clears them. «استيراد العروض» reads a picked
+`min1h`. The default id is not part of the payload. The default view applied at startup
+keeps the explicit `kwwiki.monitor.columns` state, so a column choice survives a
+reload; clicking a view still applies that view's saved columns. A view never
+stores the «تحديد» picks; applying a view clears them. «استيراد العروض» reads a picked
 `.json` file as UTF-8 and requires `version` to be `4` or `3` (v3 files migrate
 with `range: all`) and `views` to be an array; every entry must be an object
 with a non-blank `name` and correctly typed optional fields (`id`, `search`,
@@ -559,7 +563,7 @@ links plus the page-jump form carry the active filters (including the flags and
 `per_page`) as a percent-encoded suffix. An empty result distinguishes «لا
 نتائج مطابقة للتصفية» (the snapshot has articles, the filters matched none)
 from «لا مقالات بعد» (no articles at all). There is no zero/max metadata
-filter, which is why the home review panel links to ascending `refs` and
+filter, which is why the overview review panel links to ascending `refs` and
 `categories` sorts instead.
 
 The toolbar uses two cooperating GET forms: a «الفترة» strip of eight pill
@@ -688,7 +692,7 @@ are HEAD-safe (200 with an empty body).
 
 ## Time ranges
 
-The home, article and monitor surfaces share one `?range=` vocabulary
+The overview, article and monitor surfaces share one `?range=` vocabulary
 (`RangeKey` in `src/model/range.rs`, re-exported as `model::RangeKey`). Keys are
 UTC windows and both ends are inclusive.
 
@@ -716,14 +720,14 @@ window. Each surface owns its default:
 
 | Surface | Default | Window applies to |
 |---|---|---|
-| `/` | today (`?range=` absent; the selector's value is `""`) | index cards, heatmap and participation chart; the remaining sections keep their server snapshot and carry a range note |
+| `/overview` | today (`?range=` absent; the selector's value is `""`) | index cards, heatmap and participation chart; the remaining sections keep their server snapshot and carry a range note |
 | `/articles`, `/articles.csv` | `all` (no filter) | creations by `created_ts` |
 | `/monitor` | `all` (no filter) | a per-row edit counter, filtered client-side |
 | `/api/home` | no range fields at all | adds `range` and `range_stats` when a valid key is sent |
 
-The home selector offers `1h`, `6h`, `12h`, `1d`, `2d`, `3d`, `yesterday`, `1w`,
+The overview selector offers `1h`, `6h`, `12h`, `1d`, `2d`, `3d`, `yesterday`, `1w`,
 `2w`, `1m`, `3m`, `all` plus the default اليوم; every key round-trips through
-`?range=` and the API's `range_stats`. Home persists the choice
+`?range=` and the API's `range_stats`. The overview persists the choice
 with `history.replaceState` as `?range=<key>` (the default removes the query)
 and caches each window's `range_stats` per key for the page's lifetime. While a range is
 active the four index cards show that window's edits, created articles, added
@@ -768,11 +772,11 @@ previous shape. `all` looks up `MIN(ts)` first; if that query or the range query
 fails the handler logs it and serves a zero/empty window rather than failing
 the whole payload. Range statistics are computed per request from SQLite, not
 read from the snapshot, and therefore do not wait for the next five-minute
-refresh. The monitor's fixed 1h/6h/24h/72h/yesterday/7d/month counters instead
-come from the snapshot and are anchored to the refresh's build time (the run
-start clamped to the competition end); a missing month
-count — or a zero month count next to a positive week count — and an all-zero
-72-hour column are backfilled from these range endpoints.
+refresh. The monitor's fixed 1h/6h/24h/72h/yesterday/7d counters instead come
+from the snapshot and are anchored to the refresh's build time (the run start
+clamped to the competition end); an all-zero 72-hour column is backfilled from
+`/api/home?range=3d`, while rolling `12h`/`2d`/`2w`/`1m`/`3m` always use the
+range endpoint.
 
 The stock chart preset `?r=` (`1h|6h|12h|1d|2d|3d|1w|2w|1M|3m|all`) is a separate
 vocabulary: it chooses an interval and bar cap inside `/api/series`, not a
@@ -789,11 +793,11 @@ Askama template.
 | `/sitemap.xml` | sitemap.org 0.9 `urlset` with one `<url>` per public document; `application/xml; charset=utf-8` |
 
 `SITE_ORIGIN` and `SITEMAP_PATHS` are constants in `src/web/meta.rs`. The sitemap
-lists the seven public documents in navigation order — `/`, `/monitor`,
+lists the eight public documents in sitemap order — `/`, `/overview`, `/monitor`,
 `/articles`, `/users`, `/indices`, `/compare`, `/status` — so the footer-only
 `/status` is still a public document. `/api/*`, `/articles.csv`, `/healthz`,
 `/robots.txt`, the 404 fallback and `/sitemap.xml` itself are excluded: none is
-an indexable document. Robots keeps `Allow: /` for the seven pages and blocks
+an indexable document. Robots keeps `Allow: /` for the eight pages and blocks
 the three machine surfaces with `Disallow: /api/`, `Disallow: /articles.csv`
 and `Disallow: /healthz`, so a crawler cannot index JSON, the CSV export or the
 health probe; the sitemap remains a discovery hint, not an access rule.
@@ -803,7 +807,7 @@ the handler concatenates XML without escaping. The body starts with the XML
 declaration and the `urlset` namespace, and each `<lastmod>` is
 `time::format_iso(generated_at)` of the live snapshot (ISO 8601 UTC, `…Z`).
 `Snapshot::is_live()` is false for an empty or `demo` source, so with no
-snapshot every `<lastmod>` is omitted and the sitemap still parses; the seven
+snapshot every `<lastmod>` is omitted and the sitemap still parses; the eight
 `<loc>` entries are always written.
 
 Both routes use axum's `get`, so `HEAD` answers `200` with an empty body. They
@@ -811,7 +815,7 @@ carry `Cache-Control: no-cache` like the rest of the site and stay outside both
 the Askama shell and the `/api/*` JSON branch. The bodies are tiny (robots
 about 150 bytes; sitemap about 0.9 KB with a snapshot); the shared compression
 layer applies to them under the same predicate as every other response. Tests
-pin the robots body line by line, the seven locs, the namespace, the shared
+pin the robots body line by line, the eight locs, the namespace, the shared
 `lastmod`, the no-snapshot form, HEAD safety and the exclusions.
 
 The Toolforge platform answers `/robots.txt` with its own default until a build
@@ -943,7 +947,7 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
   `generated_at`, so staleness, `/api/meta`, the `/api/status` age and the
   header countdown stay fresh instead of reporting a permanently frozen
   dashboard.
-- `daily_top[]` is the home leaderboard: the last seven UTC days clamped to the
+- `daily_top[]` is the overview leaderboard: the last seven UTC days clamped to the
   competition window, newest first. Each entry is `{date, edits:{name,count},
   articles:{name,count}}`; a quiet day keeps its `date` with an empty entry
   (`name: ""`, `count: 0`), and equal counts break ties on the lexicographically
@@ -1031,14 +1035,14 @@ cleared when it reaches `SERIES_CACHE_MAX = 32`.
 | `src/db/snapshots.rs` | `save_snapshot`, `load_snapshot`, `snapshot_version`, and `try_snapshot_version` (absent row vs read failure) |
 | `src/db/test_support.rs` | `#[cfg(test)]` shared `db` fixtures |
 | `src/web/mod.rs` | `AppState`, `SnapshotCache` (one-second version revalidation, last-good fallback), `MetaStatus`, query structs, `router`, and the public re-exports/view models (`NotFoundTemplate`, page templates, `PageQuery`/`RangeQuery`/`SymbolQuery`/`CompareQuery`/`SeriesQuery`) that keep `web::…` paths stable |
-| `src/web/pages.rs` | seven server-rendered pages, `/articles.csv`, and their Askama/view-model types |
+| `src/web/pages.rs` | eight server-rendered pages, `/articles.csv`, and their Askama/view-model types |
 | `src/web/api.rs` | lazy JSON endpoints: `/api/home`, `/api/monitor`, `/api/series`, `/api/user`, `/api/meta`, `/api/status` |
 | `src/web/meta.rs` | crawl surface (`/robots.txt`, `/sitemap.xml`), `/healthz`, the 404 fallback, `/status` page/data and the debug reload version |
 | `src/web/format.rs` | formatting helpers: gap phrases through `time::arabic_count`, numbers, CSV cells and percent-encoding |
 | `src/web/tests/` | `#[cfg(test)]` router/page tests, split one module per surface with shared fixtures in `support.rs` |
 | `src/content.rs` | page labels + placeholder values (`data/home.json`) and the static contest registry (`Contest`, `ContestPage`, `contests()`) |
 | `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
-| `templates/` | base shell (skip link, nav, footer); home, monitor, articles, compare, stock pages + inline scripts |
+| `templates/` | base shell (skip link, nav, footer); contests index, home/overview, monitor, articles, compare, stock pages + inline scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |
 
 The module roots (`src/model`, `src/db`, `src/web`, `src/arwiki`, `src/series`)
@@ -1089,7 +1093,7 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
   With the module split, `static/app.css` is included as
   `../../static/app.css` from `src/web/pages.rs` and `src/web/meta.rs`.
 - Cairo is the only font; chart options set the same family.
-- The release route surface is the seven pages (`/`, `/monitor`, `/articles`,
+- The release route surface is the eight pages (`/`, `/overview`, `/monitor`, `/articles`,
   `/users`, `/indices`, `/compare`, and the footer-only `/status`), the
   `/articles.csv` download, `/healthz`, the crawl surface (`/robots.txt`,
   `/sitemap.xml`), and the six `/api/*` endpoints (`meta`,

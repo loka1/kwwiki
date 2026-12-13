@@ -1312,12 +1312,13 @@
       var baseA = firstClose(dataA);
       var baseB = firstClose(dataB);
       relativePossible = (!hasA || (baseA !== null && baseA > 0)) && (!hasB || (baseB !== null && baseB > 0));
-      if (scale === "relative" && !relativePossible) {
-        scale = "absolute";
+      if (!relativePossible) {
+        if (scale === "relative") scale = "absolute";
         note.hidden = false;
         note.textContent = "يبدأ أحد الطرفين من صفر، لذا تُعرض القيم المطلقة بدلًا من النسبة المئوية.";
-      } else if (scale === "relative") {
+      } else {
         note.hidden = true;
+        note.textContent = "";
       }
       scaleButtons.forEach(function (button) {
         var isRelative = button.getAttribute("data-scale") === "relative";

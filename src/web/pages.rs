@@ -1,5 +1,6 @@
-//! The seven HTML pages: overview, monitoring table, article list with its CSV
-//! export, stock-style user/index charts and the compare view.
+//! The seven server-rendered HTML pages: contests index, overview, monitoring
+//! table, article list with its CSV export, stock-style user/index charts and
+//! the compare view.
 
 use askama::Template;
 use askama_web::WebTemplate;
@@ -23,7 +24,7 @@ use super::{
 };
 
 #[derive(Template, WebTemplate)]
-#[template(path = "home.html")]
+#[template(path = "contests.html")]
 pub struct HomeTemplate {
     pub css: &'static str,
     pub live_reload: bool,
@@ -31,6 +32,16 @@ pub struct HomeTemplate {
     pub meta: MetaStatus,
     pub active_tab: &'static str,
     pub contests: &'static [content::Contest],
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "home.html")]
+pub struct OverviewTemplate {
+    pub css: &'static str,
+    pub live_reload: bool,
+    pub content: HomeContent,
+    pub meta: MetaStatus,
+    pub active_tab: &'static str,
 }
 
 #[derive(Template, WebTemplate)]
@@ -226,8 +237,19 @@ pub(super) async fn home(State(state): State<AppState>) -> HomeTemplate {
         live_reload: cfg!(debug_assertions),
         content: page_content(&snapshot),
         meta: meta_status(&snapshot),
-        active_tab: "overview",
+        active_tab: "",
         contests: content::contests(),
+    }
+}
+
+pub(super) async fn overview(State(state): State<AppState>) -> OverviewTemplate {
+    let snapshot = state.cache.get();
+    OverviewTemplate {
+        css: include_str!("../../static/app.css"),
+        live_reload: cfg!(debug_assertions),
+        content: page_content(&snapshot),
+        meta: meta_status(&snapshot),
+        active_tab: "overview",
     }
 }
 

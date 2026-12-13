@@ -375,6 +375,23 @@
     .filter-cluster {
       inline-size: 100%;
     }
+    /* The pinned name column must leave room for a full metric column in the
+       326px wrap at 360px, so cap it and let the long names ellipsize (the
+       full name stays in the link text and its title). */
+    #monitor-table tbody td:nth-child(2),
+    #monitor-table thead tr:first-child th:nth-child(2),
+    #monitor-table tfoot th:nth-child(2) {
+      inline-size: 9rem;
+      max-inline-size: 9rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    #monitor-table tbody td:nth-child(2) .user-name {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     /* The checkbox keeps its 1rem visual but fills a 44px tap target. */
     #monitor-table .row-select,
     #monitor-table.dense .row-select {
@@ -647,8 +664,9 @@
     };
     var paceNames = { all: "الكل", up: "صاعدة", flat: "مستقرة", quiet: "هادئة" };
     // The period filter reads one rolling count per row. «الكل» uses the
-    // competition total; «آخر 30 يومًا» prefers a backend `edits_month` field
-    // and otherwise fills it from `/api/home?range=1m` below.
+    // competition total; windows without a fixed snapshot column (including
+    // «آخر 30 يومًا») come from `/api/home?range=` below, whose range payload
+    // lists every participant with activity in that window.
     var rangeFields = {
       "1h": "edits_1h",
       "6h": "edits_6h",
@@ -656,7 +674,6 @@
       "3d": "edits_72h",
       yesterday: "edits_yesterday",
       "1w": "edits_7d",
-      "1m": "edits_month",
       all: "edits_total",
     };
     var rangeNames = {
@@ -904,35 +921,11 @@
         });
       return rangeRequests[key];
     }
-    function needsMonthCounts(list) {
-      for (var i = 0; i < list.length; i += 1) {
-        var row = list[i];
-        if (typeof row.edits_month !== "number") return true;
-        // Old snapshots deserialize a missing month count as 0; a user with
-        // week activity must therefore have month activity.
-        if (row.edits_month === 0 && Number(row.edits_7d || 0) > 0) return true;
-      }
-      return false;
-    }
-    // Older backend snapshots have no `edits_month` and can predate the 72-hour
-    // field, which then reads zero. The documented range API exposes both
-    // windows per user, so fill them there instead of showing empty filters.
+    // Older backend snapshots can predate the 72-hour field, which then reads
+    // zero. The documented range API exposes that window per user, so fill it
+    // there instead of showing an empty filter.
     function ensureWindowCounts(list) {
       var jobs = [];
-      if (needsMonthCounts(list)) {
-        jobs.push(fetchRangeEdits("1m").then(function (map) {
-          list.forEach(function (row) {
-            if (typeof row.edits_month !== "number" ||
-              (row.edits_month === 0 && Number(row.edits_7d || 0) > 0)) {
-              row.edits_month = Number(map[row.name] || 0);
-            }
-          });
-        }).catch(function () {
-          list.forEach(function (row) {
-            if (typeof row.edits_month !== "number") row.edits_month = 0;
-          });
-        }));
-      }
       var stale72h = list.length > 0 &&
         list.every(function (row) { return Number(row.edits_72h || 0) === 0; }) &&
         list.some(function (row) { return Number(row.edits_7d || 0) > 0; });
@@ -1157,7 +1150,7 @@
             " aria-label=\"تحديد " + esc(row.name) + " للمقارنة\"" + (selected ? " checked" : "") + ">" +
         "</td>",
         "<td class=\"user-cell\">" +
-          "<a class=\"user-name\" data-user-link href=\"" + userHref(row.name) + "\" title=\"عرض ملف المستخدم\">" + esc(row.name) + "</a>" +
+          "<a class=\"user-name\" data-user-link href=\"" + userHref(row.name) + "\" title=\"" + esc(row.name) + " — عرض ملف المستخدم\">" + esc(row.name) + "</a>" +
           "<a class=\"user-ext\" href=\"" + wikiUserHref(row.name) + "\" target=\"_blank\" rel=\"noopener\" title=\"صفحة المستخدم في ويكيبيديا العربية\">صفحة</a>" +
           "<a class=\"user-ext\" href=\"" + wikiContribsHref(row.name) + "\" target=\"_blank\" rel=\"noopener\" title=\"مساهمات المستخدم في ويكيبيديا العربية\">مساهمات</a>" +
         "</td>",
@@ -1185,6 +1178,15 @@
       var e24 = total("edits_24h");
       var pct = prev === 0 ? (e24 > 0 ? 100 : 0) : Math.round(((e24 - prev) / prev) * 100);
       var cls = pct > 0 ? "change-up" : pct < 0 ? "change-down" : "muted";
+      // The body's «الحصة» column is the 24-hour share per row; the footer is
+      // the share of the rows actually shown, so a filtered table sums < 100%.
+      var shareTotal = 0;
+      var hasShare = false;
+      list.forEach(function (row) {
+        if (row.share_24h === undefined || row.share_24h === null) return;
+        hasShare = true;
+        shareTotal += Number(row.share_24h || 0);
+      });
       return [
         "<th class=\"select-col\">—</th>",
         "<th>الإجمالي (" + fmt(list.length) + ")</th>",
@@ -1197,7 +1199,7 @@
         "<td class=\"num col-summary\">" + (total("edits_7d") / 7).toFixed(1) + "</td>",
         "<td class=\"num col-summary\">—</td>",
         "<td class=\"num col-summary " + cls + "\" dir=\"ltr\">" + (pct > 0 ? "+" : "") + pct + "%</td>",
-        "<td class=\"num col-summary\">100%</td>",
+        "<td class=\"num col-summary\">" + (hasShare ? shareTotal + "%" : "—") + "</td>",
       ].join("");
     }
 
@@ -1578,13 +1580,18 @@
       // Allow-list only: stored values must never reach a selector string.
       return ["all", "rules", "observer", "top", "low"].indexOf(value) !== -1 ? value : "all";
     }
-    function applySavedView(view) {
-      columnInputs.forEach(function (input) {
-        if (Object.prototype.hasOwnProperty.call(view.columns, input.value)) {
-          input.checked = !!view.columns[input.value];
-        }
-      });
-      applyColumns();
+    function applySavedView(view, options) {
+      // Re-applying the default view at startup must not overwrite the explicit
+      // «الأعمدة» state restored just before it; a click on a view still
+      // restores that view's own columns.
+      if (!options || !options.keepColumns) {
+        columnInputs.forEach(function (input) {
+          if (Object.prototype.hasOwnProperty.call(view.columns, input.value)) {
+            input.checked = !!view.columns[input.value];
+          }
+        });
+        applyColumns();
+      }
       searchInput.value = view.search;
       if (view.preset) {
         applyPreset(view.preset);
@@ -2307,7 +2314,7 @@
     renderViews();
     if (defaultViewId) {
       var defaultView = findView(defaultViewId);
-      if (defaultView) applySavedView(defaultView);
+      if (defaultView) applySavedView(defaultView, { keepColumns: true });
     }
     syncSummaries();
     syncStickyOffsets();

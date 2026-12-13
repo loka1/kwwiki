@@ -50,7 +50,7 @@ async fn robots_txt_allows_pages_and_disallows_machine_surfaces() {
 }
 
 #[tokio::test]
-async fn sitemap_lists_the_seven_public_pages_with_a_snapshot_lastmod() {
+async fn sitemap_lists_the_eight_public_pages_with_a_snapshot_lastmod() {
     let (status, headers, body) = get_full(live_state(), "/sitemap.xml").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(content_type(&headers), "application/xml; charset=utf-8");
@@ -58,7 +58,7 @@ async fn sitemap_lists_the_seven_public_pages_with_a_snapshot_lastmod() {
     assert!(body.contains("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">"));
     assert!(body.trim_end().ends_with("</urlset>"));
 
-    // Exactly the seven documents, each once.
+    // Exactly the eight documents, each once.
     assert_eq!(body.matches("<url>").count(), SITEMAP_PATHS.len());
     assert_eq!(body.matches("</url>").count(), SITEMAP_PATHS.len());
     for path in SITEMAP_PATHS {
@@ -105,6 +105,7 @@ async fn crawl_routes_are_head_safe_and_leave_existing_routes_alone() {
 
     for path in [
         "/",
+        "/overview",
         "/monitor",
         "/articles",
         "/users",

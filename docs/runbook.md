@@ -142,7 +142,7 @@ The router ends with `.fallback(not_found)` and
 
 | Request | Response |
 |---|---|
-| `GET /does-not-exist` | `404` + `templates/404.html` in the site shell, title «الصفحة غير موجودة», escaped attempted path, links to all six sections |
+| `GET /does-not-exist` | `404` + `templates/404.html` in the site shell, title «الصفحة غير موجودة», escaped attempted path, links back to the root and the site sections |
 | `GET /api/nope` | `404`, `Content-Type: application/json`, body `{"error":"not_found"}` |
 | `GET /api/user?u=<unknown>` | `404` JSON `{"error":"not_found"}` |
 | `/api/series` query or task failure | `500` JSON `{"error":"internal"}`; the detail stays in the log |
@@ -179,12 +179,12 @@ at-most-once-per-second version check as every page) to stamp `lastmod`.
   `User-agent: *`, `Allow: /`, then `Disallow: /api/`, `Disallow:
   /articles.csv` and `Disallow: /healthz`, a blank line, then
   `Sitemap: https://quarry-documentation.toolforge.org/sitemap.xml`. `Allow: /`
-  keeps the seven pages crawlable; the three `Disallow:` lines keep crawlers off
+  keeps the eight pages crawlable; the three `Disallow:` lines keep crawlers off
   the JSON endpoints, the CSV export and the health probe, which have no search
   value and would only expose stale machine snapshots.
 - `/sitemap.xml` — `application/xml; charset=utf-8`, sitemap.org 0.9 `urlset`
-  with exactly seven `<url>` entries in navigation order: `/`, `/monitor`,
-  `/articles`, `/users`, `/indices`, `/compare`, `/status`. Each `<loc>` is
+  with exactly eight `<url>` entries in sitemap order: `/`, `/overview`,
+  `/monitor`, `/articles`, `/users`, `/indices`, `/compare`, `/status`. Each `<loc>` is
   `SITE_ORIGIN` plus the path; `<lastmod>` repeats the live snapshot's
   `generated_at` (`2026-12-12T03:25:11Z` shape) on every URL, and is omitted
   entirely when the snapshot is not live (`source` empty or `demo`), so a fresh
@@ -222,10 +222,10 @@ curl -sS "$base/sitemap.xml" | head -3
 # <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 # <url><loc>https://quarry-documentation.toolforge.org/</loc><lastmod>…</lastmod></url>
 
-curl -sS "$base/sitemap.xml" | grep -c '<url>'        # 7
-curl -sS "$base/sitemap.xml" | grep -c '<lastmod>'    # 7 with a snapshot, 0 without
+curl -sS "$base/sitemap.xml" | grep -c '<url>'        # 8
+curl -sS "$base/sitemap.xml" | grep -c '<lastmod>'    # 8 with a snapshot, 0 without
 curl -sS "$base/sitemap.xml" | grep -o '<loc>[^<]*' | sed 's/<loc>//'
-# the seven URLs, in nav order
+# the eight URLs, in sitemap order
 curl -sS "$base/sitemap.xml" \
   | grep -E '/api/|/articles\.csv|/healthz|/robots\.txt|sitemap\.xml' \
   || echo 'excluded routes absent'
@@ -693,14 +693,18 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
 
 ## Pages and lazy endpoints
 
-- `/` — opens with the «المسابقات» block (the active contest card with its
-  period/status and links to the six sections, beside a disabled «مسابقة جديدة»
-  card whose hint points to لوقا on arwiki; adding a contest is a code/registry
-  edit), then header metrics, today cards and the today-scoped index cards
-  («مقالات أُنشئت اليوم», «تعديلات اليوم», «تعديلات اليوم على المقالات
-  القائمة», «مستخدمون نشطون اليوم», each change labelled «مقارنة بالأمس») are
-  server-rendered from the snapshot; the page fetches `/api/home` immediately
-  on script start and fills progress, the today-vs-yesterday table,
+- `/` — the contests index: the «المسابقات» heading, a one-line note and one
+  card per registered competition (name, period, status «نشطة») linking
+  `/overview`; below the list a disabled «إضافة مسابقة» button and a hint that
+  points to لوقا on arwiki (adding a contest is a code/registry edit). The page
+  renders no snapshot metrics, cards or charts and starts no `/api/home` fetch:
+  it is only the selector into `/overview`.
+- `/overview` — the dashboard (the former home content): header metrics, today
+  cards and the today-scoped index cards («مقالات أُنشئت اليوم», «تعديلات
+  اليوم», «تعديلات اليوم على المقالات القائمة», «مستخدمون نشطون اليوم», each
+  change labelled «مقارنة بالأمس») are server-rendered from the snapshot; the
+  page fetches `/api/home` immediately on script start and fills progress, the
+  today-vs-yesterday table,
   needs-attention, «خريطة الحرارة» (with its inline filter tray), pulse,
   participation (bars, SMA/Bollinger chips and the «اتجاه آخر 7 أيام» trend),
   rankings, the daily-only «أفضل المشاركين» table, daily chart, quality,
@@ -732,8 +736,8 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
   «الكل»/«مسح» plus a count badge), «الوتيرة» filters صاعدة/مستقرة/هادئة,
   «الفترة» filters rows by a windowed edit count (`1h`→`edits_1h`,
   `6h`→`edits_6h`, `1d`→`edits_24h`, `3d`→`edits_72h`,
-  `yesterday`→`edits_yesterday`, `1w`→`edits_7d`, `1m`→`edits_month`,
-  `all`→`edits_total`; the newer `12h`/`2d`/`2w`/`3m` choices lazily fetch
+  `yesterday`→`edits_yesterday`, `1w`→`edits_7d`, `all`→`edits_total`; the
+  rolling `12h`/`2d`/`2w`/`1m`/`3m` choices lazily fetch
   `/api/home?range=<key>` once per key and filter on that per-user count; a
   non-`all` choice keeps counts > 0),
   «أدنى تعديلات/ساعة» thresholds `edits_1h` (0 = off), and all of them compose
@@ -743,10 +747,10 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
   (name/group ascending, numeric descending). The table wrapper is a named
   `role="region"` scroll area with a screen-reader caption and scoped header
   cells, radio sets sit in `role="group"` blocks, and each saved-view delete
-  carries «حذف العرض: <name>». The month option reads the snapshot's rolling
-  `edits_month`; a missing value (or a zero beside a positive seven-day count)
-  is filled from `/api/home?range=1m` `range_stats.users`, and an all-zero
-  legacy 72-hour column is repaired from `/api/home?range=3d`. The scope pill offers الكل/حسب القواعد/«الأكثر
+  carries «حذف العرض: <name>». The rolling month option (like 12h/2d/2w/3m)
+  reads `/api/home?range=1m` `range_stats.users`, including users with no
+  seven-day activity; an all-zero legacy 72-hour column is repaired from
+  `/api/home?range=3d`. The scope pill offers الكل/حسب القواعد/«الأكثر
   تغيرًا» (stored key `observer`, top five by absolute `change_24h`)/«الأكثر
   نشاطًا»/«الأقل نشاطًا» (top five by `edits_24h`); there is no watchlist
   scope, and an older stored `watch` or any unknown value falls back to
@@ -917,10 +921,10 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
   from the snapshot; `/api/series` likewise queries `revisions` on demand.
   `/api/meta` is polled by the shell and `/api/status` by `/status`.
 - `/healthz` — plain `ok`; never touches the database.
-- `/robots.txt` — plain text with `Allow: /` for the seven pages, `Disallow:`
+- `/robots.txt` — plain text with `Allow: /` for the eight pages, `Disallow:`
   lines for `/api/`, `/articles.csv` and `/healthz`, and a `Sitemap:` pointer;
   see the crawl surface section above.
-- `/sitemap.xml` — seven-URL sitemap.org 0.9 `urlset`, with the snapshot
+- `/sitemap.xml` — eight-URL sitemap.org 0.9 `urlset`, with the snapshot
   `generated_at` as `lastmod` on every entry when a snapshot is live and no
   `lastmod` without one.
 
@@ -935,7 +939,7 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
 
 - Editing `data/home.json` only changes labels/placeholder values; the live snapshot comes from SQLite.
 - SQLite files under `data/` are ignored by the watcher (`--ignore 'data/*.db*'`).
-- Chart assets are pinned, not floating: ApexCharts `4.7.0` (JS + CSS) on `/`
+- Chart assets are pinned, not floating: ApexCharts `4.7.0` (JS + CSS) on `/overview`
   only, Lightweight Charts `4.2.0` on `/users`, `/indices` and `/compare`, both
   from jsDelivr with `integrity="sha384-…"` + `crossorigin="anonymous"` (hashes
   in `design.md` §External assets). Without network the chart box shows its
@@ -1095,13 +1099,13 @@ the first rollout or any change to the component definition.
 | `/favicon.ico` returns the 404 page | expected: the favicon is an inline data URI and there is no asset route; normal page loads never request the file |
 | `/robots.txt` still returns the Toolforge default | the app route ships with the web image, and the platform answers until the new pod is live; check the deploy run and retry after the rollout. The app's body starts with `User-agent: *` and ends with the `Sitemap:` line |
 | `/sitemap.xml` has no `<lastmod>` | no live snapshot (`source` empty or `demo`), so the tag is omitted by design; run `refresh` on Toolforge and re-check |
-| a public page is missing from `/sitemap.xml` | only `SITEMAP_PATHS` in `src/web/meta.rs` is listed; add the route and its entry together, then update the sitemap test that counts seven |
+| a public page is missing from `/sitemap.xml` | only `SITEMAP_PATHS` in `src/web/meta.rs` is listed; add the route and its entry together, then update the sitemap test that counts eight |
 | `/sitemap.xml` URLs are wrong on localhost | expected: `SITE_ORIGIN` is a constant, so the sitemap always advertises the production origin |
 | `POST` or another method returns the HTML 404 | expected: `method_not_allowed_fallback` uses the same page as an unknown path; only `/api/*` yields JSON, and `HEAD` always has an empty body |
 | table/chart empty on mobile | the overview loads `/api/home` immediately, but the monitor table and stock charts load when their panel approaches the viewport; scroll the section into view |
 | article metadata columns all `—` | metadata cache not filled yet (six-hour TTL, API failure) or an old DB before schema v3/v4; run `refresh` and check the log line |
 | «تنزيل CSV» says «البيانات لم تُحمَّل بعد» | rows have not arrived from `/api/monitor`; wait for the table or press «تحديث» |
-| monitor «الفترة» hides every row | the chosen window has a zero count for all loaded rows; snapshots older than the 72-hour/yesterday fields can lag by one refresh, and «آخر 30 يومًا» is the snapshot's rolling `edits_month` with a `/api/home?range=1m` fallback that reads zero if that request fails; choose «الكل» or press «تحديث» |
+| monitor «الفترة» hides every row | the chosen window has a zero count for all loaded rows; snapshots older than the 72-hour/yesterday fields can lag by one refresh; «آخر 30 يومًا» reads `/api/home?range=1m` and shows nothing if that request fails; choose «الكل» or press «تحديث» |
 | `/api/home?range=…` has no `range_stats` | the value was absent, blank, `today` or unknown (the default payload deliberately omits both fields); use one of the eight documented keys |
 | `/api/home?range=…` returns zero totals | the rows in that window have no stored revisions yet (common right after a refresh), or the SQLite range query failed and was logged; compare `/api/meta` and the refresh run |
 | third «تحديد» click unchecks itself | comparison picks are capped at two; uncheck one user first — «قارن المحددين» appears only with exactly two picks |
@@ -1187,12 +1191,12 @@ the first rollout or any change to the component definition.
   is the snapshot time, not the wiki's current time.
 - Binds `0.0.0.0:$PORT` by default for the Toolforge proxy; use
   `BIND=127.0.0.1:$PORT` for loopback-only local runs.
-- `/sitemap.xml` is not a per-page freshness signal: all seven URLs share the
+- `/sitemap.xml` is not a per-page freshness signal: all eight URLs share the
   snapshot `generated_at` as `lastmod`, the tag disappears without a live
   snapshot, and there is no `changefreq`, `priority`, sitemap index, `hreflang`
   or per-article URL (articles link out to arwiki).
 - Robots has one `User-agent: *` group and no per-bot rule: `Allow: /` covers
-  the seven documents, while `Disallow:` covers only `/api/`, `/articles.csv`
+  the eight documents, while `Disallow:` covers only `/api/`, `/articles.csv`
   and `/healthz` (worst case, a crawler that ignores robots can still fetch
   them). Every sitemap URL is absolute against the fixed `SITE_ORIGIN`, so a
   local or custom-host deployment still advertises the production origin.

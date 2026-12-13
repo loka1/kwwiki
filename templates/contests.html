@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}المسابقات{% endblock %}
+
+{% block body_class %}contests-page{% endblock %}
+
+{% block tabs %}{% endblock %}
+
+{% block content %}
+<section class="contests" aria-labelledby="contests-title">
+  <div class="contests-head">
+    <h1 id="contests-title">المسابقات</h1>
+    <p class="contests-note">اختر مسابقة للانتقال إلى صفحات التحليل.</p>
+  </div>
+  <ul class="contest-list">
+    {% for contest in contests %}
+    <li>
+      <a class="contest-card" href="{{ contest.href }}">
+        <span class="contest-main">
+          <span class="contest-name">{{ contest.name }}</span>
+          <span class="contest-period">{{ contest.period }}</span>
+        </span>
+        <span class="contest-status">{{ contest.status }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="contest-add-row">
+    <button class="contest-add" type="button" disabled aria-describedby="contest-new-hint">إضافة مسابقة</button>
+    <p class="contest-hint" id="contest-new-hint">إضافة مسابقات جديدة غير مفعّلة بعد. لتفعيلها أو لإضافة مسابقة أخرى، تواصل مع <a href="https://ar.wikipedia.org/wiki/مستخدم:لوقا" target="_blank" rel="noopener noreferrer">لوقا</a> في ويكيبيديا العربية.</p>
+  </div>
+</section>
+{% endblock %}

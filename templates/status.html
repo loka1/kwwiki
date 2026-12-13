@@ -170,7 +170,7 @@
 
 {% block content %}
 <section class="status" id="status-root" data-generated-at="{{ status.generated_epoch }}" data-has-snapshot="{{ status.has_snapshot }}">
-  <a class="status-back" href="/">العودة إلى النظرة العامة</a>
+  <a class="status-back" href="/overview">العودة إلى النظرة العامة</a>
 
   <header class="status-head">
     <h1>حالة النظام</h1>
@@ -250,7 +250,7 @@
     <span class="status-check">آخر فحص للصفحة: <span dir="ltr" id="status-check-time">الآن</span></span>
     <span class="status-error" id="status-poll-error" hidden>تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.</span>
     <ul class="status-links">
-      <li><a href="/">نظرة عامة</a></li>
+      <li><a href="/overview">نظرة عامة</a></li>
       <li><a href="/api/status">واجهة JSON</a></li>
     </ul>
   </div>

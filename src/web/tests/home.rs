@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 
 #[tokio::test]
 async fn home_renders_content_and_tabs() {
-    let (status, html) = get_with_state(live_state(), "/").await;
+    let (status, html) = get_with_state(live_state(), "/overview").await;
     assert_eq!(status, StatusCode::OK);
 
     assert!(html.contains("lang=\"ar\""));
@@ -46,7 +46,7 @@ async fn home_renders_content_and_tabs() {
 
 #[tokio::test]
 async fn home_without_snapshot_shows_placeholders() {
-    let (status, html) = get_html("/").await;
+    let (status, html) = get_html("/overview").await;
     assert_eq!(status, StatusCode::OK);
     assert!(html.contains("بانتظار أول تحديث"));
     assert!(html.contains("—"));
@@ -97,36 +97,25 @@ async fn shell_renders_snapshot_status() {
 }
 
 #[tokio::test]
-async fn home_renders_contest_registry_and_disabled_add_card() {
+async fn contests_index_lists_competitions_and_a_disabled_add_button() {
     let (status, html) = get_html("/").await;
     assert_eq!(status, StatusCode::OK);
 
-    let panel_start = html.find("class=\"contests\"").expect("contests panel");
-    let panel_end = html[panel_start..]
-        .find("</section>")
-        .map(|offset| panel_start + offset)
-        .expect("contests panel end");
-    let panel = &html[panel_start..panel_end];
+    assert!(html.contains("aria-labelledby=\"contests-title\""));
+    assert!(html.contains("<h1 id=\"contests-title\">المسابقات</h1>"));
+    assert!(html.contains("مسابقة ويكيبيديا العربية الكبرى"));
+    assert!(html.contains("10 ديسمبر 2026 – 30 يناير 2027"));
+    assert!(html.contains(">نشطة<"));
+    assert!(html.contains("class=\"contest-card\" href=\"/overview\""));
+    assert!(!html.contains("class=\"contest-pages\""));
+    assert!(html.contains("id=\"contest-new-hint\""));
+    assert!(html.contains("disabled aria-describedby=\"contest-new-hint\""));
+    assert!(html.contains("https://ar.wikipedia.org/wiki/مستخدم:لوقا"));
+    assert!(!html.contains("class=\"tabs\""));
 
-    assert!(panel.contains("aria-labelledby=\"contests-title\""));
-    assert!(panel.contains("مسابقة ويكيبيديا العربية الكبرى"));
-    assert!(panel.contains("10 ديسمبر 2026 – 30 يناير 2027"));
-    assert!(panel.contains(">نشطة<"));
-    assert!(panel.contains("class=\"contest-pages\""));
-    for href in [
-        "/",
-        "/monitor",
-        "/articles",
-        "/users",
-        "/indices",
-        "/compare",
-    ] {
-        assert!(
-            panel.contains(&format!("href=\"{href}\"")),
-            "missing {href} in contests panel"
-        );
-    }
-    assert!(panel.contains("id=\"contest-new-hint\""));
-    assert!(panel.contains("disabled aria-describedby=\"contest-new-hint\""));
-    assert!(panel.contains("https://ar.wikipedia.org/wiki/مستخدم:لوقا"));
+    let (status, html) = get_html("/overview").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("id=\"activity-chart\""));
+    assert!(!html.contains("class=\"contests\""));
+    assert!(html.contains("class=\"tab active\" href=\"/overview\" aria-current=\"page\""));
 }

@@ -137,7 +137,7 @@ async fn status_routes_are_head_safe() {
 
 #[tokio::test]
 async fn status_is_not_in_the_main_nav_and_existing_routes_still_work() {
-    let (status, html) = get_html("/").await;
+    let (status, html) = get_html("/overview").await;
     assert_eq!(status, StatusCode::OK);
     let nav_start = html.find("<nav class=\"tabs\"").expect("tabs nav");
     let nav_end = html[nav_start..].find("</nav>").expect("tabs nav end") + nav_start;

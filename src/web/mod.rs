@@ -301,6 +301,7 @@ async fn security_headers(request: Request, next: Next) -> Response {
 pub fn router(state: AppState) -> Router {
     let router = Router::new()
         .route("/", get(pages::home))
+        .route("/overview", get(pages::overview))
         .route("/monitor", get(pages::monitor))
         .route("/articles", get(pages::article_list))
         .route("/articles.csv", get(pages::articles_csv))

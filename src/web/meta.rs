@@ -489,10 +489,11 @@ impl StatusView {
 /// Canonical origin for the crawl surface; the site is served from this host.
 pub(super) const SITE_ORIGIN: &str = "https://quarry-documentation.toolforge.org";
 
-/// Public pages that belong in the sitemap, in navigation order. API, export,
+/// Public pages that belong in the sitemap, in document order. API, export,
 /// health and 404 routes are excluded: they are not indexable documents.
-pub(super) const SITEMAP_PATHS: [&str; 7] = [
+pub(super) const SITEMAP_PATHS: [&str; 8] = [
     "/",
+    "/overview",
     "/monitor",
     "/articles",
     "/users",
