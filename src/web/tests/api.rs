@@ -148,10 +148,14 @@ fn range_bounds_are_utc_aligned() {
     let midnight = now.div_euclid(86_400) * 86_400;
     assert_eq!(RangeKey::Hour1.bounds(now, None), (now - 3_600, now));
     assert_eq!(RangeKey::Hour6.bounds(now, None), (now - 21_600, now));
+    assert_eq!(RangeKey::Hour12.bounds(now, None), (now - 43_200, now));
     assert_eq!(RangeKey::Day1.bounds(now, None), (now - 86_400, now));
+    assert_eq!(RangeKey::Day2.bounds(now, None), (now - 2 * 86_400, now));
     assert_eq!(RangeKey::Day3.bounds(now, None), (now - 3 * 86_400, now));
     assert_eq!(RangeKey::Week1.bounds(now, None), (now - 7 * 86_400, now));
+    assert_eq!(RangeKey::Week2.bounds(now, None), (now - 14 * 86_400, now));
     assert_eq!(RangeKey::Month1.bounds(now, None), (now - 30 * 86_400, now));
+    assert_eq!(RangeKey::Month3.bounds(now, None), (now - 90 * 86_400, now));
     assert_eq!(
         RangeKey::Yesterday.bounds(now, None),
         (midnight - 86_400, midnight - 1)
@@ -162,11 +166,15 @@ fn range_bounds_are_utc_aligned() {
     for key in [
         RangeKey::Hour1,
         RangeKey::Hour6,
+        RangeKey::Hour12,
         RangeKey::Day1,
+        RangeKey::Day2,
         RangeKey::Day3,
         RangeKey::Yesterday,
         RangeKey::Week1,
+        RangeKey::Week2,
         RangeKey::Month1,
+        RangeKey::Month3,
         RangeKey::All,
     ] {
         assert_eq!(RangeKey::parse(Some(key.key())), Some(key));
@@ -176,9 +184,22 @@ fn range_bounds_are_utc_aligned() {
         );
     }
     // Unset, `today` and unknown values all keep the surface default.
-    for raw in [None, Some(""), Some("today"), Some("2d"), Some("72h")] {
+    for raw in [
+        None,
+        Some(""),
+        Some("today"),
+        Some("72h"),
+        Some("14d"),
+        Some("2m"),
+        Some("0h"),
+    ] {
         assert_eq!(RangeKey::parse(raw), None);
     }
+    // Each key also round-trips through its canonical spelling.
+    assert_eq!(RangeKey::parse(Some("12h")).map(RangeKey::key), Some("12h"));
+    assert_eq!(RangeKey::parse(Some("2d")).map(RangeKey::key), Some("2d"));
+    assert_eq!(RangeKey::parse(Some("2w")).map(RangeKey::key), Some("2w"));
+    assert_eq!(RangeKey::parse(Some("3m")).map(RangeKey::key), Some("3m"));
 }
 
 #[tokio::test]
@@ -241,7 +262,7 @@ async fn api_home_range_stats_sum_users_and_match_db() {
     );
 
     // `today` and unknown values are the default view, not a window.
-    for path in ["/api/home?range=today", "/api/home?range=2d"] {
+    for path in ["/api/home?range=today", "/api/home?range=72h"] {
         let (status, value) = get_json(state.clone(), path).await;
         assert_eq!(status, StatusCode::OK);
         assert!(value.get("range_stats").is_none(), "{path}");

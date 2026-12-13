@@ -687,14 +687,20 @@ UTC windows and both ends are inclusive.
 |---|---|---|
 | `1h` | آخر ساعة | `now - 3600 … now` |
 | `6h` | آخر 6 ساعات | `now - 6 × 3600 … now` |
+| `12h` | 12 ساعة | `now - 12 × 3600 … now` |
 | `1d` | اليوم / آخر 24 ساعة | `now - 86400 … now` |
+| `2d` | يومان | `now - 2 × 86400 … now` |
 | `3d` | 3 أيام | `now - 3 × 86400 … now` |
 | `yesterday` | أمس | previous UTC calendar day: `midnight(now) - 86400 … midnight(now) - 1` |
 | `1w` | أسبوع | `now - 7 × 86400 … now` |
+| `2w` | أسبوعان | `now - 14 × 86400 … now` |
 | `1m` | شهر | `now - 30 × 86400 … now` |
+| `3m` | 3 أشهر | `now - 90 × 86400 … now` |
 | `all` | الكل | `first stored revision … now`; an empty store collapses to `now … now` |
 
-`RangeKey::parse` trims the value and accepts exactly those keys. An absent,
+`RangeKey::parse` trims the value and accepts exactly those keys; `RangeKey::key`
+returns the same canonical spelling, so every key round-trips through
+`parse`. An absent,
 blank, `today` or unknown value returns `None`, which means “keep this
 surface's default”; a malformed link can never produce an empty or surprising
 window. Each surface owns its default:

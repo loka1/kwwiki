@@ -11,11 +11,15 @@ use crate::time;
 pub enum RangeKey {
     Hour1,
     Hour6,
+    Hour12,
     Day1,
+    Day2,
     Day3,
     Yesterday,
     Week1,
+    Week2,
     Month1,
+    Month3,
     All,
 }
 
@@ -27,11 +31,15 @@ impl RangeKey {
         match raw.map(str::trim) {
             Some("1h") => Some(Self::Hour1),
             Some("6h") => Some(Self::Hour6),
+            Some("12h") => Some(Self::Hour12),
             Some("1d") => Some(Self::Day1),
+            Some("2d") => Some(Self::Day2),
             Some("3d") => Some(Self::Day3),
             Some("yesterday") => Some(Self::Yesterday),
             Some("1w") => Some(Self::Week1),
+            Some("2w") => Some(Self::Week2),
             Some("1m") => Some(Self::Month1),
+            Some("3m") => Some(Self::Month3),
             Some("all") => Some(Self::All),
             _ => None,
         }
@@ -42,11 +50,15 @@ impl RangeKey {
         match self {
             Self::Hour1 => "1h",
             Self::Hour6 => "6h",
+            Self::Hour12 => "12h",
             Self::Day1 => "1d",
+            Self::Day2 => "2d",
             Self::Day3 => "3d",
             Self::Yesterday => "yesterday",
             Self::Week1 => "1w",
+            Self::Week2 => "2w",
             Self::Month1 => "1m",
+            Self::Month3 => "3m",
             Self::All => "all",
         }
     }
@@ -59,10 +71,14 @@ impl RangeKey {
         match self {
             Self::Hour1 => (now - 3_600, now),
             Self::Hour6 => (now - 6 * 3_600, now),
+            Self::Hour12 => (now - 12 * 3_600, now),
             Self::Day1 => (now - 86_400, now),
+            Self::Day2 => (now - 2 * 86_400, now),
             Self::Day3 => (now - 3 * 86_400, now),
             Self::Week1 => (now - 7 * 86_400, now),
+            Self::Week2 => (now - 14 * 86_400, now),
             Self::Month1 => (now - 30 * 86_400, now),
+            Self::Month3 => (now - 90 * 86_400, now),
             Self::Yesterday => (today - 86_400, today - 1),
             Self::All => (first_ts.unwrap_or(now), now),
         }
