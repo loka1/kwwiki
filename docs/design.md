@@ -236,6 +236,7 @@ moves with every refresh.
 | `.stock-sidebar-toggle` / `.is-collapsed` / `.stock-filter-empty` | mobile drawer at ≤1000px: the list starts collapsed, a toggle shows the symbol count and `aria-expanded`, unfolds in place (never overlays the chart) and folds again after a pick with focus returning to the toggle; the search hides non-matches and shows «لا توجد نتائج مطابقة.» |
 | `.chart-status` | one status pill under the chart: `is-loading` (accent pulse), `is-empty` (dashed) or `is-error` (danger border); empty text distinguishes no symbols from a selected symbol with no points |
 | `.tool-group` / `.tool-label` / `.tool-current` | grouped chart toolbar (النطاق/المؤشر/العرض) and its aria-live line spelling out «المعروض: … · الفاصل: …», so time controls never rely on button styling alone |
+| `.faq-panel` / `.faq-grid` / `.faq-item` | shared «الأسئلة الشائعة» at the bottom of `/users` and `/indices` (`#stock-faq`): ten native `<details>`/`<summary>` accordions that open and close independently with no JavaScript; 44px summary targets, a CSS `+`/`−` marker, one column below 900px and two above, answers in `--muted` (styles inline in `stock.html`) |
 | `.stock-search` | inline filter above the symbol list |
 | `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, added/net bytes, today's edits, average gap, 7-day moving average, last edit) |
 | `.interval-tabs` / `.interval-tab` | period switch 1د/5د/10د/15د/«ساعة»/«ساعتان»/يوم/أسبوع/شهر; the 5-minute tab is active by default and the choice is kept in `?i=`. `/compare` uses the same control without the 2h tab |
@@ -578,6 +579,14 @@ clusters at ≥701px, full-width stacking below):
   navigation landmark, and the script adds the current `r`/`i` while dropping
   the view-specific `u`/`m`, so switching preserves the window without
   duplicating the site tab bar.
+- Below the chart layout, `#stock-faq` («الأسئلة الشائعة») is the same shared
+  block on both views: ten plain-language questions covering the two views and
+  their data source, what an «مؤشر» aggregates here, candle anatomy, المدة vs
+  الفاصل, the technical overlays and their caveat, the view switch, the
+  sidebar search, the five-minute refresh, the «لا توجد بيانات كافية» state,
+  and the fact that numbers are derived and may lag (`/status`). It is native
+  `<details>` markup with no page script, stays at the very bottom above the
+  footer, and declares no ids beyond its own `stock-faq`/`stock-faq-title`.
 - Compare: النوع (user/index), المقياس (users only), الفترة، طريقة العرض,
   أدوات (fit and CSV). Same cluster geometry, no tray chrome.
 

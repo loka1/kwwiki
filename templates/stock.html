@@ -385,6 +385,79 @@
     border-color: var(--accent);
     color: var(--fg);
   }
+
+  /* Shared FAQ at the bottom of /users and /indices. Native details/summary:
+     no script, no duplicated ids. One column on phones, two from 900px. */
+  .faq-panel {
+    margin-block-start: 1rem;
+  }
+  .faq-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-block-start: 0.55rem;
+  }
+  .faq-item {
+    min-inline-size: 0;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+  }
+  .faq-item > summary {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-block: 0.45rem;
+    padding-inline: 0.7rem;
+    color: var(--fg);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 1.5;
+    list-style: none;
+    cursor: pointer;
+  }
+  .faq-item > summary::-webkit-details-marker {
+    display: none;
+  }
+  /* Text plus/minus instead of a directional chevron: no glyph direction
+     logic, and it reads in RTL and LTR alike. */
+  .faq-item > summary::after {
+    content: "+";
+    margin-inline-start: auto;
+    padding-inline-start: 0.6rem;
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1;
+  }
+  .faq-item[open] > summary::after {
+    content: "−";
+  }
+  .faq-item > summary:hover {
+    color: var(--accent);
+  }
+  .faq-item > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .faq-item > p {
+    margin: 0;
+    padding-block: 0 0.7rem;
+    padding-inline: 0.7rem;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  .faq-item a {
+    color: var(--accent);
+  }
+  @media (min-width: 900px) {
+    .faq-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
 {% endblock %}
@@ -640,6 +713,54 @@
     <p class="stock-note">شموع يابانية مبنية على التعديلات المخزنة كل خمس دقائق، مع متوسطات متحركة ومؤشرات إضافية (بولينجر، RSI، ATR) فوق السلسلة. أرقام الملخص محسوبة من بيانات السلسلة نفسها: مجموع النشاط لكل فترة، وفرق الرصيد التراكمي في عمود «المقالات المنشأة».</p>
   </section>
 </div>
+
+<section class="panel faq-panel" id="stock-faq" aria-labelledby="stock-faq-title">
+  <div class="panel-head">
+    <h2 id="stock-faq-title">الأسئلة الشائعة</h2>
+  </div>
+  <div class="faq-grid">
+    <details class="faq-item">
+      <summary>ما هذه الصفحة؟</summary>
+      <p>تعرض هذه الصفحة سلسلة زمنية واحدة على شكل شموع: سلسلة مشارك واحد في «المستخدمون»، وسلسلة مجمّعة في «المؤشرات». البيانات محسوبة من التعديلات المخزنة وتُحدّث كل خمس دقائق تقريبًا.</p>
+    </details>
+    <details class="faq-item">
+      <summary>ما معنى «مؤشر» هنا؟</summary>
+      <p>«المؤشر» سلسلة تجمع نشاط جميع المشاركين في مقياس واحد، مثل المقالات المنشأة أو التعديلات أو البايتات المضافة أو صافي البايتات. أما صفحة «المستخدمون» فتعرض سلسلة مشارك واحد.</p>
+    </details>
+    <details class="faq-item">
+      <summary>كيف أقرأ الشموع اليابانية؟</summary>
+      <p>كل شمعة تغطي فترة زمنية: الافتتاح أول قيمة فيها، والإغلاق آخر قيمة، والأعلى والأدنى أقصى ما بلغته القيمة خلالها. الشمعة الخضراء إغلاقها أعلى من افتتاحها والحمراء أدنى منه، وشريط الحجم أسفل المخطط يعرض مقدار النشاط في الفترة.</p>
+    </details>
+    <details class="faq-item">
+      <summary>ما الفرق بين المدة والفاصل؟</summary>
+      <p>المدة هي النافذة الزمنية المعروضة (مثل اليوم أو الأسبوع أو الشهر). الفاصل هو عرض الشمعة الواحدة داخل تلك النافذة (دقيقة أو ربع ساعة أو ساعة…). تُغيّر المدة ما تراه، ويحدد الفاصل دقة الشموع داخلها.</p>
+    </details>
+    <details class="faq-item">
+      <summary>ماذا تعني المؤشرات الفنية (SMA، المتوسط، بولينجر)؟</summary>
+      <p>SMA متوسط متحرك يخفف التذبذب ليُظهر الاتجاه العام، والمتوسطات الأطول أهدأ وأبطأ. بولينجر نطاق حول المتوسط يعرض مقدار التقلب، ولمسه حدوده ليس إشارة انعكاس مؤكدة. هذه أدوات وصفية للقراءة السريعة وليست توصيات أو أحكامًا.</p>
+    </details>
+    <details class="faq-item">
+      <summary>كيف أبدل بين المستخدمين والمؤشرات؟</summary>
+      <p>استخدم مفتاح «طريقة العرض» أعلى الصفحة للتبديل بين «المستخدمين» و«المؤشرات»؛ يحافظ التبديل على النطاق والفاصل الحاليين.</p>
+    </details>
+    <details class="faq-item">
+      <summary>كيف أبحث عن مشارك أو مؤشر؟</summary>
+      <p>من مربع البحث أو التصفية في الشريط الجانبي؛ اكتب جزءًا من اسم المشارك أو المؤشر لتضييق القائمة، ثم اختر النتيجة لعرضها.</p>
+    </details>
+    <details class="faq-item">
+      <summary>من أين تأتي البيانات ومتى تتحدث؟</summary>
+      <p>تُبنى اللقطة من نسخة قاعدة بيانات الويكي المكرّرة (replica) وواجهة برمجة الوسائط (API) وتُخزَّن محليًا، وتظهر كل خمس دقائق تقريبًا. إعادة تحميل الصفحة تجلب أحدث لقطة مخزنة لا تعديلات حية.</p>
+    </details>
+    <details class="faq-item">
+      <summary>لماذا يظهر «لا توجد بيانات كافية»؟</summary>
+      <p>لأن السلسلة قصيرة أو اللقطة متفرقة: قد لا تكفي نقاط النطاق المختار لرسم شموع أو حساب المؤشرات. جرّب نطاقًا أوسع أو فاصلًا أكبر، أو انتظر التحديث التالي.</p>
+    </details>
+    <details class="faq-item">
+      <summary>هل الأرقام نهائية؟</summary>
+      <p>لا، الأرقام مشتقة من التعديلات المخزنة وقد تتأخر عن الويكي أو تتغير بعد إعادة احتساب اللقطة. راجع <a href="/status">صفحة الحالة</a> لمعرفة حداثة البيانات.</p>
+    </details>
+  </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
