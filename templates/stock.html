@@ -2153,6 +2153,7 @@
     var pendingAnchor = null;
     var previewPoint = null;
     var lastCrosshairPoint = null;
+    var keyboardCursor = null;
     var drawings = [];
     var drawingFrame = 0;
 
@@ -2298,13 +2299,13 @@
       }
       if (activeTool === "trend") {
         return pendingAnchor
-          ? "خط الاتجاه: انقر نقطة النهاية أو اضغط Enter. Esc للإلغاء."
-          : "خط الاتجاه مسلّح: انقر نقطة البداية ثم نقطة النهاية، أو استخدم Enter على الرسم. Esc للإلغاء.";
+          ? "خط الاتجاه: انقر نقطة النهاية أو حرّك بالأسهم واضغط Enter. Esc للإلغاء."
+          : "خط الاتجاه مسلّح: انقر نقطة البداية ثم نقطة النهاية، أو حرّك بالأسهم واضغط Enter. Esc للإلغاء.";
       }
       if (activeTool === "rect") {
         return pendingAnchor
-          ? "المستطيل: انقر الزاوية المقابلة أو اضغط Enter. Esc للإلغاء."
-          : "المستطيل مسلّح: انقر الزاوية الأولى ثم الزاوية المقابلة، أو استخدم Enter على الرسم. Esc للإلغاء.";
+          ? "المستطيل: انقر الزاوية المقابلة أو حرّك بالأسهم واضغط Enter. Esc للإلغاء."
+          : "المستطيل مسلّح: انقر الزاوية الأولى ثم الزاوية المقابلة، أو حرّك بالأسهم واضغط Enter. Esc للإلغاء.";
       }
       return "أدوات الرسم: «خط سعر أفقي» بنقرة واحدة، و«خط اتجاه» أو «مستطيل» بنقرتين. اضغط Esc للإلغاء.";
     }
@@ -2317,6 +2318,7 @@
       activeTool = tool;
       pendingAnchor = null;
       previewPoint = null;
+      keyboardCursor = null;
       container.classList.toggle("drawing-mode", tool === "trend" || tool === "rect");
       if (drawingSelect) drawingSelect.value = tool;
       paintDrawingHint();
@@ -2372,7 +2374,11 @@
         pendingAnchor = anchor;
         previewPoint = anchor;
         paintDrawingHint();
-        renderDrawings();
+        renderDrawingPreview();
+        return;
+      }
+      if (anchor.time === pendingAnchor.time && anchor.price === pendingAnchor.price) {
+        if (drawingStatus) drawingStatus.textContent = "حرّك المؤشر بالأسهم ثم اضغط Enter لاختيار نقطة مختلفة.";
         return;
       }
       drawings.push({ type: activeTool, from: pendingAnchor, to: anchor });
@@ -2384,16 +2390,30 @@
     drawingLayer.addEventListener("click", function (event) {
       placeDrawingPoint(pointFromEvent(event));
     });
+    function chartCentrePoint() {
+      var box = container.getBoundingClientRect();
+      return { x: box.width / 2, y: box.height / 2 };
+    }
+    var KEY_CURSOR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     container.addEventListener("keydown", function (event) {
-      if (event.key !== "Enter" && event.key !== " ") return;
       if (activeTool !== "trend" && activeTool !== "rect") return;
-      event.preventDefault();
-      var point = lastCrosshairPoint;
-      if (!point) {
+      var direction = KEY_CURSOR[event.key];
+      if (direction) {
+        event.preventDefault();
+        if (!keyboardCursor) keyboardCursor = chartCentrePoint();
+        var step = event.shiftKey ? 40 : 12;
         var box = container.getBoundingClientRect();
-        point = { x: box.width / 2, y: box.height / 2 };
+        keyboardCursor.x = Math.max(1, Math.min(box.width - 1, keyboardCursor.x + direction[0] * step));
+        keyboardCursor.y = Math.max(1, Math.min(box.height - 1, keyboardCursor.y + direction[1] * step));
+        previewPoint = anchorFromPoint(keyboardCursor);
+        renderDrawingPreview();
+        return;
       }
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      var point = keyboardCursor || lastCrosshairPoint || chartCentrePoint();
       placeDrawingPoint(point);
+      keyboardCursor = point;
     });
     drawingLayer.addEventListener("pointermove", function (event) {
       if (!pendingAnchor) return;
