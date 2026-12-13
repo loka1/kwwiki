@@ -649,8 +649,10 @@ row. `generated_at` is the refresh run's start, so `age_s` measures snapshot
 freshness only. The newest revision row (`MAX(ts)`, served by the `revisions_ts`
 index) is shown as «أحدث تعديل مستورد» and compared with `generated_at` as
 `replica_lag_s = max(0, generated_at - latest_revision_at)`: the card reads
-«متزامن» for a lag of two minutes or less (commit/clock skew) and «متأخر …»
-otherwise. This lag is the ingestion frontier, not the age of the snapshot: a
+«متزامن» for a lag of two minutes or less (commit/clock skew), «متأخر N دقيقة»
+under an hour, «متأخر N ساعة وM دقيقة» under a day (zero minutes dropped) and
+«متأخر N يوم وM ساعة» from a day up (zero hours dropped). This lag is the
+ingestion frontier, not the age of the snapshot: a
 five-minute-old snapshot can still be caught up, and a just-written snapshot
 can carry a lagging replica. Without a snapshot or without any revision row,
 both fields are null, the card shows `—`, and no lag is implied. The page

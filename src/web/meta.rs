@@ -171,22 +171,60 @@ pub(super) fn status_data(state: &AppState, snapshot: &Snapshot) -> StatusData {
     }
 }
 
-/// Two minutes of clock/commit skew is treated as caught up; anything beyond
-/// that is reported as a whole number of minutes behind the snapshot.
+/// Two minutes of clock/commit skew is treated as caught up.
 const REPLICA_SYNC_TOLERANCE_S: i64 = 2 * 60;
+const SECONDS_PER_HOUR: i64 = 3_600;
+const SECONDS_PER_DAY: i64 = 86_400;
 
-/// «متزامن» inside the tolerance, otherwise «متأخر …»; `—` when there is no
-/// snapshot or no stored revision, so the page never implies a lag it cannot
-/// measure.
+/// Arabic phrase for a measured lag: «متزامن» within the commit/clock-skew
+/// tolerance, then minutes, hours with minutes, or days with hours. Non-zero
+/// remainders are appended as a second counted noun; zero remainders are
+/// dropped.
+pub(super) fn replica_lag_phrase(lag_s: i64) -> String {
+    if lag_s <= REPLICA_SYNC_TOLERANCE_S {
+        return "متزامن".into();
+    }
+    if lag_s < SECONDS_PER_HOUR {
+        return format!("متأخر {}", minutes_phrase(lag_s / 60));
+    }
+    if lag_s < SECONDS_PER_DAY {
+        let hours = lag_s / SECONDS_PER_HOUR;
+        let minutes = (lag_s % SECONDS_PER_HOUR) / 60;
+        let hours = hours_phrase(hours);
+        return match minutes {
+            0 => format!("متأخر {hours}"),
+            _ => format!("متأخر {hours} و{}", minutes_phrase(minutes)),
+        };
+    }
+    let days = lag_s / SECONDS_PER_DAY;
+    let hours = (lag_s % SECONDS_PER_DAY) / SECONDS_PER_HOUR;
+    let days = days_phrase(days);
+    match hours {
+        0 => format!("متأخر {days}"),
+        _ => format!("متأخر {days} و{}", hours_phrase(hours)),
+    }
+}
+
+/// «متزامن» inside the tolerance, otherwise `replica_lag_phrase`; `—` when
+/// there is no snapshot or no stored revision, so the page never implies a lag
+/// it cannot measure.
 pub(super) fn replica_lag_label(lag_s: Option<i64>) -> String {
     match lag_s {
         None => "—".into(),
-        Some(lag) if lag <= REPLICA_SYNC_TOLERANCE_S => "متزامن".into(),
-        Some(lag) => format!(
-            "متأخر {}",
-            arabic_count(lag / 60, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة")
-        ),
+        Some(lag) => replica_lag_phrase(lag),
     }
+}
+
+fn minutes_phrase(value: i64) -> String {
+    arabic_count(value, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة")
+}
+
+fn hours_phrase(value: i64) -> String {
+    arabic_count(value, "ساعة واحدة", "ساعتان", "ساعات", "ساعة")
+}
+
+fn days_phrase(value: i64) -> String {
+    arabic_count(value, "يوم واحد", "يومان", "أيام", "يومًا")
 }
 
 /// Arabic duration from seconds up, matching the site's counted-noun style.
@@ -422,6 +460,41 @@ mod status_lag_tests {
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use tower::ServiceExt;
+
+    #[test]
+    fn replica_lag_phrase_switches_units_at_exact_boundaries() {
+        assert_eq!(replica_lag_label(None), "—");
+        assert_eq!(replica_lag_label(Some(0)), "متزامن");
+        assert_eq!(replica_lag_label(Some(120)), "متزامن");
+        assert_eq!(replica_lag_label(Some(121)), "متأخر دقيقتان");
+        assert_eq!(replica_lag_label(Some(59 * 60)), "متأخر 59 دقيقة");
+        assert_eq!(replica_lag_label(Some(59 * 60 + 59)), "متأخر 59 دقيقة");
+        // 60 minutes: hours tier with a zero-minute remainder dropped.
+        assert_eq!(replica_lag_label(Some(60 * 60)), "متأخر ساعة واحدة");
+        assert_eq!(
+            replica_lag_label(Some(60 * 60 + 60)),
+            "متأخر ساعة واحدة ودقيقة واحدة"
+        );
+        assert_eq!(replica_lag_label(Some(2 * 60 * 60)), "متأخر ساعتان");
+        assert_eq!(replica_lag_label(Some(23 * 3600)), "متأخر 23 ساعة");
+        assert_eq!(
+            replica_lag_label(Some(23 * 3600 + 59 * 60)),
+            "متأخر 23 ساعة و59 دقيقة"
+        );
+        // 24 hours: days tier with a zero-hour remainder dropped.
+        assert_eq!(replica_lag_label(Some(24 * 3600)), "متأخر يوم واحد");
+        assert_eq!(
+            replica_lag_label(Some(24 * 3600 + 3600)),
+            "متأخر يوم واحد وساعة واحدة"
+        );
+        assert_eq!(replica_lag_label(Some(3 * 86400)), "متأخر 3 أيام");
+        assert_eq!(replica_lag_label(Some(2 * 86400)), "متأخر يومان");
+        assert_eq!(
+            replica_lag_label(Some(2 * 86400 + 2 * 3600)),
+            "متأخر يومان وساعتان"
+        );
+        assert_eq!(replica_lag_label(Some(11 * 86400)), "متأخر 11 يومًا");
+    }
 
     fn state() -> AppState {
         let db = Db::in_memory().unwrap();

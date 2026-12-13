@@ -304,7 +304,21 @@
       if (seconds === null || seconds === undefined) return "—";
       var s = Math.max(0, Math.floor(Number(seconds) || 0));
       if (s <= 120) return "متزامن";
-      return "متأخر " + arabicCount(Math.floor(s / 60), "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+      if (s < 3600) {
+        return "متأخر " + arabicCount(Math.floor(s / 60), "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+      }
+      if (s < 86400) {
+        var hours = Math.floor(s / 3600);
+        var minutes = Math.floor((s % 3600) / 60);
+        var parts = arabicCount(hours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
+        if (minutes > 0) parts += " و" + arabicCount(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+        return "متأخر " + parts;
+      }
+      var days = Math.floor(s / 86400);
+      var restHours = Math.floor((s % 86400) / 3600);
+      var dayText = arabicCount(days, "يوم واحد", "يومان", "أيام", "يومًا");
+      if (restHours > 0) dayText += " و" + arabicCount(restHours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
+      return "متأخر " + dayText;
     }
 
     function setText(id, text) {

@@ -77,8 +77,11 @@ start the replica rows reach. A five-minute-old snapshot can be fully caught up
 (`replica_lag_s` near zero) and a just-started run can carry a replica that is
 minutes behind. The page renders «أحدث تعديل مستورد» as a UTC ISO timestamp and
 «تأخر النسخة» as «متزامن» when the lag is two minutes or less (commit/clock
-skew), «متأخر …» otherwise, and `—` for both when there is no snapshot or no
-stored revision — it never invents a lag it cannot measure.
+skew), «متأخر N دقيقة» under an hour, «متأخر N ساعة وM دقيقة» under a day
+(zero minutes omitted), and «متأخر N يوم وM ساعة» from a day up (zero hours
+omitted), with `—` for both fields when there is no snapshot or no stored
+revision — it never invents a lag it cannot measure. The page script re-renders
+the same labels from `/api/status` on every poll.
 
 The status surface deliberately uses a **5-minute** freshness window, shorter
 than the shell's 15-minute footer chip, so an operator sees a missed run
@@ -1079,8 +1082,10 @@ nothing in the current configuration was changed to produce them.
   ran, not that the newest stored revision is current. `/status` and
   `/api/status` close that gap with `latest_revision_at` (`MAX(ts)` in
   `revisions`) and `replica_lag_s = max(0, generated_at - latest_revision_at)`,
-  rendered as «متزامن» up to two minutes and «متأخر …» beyond; without a
-  revision row both are `null` and the card shows `—`.
+  rendered as «متزامن» up to two minutes, «متأخر N دقيقة» under an hour,
+  «متأخر N ساعة وM دقيقة» under a day (zero minutes dropped) and
+  «متأخر N يوم وM ساعة» beyond (zero hours dropped); without a revision row
+  both are `null` and the card shows `—`.
 - **Free pages; a bounded run log.** Each snapshot rewrite leaves free pages in
   the file (`PRAGMA freelist_count` above zero). `refresh_runs` gains a row every
   five minutes, but the insert prunes rows whose `started_at` is more than 30

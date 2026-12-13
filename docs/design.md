@@ -689,7 +689,10 @@ the no-horizontal-scroll contract at 360px.
   client-side from `generated_at` and the browser clock. No snapshot means
   «بانتظار أول تحديث», `—` for the counts and age, and «لا يوجد سجل تحديث»
   until a run is recorded (the schema version still renders, and a recorded run
-  can still be shown). A failed poll
+  can still be shown). «تأخر النسخة» reads «متزامن» up to 120 s of skew,
+  «متأخر N دقيقة» under an hour, «متأخر N ساعة وM دقيقة» under a day (zero
+  minutes dropped), and «متأخر N يوم وM ساعة» from a day up (zero hours
+  dropped), using the shared `time::arabic_count` noun forms. A failed poll
   unhides the soft «تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.» line and
   schedules the next poll; the rendered values stay. `refresh.status` is
   labelled «ناجح»/«فاشل», and its free-form detail is never sent. The footer
