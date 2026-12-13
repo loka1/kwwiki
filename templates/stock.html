@@ -330,6 +330,12 @@
   }
   /* Drawing overlay sits above the chart canvases; it only takes pointer
      events while a two-click tool (trend line, rectangle) is armed. */
+  #range-tabs[hidden],
+  #interval-tabs[hidden],
+  #tool-interval-label[hidden],
+  #chart-types[hidden] {
+    display: none;
+  }
   .drawing-layer {
     position: absolute;
     inset: 0;
@@ -653,10 +659,11 @@
       <label class="chart-select">
         <span class="chart-select-label">الفترة</span>
         <select id="range-select" aria-label="الفترة الزمنية المعروضة">
+          <option value="">افتراضي</option>
           <option value="1h">آخر ساعة</option>
           <option value="6h">6 ساعات</option>
           <option value="12h">12 ساعة</option>
-          <option value="1d" selected>اليوم</option>
+          <option value="1d">اليوم</option>
           <option value="2d">يومين</option>
           <option value="3d">3 أيام</option>
           <option value="1w">الأسبوع</option>
@@ -733,7 +740,7 @@
     <div class="chart-controls" aria-label="عناصر التحكم في الرسم">
       <section class="filter-cluster" aria-labelledby="tool-range-label">
         <span class="filter-cluster-label" id="tool-range-label">الفترة</span>
-        <div class="mini-tabs" id="range-tabs" role="group" aria-label="اختر الفترة">
+        <div class="mini-tabs" id="range-tabs" role="group" aria-label="اختر الفترة" hidden>
           <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
           <button type="button" class="mini-tab range-tab" data-range="6h" aria-pressed="false">6 ساعات</button>
           <button type="button" class="mini-tab range-tab" data-range="12h" aria-pressed="false">12 ساعة</button>
@@ -746,8 +753,8 @@
           <button type="button" class="mini-tab range-tab" data-range="3m" aria-pressed="false">3 أشهر</button>
           <button type="button" class="mini-tab range-tab" data-range="all" aria-pressed="false">الكل</button>
         </div>
-        <span class="filter-sub-label" id="tool-interval-label">كل</span>
-        <div class="interval-tabs" id="interval-tabs" role="group" aria-label="مدة كل عمود">
+        <span class="filter-sub-label" id="tool-interval-label" hidden>كل</span>
+        <div class="interval-tabs" id="interval-tabs" role="group" aria-label="مدة كل عمود" hidden>
           <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false" title="كل دقيقة">1د</button>
           <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true" title="كل 5 دقائق">5د</button>
           <button type="button" class="interval-tab" data-interval="10m" aria-pressed="false" title="كل 10 دقائق">10د</button>
@@ -780,7 +787,7 @@
       {% endif %}
       <section class="filter-cluster" aria-labelledby="tool-display-label">
         <span class="filter-cluster-label" id="tool-display-label">العرض</span>
-        <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم">
+        <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم" hidden>
           <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">شموع</button>
           <button type="button" class="chart-type-tab" data-chart="heikin" aria-pressed="false" title="شموع هيكن آشي المعدّلة">هيكن آشي</button>
           <button type="button" class="chart-type-tab" data-chart="bars" aria-pressed="false" title="أعمدة سعر الافتتاح والإغلاق">أعمدة</button>
@@ -2686,7 +2693,7 @@
       });
       // No stored range means «all loaded data»; show that as «الكل» rather
       // than a blank select.
-      if (rangeSelect) rangeSelect.value = currentRange || "all";
+      if (rangeSelect) rangeSelect.value = currentRange;
       paintTimeSummary();
     }
 
@@ -3202,9 +3209,10 @@
       load();
     }
     function selectRange(key) {
-      if (!hasKey(RANGE_SECONDS, key)) return;
+      if (key !== "" && !hasKey(RANGE_SECONDS, key)) return;
       // A range only changes how much wall-clock time is requested; it keeps
-      // the chosen candle interval and starts the window at «now».
+      // the chosen candle interval and starts the window at «now». The empty
+      // value is the default 96-bucket window.
       currentRange = key;
       viewEnd = nowSeconds();
       viewPanned = false;
