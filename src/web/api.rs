@@ -164,9 +164,20 @@ pub(super) async fn api_meta(State(state): State<AppState>) -> Json<serde_json::
 
 /// Read-only health of the data pipeline: snapshot age, stored counts, schema
 /// version and the last recorded refresh run.
-pub(super) async fn api_status(State(state): State<AppState>) -> Json<serde_json::Value> {
+pub(super) async fn api_status(
+    State(state): State<AppState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
     let snapshot = state.cache.get();
-    Json(status_data(&state, &snapshot).json())
+    let task_state = state.clone();
+    let task_snapshot = snapshot.clone();
+    match tokio::task::spawn_blocking(move || status_data(&task_state, &task_snapshot).json()).await
+    {
+        Ok(value) => Ok(Json(value)),
+        Err(error) => {
+            tracing::error!(%error, "status task failed");
+            Err(internal_error())
+        }
+    }
 }
 
 pub(super) async fn api_user(

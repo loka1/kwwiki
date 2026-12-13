@@ -609,13 +609,21 @@ pub(super) fn display_path(raw: &str) -> String {
 
 pub(super) async fn status_page(State(state): State<AppState>) -> StatusTemplate {
     let snapshot = state.cache.get();
+    let task_state = state.clone();
+    let task_snapshot = snapshot.clone();
+    let status = tokio::task::spawn_blocking(move || status_data(&task_state, &task_snapshot))
+        .await
+        .unwrap_or_else(|error| {
+            tracing::error!(%error, "status task failed");
+            status_data(&state, &snapshot)
+        });
     StatusTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
         content: page_content(&snapshot),
         meta: meta_status(&snapshot),
         active_tab: "",
-        status: StatusView::new(&status_data(&state, &snapshot)),
+        status: StatusView::new(&status),
     }
 }
 
