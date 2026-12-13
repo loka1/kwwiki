@@ -2152,6 +2152,7 @@
     var activeTool = "none";
     var pendingAnchor = null;
     var previewPoint = null;
+    var lastCrosshairPoint = null;
     var drawings = [];
     var drawingFrame = 0;
 
@@ -2297,13 +2298,13 @@
       }
       if (activeTool === "trend") {
         return pendingAnchor
-          ? "خط الاتجاه: انقر نقطة النهاية. Esc للإلغاء."
-          : "خط الاتجاه مسلّح: انقر نقطة البداية ثم نقطة النهاية. Esc للإلغاء.";
+          ? "خط الاتجاه: انقر نقطة النهاية أو اضغط Enter. Esc للإلغاء."
+          : "خط الاتجاه مسلّح: انقر نقطة البداية ثم نقطة النهاية، أو استخدم Enter على الرسم. Esc للإلغاء.";
       }
       if (activeTool === "rect") {
         return pendingAnchor
-          ? "المستطيل: انقر الزاوية المقابلة. Esc للإلغاء."
-          : "المستطيل مسلّح: انقر الزاوية الأولى ثم الزاوية المقابلة. Esc للإلغاء.";
+          ? "المستطيل: انقر الزاوية المقابلة أو اضغط Enter. Esc للإلغاء."
+          : "المستطيل مسلّح: انقر الزاوية الأولى ثم الزاوية المقابلة، أو استخدم Enter على الرسم. Esc للإلغاء.";
       }
       return "أدوات الرسم: «خط سعر أفقي» بنقرة واحدة، و«خط اتجاه» أو «مستطيل» بنقرتين. اضغط Esc للإلغاء.";
     }
@@ -2358,9 +2359,9 @@
       if (price === null || !isFinite(price)) return;
       addPriceLine(price);
     });
-    drawingLayer.addEventListener("click", function (event) {
+    function placeDrawingPoint(point) {
       if (activeTool !== "trend" && activeTool !== "rect") return;
-      var anchor = anchorFromPoint(pointFromEvent(event));
+      var anchor = anchorFromPoint(point);
       if (!anchor) {
         if (drawingStatus) {
           drawingStatus.textContent = "انقر داخل منطقة الرسم قرب الشموع لاختيار النقطة.";
@@ -2379,6 +2380,20 @@
       previewPoint = null;
       paintDrawingHint();
       renderDrawings();
+    }
+    drawingLayer.addEventListener("click", function (event) {
+      placeDrawingPoint(pointFromEvent(event));
+    });
+    container.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      if (activeTool !== "trend" && activeTool !== "rect") return;
+      event.preventDefault();
+      var point = lastCrosshairPoint;
+      if (!point) {
+        var box = container.getBoundingClientRect();
+        point = { x: box.width / 2, y: box.height / 2 };
+      }
+      placeDrawingPoint(point);
     });
     drawingLayer.addEventListener("pointermove", function (event) {
       if (!pendingAnchor) return;
@@ -2415,6 +2430,7 @@
     paintDrawingHint();
 
     chart.subscribeCrosshairMove(function (param) {
+      if (param && param.point) lastCrosshairPoint = param.point;
       if (!latest || legend.hidden) return;
       var candle = param && param.time !== undefined ? candleByTime.get(param.time) : null;
       hoverTime = candle ? candle.time : null;
