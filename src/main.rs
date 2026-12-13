@@ -69,6 +69,19 @@ const REVALIDATED_PAGES: [&str; 7] = [
     "/compare",
 ];
 
+fn has_rolling_articles_range(query: Option<&str>) -> bool {
+    let Some(query) = query else { return false };
+    query.split('&').any(|pair| {
+        let Some(value) = pair.strip_prefix("range=") else {
+            return false;
+        };
+        matches!(
+            value,
+            "1h" | "6h" | "12h" | "1d" | "2d" | "3d" | "1w" | "2w" | "1m" | "3m"
+        )
+    })
+}
+
 /// Answer `If-None-Match` for snapshot pages before rendering them. The ETag
 /// covers the process nonce, snapshot generation and full URI, so query-shaped
 /// pages (e.g. `/articles?q=…`) never share a validator.
@@ -82,6 +95,12 @@ async fn page_etag(
     }
     let path = request.uri().path();
     if !REVALIDATED_PAGES.contains(&path) {
+        return next.run(request).await;
+    }
+    // `/articles` filters rolling windows against wall-clock time, so its HTML
+    // can change without a new snapshot. Leave those requests unvalidated;
+    // fixed windows (`yesterday`/`all`) still get an ETag.
+    if path == "/articles" && has_rolling_articles_range(request.uri().query()) {
         return next.run(request).await;
     }
     let snapshot = state.cache.get();

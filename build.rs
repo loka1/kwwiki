@@ -10,6 +10,8 @@ fn main() {
     println!("cargo:rerun-if-changed=templates");
     println!("cargo:rerun-if-changed=static/app.css");
     println!("cargo:rerun-if-changed=Cargo.toml");
+    println!("cargo:rerun-if-changed=Cargo.lock");
+    println!("cargo:rerun-if-changed=data/home.json");
     println!("cargo:rerun-if-changed=build.rs");
 
     let mut files = Vec::new();
@@ -17,6 +19,8 @@ fn main() {
     collect(Path::new("templates"), &mut files);
     files.push(PathBuf::from("static/app.css"));
     files.push(PathBuf::from("Cargo.toml"));
+    files.push(PathBuf::from("Cargo.lock"));
+    files.push(PathBuf::from("data/home.json"));
     files.push(PathBuf::from("build.rs"));
     files.sort();
 

@@ -1247,7 +1247,7 @@
         return Promise.resolve();
       }
       var seq = ++rangeSeq;
-      return fetch("/api/home?range=" + encodeURIComponent(key), { cache: "no-store" })
+      return fetch("/api/home?range=" + encodeURIComponent(key) + "&stats_only=1", { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
           return response.json();

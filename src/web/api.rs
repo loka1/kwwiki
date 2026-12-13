@@ -83,7 +83,7 @@ pub(super) async fn api_home(
         return Ok(Json(serde_json::json!({
             "generated_at": snapshot.generated_at,
             "range": key.key(),
-            "range_stats": range_stats(&state, key, now),
+            "range_stats": range_stats(&state, key, now)?,
         })));
     }
     let hours = state
@@ -110,37 +110,34 @@ pub(super) async fn api_home(
     // as before: the home page's current numbers are the default view.
     if let Some(key) = RangeKey::parse(query_value(&query.range)) {
         value["range"] = serde_json::Value::String(key.key().into());
-        value["range_stats"] = range_stats(&state, key, now);
+        value["range_stats"] = range_stats(&state, key, now)?;
     }
     Ok(Json(value))
 }
 
 /// The request-time statistics for one window, shared by the full and the
 /// stats-only `/api/home` responses.
-fn range_stats(state: &AppState, key: RangeKey, now: i64) -> serde_json::Value {
+fn range_stats(state: &AppState, key: RangeKey, now: i64) -> Result<serde_json::Value, ApiError> {
     let first_ts = if key == RangeKey::All {
-        state.db.first_event_ts().unwrap_or_else(|error| {
+        state.db.first_event_ts().map_err(|error| {
             tracing::warn!(%error, "first event query failed");
-            None
-        })
+            internal_error()
+        })?
     } else {
         None
     };
     let (since, until) = key.bounds(now, first_ts);
-    let activity = state
-        .db
-        .range_activity(since, until)
-        .unwrap_or_else(|error| {
-            tracing::warn!(%error, "range activity query failed");
-            Default::default()
-        });
-    serde_json::json!({
+    let activity = state.db.range_activity(since, until).map_err(|error| {
+        tracing::warn!(%error, "range activity query failed");
+        internal_error()
+    })?;
+    Ok(serde_json::json!({
         "key": key.key(),
         "since": since,
         "until": until,
         "totals": activity.totals,
         "users": activity.users,
-    })
+    }))
 }
 
 pub(super) async fn api_monitor(State(state): State<AppState>) -> Json<serde_json::Value> {

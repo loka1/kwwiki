@@ -68,10 +68,11 @@ middleware that stamps `Cache-Control: no-cache` on every response except
 `/healthz`, and a `page_etag` middleware that answers `If-None-Match` with
 `304` for the seven snapshot pages (`/`, `/overview`, `/monitor`, `/articles`,
 `/users`, `/indices`, `/compare`). The validator hashes a build fingerprint (FNV-1a over `src/`, `templates/`,
-`static/app.css`, `Cargo.toml` and `build.rs`), the snapshot generation time
-and the full URI, so it is identical across replicas of one commit while a
-deploy or a different query never reuses a stale page; `/status` and `/api/*` keep `no-cache`
-without an ETag. HTML and JSON bodies measure roughly 80% smaller on the wire;
+`static/app.css`, `data/home.json`, `Cargo.toml`, `Cargo.lock` and `build.rs`),
+the snapshot generation time and the full URI, so it is identical across
+replicas of one commit while a deploy or a different query never reuses a stale
+page. `/articles` with a rolling `range` is excluded because its rows follow
+wall-clock time; `/status` and `/api/*` keep `no-cache` without an ETag. HTML and JSON bodies measure roughly 80% smaller on the wire;
 the headers apply to the snapshot pages and all `/api/*` endpoints.
 
 A router middleware (`security_headers` in `src/web/mod.rs`) adds five
@@ -1062,7 +1063,7 @@ index entry, so cycling many participant charts cannot flush every index key.
 | `src/web/meta.rs` | crawl surface (`/robots.txt`, `/sitemap.xml`), `/healthz`, the 404 fallback, `/status` page/data and the debug reload version |
 | `src/web/format.rs` | formatting helpers: gap phrases through `time::arabic_count`, numbers, CSV cells and percent-encoding |
 | `src/web/tests/` | `#[cfg(test)]` router/page tests, split one module per surface with shared fixtures in `support.rs` |
-| `src/content.rs` | page labels + placeholder values (`data/home.json`) and the static contest registry (`Contest`, `ContestPage`, `contests()`) |
+| `src/content.rs` | page labels + placeholder values (`data/home.json`) and the static contest registry (`Contest`, `contests()`) |
 | `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
 | `templates/` | base shell (skip link, nav, footer); contests index, home/overview, monitor, articles, compare, stock pages + inline scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |
