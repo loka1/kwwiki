@@ -230,6 +230,7 @@ moves with every refresh.
 | `.fit-button` | “ملاءمة” resets the time scale and clears the range preset |
 | `.csv-button` | «تنزيل CSV» on the stock and compare pages; disabled styling (muted color/border, `cursor: not-allowed`) until the disclosure table has loaded rows (styles inline in `stock.html` and `compare.html`) |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
+| `.stock-view-switch` | in-page `/users` ↔ `/indices` context switch above the stock layout: a labelled `role="group"` («طريقة العرض») of two plain `.mini-tab` anchors with 44px targets, the current side carrying `.active` and `aria-current="page"` and a `--accent-soft` fill; the page script rewrites the hrefs with the current `r`/`i` and drops the view-specific `u`/`m` (styles inline in `stock.html`) |
 | `.stock-sidebar` / `.stock-sidebar-body` / `.stock-link` | scrollable symbol list with active item; its search is a compact 2.25rem control capped at 18rem (full width under 620px) rather than a banner; on `/users` it can be sorted by name or by edit counts from `/api/home`, on `/indices` it carries المحتوى/المجتمع/الجودة group labels |
 | `.stock-summary` / `.summary-cards` / `.summary-card` / `.summary-value` / `.summary-caption` | `#stock-summary` strip above the stock chart: «إجمالي التعديلات» (summed volume), «المقالات المنشأة» (cumulative close − open over the visible buckets) and «متوسط التعديلات لكل فترة», with an aria-live caption naming the range, interval and bucket count; the time controls sit above it |
 | `.stock-sidebar-toggle` / `.is-collapsed` / `.stock-filter-empty` | mobile drawer at ≤1000px: the list starts collapsed, a toggle shows the symbol count and `aria-expanded`, unfolds in place (never overlays the chart) and folds again after a pick with focus returning to the toggle; the search hides non-matches and shows «لا توجد نتائج مطابقة.» |
@@ -571,6 +572,12 @@ clusters at ≥701px, full-width stacking below):
 - Stock (`/users`, `/indices`): النطاق، الفاصل، المؤشر (users only)،
   المؤشرات الفنية، العرض + «ملاءمة». Tabs are `aria-pressed` buttons;
   `.tool-current` is an aria-live line spelling out the current view.
+  Above the toolbar, `.stock-view-switch` («طريقة العرض») links the two views
+  with canonical `/users` and `/indices` anchors; the current view is marked
+  `.active` + `aria-current="page"`. It is a labelled group, not a second
+  navigation landmark, and the script adds the current `r`/`i` while dropping
+  the view-specific `u`/`m`, so switching preserves the window without
+  duplicating the site tab bar.
 - Compare: النوع (user/index), المقياس (users only), الفترة، طريقة العرض,
   أدوات (fit and CSV). Same cluster geometry, no tray chrome.
 

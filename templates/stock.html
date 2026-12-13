@@ -360,6 +360,31 @@
       font-size: 1rem;
     }
   }
+
+  /* In-page context switch between /users and /indices. It is deliberately a
+     labelled group of two plain links, not a second navigation bar: smaller
+     type, no underline strip, and the current side filled like an active tab. */
+  .stock-view-switch {
+    margin-block: 0 0.9rem;
+  }
+  .stock-view-switch .filter-cluster-label {
+    padding-inline: 0.25rem 0.35rem;
+  }
+  .stock-view-switch .mini-tab {
+    min-block-size: 2.75rem;
+    padding-inline: 0.7rem;
+    text-decoration: none;
+  }
+  .stock-view-switch .mini-tab[aria-current="page"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .stock-view-switch .mini-tab[aria-current="page"]:hover {
+    border-color: var(--accent);
+    color: var(--fg);
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
 {% endblock %}
@@ -368,6 +393,12 @@
 <div class="load-bar" id="load-bar" aria-hidden="true" hidden></div>
 <h1>{{ heading }}</h1>
 <p class="lead">{{ lead }}</p>
+
+<div class="stock-view-switch filter-cluster" role="group" aria-labelledby="stock-view-switch-label">
+  <span class="filter-cluster-label" id="stock-view-switch-label">طريقة العرض</span>
+  <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/users"{% if mode == "user" %} aria-current="page"{% endif %}>المستخدمون</a>
+  <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/indices"{% if mode == "index" %} aria-current="page"{% endif %}>المؤشرات</a>
+</div>
 
 <div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}" data-empty="{% if mode == "user" && items.is_empty() %}true{% else %}false{% endif %}">
   <aside class="stock-sidebar{% if mode == "user" && items.is_empty() %} is-collapsed{% endif %}" id="stock-sidebar" aria-label="القائمة">
@@ -960,6 +991,20 @@
       compareLink.href = "/compare?mode=" + encodeURIComponent(mode) + "&a=" + encodeURIComponent(symbol);
     }
     setCompareLink(currentSymbol);
+
+    // The view switch is plain server navigation, so its hrefs must carry the
+    // current time selection (r/i) and never the other view's u/m; without
+    // this the chart window would reset on every switch.
+    var viewSwitchLinks = Array.prototype.slice.call(document.querySelectorAll(".stock-view-switch a"));
+    function syncViewSwitch() {
+      for (var v = 0; v < viewSwitchLinks.length; v++) {
+        var target = new URL(viewSwitchLinks[v].getAttribute("href"), location.href);
+        if (currentRange) target.searchParams.set("r", currentRange);
+        if (currentInterval) target.searchParams.set("i", currentInterval);
+        viewSwitchLinks[v].setAttribute("href", target.pathname + target.search);
+      }
+    }
+    syncViewSwitch();
 
     // One /api/home fetch feeds both the sort counts and the article panel.
     var sortKey = "";
@@ -1613,6 +1658,7 @@
       else url.searchParams.delete("m");
       history.replaceState(null, "", url);
       setCompareLink(currentSymbol);
+      syncViewSwitch();
     }
 
     function timeLabel(buttons, attr, value) {
