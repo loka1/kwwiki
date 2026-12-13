@@ -471,7 +471,7 @@ Once series arrive, both sides empty shows «لا توجد بيانات كافي
 بيانات كافية للطرف أ («…») بعد؛ يُعرض الطرف ب وحده.» (or the mirrored ب/أ
 sentence). `m=articles|edits|bytes|net`
 selects the user metric (default `articles`, ignored for indices) and `i` accepts
-1m/5m/10m/15m/1h/1d/1w/1M (default 5m). The page issues two `/api/series`
+1m/5m/10m/15m/1h/2h/1d/1w/1M (default 5m). The page issues two `/api/series`
 fetches in parallel and caches each response per mode/symbol/interval/metric.
 The default view normalizes each side to percent change from its own first
 visible close; «قيمة مطلقة» switches to raw values. If either baseline is zero

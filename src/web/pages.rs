@@ -456,6 +456,7 @@ pub(super) async fn compare_page(
         Some("10m") => "10m",
         Some("15m") => "15m",
         Some("1h") => "1h",
+        Some("2h") => "2h",
         Some("1d") => "1d",
         Some("1w") => "1w",
         Some("1M") => "1M",

@@ -500,6 +500,7 @@
         <button type="button" class="interval-tab{% if interval == "10m" %} active{% endif %}" data-interval="10m">10د</button>
         <button type="button" class="interval-tab{% if interval == "15m" %} active{% endif %}" data-interval="15m">15د</button>
         <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h">ساعة واحدة</button>
+        <button type="button" class="interval-tab{% if interval == "2h" %} active{% endif %}" data-interval="2h">ساعتان</button>
         <button type="button" class="interval-tab{% if interval == "1d" %} active{% endif %}" data-interval="1d">يوم</button>
         <button type="button" class="interval-tab{% if interval == "1w" %} active{% endif %}" data-interval="1w">أسبوع</button>
         <button type="button" class="interval-tab{% if interval == "1M" %} active{% endif %}" data-interval="1M">شهر</button>
@@ -630,7 +631,7 @@
     paintSides();
 
     var METRICS = ["articles", "edits", "bytes", "net"];
-    var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
+    var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "2h": 7200, "1d": 86400, "1w": 604800, "1M": 2592000 };
     if (METRICS.indexOf(currentMetric) === -1) currentMetric = "articles";
     if (!Object.prototype.hasOwnProperty.call(INTERVALS, currentInterval)) currentInterval = "5m";
 
