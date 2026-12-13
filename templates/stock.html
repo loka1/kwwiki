@@ -2258,6 +2258,10 @@
       barSeries.setData(currentChartType === "bars" ? candles : []);
       lineSeries.setData(currentChartType === "line" ? closes : []);
       areaSeries.setData(currentChartType === "area" ? closes : []);
+      // The hover legend describes the series that is actually drawn: raw OHLC
+      // except in Heikin-Ashi mode, where it must show the smoothed values.
+      // The disclosure table and CSV keep the raw buckets.
+      indexTimeSeries();
       volumeSeries.setData(volumeToggle.checked ? (latest.volume || []) : []);
       sma9Series.setData(sma9Toggle.checked ? smaValues(candles, 9) : []);
       sma21Series.setData(sma21Toggle.checked ? smaValues(candles, 21) : []);
@@ -2309,6 +2313,7 @@
       candleByTime = new Map();
       volumeByTime = new Map();
       var candles = (latest && latest.candles) || [];
+      if (currentChartType === "heikin") candles = heikinCandles(candles);
       candles.forEach(function (candle) { candleByTime.set(candle.time, candle); });
       ((latest && latest.volume) || []).forEach(function (point) {
         volumeByTime.set(point.time, Number(point.value) || 0);
