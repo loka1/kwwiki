@@ -595,8 +595,10 @@ become quarry-documentation toolforge jobs logs kwwiki-backup
 ```
 
 Loading the manifest also refreshes `kwwiki-refresh`; both jobs use the same
-`web:latest` image and `--mount all`. The live configuration is unchanged until
-you run that command.
+`web:latest` image and `--mount all`. The job **is scheduled live** (created
+2026-12-13): `kwwiki-backup`, daily at `10 3 * * *`, running
+`/workspace/target/release/kwwiki backup …`; `toolforge-jobs.yaml` reproduces it.
+Verify with `toolforge jobs list` and `toolforge jobs logs kwwiki-backup`.
 
 ```bash
 # local: data/kwwiki.db → backups/kwwiki-YYYYmmddTHHMMSSZ.sqlite3
@@ -1158,17 +1160,17 @@ the first rollout or any change to the component definition.
 ### Known operational limits (read-only audit)
 
 The limits below come from a read-only check of the live Toolforge deployment;
-nothing in the current configuration was changed to produce them.
+the only change made afterwards is the daily backup job added on 2026-12-13.
 
-- **No database backup job.** `kubectl get cronjobs` shows no backup CronJob,
-  and the only copy of the database is the live
-  `$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3` on the shared mount. The five-minute
-  refresh rewrites that file in place from the replica and Action API, and
-  `article_refs` refills lazily (six-hour TTL, 24-hour orphan sweep), so losing
-  the file costs a reconstruction after the next runs, not analytics history:
-  the SQLite store is derived data, not a system of record. Backups are manual
-  or opt-in: see *Backup and restore* for `kwwiki backup` (and the
-  `sqlite3`-based `scripts/backup.sh` for local use).
+- **Backups are daily, not continuous.** `kwwiki-backup` runs at 03:10 UTC with
+  seven-archive retention and verified copies under
+  `$TOOL_DATA_DIR/kwwiki/backups/`. Up to 24 hours of writes can be lost between
+  runs; the five-minute refresh rewrites the live file in place from the replica
+  and Action API, and `article_refs` refills lazily (six-hour TTL, 24-hour
+  orphan sweep), so losing the live file costs a reconstruction, not analytics
+  history: the SQLite store is derived data, not a system of record. See
+  *Backup and restore* for `kwwiki backup` and the `sqlite3`-based
+  `scripts/backup.sh` (local convenience only).
 - **Thin failure evidence.** The platform retains about an hour of job logs and
   one retained Job. A failure older than that leaves only its `refresh_runs`
   row (`started_at`, `status`, `detail`), so the log line explaining an
@@ -1194,7 +1196,7 @@ nothing in the current configuration was changed to produce them.
 The audit used only read-only commands:
 
 ```bash
-# No backup job in the namespace.
+# Scheduled jobs (refresh + daily backup).
 kubectl get cronjobs
 
 # What survived of the failure history (older Jobs/logs are already gone).
