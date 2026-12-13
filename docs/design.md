@@ -224,7 +224,7 @@ moves with every refresh.
 | `.compare-pickers-empty` / `.compare-empty-text` | no-pair shell: two empty side slots (single column ≤700px), the localized insufficient message and the «أعد تحميل الصفحة…» follow-up linking `/monitor` and `/status` |
 | `.compare-actions` / `.compare-copy-input` / `.compare-copy-status` | action row holding «نسخ رابط المقارنة», the readonly LTR URL input revealed only as the blocked-clipboard fallback, and its aria-live status line (styles inline in `compare.html`; the button and input start `hidden` and the empty status is not displayed) |
 | `.swatch` / `.swatch-c2` | side أ/ب color chip from `--c1`/`--c2` used in legends and table headers |
-| `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ, on by default), RSI 14, ATR 14, volume and log-scale checkboxes (log disabled when the series has non-positive values) |
+| `.indicator-toggles` | SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ, on by default), RSI 14, ATR 14, volume and log-scale checkboxes (log disabled when the series has non-positive values); the `#advanced-indicators` panel starts expanded so the switches are visible without a click |
 | `.range-tabs` / `.range-tab` | display-range presets 1h/اليوم/3 أيام/الأسبوع/الشهر/الكل (styles inline in `stock.html`); written to `?r=`, each maps to a fixed interval and bar cap — 1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with all loaded bars |
 | `.copy-view` / `.copy-fallback` / `.copy-status` | «نسخ رابط العرض» button copying the canonical `u/i/r/m` view URL, readonly fallback input, and aria-live status text |
 | `.fit-button` | “ملاءمة” resets the time scale and clears the range preset |
