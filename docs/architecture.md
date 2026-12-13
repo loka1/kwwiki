@@ -67,9 +67,10 @@ images, event streams, non-2xx statuses and `/healthz`, and a `cache_control`
 middleware that stamps `Cache-Control: no-cache` on every response except
 `/healthz`, and a `page_etag` middleware that answers `If-None-Match` with
 `304` for the seven snapshot pages (`/`, `/overview`, `/monitor`, `/articles`,
-`/users`, `/indices`, `/compare`). The validator hashes a per-process nonce,
-the snapshot generation time and the full URI, so a deploy or a different
-query never reuses a stale page; `/status` and `/api/*` keep `no-cache`
+`/users`, `/indices`, `/compare`). The validator hashes a build fingerprint (FNV-1a over `src/`, `templates/`,
+`static/app.css`, `Cargo.toml` and `build.rs`), the snapshot generation time
+and the full URI, so it is identical across replicas of one commit while a
+deploy or a different query never reuses a stale page; `/status` and `/api/*` keep `no-cache`
 without an ETag. HTML and JSON bodies measure roughly 80% smaller on the wire;
 the headers apply to the snapshot pages and all `/api/*` endpoints.
 

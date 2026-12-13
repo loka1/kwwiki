@@ -1,7 +1,5 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
-use std::sync::LazyLock;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderValue, StatusCode};
@@ -71,16 +69,6 @@ const REVALIDATED_PAGES: [&str; 7] = [
     "/compare",
 ];
 
-/// A per-process nonce keeps ETags from surviving a deploy (templates can
-/// change without a version bump); replicas may differ, which only costs a
-/// cache miss, never a stale page.
-static PROCESS_NONCE: LazyLock<u64> = LazyLock::new(|| {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or_default()
-});
-
 /// Answer `If-None-Match` for snapshot pages before rendering them. The ETag
 /// covers the process nonce, snapshot generation and full URI, so query-shaped
 /// pages (e.g. `/articles?q=…`) never share a validator.
@@ -98,7 +86,7 @@ async fn page_etag(
     }
     let snapshot = state.cache.get();
     let mut hasher = DefaultHasher::new();
-    PROCESS_NONCE.hash(&mut hasher);
+    env!("KW_BUILD_FINGERPRINT").hash(&mut hasher);
     snapshot.generated_at.hash(&mut hasher);
     request
         .uri()
