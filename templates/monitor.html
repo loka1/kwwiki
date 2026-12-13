@@ -215,6 +215,7 @@
   }
   /* The user name stays pinned; it now lives in the second column. */
   #monitor-table tbody td:nth-child(2),
+  #monitor-table tbody th:nth-child(2),
   #monitor-table thead tr:first-child th:nth-child(2),
   #monitor-table tfoot th:nth-child(2) {
     position: sticky;
@@ -228,7 +229,8 @@
   #monitor-table tfoot th:nth-child(2) {
     background: var(--surface-2);
   }
-  #monitor-table tbody tr:hover td:nth-child(2) {
+  #monitor-table tbody tr:hover td:nth-child(2),
+  #monitor-table tbody tr:hover th:nth-child(2) {
     background: var(--surface-2);
   }
   .compare-bar {
@@ -383,6 +385,7 @@
        326px wrap at 360px, so cap it and let the long names ellipsize (the
        full name stays in the link text and its title). */
     #monitor-table tbody td:nth-child(2),
+  #monitor-table tbody th:nth-child(2),
     #monitor-table thead tr:first-child th:nth-child(2),
     #monitor-table tfoot th:nth-child(2) {
       inline-size: 9rem;
@@ -1153,11 +1156,11 @@
           "<input type=\"checkbox\" class=\"row-select\" value=\"" + esc(row.name) + "\"" +
             " aria-label=\"تحديد " + esc(row.name) + " للمقارنة\"" + (selected ? " checked" : "") + ">" +
         "</td>",
-        "<td class=\"user-cell\">" +
+        "<th scope=\"row\" class=\"user-cell\">" +
           "<a class=\"user-name\" data-user-link href=\"" + userHref(row.name) + "\" title=\"" + esc(row.name) + " — عرض ملف المستخدم\">" + esc(row.name) + "</a>" +
           "<a class=\"user-ext\" href=\"" + wikiUserHref(row.name) + "\" target=\"_blank\" rel=\"noopener\" title=\"صفحة المستخدم في ويكيبيديا العربية\">صفحة</a>" +
           "<a class=\"user-ext\" href=\"" + wikiContribsHref(row.name) + "\" target=\"_blank\" rel=\"noopener\" title=\"مساهمات المستخدم في ويكيبيديا العربية\">مساهمات</a>" +
-        "</td>",
+        "</th>",
         "<td>" + (groupNames[row.group] || "—") + "</td>",
         "<td class=\"col-pace\">" + paceBadge(row) + "</td>",
         num(row.edits_1h, "edits"), num(row.edits_6h, "edits"), num(row.edits_24h, "edits"), num(row.edits_7d, "edits"), num(row.edits_total, "edits"),
@@ -1340,6 +1343,9 @@
     };
     function csvCell(value) {
       var text = value === null || value === undefined ? "" : String(value);
+      // Mirror the server CSV writer: a text cell that starts with a formula
+      // character is prefixed with an apostrophe; numbers stay numeric.
+      if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = "'" + text;
       return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
     }
     function csvColumns() {

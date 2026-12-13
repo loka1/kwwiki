@@ -545,7 +545,7 @@ async fn articles_csv_matches_article_filters() {
         assert_eq!(status, StatusCode::OK, "{filter}");
         assert_eq!(
             csv.lines().count() - 1,
-            html.matches("<td><a href=\"https://ar.wikipedia.org/wiki/")
+            html.matches("<th scope=\"row\"><a href=\"https://ar.wikipedia.org/wiki/")
                 .count(),
             "{filter}"
         );
@@ -676,7 +676,7 @@ async fn articles_range_filters_creations_and_csv_matches() {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(csv.lines().count() - 1, count, "csv {range}");
         assert_eq!(
-            html.matches("<td><a href=\"https://ar.wikipedia.org/wiki/")
+            html.matches("<th scope=\"row\"><a href=\"https://ar.wikipedia.org/wiki/")
                 .count(),
             count,
             "html {range}"

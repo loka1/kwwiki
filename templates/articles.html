@@ -608,7 +608,7 @@
       {% for row in rows %}
       <tr>
         <td class="num">{{ row.n }}</td>
-        <td><a href="https://ar.wikipedia.org/wiki/{{ row.title|urlencode }}" target="_blank" rel="noopener">{{ row.title }}</a></td>
+        <th scope="row"><a href="https://ar.wikipedia.org/wiki/{{ row.title|urlencode }}" target="_blank" rel="noopener">{{ row.title }}</a></th>
         <td>{{ row.creator }}</td>
         <td>{{ row.created }}</td>
         <td class="num">{{ row.langlinks }}</td>

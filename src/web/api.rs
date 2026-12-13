@@ -203,14 +203,6 @@ pub(super) async fn api_series(
         "index" => "index",
         _ => return Err(bad_request()),
     };
-    // The index is whole-site: any client-supplied symbol is dropped before
-    // both the key and the computation, so junk symbols can neither trigger a
-    // full-history recompute nor occupy cache entries of their own.
-    let symbol = if mode == "index" {
-        String::new()
-    } else {
-        query.symbol.unwrap_or_default()
-    };
     let interval = query.interval.unwrap_or_else(|| "1m".into());
     if !SERIES_INTERVALS.contains(&interval.as_str()) {
         return Err(bad_request());
@@ -224,6 +216,22 @@ pub(super) async fn api_series(
     if !metrics.contains(&metric.as_str()) {
         return Err(bad_request());
     }
+    // The index is whole-site: any client-supplied symbol is dropped before
+    // both the key and the computation, so junk symbols can neither trigger a
+    // full-history recompute nor occupy cache entries of their own.
+    let symbol = if mode == "index" {
+        String::new()
+    } else {
+        let requested = query.symbol.unwrap_or_default();
+        let snapshot = state.cache.get();
+        // Unknown participants cannot have stored revisions. Answer with an
+        // empty series instead of computing (or caching an arbitrary key), so
+        // a client cycling fake names cannot force full-history work.
+        if requested.is_empty() || !snapshot.users.iter().any(|user| user.name == requested) {
+            return Ok(Json(empty_series("user", &requested, &interval, &metric)));
+        }
+        requested
+    };
     let key = series_key(&state.db, mode, &symbol, &interval, &metric);
     if let Some(response) = cached_series(&key) {
         return Ok(Json((*response).clone()));
@@ -258,6 +266,21 @@ pub(super) async fn api_series(
     }
 }
 
+fn empty_series(mode: &str, symbol: &str, interval: &str, metric: &str) -> SeriesResponse {
+    SeriesResponse {
+        candles: Vec::new(),
+        volume: Vec::new(),
+        meta: crate::series::SeriesMeta {
+            mode: mode.into(),
+            symbol: symbol.into(),
+            interval: interval.into(),
+            metric: metric.into(),
+            points: 0,
+            generated_at: time::now(),
+        },
+    }
+}
+
 fn internal_error() -> (StatusCode, Json<serde_json::Value>) {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
@@ -284,9 +307,10 @@ struct CachedSeries {
 /// chart at a stale timestamp.
 const SERIES_CACHE_TTL_S: i64 = 60;
 
-/// Retained payloads. Past this cap the whole map is dropped: the store is
-/// small and unordered reclamation is cheaper than tracking access order.
-const SERIES_CACHE_MAX: usize = 32;
+/// Retained payloads. The cap covers every index key (9 intervals × 11
+/// metrics) so cycling them never evicts the whole map; user entries are
+/// evicted first, keeping the expensive whole-site series warm.
+const SERIES_CACHE_MAX: usize = 512;
 
 static SERIES_CACHE: LazyLock<Mutex<HashMap<SeriesKey, CachedSeries>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -320,7 +344,16 @@ fn cached_series(key: &SeriesKey) -> Option<Arc<SeriesResponse>> {
 fn store_series(key: SeriesKey, db: &Db, response: Arc<SeriesResponse>) {
     let mut cache = SERIES_CACHE.lock().expect("series cache mutex poisoned");
     if cache.len() >= SERIES_CACHE_MAX {
-        cache.clear();
+        let user_key = cache.keys().find(|cached| cached.2 != "index").cloned();
+        if let Some(user_key) = user_key {
+            cache.remove(&user_key);
+        } else if let Some(oldest) = cache
+            .iter()
+            .min_by_key(|(_, entry)| entry.stored_at)
+            .map(|(key, _)| key.clone())
+        {
+            cache.remove(&oldest);
+        }
     }
     cache.insert(
         key,
@@ -375,7 +408,7 @@ mod tests {
         .unwrap();
         let state = state(db.clone());
         let query = || SeriesQuery {
-            mode: Some("user".into()),
+            mode: Some("index".into()),
             symbol: Some("CacheProbe".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
@@ -414,7 +447,7 @@ mod tests {
             }])
             .unwrap();
         let query = || SeriesQuery {
-            mode: Some("user".into()),
+            mode: Some("index".into()),
             symbol: Some("CacheIso".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
@@ -434,6 +467,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn unknown_user_series_is_empty_without_touching_revisions() {
+        let db = Db::in_memory().unwrap();
+        // No revisions table at all: an unknown user must answer empty without
+        // computing, instead of returning a 500.
+        db.conn().execute("DROP TABLE revisions", []).unwrap();
+        let query = SeriesQuery {
+            mode: Some("user".into()),
+            symbol: Some("NoSuchUser".into()),
+            interval: Some("1h".into()),
+            metric: Some("edits".into()),
+        };
+        let Json(empty) = api_series(State(state(db)), Ok(Query(query)))
+            .await
+            .expect("an unknown user is an empty series");
+        assert!(empty.candles.is_empty());
+        assert_eq!(empty.meta.points, 0);
+        assert_eq!(empty.meta.symbol, "NoSuchUser");
+    }
+
+    #[tokio::test]
     async fn series_failure_is_a_json_internal_error() {
         let db = Db::in_memory().unwrap();
         // Dropping the table makes the series query fail, as a broken
@@ -441,7 +494,7 @@ mod tests {
         db.conn().execute("DROP TABLE revisions", []).unwrap();
         let state = state(db);
         let query = SeriesQuery {
-            mode: Some("user".into()),
+            mode: Some("index".into()),
             symbol: Some("Alpha".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),

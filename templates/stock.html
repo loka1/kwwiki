@@ -1349,7 +1349,8 @@
       articlesBody.innerHTML = "";
       rows.forEach(function (article) {
         var tr = document.createElement("tr");
-        var titleCell = document.createElement("td");
+        var titleCell = document.createElement("th");
+        titleCell.scope = "row";
         var link = document.createElement("a");
         link.href = articleUrl(article.title);
         link.target = "_blank";

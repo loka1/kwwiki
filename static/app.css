@@ -2159,7 +2159,8 @@ select:disabled {
   white-space: normal;
 }
 
-.articles-table tbody td:nth-child(2) {
+.articles-table tbody td:nth-child(2),
+.articles-table tbody th:nth-child(2) {
   color: var(--fg);
   font-weight: 600;
 }
