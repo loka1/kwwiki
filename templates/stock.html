@@ -3227,6 +3227,10 @@
         || visible[0];
       roveTo(current);
     }
+    // Every button starts at the default tabIndex 0; clear that before the
+    // first sync so a deep link (`?u=`/`?m=`) lands on its active row, not the
+    // first row in the list.
+    roveTo(null);
     syncRoving();
 
     if (stockList) {
