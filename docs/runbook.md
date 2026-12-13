@@ -350,10 +350,14 @@ curl -sS "$base/api/meta" | jq '{participants_total, source, stale}'
 curl -sS -o /tmp/u.json -w '%{http_code} %{content_type}\n' "$base/api/user?u=__missing__"
 cat /tmp/u.json    # {"error":"not_found"}
 
-# Force a series failure on the throwaway DB; the unique query misses the cache.
+# Unknown user symbols answer 200 with empty candles and never scan revisions.
+curl -sS "$base/api/series?mode=user&symbol=__missing__&interval=1h&metric=edits"
+# {"candles":[],"volume":[],"meta":{...}}
+
+# Force a 500 with a whole-site series after breaking the throwaway DB.
 sqlite3 /tmp/kw-cache.db 'DROP TABLE revisions;'
 curl -sS -o /tmp/s.json -w '%{http_code} %{content_type}\n' \
-  "$base/api/series?mode=user&symbol=__missing__&interval=1h&metric=edits"
+  "$base/api/series?mode=index&interval=1h&metric=edits"
 cat /tmp/s.json    # {"error":"internal"}
 ```
 
