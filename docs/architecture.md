@@ -461,7 +461,9 @@ symbol count and `aria-expanded`, it unfolds in place rather than overlaying
 the chart, and a pick folds it again with focus returned to the toggle. The
 search hides non-matches with «لا توجد نتائج مطابقة.», while Up/Down wrap
 through the visible links, Home/End jump to the edges, Down from the search
-field enters the list and Escape clears the filter.
+field enters the list and Escape clears the filter. A roving tabindex keeps only
+one sidebar row in the tab order, so Tab reaches the chart controls without
+walking every participant; arrows/Home/End move the roving stop.
 
 **`/users`.** A stock-style page over the participant list: searchable sidebar
 plus three sort toggles — name (Arabic collation), total edits, today's edits —

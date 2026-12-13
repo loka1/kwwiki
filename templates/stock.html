@@ -3211,7 +3211,29 @@
       return links.filter(function (link) { return !link.parentElement.hidden; });
     }
 
+    // A roving tabindex keeps one sidebar row in the tab order instead of
+    // making keyboard users tab through ~180 participants to reach the chart.
+    function roveTo(link) {
+      links.forEach(function (item) { item.tabIndex = item === link ? 0 : -1; });
+    }
+    function syncRoving() {
+      var visible = visibleLinks();
+      if (!visible.length) {
+        roveTo(null);
+        return;
+      }
+      var current = visible.filter(function (link) { return link.tabIndex === 0; })[0]
+        || visible.filter(function (link) { return link.classList.contains("active"); })[0]
+        || visible[0];
+      roveTo(current);
+    }
+    syncRoving();
+
     if (stockList) {
+      stockList.addEventListener("focusin", function (event) {
+        var link = event.target.closest(".stock-link");
+        if (link) roveTo(link);
+      });
       // Up/Down move between symbols, Home/End jump to the edges, Escape
       // clears the filter and returns to search.
       stockList.addEventListener("keydown", function (event) {
@@ -3232,6 +3254,7 @@
         else if (index === -1) index = step > 0 ? 0 : visible.length - 1;
         else index = (index + step + visible.length) % visible.length;
         event.preventDefault();
+        roveTo(visible[index]);
         visible[index].focus();
       });
     }
@@ -3245,6 +3268,7 @@
         if (match) shown++;
       });
       if (filterEmpty) filterEmpty.hidden = !(query !== "" && shown === 0);
+      syncRoving();
       updateGroupVisibility();
     }
 
