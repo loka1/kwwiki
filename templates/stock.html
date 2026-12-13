@@ -553,6 +553,7 @@
         <span class="filter-cluster-label" id="tool-range-label">الفترة</span>
         <div class="mini-tabs" id="range-tabs" role="group" aria-label="اختر الفترة">
           <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
+          <button type="button" class="mini-tab range-tab" data-range="6h" aria-pressed="false">6 ساعات</button>
           <button type="button" class="mini-tab range-tab" data-range="12h" aria-pressed="false">12 ساعة</button>
           <button type="button" class="mini-tab range-tab" data-range="1d" aria-pressed="false">اليوم</button>
           <button type="button" class="mini-tab range-tab" data-range="2d" aria-pressed="false">يومين</button>
@@ -869,10 +870,11 @@
     // The series endpoint returns at most 96 buckets per interval, so each
     // range preset picks the interval whose 96-bucket window covers its label
     // and caps the visible bars to that window (0 = show every loaded bar):
-    // 1h→60×1m, 12h→48×15m, 1d→96×15m, 2d→48×1h, 3d→72×1h,
+    // 1h→60×1m, 6h→72×5m, 12h→48×15m, 1d→96×15m, 2d→48×1h, 3d→72×1h,
     // 1w→84×2h, 2w→14×1d, 1M→30×1d, 3m→90×1d, all→every 1d bar.
     var RANGE_PRESETS = {
       "1h": { interval: "1m", bars: 60 },
+      "6h": { interval: "5m", bars: 72 },
       "1d": { interval: "15m", bars: 96 },
       "12h": { interval: "15m", bars: 48 },
       "2d": { interval: "1h", bars: 48 },

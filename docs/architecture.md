@@ -379,8 +379,9 @@ refreshed from the endpoint).
 
 **Stock pages (`/users`, `/indices`).** Both default to the 5-minute interval
 over `/api/series`; `?i=` selects 1m/5m/10m/15m/1h/2h/1d/1w/1M, and the range
-tabs (`?r=1h|12h|1d|2d|3d|1w|2w|1M|3m|all`) pick an interval and cap the visible
-bars inside the 96-bucket response: 1h→1m×60, 12h→15m×48, 1d→15m×96, 2d→1h×48,
+tabs (`?r=1h|6h|12h|1d|2d|3d|1w|2w|1M|3m|all`) pick an interval and cap the
+visible bars inside the 96-bucket response: 1h→1m×60, 6h→5m×72, 12h→15m×48,
+1d→15m×96, 2d→1h×48,
 3d→1h×72, 1w→2h×84, 2w→1d×14, 1M→1d×30, 3m→1d×90, all→1d with every loaded bar. «ملاءمة» clears the range. Candles, line
 and area are shared, with SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ) on by
 default, optional RSI(14)/ATR(14), volume and log-scale toggles. The chart box
@@ -767,7 +768,7 @@ start clamped to the competition end); a missing month
 count — or a zero month count next to a positive week count — and an all-zero
 72-hour column are backfilled from these range endpoints.
 
-The stock chart preset `?r=` (`1h|12h|1d|2d|3d|1w|2w|1M|3m|all`) is a separate
+The stock chart preset `?r=` (`1h|6h|12h|1d|2d|3d|1w|2w|1M|3m|all`) is a separate
 vocabulary: it chooses an interval and bar cap inside `/api/series`, not a
 `RangeKey` SQL window. Do not merge the two or add `1M` to `RangeKey`.
 

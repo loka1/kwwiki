@@ -730,7 +730,9 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
   «الفترة» filters rows by a windowed edit count (`1h`→`edits_1h`,
   `6h`→`edits_6h`, `1d`→`edits_24h`, `3d`→`edits_72h`,
   `yesterday`→`edits_yesterday`, `1w`→`edits_7d`, `1m`→`edits_month`,
-  `all`→`edits_total`; a non-`all` choice keeps counts > 0),
+  `all`→`edits_total`; the newer `12h`/`2d`/`2w`/`3m` choices lazily fetch
+  `/api/home?range=<key>` once per key and filter on that per-user count; a
+  non-`all` choice keeps counts > 0),
   «أدنى تعديلات/ساعة» thresholds `edits_1h` (0 = off), and all of them compose
   with search, the presets and each other; footer totals/count and CSV export
   follow the filtered rows. Sorting uses a real button inside each
@@ -786,9 +788,9 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
   (last close − the balance before the first visible bucket) and the average
   edits per bucket; when the chart shows another metric the page fetches
   `/api/series?metric=articles` once and caches it. `?i=` selects
-  1m/5m/10m/15m/1h/2h/1d/1w/1M; `?r=1h|1d|3d|1w|1M|all` applies a range preset
-  (1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30, all→1d with every
-  loaded bar), «ملاءمة» clears it, «نسخ رابط العرض» copies the canonical
+  1m/5m/10m/15m/1h/2h/1d/1w/1M; `?r=1h|6h|12h|1d|2d|3d|1w|2w|1M|3m|all` applies a range preset
+  (1h→1m×60, 6h→5m×72, 12h→15m×48, 1d→15m×96, 2d→1h×48, 3d→1h×72,
+  1w→2h×84, 2w→1d×14, 1M→1d×30, 3m→1d×90, all→1d with every loaded bar), «ملاءمة» clears it, «نسخ رابط العرض» copies the canonical
   `u/i/r/m` URL (`m` = articles default, edits/bytes/net/perArticle; index
   pages omit it), and `R` refetches. Bollinger(20, 2σ) is on by default; RSI 14
   and ATR 14 are optional and join the crosshair legend when enabled. «تنزيل
@@ -808,7 +810,7 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
 - `/compare` — server-rendered shell plus two `/api/series` fetches. `mode=user|index`,
   `a`/`b` are canonicalized (exact, then case-insensitive; unknown/blank uses
   the first two accepted participants or the first two indices), `i` accepts
-  1m/5m/10m/15m/1h/1d/1w/1M (default 5m), and `m=articles|edits|bytes|net` is
+  1m/5m/10m/15m/1h/2h/1d/1w/1M (default 5m), and `m=articles|edits|bytes|net` is
   user-only. Both sides are normalized to percent change from their own first
   visible close by default; «قيمة مطلقة» switches to raw values, and a zero or
   negative baseline forces absolute with a note. The «ب − أ» table shows first

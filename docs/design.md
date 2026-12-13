@@ -225,7 +225,7 @@ moves with every refresh.
 | `.compare-actions` / `.compare-copy-input` / `.compare-copy-status` | action row holding «نسخ رابط المقارنة», the readonly LTR URL input revealed only as the blocked-clipboard fallback, and its aria-live status line (styles inline in `compare.html`; the button and input start `hidden` and the empty status is not displayed) |
 | `.swatch` / `.swatch-c2` | side أ/ب color chip from `--c1`/`--c2` used in legends and table headers |
 | `.indicator-toggles` | SMA 9/21/50, EMA 9/21/50, VWAP, Bollinger(20, 2σ, on by default), RSI 14, ATR 14, volume and log-scale checkboxes (log disabled when the series has non-positive values); the 50-period pairs start off and draw as thin `#2dd4bf` (SMA 50) and `#c084fc` (EMA 50) lines with no price line, last value or marker, computed from the raw candles so they work in every chart type and stay out of the crosshair legend; the `#advanced-indicators` panel starts expanded so the switches are visible without a click |
-| `.range-tabs` / `.range-tab` | display-range presets 1h/12h/اليوم/يومين/3 أيام/الأسبوع/أسبوعين/الشهر/3 أشهر/الكل (styles inline in `stock.html`); written to `?r=`, each maps to a fixed interval and bar cap — 1h→1m×60, 12h→15m×48, 1d→15m×96, 2d→1h×48, 3d→1h×72, 1w→2h×84, 2w→1d×14, 1M→1d×30, 3m→1d×90, all→1d with all loaded bars (each within the API's 96-bucket limit) |
+| `.range-tabs` / `.range-tab` | display-range presets 1h/6h/12h/اليوم/يومين/3 أيام/الأسبوع/أسبوعين/الشهر/3 أشهر/الكل (styles inline in `stock.html`); written to `?r=`, each maps to a fixed interval and bar cap — 1h→1m×60, 6h→5m×72, 12h→15m×48, 1d→15m×96, 2d→1h×48, 3d→1h×72, 1w→2h×84, 2w→1d×14, 1M→1d×30, 3m→1d×90, all→1d with all loaded bars (each within the API's 96-bucket limit) |
 | `.copy-view` / `.copy-fallback` / `.copy-status` | «نسخ رابط العرض» button copying the canonical `u/i/r/m` view URL, readonly fallback input, and aria-live status text |
 | `.fit-button` | “ملاءمة” fits every loaded bar (clearing the range preset), then recomputes the summary cards and caption for the full series, so the previous preset's totals never linger |
 | `.csv-button` | «تنزيل CSV» on the stock and compare pages; disabled styling (muted color/border, `cursor: not-allowed`) until the disclosure table has loaded rows (styles inline in `stock.html` and `compare.html`) |
@@ -532,7 +532,7 @@ values read «غير متاح»; «مسح» restores the range's own defaults.
 **Articles toolbar.** Two forms cooperate:
 
 - The «الفترة» `<form class="filter-cluster articles-range">` submits
-  `GET /articles` with `range=1h|6h|1d|3d|yesterday|1w|1m|all`; the active
+  `GET /articles` with `range=1h|6h|12h|1d|2d|3d|yesterday|1w|2w|1m|3m|all`; the active
   pill carries `.is-active` + `aria-current="true"`, and every other active
   filter is repeated as hidden fields so a range click preserves it.
 - The main `<form id="articles-filter-form">` holds search, sort, direction,
