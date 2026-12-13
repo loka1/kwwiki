@@ -581,7 +581,7 @@ async fn api_series_cache_isolates_distinct_counts() {
 }
 
 #[tokio::test]
-async fn api_home_users_view_returns_only_participants_and_articles() {
+async fn api_home_users_view_and_user_articles_are_scoped() {
     let state = test_state();
     state
         .db
@@ -590,6 +590,22 @@ async fn api_home_users_view_returns_only_participants_and_articles() {
             source: "replica+api".into(),
             participants_total: 1,
             users: vec![test_user("Alpha")],
+            articles: vec![
+                crate::model::ArticleRow {
+                    page_id: 1,
+                    title: "A".into(),
+                    creator: "Alpha".into(),
+                    created_ts: 10,
+                    ..crate::model::ArticleRow::default()
+                },
+                crate::model::ArticleRow {
+                    page_id: 2,
+                    title: "B".into(),
+                    creator: "Beta".into(),
+                    created_ts: 20,
+                    ..crate::model::ArticleRow::default()
+                },
+            ],
             ..Snapshot::default()
         })
         .unwrap();
@@ -597,10 +613,16 @@ async fn api_home_users_view_returns_only_participants_and_articles() {
     let (status, value) = get_json(state.clone(), "/api/home?view=users").await;
     assert_eq!(status, StatusCode::OK);
     assert!(value.get("users").is_some());
-    assert!(value.get("articles").is_some());
+    assert!(value.get("articles").is_none());
     assert!(value.get("groups").is_none());
     assert!(value.get("daily").is_none());
     assert!(value.get("hours").is_none());
+
+    let (status, value) = get_json(state.clone(), "/api/home?view=user-articles&u=Alpha").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["articles"].as_array().unwrap().len(), 1);
+    assert_eq!(value["articles"][0]["creator"], "Alpha");
+    assert_eq!(value["articles"][0]["title"], "A");
 
     let (status, value) = get_json(state, "/api/home?view=bogus").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);

@@ -79,12 +79,13 @@ pub(super) async fn api_home(
     let query = query_or_bad_request(query)?;
     let now = time::now();
     let stats_only = matches!(query.stats_only.as_deref(), Some("1") | Some("true"));
-    let users_view = match query.view.as_deref() {
-        None => false,
-        Some("users") => true,
+    let users_view = matches!(query.view.as_deref(), Some("users"));
+    let user_articles_view = matches!(query.view.as_deref(), Some("user-articles"));
+    match query.view.as_deref() {
+        None | Some("users") | Some("user-articles") => {}
         Some(_) => return Err(bad_request()),
-    };
-    if stats_only && users_view {
+    }
+    if stats_only && (users_view || user_articles_view) {
         return Err(bad_request());
     }
     let key = RangeKey::parse(query_value(&query.range));
@@ -96,12 +97,29 @@ pub(super) async fn api_home(
     // worker while SQLite/NFS serves the payload.
     let value = tokio::task::spawn_blocking(move || -> Result<serde_json::Value, ApiError> {
         let snapshot = state.cache.get();
+        if user_articles_view {
+            let name = query_value(&query.u).unwrap_or("");
+            let articles: Vec<_> = if name.is_empty() {
+                Vec::new()
+            } else {
+                snapshot
+                    .articles
+                    .iter()
+                    .filter(|article| article.creator == name)
+                    .cloned()
+                    .collect()
+            };
+            return Ok(serde_json::json!({
+                "generated_at": snapshot.generated_at,
+                "source": snapshot.source,
+                "articles": articles,
+            }));
+        }
         if users_view {
             return Ok(serde_json::json!({
                 "generated_at": snapshot.generated_at,
                 "source": snapshot.source,
                 "users": snapshot.users,
-                "articles": snapshot.articles,
             }));
         }
         if stats_only {

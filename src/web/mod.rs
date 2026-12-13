@@ -65,9 +65,12 @@ pub struct RangeQuery {
     /// `1`/`true` returns only the requested range statistics (monitor uses it
     /// to fill rolling window counts without re-sending the whole snapshot).
     stats_only: Option<String>,
-    /// `users` returns only the participant rows and article creations used by
-    /// the users/indices page, skipping groups/daily/hour buckets.
+    /// `users` returns only participant rows; `user-articles` returns one
+    /// participant's creations (with `u`). The users/indices page uses both to
+    /// avoid downloading the full snapshot and every article row up front.
     view: Option<String>,
+    /// Participant name for `view=user-articles`.
+    u: Option<String>,
 }
 
 #[derive(Deserialize)]

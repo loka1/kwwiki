@@ -1385,6 +1385,8 @@
     var homeData = null;
     var homeUsers = {};
     var homePromise = null;
+    var userArticles = {};
+    var userArticlesRequest = 0;
     var homeFailed = false;
     var articlesBody = document.getElementById("user-articles-body");
     // Per-user articles/edits for the chart's selected range. With no range the
@@ -1515,6 +1517,7 @@
         })
         .then(function (data) {
           homeData = data || {};
+          userArticles = {};
           homeUsers = {};
           (Array.isArray(homeData.users) ? homeData.users : []).forEach(function (row) {
             if (row && row.name) homeUsers[row.name] = row;
@@ -1532,16 +1535,39 @@
       return homePromise;
     }
     function renderUserArticles() {
-      if (!articlesBody || !homeData) return;
+      if (!articlesBody) return;
       var name = userName();
       if (!name) {
         setArticlesMessage("لا بيانات لعرض المقالات.");
         return;
       }
-      var rows = (Array.isArray(homeData.articles) ? homeData.articles : [])
-        .filter(function (article) { return article && article.creator === name; })
-        .sort(function (a, b) { return (Number(b.created_ts) || 0) - (Number(a.created_ts) || 0); })
-        .slice(0, 8);
+      if (userArticles[name]) {
+        paintUserArticles(userArticles[name], name);
+        return;
+      }
+      setArticlesMessage("جارٍ تحميل مقالات المستخدم…");
+      var request = ++userArticlesRequest;
+      fetch("/api/home?view=user-articles&u=" + encodeURIComponent(name), { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("http " + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          if (request !== userArticlesRequest || userName() !== name) return;
+          var rows = (Array.isArray(data && data.articles) ? data.articles : [])
+            .sort(function (a, b) { return (Number(b.created_ts) || 0) - (Number(a.created_ts) || 0); });
+          userArticles[name] = rows;
+          paintUserArticles(rows, name);
+        })
+        .catch(function () {
+          if (request !== userArticlesRequest) return;
+          setArticlesMessage("تعذّر تحميل مقالات المستخدم.");
+        });
+    }
+
+    function paintUserArticles(rows, name) {
+      if (!articlesBody || userName() !== name) return;
+      rows = rows.slice(0, 8);
       if (!rows.length) {
         setArticlesMessage("لا مقالات مسجلة لهذا المستخدم بعد.");
         return;
