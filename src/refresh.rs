@@ -150,6 +150,31 @@ mod tests {
     use super::*;
     use crate::model::{Event, Participant};
 
+    fn event(rev_id: i64, user: &str, ts: i64, page_id: i64, creation: bool) -> Event {
+        Event {
+            rev_id,
+            user: user.into(),
+            ts,
+            page_id,
+            title: format!("article-{page_id}"),
+            parent_id: if creation { 0 } else { rev_id - 1 },
+            size: 5_000,
+            prev_size: 0,
+            delta: 5_000,
+            creation,
+            minor: false,
+        }
+    }
+
+    fn synthetic() -> (Vec<Participant>, Vec<Event>) {
+        let participants = vec![Participant {
+            name: "Alpha".into(),
+            status: "مقبول".into(),
+        }];
+        let events = vec![event(1, "Alpha", COMPETITION_START + 3_600, 10, true)];
+        (participants, events)
+    }
+
     #[test]
     fn replica_window_keeps_the_inclusive_end() {
         // The stored window is inclusive, so a revision at 23:59:59 must be
