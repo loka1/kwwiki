@@ -273,6 +273,9 @@ pub(super) async fn api_series(
         if let Some(response) = cached_series(&key) {
             return Ok(response);
         }
+        let _compute = SERIES_COMPUTE_LOCK
+            .lock()
+            .expect("series compute mutex poisoned");
         let response = match crate::series::compute_window(
             &state.db,
             mode,
@@ -364,7 +367,15 @@ const SERIES_CACHE_TTL_S: i64 = 60;
 /// metrics) so cycling them never evicts the whole map; explicit `to`/`count`
 /// windows and user entries are evicted first, keeping the expensive
 /// whole-site series warm.
-const SERIES_CACHE_MAX: usize = 512;
+const SERIES_CACHE_MAX: usize = 256;
+/// Total candles retained across all responses. 2000-point windows are cheap
+/// to build but not to keep, so memory is bounded independently of key count.
+const SERIES_CACHE_MAX_POINTS: usize = 120_000;
+
+/// Serializes full-history series computations on blocking threads, so a
+/// burst of distinct windows cannot fan out into parallel table scans. Cache
+/// hits return before taking it.
+static SERIES_COMPUTE_LOCK: Mutex<()> = Mutex::new(());
 
 static SERIES_CACHE: LazyLock<Mutex<HashMap<SeriesKey, CachedSeries>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -407,18 +418,7 @@ fn cached_series(key: &SeriesKey) -> Option<Arc<SeriesResponse>> {
 
 fn store_series(key: SeriesKey, db: &Db, response: Arc<SeriesResponse>) {
     let mut cache = SERIES_CACHE.lock().expect("series cache mutex poisoned");
-    if cache.len() >= SERIES_CACHE_MAX {
-        let user_key = cache.keys().find(|cached| cached.2 != "index").cloned();
-        if let Some(user_key) = user_key {
-            cache.remove(&user_key);
-        } else if let Some(oldest) = cache
-            .iter()
-            .min_by_key(|(_, entry)| entry.stored_at)
-            .map(|(key, _)| key.clone())
-        {
-            cache.remove(&oldest);
-        }
-    }
+    let stored_key = key.clone();
     cache.insert(
         key,
         CachedSeries {
@@ -427,6 +427,31 @@ fn store_series(key: SeriesKey, db: &Db, response: Arc<SeriesResponse>) {
             _db: db.clone(),
         },
     );
+    while cache.len() > SERIES_CACHE_MAX
+        || cache
+            .values()
+            .map(|entry| entry.response.meta.points)
+            .sum::<usize>()
+            > SERIES_CACHE_MAX_POINTS
+    {
+        let victim = cache
+            .keys()
+            .find(|cached| **cached != stored_key && cached.2 != "index")
+            .cloned()
+            .or_else(|| {
+                cache
+                    .iter()
+                    .filter(|(cached, _)| **cached != stored_key)
+                    .min_by_key(|(_, entry)| entry.stored_at)
+                    .map(|(key, _)| key.clone())
+            });
+        match victim {
+            Some(victim) => {
+                cache.remove(&victim);
+            }
+            None => break,
+        }
+    }
 }
 
 #[cfg(test)]
