@@ -3290,11 +3290,13 @@
 
     links.forEach(function (link) {
       link.addEventListener("click", function () {
-        currentSymbol = keyOf(link);
-        if (mode === "index") currentMetric = currentSymbol;
+        var nextSymbol = keyOf(link);
         // Price/time anchors belong to the series they were drawn on; keeping
         // them over another symbol or metric would read as a false signal.
-        clearAllDrawings();
+        // Re-selecting the current row must not wipe the user's drawings.
+        if (nextSymbol !== currentSymbol) clearAllDrawings();
+        currentSymbol = nextSymbol;
+        if (mode === "index") currentMetric = currentSymbol;
         viewEnd = nowSeconds();
         viewPanned = false;
         paintPanButtons();
@@ -3387,8 +3389,9 @@
     }
     metricButtons.forEach(function (button) {
       button.addEventListener("click", function () {
-        currentMetric = button.getAttribute("data-metric");
-        clearAllDrawings();
+        var nextMetric = button.getAttribute("data-metric");
+        if (nextMetric !== currentMetric) clearAllDrawings();
+        currentMetric = nextMetric;
         viewEnd = nowSeconds();
         viewPanned = false;
         paintMetricButtons();
