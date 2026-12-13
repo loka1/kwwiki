@@ -584,9 +584,9 @@ Never commit `data/*.db*`.
 `VACUUM INTO`, verifies it, and keeps the newest seven archives. It is the
 supported path on Toolforge because the runtime image has **no `sqlite3` CLI**;
 `scripts/backup.sh` does the same through the `sqlite3` shell and remains a
-local convenience only. Both are **opt-in**: nothing runs automatically, but
-`toolforge-jobs.yaml` includes an opt-in `kwwiki-backup` job you can load to
-run the Rust command daily at 03:10 UTC:
+local convenience only. The Rust command is the **scheduled path**:
+`toolforge-jobs.yaml` includes `kwwiki-backup` (daily 03:10 UTC), and that job is
+live in the `quarry-documentation` namespace.
 
 ```bash
 become quarry-documentation toolforge jobs load toolforge-jobs.yaml
@@ -670,10 +670,11 @@ sqlite3 /tmp/restored.sqlite3 'pragma quick_check; select count(*) from revision
 DB_PATH=/tmp/restored.sqlite3 cargo run
 ```
 
-Scheduling stays opt-in. To add it, create a second job (for example daily at
-03:17 UTC) pointing at `kwwiki backup` with `--mount all` and an absolute
-destination under `$TOOL_DATA_DIR`; nothing in `toolforge-jobs.yaml` or the live
-namespace does this by default, so backups stop when you stop running them.
+Scheduling is live: `kwwiki-backup` in `toolforge-jobs.yaml` runs daily at
+03:10 UTC with `--mount all` and an absolute destination under
+`$TOOL_DATA_DIR`, so backups stop only if you delete the job or stop loading
+the manifest. Do not create a second backup job; check `toolforge jobs list`
+first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
 
 ## Pages and lazy endpoints
 
