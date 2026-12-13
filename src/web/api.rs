@@ -116,10 +116,24 @@ pub(super) async fn api_home(
             }));
         }
         if users_view {
+            // The sidebar only needs these four columns; projecting here keeps
+            // the lean view small even though UserRow has ~30 fields.
+            let users: Vec<_> = snapshot
+                .users
+                .iter()
+                .map(|user| {
+                    serde_json::json!({
+                        "name": user.name,
+                        "articles_total": user.articles_total,
+                        "edits_total": user.edits_total,
+                        "edits_today": user.edits_today,
+                    })
+                })
+                .collect();
             return Ok(serde_json::json!({
                 "generated_at": snapshot.generated_at,
                 "source": snapshot.source,
-                "users": snapshot.users,
+                "users": users,
             }));
         }
         if stats_only {

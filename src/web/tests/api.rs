@@ -612,7 +612,13 @@ async fn api_home_users_view_and_user_articles_are_scoped() {
 
     let (status, value) = get_json(state.clone(), "/api/home?view=users").await;
     assert_eq!(status, StatusCode::OK);
-    assert!(value.get("users").is_some());
+    let users = value["users"].as_array().unwrap();
+    assert_eq!(users.len(), 1);
+    assert_eq!(users[0]["name"], "Alpha");
+    assert_eq!(users[0]["articles_total"], 1);
+    assert_eq!(users[0]["edits_total"], 3);
+    assert_eq!(users[0]["edits_today"], 2);
+    assert!(users[0].get("wiki_groups").is_none());
     assert!(value.get("articles").is_none());
     assert!(value.get("groups").is_none());
     assert!(value.get("daily").is_none());
