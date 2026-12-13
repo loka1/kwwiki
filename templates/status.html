@@ -238,6 +238,7 @@
 
       <article class="status-card">
         <h3>آخر نسخة احتياطية</h3>
+        <span class="status-badge {{ status.backup_state_class }}" id="status-backup-state">{{ status.backup_state_text }}</span>
         <p class="status-value small" dir="auto" id="status-backup-at">{{ status.last_backup_at }}</p>
         <p class="status-note">الحجم: <span id="status-backup-size">{{ status.last_backup_size }}</span></p>
       </article>
@@ -263,6 +264,9 @@
     if (!root) return;
     var POLL_MS = 60000;
     var STALE_S = 300;
+    // Daily archive at 03:10 UTC plus two hours of grace, mirroring
+    // BACKUP_STALE_AFTER_S in src/web/meta.rs.
+    var BACKUP_STALE_S = 93600;
     var generated = Number(root.dataset.generatedAt) || 0;
     var hasSnapshot = root.dataset.hasSnapshot === "true";
     var nextPoll = Date.now() + POLL_MS;
@@ -381,6 +385,17 @@
       renderChip();
     }
 
+    function renderBackupState(backupAt, serverStale) {
+      var el = byId("status-backup-state");
+      if (!el) return;
+      var stale =
+        backupAt === null ||
+        serverStale === true ||
+        Math.max(0, Math.floor(Date.now() / 1000) - backupAt) > BACKUP_STALE_S;
+      el.textContent = stale ? "تحتاج نسخة" : "حديثة";
+      el.className = "status-badge " + (stale ? "error" : "ok");
+    }
+
     function tick() {
       renderAge();
       var left = Math.max(0, Math.ceil((nextPoll - Date.now()) / 1000));
@@ -410,6 +425,7 @@
       setText("status-backup-at", backupAt === null ? "لا توجد نسخة بعد" : iso(backupAt));
       var backupSize = data.last_backup_size === null || data.last_backup_size === undefined ? null : Number(data.last_backup_size);
       setText("status-backup-size", backupSize === null ? "—" : humanSize(backupSize));
+      renderBackupState(backupAt, data.backup_stale);
 
       var run = data.refresh;
       setText("status-refresh-status", run ? refreshLabel(run.status) : "لا يوجد سجل تحديث");

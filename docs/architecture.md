@@ -663,8 +663,13 @@ sibling of the live database (`$TOOL_DATA_DIR/kwwiki/backups` on Toolforge,
 its human-readable size («1.1 م.ب» style, one decimal, `.0` trimmed). Archive
 names are fixed-width, so name order is age order; malformed names and
 non-files are skipped. A missing, empty or unreadable directory is not an
-error: the card reads «لا توجد نسخة بعد» and the page still renders. The page
-script re-fetches `/api/status`
+error: the card reads «لا توجد نسخة بعد» and the page still renders. The card
+carries a dot badge «حديثة» (success) inside the 26-hour window or «تحتاج
+نسخة» (danger) when no archive exists or the newest one is older than 26
+hours — the daily 03:10 UTC job plus two hours of grace — while the time and
+size stay visible in both states; `backup_stale` in `/api/status` is the same
+boolean, and the 60-second poll mirrors the threshold from
+`last_backup_at`/`backup_stale`. The page script re-fetches `/api/status`
 every 60 s, re-renders the same cards, ticks a 1-second «التحديث التلقائي بعد
 mm:ss» countdown, stamps «آخر فحص للصفحة HH:MM:SS» in the browser's local time
 on the initial render and after each successful re-render, and shows a soft
@@ -956,7 +961,7 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 | Route | Returns |
 |---|---|
 | `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract; `stale` uses the shell's 900 s window |
-| `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `latest_revision_at`/`replica_lag_s` (newest stored revision and `max(0, generated_at - latest_revision_at)`, both null without a snapshot or revisions), `articles_total`, `participants_total`, `schema_version`, optional `last_backup_at`/`last_backup_size` (newest `kwwiki-*.sqlite3` archive's UTC stamp and byte size; both null when the backup directory is missing, empty or unreadable), and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
+| `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `latest_revision_at`/`replica_lag_s` (newest stored revision and `max(0, generated_at - latest_revision_at)`, both null without a snapshot or revisions), `articles_total`, `participants_total`, `schema_version`, optional `last_backup_at`/`last_backup_size` (newest `kwwiki-*.sqlite3` archive's UTC stamp and byte size; both null when the backup directory is missing, empty or unreadable), `backup_stale` (true with no archive or when `now - last_backup_at > 93,600` s — the daily 03:10 UTC job plus two hours of grace), and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
 | `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups` and the rolling `edits_month`), wiki groups, daily rows, `daily_top` (up to seven newest-first day leaders with `date`, `edits` and `articles` name/count pairs), article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel. `?range=<key>` additionally returns `range` and `range_stats` (key, inclusive `since`/`until`, `totals`, per-user rows), computed from `revisions` per request; absent/blank/`today`/unknown keeps the plain payload |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
 | `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume from `revisions`, computed in `spawn_blocking` so the SQLite mutex is never held on a Tokio worker; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices). Results are cached for 60 s (max 32 entries), keyed by database identity + snapshot version + mode/symbol/interval/metric, so a refresh invalidates the entry; a failed computation is a 500 `{"error":"internal"}` |

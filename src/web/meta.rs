@@ -38,6 +38,11 @@ pub struct NotFoundTemplate {
 /// shell's window: an operator checking status should see a missed run sooner.
 pub(super) const STATUS_STALE_AFTER_S: i64 = 5 * 60;
 
+/// Daily archives are written at 03:10 UTC; two hours of grace absorb a slow
+/// job queue or a deployment, so no archive at all, or one older than 26 hours,
+/// means the backup schedule is missing or failing.
+pub(super) const BACKUP_STALE_AFTER_S: i64 = 26 * 3_600;
+
 /// Last `refresh_runs` row, without its free-form detail: that text is for the
 /// logs, and the status surface must not leak paths or error internals.
 #[derive(Clone)]
@@ -68,6 +73,9 @@ pub struct StatusData {
     /// when the backup directory is missing, empty or unreadable.
     pub last_backup_at: Option<i64>,
     pub last_backup_size: Option<u64>,
+    /// No archive at all, or the newest one is older than the daily job's
+    /// window plus grace (`now - last_backup_at > BACKUP_STALE_AFTER_S`).
+    pub backup_stale: bool,
     pub refresh: Option<RefreshRunView>,
 }
 
@@ -85,6 +93,7 @@ impl StatusData {
             "schema_version": self.schema_version,
             "last_backup_at": self.last_backup_at,
             "last_backup_size": self.last_backup_size,
+            "backup_stale": self.backup_stale,
             "refresh": self.refresh.as_ref().map(|run| serde_json::json!({
                 "finished_at": run.finished_at,
                 "status": run.status,
@@ -110,6 +119,8 @@ pub struct StatusView {
     pub schema_version: String,
     pub last_backup_at: String,
     pub last_backup_size: String,
+    pub backup_state_text: String,
+    pub backup_state_class: &'static str,
     pub refresh_status: String,
     pub refresh_status_class: &'static str,
     pub refresh_time: String,
@@ -194,6 +205,13 @@ pub(super) fn latest_backup(dir: &Path) -> Option<BackupInfo> {
         ));
     }
     newest.map(|(_, info)| info)
+}
+
+/// A missing archive is stale; otherwise the newest archive's age decides,
+/// clamped at zero so a future-dated name (clock skew) never reports stale.
+/// Exactly 26 hours still counts as fresh: only strictly older is stale.
+pub(super) fn backup_stale(now: i64, last_backup_at: Option<i64>) -> bool {
+    last_backup_at.is_none_or(|taken_at| now.saturating_sub(taken_at) > BACKUP_STALE_AFTER_S)
 }
 
 /// `YYYYmmddTHHMMSSZ` → UTC epoch seconds. A malformed name is ignored rather
@@ -301,6 +319,7 @@ pub(super) fn status_data_in(
         .zip(latest_revision_at)
         .map(|(generated, latest)| generated.saturating_sub(latest).max(0));
     let backup = latest_backup(backup_dir);
+    let last_backup_at = backup.map(|info| info.taken_at);
     StatusData {
         now,
         has_snapshot,
@@ -312,8 +331,9 @@ pub(super) fn status_data_in(
         articles_total: snapshot.articles.len(),
         participants_total: snapshot.participants_total,
         schema_version: state.db.schema_version().ok(),
-        last_backup_at: backup.map(|info| info.taken_at),
+        last_backup_at,
         last_backup_size: backup.map(|info| info.size),
+        backup_stale: backup_stale(now, last_backup_at),
         refresh: last_refresh_run(&state.db),
     }
 }
@@ -442,6 +462,12 @@ impl StatusView {
                 .last_backup_size
                 .map(human_size)
                 .unwrap_or_else(|| "—".into()),
+            backup_state_text: if data.backup_stale {
+                "تحتاج نسخة".into()
+            } else {
+                "حديثة".into()
+            },
+            backup_state_class: if data.backup_stale { "error" } else { "ok" },
             refresh_status: refresh
                 .map(|run| refresh_label(&run.status))
                 .unwrap_or_else(|| "لا يوجد سجل تحديث".into()),
@@ -801,6 +827,12 @@ mod status_backup_tests {
         path
     }
 
+    /// Archive name for a UTC instant, matching `src/backup.rs`.
+    fn backup_stamp(ts: i64) -> String {
+        let digits = time::format_mw(ts);
+        format!("{}T{}Z", &digits[..8], &digits[8..])
+    }
+
     fn render_status(state: &AppState, backup_dir: &Path) -> String {
         let snapshot = state.cache.get();
         let data = status_data_in(state, &snapshot, backup_dir);
@@ -846,6 +878,21 @@ mod status_backup_tests {
     }
 
     #[test]
+    fn backup_stale_covers_fresh_boundary_old_and_missing() {
+        let now = 1_800_000_000;
+        let hour = 3_600;
+        // 25 h 59 m: inside the daily job's window plus grace.
+        assert!(!backup_stale(now, Some(now - (25 * hour + 59 * 60))));
+        // Exactly 26 h is still fresh; only strictly older is stale.
+        assert!(!backup_stale(now, Some(now - 26 * hour)));
+        assert!(backup_stale(now, Some(now - 26 * hour - 1)));
+        assert!(backup_stale(now, Some(now - 72 * hour)));
+        assert!(backup_stale(now, None));
+        // A future-dated name (clock skew) is never stale.
+        assert!(!backup_stale(now, Some(now + 60)));
+    }
+
+    #[test]
     fn human_size_switches_units_and_trims_whole_decimals() {
         assert_eq!(human_size(0), "0 بايت");
         assert_eq!(human_size(512), "512 بايت");
@@ -867,10 +914,26 @@ mod status_backup_tests {
         let json = status_data_in(&state, &snapshot, &backups).json();
         assert_eq!(json["last_backup_at"].as_i64(), Some(1_772_334_000));
         assert_eq!(json["last_backup_size"].as_u64(), Some(1_153_434));
+        // 2026-03-01 is far older than the 26-hour window.
+        assert_eq!(json["backup_stale"].as_bool(), Some(true));
 
         let empty = status_data_in(&state, &snapshot, &dir.path().join("missing")).json();
         assert!(empty["last_backup_at"].is_null());
         assert!(empty["last_backup_size"].is_null());
+        assert_eq!(empty["backup_stale"].as_bool(), Some(true));
+    }
+
+    #[test]
+    fn status_data_flags_a_fresh_backup_as_current() {
+        let dir = tempfile::tempdir().unwrap();
+        let backups = dir.path().join("backups");
+        write_backup(&backups, &backup_stamp(time::now()), 8);
+
+        let state = state();
+        let snapshot = state.cache.get();
+        let json = status_data_in(&state, &snapshot, &backups).json();
+        assert_eq!(json["backup_stale"].as_bool(), Some(false));
+        assert!(json["last_backup_at"].as_i64().is_some());
     }
 
     #[test]
@@ -881,7 +944,20 @@ mod status_backup_tests {
 
         let html = render_status(&state(), &backups);
         assert!(html.contains("<h3>آخر نسخة احتياطية</h3>"));
+        assert!(html.contains("id=\"status-backup-state\">تحتاج نسخة<"));
         assert!(html.contains("id=\"status-backup-at\">2026-03-01T03:00:00Z<"));
+        assert!(html.contains("id=\"status-backup-size\">1.1 م.ب<"));
+    }
+
+    #[test]
+    fn status_page_marks_a_fresh_backup_as_current() {
+        let dir = tempfile::tempdir().unwrap();
+        let backups = dir.path().join("backups");
+        write_backup(&backups, &backup_stamp(time::now()), 1_153_434);
+
+        let html = render_status(&state(), &backups);
+        assert!(html.contains("id=\"status-backup-state\">حديثة<"));
+        assert!(html.contains("class=\"status-badge ok\" id=\"status-backup-state\""));
         assert!(html.contains("id=\"status-backup-size\">1.1 م.ب<"));
     }
 
@@ -889,6 +965,7 @@ mod status_backup_tests {
     fn status_page_renders_the_backup_empty_state() {
         let dir = tempfile::tempdir().unwrap();
         let html = render_status(&state(), &dir.path().join("missing"));
+        assert!(html.contains("id=\"status-backup-state\">تحتاج نسخة<"));
         assert!(html.contains("id=\"status-backup-at\">لا توجد نسخة بعد<"));
         assert!(html.contains("id=\"status-backup-size\">—<"));
     }

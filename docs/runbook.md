@@ -642,7 +642,12 @@ archives are data and are never committed.
 `/status` shows the newest archive in its ninth card, «آخر نسخة احتياطية»
 (UTC stamp plus a size such as «1.1 م.ب», or «لا توجد نسخة بعد»), and
 `/api/status` carries the same values as `last_backup_at` / `last_backup_size`
-(null when no archive exists). The page reads the `backups` sibling of the
+(null when no archive exists). The card's dot badge reads «حديثة» when the
+newest archive is inside the 26-hour window and «تحتاج نسخة» when it is
+missing or older; the threshold is the daily 03:10 UTC job plus two hours of
+grace (`backup_stale` in `/api/status`, `now - last_backup_at > 93,600` s), so
+a missed or failing backup job shows up the same day instead of waiting for a
+human to compare dates. The page reads the `backups` sibling of the
 live database file — `$TOOL_DATA_DIR/kwwiki/backups` on Toolforge,
 `data/backups` locally — unless `KW_BACKUP_DIR` overrides the directory.
 A missing or unreadable directory only shows the empty state and never fails
