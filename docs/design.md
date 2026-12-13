@@ -678,9 +678,10 @@ the no-horizontal-scroll contract at 360px.
   «بانتظار أول تحديث»; the «بيانات قديمة» chip appears once the snapshot is
   older than 15 minutes. The shell derives "has snapshot" from a non-empty,
   non-`demo` source.
-- **`/status`:** seven cards in two titled groups — «اللقطة الحالية» (age and
+- **`/status`:** eight cards in two titled groups — «اللقطة الحالية» (age and
   time, participants, articles, schema) and «التحديث والفحص» (last refresh,
-  data source, `/healthz`) — are server-rendered from the same `StatusData`
+  data source, latest imported revision + replica lag, `/healthz`) — are
+  server-rendered from the same `StatusData`
   as `/api/status`, then re-fetched every 60 s and re-rendered in place without
   a reload; a 1-second countdown reads «التحديث التلقائي بعد mm:ss» / «جارٍ
   التحديث…». The chip and age use the status surface's **300 s** window

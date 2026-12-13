@@ -50,6 +50,15 @@ impl Db {
             .conn()
             .query_row("SELECT MIN(ts) FROM revisions", [], |row| row.get(0))?)
     }
+
+    /// Newest stored event: the frontier the replica has been ingested up to.
+    /// `MAX(ts)` is served by the `revisions_ts` index, so this stays cheap
+    /// enough to call on every status read.
+    pub fn latest_event_ts(&self) -> DbResult<Option<i64>> {
+        Ok(self
+            .conn()
+            .query_row("SELECT MAX(ts) FROM revisions", [], |row| row.get(0))?)
+    }
 }
 
 #[cfg(test)]
@@ -109,11 +118,13 @@ mod tests {
         );
 
         assert_eq!(db.first_event_ts().unwrap(), Some(since - 1));
+        assert_eq!(db.latest_event_ts().unwrap(), Some(until + 1));
         assert!(db
             .range_activity(until + 2, until + 3)
             .unwrap()
             .users
             .is_empty());
         assert_eq!(Db::in_memory().unwrap().first_event_ts().unwrap(), None);
+        assert_eq!(Db::in_memory().unwrap().latest_event_ts().unwrap(), None);
     }
 }

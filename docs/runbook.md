@@ -41,10 +41,11 @@ curl -sS https://quarry-documentation.toolforge.org/api/meta
 ## Status page and `/api/status`
 
 `/status` (footer link «حالة النظام», not a nav tab) is the read-only operator
-view: seven cards in two titled groups — «اللقطة الحالية» (snapshot age + ISO
+view: eight cards in two titled groups — «اللقطة الحالية» (snapshot age + ISO
 time, participants, article creations, schema version) and «التحديث والفحص»
-(last refresh run with status/finish time/duration, data source, `/healthz`
-link) — plus a local-time «آخر فحص للصفحة» stamp. The page script re-fetches
+(last refresh run with status/finish time/duration, newest ingested revision
+with the replica lag, data source, `/healthz` link) — plus a local-time «آخر
+فحص للصفحة» stamp. The page script re-fetches
 `/api/status` every 60 s and re-renders the cards in place with a 1-second
 countdown; a failed poll shows «تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.»
 and keeps the last values.
@@ -54,6 +55,7 @@ and keeps the last values.
 ```bash
 curl -sS https://quarry-documentation.toolforge.org/api/status | jq
 # {"now":…,"generated_at":…,"age_s":…,"stale":false,
+#  "latest_revision_at":…,"replica_lag_s":…,
 #  "articles_total":…,"participants_total":…,"schema_version":"4",
 #  "refresh":{"finished_at":…,"status":"ok","duration_s":…}}
 ```
@@ -63,9 +65,20 @@ curl -sS https://quarry-documentation.toolforge.org/api/status | jq
 | `now` | server time (Unix seconds) used for `age_s` |
 | `generated_at` / `age_s` | snapshot `generated_at` (the refresh run's start) and `now - generated_at`; both `null` without a snapshot |
 | `stale` | `true` when there is no snapshot **or** `age_s >= 300` |
+| `latest_revision_at` / `replica_lag_s` | `MAX(ts)` from `revisions` and `max(0, generated_at - latest_revision_at)`; both `null` without a snapshot or without any revision row |
 | `articles_total` / `participants_total` | counts from the loaded snapshot (`0` without one) |
 | `schema_version` | SQLite `meta.schema_version` (currently `4`) |
 | `refresh` | last `refresh_runs` row: `finished_at` (write time of the row), raw `status` (`ok`/`error`) and `duration_s = finished_at - started_at` (`null` if `finished_at < started_at`); `detail` is never exposed; `null` before the first run |
+
+The newest ingested revision is the ingestion frontier, not a second measure of
+snapshot age: `generated_at` says when the refresh run started (and is reused
+as the header countdown anchor), while `replica_lag_s` says how far behind that
+start the replica rows reach. A five-minute-old snapshot can be fully caught up
+(`replica_lag_s` near zero) and a just-started run can carry a replica that is
+minutes behind. The page renders «أحدث تعديل مستورد» as a UTC ISO timestamp and
+«تأخر النسخة» as «متزامن» when the lag is two minutes or less (commit/clock
+skew), «متأخر …» otherwise, and `—` for both when there is no snapshot or no
+stored revision — it never invents a lag it cannot measure.
 
 The status surface deliberately uses a **5-minute** freshness window, shorter
 than the shell's 15-minute footer chip, so an operator sees a missed run
@@ -77,7 +90,7 @@ body). Test:
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' https://quarry-documentation.toolforge.org/status
 curl -sS -I https://quarry-documentation.toolforge.org/status   # 200, no body
-curl -sS https://quarry-documentation.toolforge.org/api/status | jq '{stale, age_s, schema_version}'
+curl -sS https://quarry-documentation.toolforge.org/api/status | jq '{stale, age_s, replica_lag_s, schema_version}'
 ```
 
 ## Compression and caching
@@ -758,18 +771,22 @@ Never commit `data/*.db*`.
   `curl -sS -D- 'https://quarry-documentation.toolforge.org/articles.csv?min_refs=1' -o /tmp/a.csv`
   and check for `content-disposition`, `x-truncated`, `x-total-rows`; open the
   first bytes to see the BOM (`EF BB BF`).
-- `/status` — footer-only operator page (not in the nav): six server-rendered
+- `/status` — footer-only operator page (not in the nav): eight server-rendered
   cards for snapshot age/ISO time, participants, article creations, schema
-  version, the last refresh run and a `/healthz` link, with a freshness chip
+  version, the last refresh run, the newest ingested revision with its replica
+  lag, the data source and a `/healthz` link, with a freshness chip
   and a 1-second countdown. It re-fetches `/api/status` every 60 s and
   re-renders the cards without a reload; a failed poll shows a soft error line
   and keeps the last values. No snapshot means «بانتظار أول تحديث» and `—`
-  counts. Its freshness window is 300 s, stricter than the shell's 15-minute
+  counts; no stored revision means `—` for the import time and lag. Its
+  freshness window is 300 s, stricter than the shell's 15-minute
   chip. See the status section above for the JSON fields.
 - `/api/meta`, `/api/status`, `/api/home`, `/api/monitor`, `/api/series`,
   `/api/user` — JSON only; read SQLite; no wiki calls. `/api/status` returns
   `now`, optional `generated_at`/`age_s`, `stale` (no snapshot or
-  `age_s >= 300`), the two snapshot counts, `schema_version` and the last
+  `age_s >= 300`), `latest_revision_at`/`replica_lag_s` (newest stored revision
+  and its clamped distance behind `generated_at`), the two snapshot counts,
+  `schema_version` and the last
   `refresh` without its detail. `/api/home` includes `hours` (48 ascending
   UTC buckets with `t`, `edits`, `articles`, `editors`) and accepts
   `?range=<key>`: a valid key adds `range` and `range_stats` (`key`, inclusive
@@ -896,7 +913,7 @@ Verify:
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' https://quarry-documentation.toolforge.org/healthz
 curl -sS https://quarry-documentation.toolforge.org/api/meta
-curl -sS https://quarry-documentation.toolforge.org/api/status | jq '{stale, age_s, schema_version}'
+curl -sS https://quarry-documentation.toolforge.org/api/status | jq '{stale, age_s, replica_lag_s, schema_version}'
 curl -sS https://quarry-documentation.toolforge.org/api/home | head -c 200
 curl -sS https://quarry-documentation.toolforge.org/api/home | jq '.hours | length'  # 48
 curl -sS 'https://quarry-documentation.toolforge.org/api/home?range=3d' | jq '.range, .range_stats.key, .range_stats.totals'
@@ -1056,11 +1073,14 @@ nothing in the current configuration was changed to produce them.
   one retained Job. A failure older than that leaves only its `refresh_runs`
   row (`started_at`, `status`, `detail`), so the log line explaining an
   `error` status may already be gone.
-- **Replica lag is invisible in freshness.** `generated_at` is the refresh
-  run's start and advances with the run even when the replica returns rows only
-  up to a few minutes earlier. A fresh footer or `/api/status` therefore proves
-  the job ran, not that the newest stored revision is current; check
-  `max(ts)` in `revisions` for that.
+- **Freshness is not ingestion lag.** `generated_at` is the refresh run's
+  start and advances with the run even when the replica returns rows only up to
+  a few minutes earlier. A fresh footer or `/api/meta` therefore proves the job
+  ran, not that the newest stored revision is current. `/status` and
+  `/api/status` close that gap with `latest_revision_at` (`MAX(ts)` in
+  `revisions`) and `replica_lag_s = max(0, generated_at - latest_revision_at)`,
+  rendered as «متزامن» up to two minutes and «متأخر …» beyond; without a
+  revision row both are `null` and the card shows `—`.
 - **Free pages; a bounded run log.** Each snapshot rewrite leaves free pages in
   the file (`PRAGMA freelist_count` above zero). `refresh_runs` gains a row every
   five minutes, but the insert prunes rows whose `started_at` is more than 30

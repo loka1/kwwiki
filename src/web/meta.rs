@@ -50,8 +50,14 @@ pub struct StatusData {
     pub now: i64,
     pub has_snapshot: bool,
     pub generated_at: Option<i64>,
+    /// Snapshot freshness: `now - generated_at`, clamped at zero.
     pub age_s: Option<i64>,
     pub stale: bool,
+    /// Newest stored revision: how far the replica ingestion got.
+    pub latest_revision_at: Option<i64>,
+    /// Ingestion lag: `generated_at - latest_revision_at`, clamped at zero.
+    /// `None` without a snapshot or without any stored revision.
+    pub replica_lag_s: Option<i64>,
     pub articles_total: usize,
     pub participants_total: usize,
     pub schema_version: Option<String>,
@@ -65,6 +71,8 @@ impl StatusData {
             "generated_at": self.generated_at,
             "age_s": self.age_s,
             "stale": self.stale,
+            "latest_revision_at": self.latest_revision_at,
+            "replica_lag_s": self.replica_lag_s,
             "articles_total": self.articles_total,
             "participants_total": self.participants_total,
             "schema_version": self.schema_version,
@@ -86,6 +94,8 @@ pub struct StatusView {
     pub chip_class: &'static str,
     pub age: String,
     pub generated: String,
+    pub latest_revision: String,
+    pub replica_lag: String,
     pub articles: String,
     pub participants: String,
     pub schema_version: String,
@@ -139,16 +149,43 @@ pub(super) fn status_data(state: &AppState, snapshot: &Snapshot) -> StatusData {
         Some(age) => age >= STATUS_STALE_AFTER_S,
         None => true,
     };
+    let latest_revision_at = state.db.latest_event_ts().unwrap_or_else(|error| {
+        tracing::warn!(%error, "latest revision query failed");
+        None
+    });
+    let replica_lag_s = generated_at
+        .zip(latest_revision_at)
+        .map(|(generated, latest)| generated.saturating_sub(latest).max(0));
     StatusData {
         now,
         has_snapshot,
         generated_at,
         age_s,
         stale,
+        latest_revision_at,
+        replica_lag_s,
         articles_total: snapshot.articles.len(),
         participants_total: snapshot.participants_total,
         schema_version: state.db.schema_version().ok(),
         refresh: last_refresh_run(&state.db),
+    }
+}
+
+/// Two minutes of clock/commit skew is treated as caught up; anything beyond
+/// that is reported as a whole number of minutes behind the snapshot.
+const REPLICA_SYNC_TOLERANCE_S: i64 = 2 * 60;
+
+/// «متزامن» inside the tolerance, otherwise «متأخر …»; `—` when there is no
+/// snapshot or no stored revision, so the page never implies a lag it cannot
+/// measure.
+pub(super) fn replica_lag_label(lag_s: Option<i64>) -> String {
+    match lag_s {
+        None => "—".into(),
+        Some(lag) if lag <= REPLICA_SYNC_TOLERANCE_S => "متزامن".into(),
+        Some(lag) => format!(
+            "متأخر {}",
+            arabic_count(lag / 60, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة")
+        ),
     }
 }
 
@@ -204,6 +241,11 @@ impl StatusView {
                 .generated_at
                 .map(time::format_iso)
                 .unwrap_or_else(|| "—".into()),
+            latest_revision: data
+                .latest_revision_at
+                .map(time::format_iso)
+                .unwrap_or_else(|| "—".into()),
+            replica_lag: replica_lag_label(data.replica_lag_s),
             articles: count(data.articles_total),
             participants: count(data.participants_total),
             schema_version: data.schema_version.clone().unwrap_or_else(|| "—".into()),
@@ -370,4 +412,144 @@ pub(super) async fn dev_version() -> String {
             .unwrap_or(0)
     });
     START.to_string()
+}
+
+#[cfg(test)]
+mod status_lag_tests {
+    use super::*;
+    use crate::model::{Event, Snapshot};
+    use crate::web::{router, SnapshotCache};
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use tower::ServiceExt;
+
+    fn state() -> AppState {
+        let db = Db::in_memory().unwrap();
+        let cache = SnapshotCache::new(&db);
+        AppState { db, cache }
+    }
+
+    fn event(rev_id: i64, ts: i64) -> Event {
+        Event {
+            rev_id,
+            user: "Alpha".into(),
+            ts,
+            page_id: 10,
+            title: "عنوان".into(),
+            parent_id: 0,
+            size: 5_000,
+            prev_size: 0,
+            delta: 5_000,
+            creation: false,
+            minor: false,
+        }
+    }
+
+    async fn get(app: axum::Router, path: &str) -> (StatusCode, String) {
+        let res = app
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = res.status();
+        let body = axum::body::to_bytes(res.into_body(), 512 * 1024)
+            .await
+            .unwrap();
+        (status, String::from_utf8(body.to_vec()).unwrap())
+    }
+
+    #[tokio::test]
+    async fn api_status_reports_ingestion_lag_and_clamps_at_zero() {
+        let state = state();
+        let generated = crate::time::now() - 30;
+        state
+            .db
+            .save_snapshot(&Snapshot {
+                generated_at: generated,
+                source: "replica+api".into(),
+                ..Snapshot::default()
+            })
+            .unwrap();
+        state
+            .db
+            .upsert_events(&[event(2, generated - 900), event(1, generated - 600)])
+            .unwrap();
+
+        let (status, body) = get(router(state.clone()), "/api/status").await;
+        assert_eq!(status, StatusCode::OK);
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(json["latest_revision_at"].as_i64(), Some(generated - 600));
+        let lag = json["replica_lag_s"].as_i64().unwrap();
+        assert!((590..=620).contains(&lag), "unexpected lag {lag}");
+
+        // A revision newer than the snapshot (commit/clock skew) clamps to 0
+        // instead of reporting a negative lag.
+        state.db.upsert_events(&[event(3, generated + 60)]).unwrap();
+        let (_, body) = get(router(state), "/api/status").await;
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(json["replica_lag_s"].as_i64(), Some(0));
+    }
+
+    #[tokio::test]
+    async fn status_page_renders_the_import_labels_and_an_empty_placeholder() {
+        let (status, html) = get(router(state()), "/status").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("أحدث تعديل مستورد"));
+        assert!(html.contains("تأخر النسخة"));
+        // No revisions: neither a timestamp nor a lag is invented.
+        assert!(html.contains("id=\"status-latest-revision\">—<"));
+        assert!(html.contains("id=\"status-replica-lag\">—<"));
+    }
+
+    #[tokio::test]
+    async fn status_page_labels_a_lagging_and_a_caught_up_replica() {
+        let lagging = state();
+        let generated = crate::time::now() - 30;
+        lagging
+            .db
+            .save_snapshot(&Snapshot {
+                generated_at: generated,
+                source: "replica+api".into(),
+                ..Snapshot::default()
+            })
+            .unwrap();
+        lagging
+            .db
+            .upsert_events(&[event(1, generated - 600)])
+            .unwrap();
+        let (_, html) = get(router(lagging), "/status").await;
+        assert!(
+            html.contains("id=\"status-replica-lag\">متأخر "),
+            "lag label missing"
+        );
+
+        let caught_up = state();
+        caught_up
+            .db
+            .save_snapshot(&Snapshot {
+                generated_at: generated,
+                source: "replica+api".into(),
+                ..Snapshot::default()
+            })
+            .unwrap();
+        caught_up
+            .db
+            .upsert_events(&[event(1, generated - 60)])
+            .unwrap();
+        let (_, html) = get(router(caught_up), "/status").await;
+        assert!(html.contains("id=\"status-replica-lag\">متزامن<"));
+
+        // A snapshot with no revision rows must not imply any lag.
+        let no_revisions = state();
+        no_revisions
+            .db
+            .save_snapshot(&Snapshot {
+                generated_at: generated,
+                source: "replica+api".into(),
+                ..Snapshot::default()
+            })
+            .unwrap();
+        let (_, html) = get(router(no_revisions), "/status").await;
+        assert!(html.contains("id=\"status-latest-revision\">—<"));
+        assert!(html.contains("id=\"status-replica-lag\">—<"));
+    }
 }

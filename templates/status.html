@@ -77,7 +77,7 @@
     gap: 0.5rem;
   }
   .status-grid-pipeline {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   }
   @media (max-width: 700px) {
     .status-grid-pipeline {
@@ -219,6 +219,12 @@
       </article>
 
       <article class="status-card">
+        <h3>أحدث تعديل مستورد</h3>
+        <p class="status-value small" dir="ltr" id="status-latest-revision">{{ status.latest_revision }}</p>
+        <p class="status-note">تأخر النسخة: <span id="status-replica-lag">{{ status.replica_lag }}</span></p>
+      </article>
+
+      <article class="status-card">
         <h3>مصدر البيانات</h3>
         <p class="status-value small" id="status-source">{% if meta.source == "replica+api" %}قاعدة بيانات المسابقة وواجهة ويكيبيديا{% else %}{% if meta.source == "demo" %}بيانات تجريبية{% else %}{% if meta.source == "" %}—{% else %}{{ meta.source }}{% endif %}{% endif %}{% endif %}</p>
         <p class="status-note">مصدر اللقطة المعروضة حاليًا</p>
@@ -294,6 +300,13 @@
       return String(status);
     }
 
+    function lagLabel(seconds) {
+      if (seconds === null || seconds === undefined) return "—";
+      var s = Math.max(0, Math.floor(Number(seconds) || 0));
+      if (s <= 120) return "متزامن";
+      return "متأخر " + arabicCount(Math.floor(s / 60), "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+    }
+
     function setText(id, text) {
       var el = byId(id);
       if (el) el.textContent = text;
@@ -351,6 +364,9 @@
       root.dataset.generatedAt = String(generated);
 
       setText("status-generated", hasSnapshot ? iso(generated) : "—");
+      var latest = data.latest_revision_at === null || data.latest_revision_at === undefined ? null : Number(data.latest_revision_at);
+      setText("status-latest-revision", latest === null ? "—" : iso(latest));
+      setText("status-replica-lag", lagLabel(data.replica_lag_s));
       setText("status-participants", hasSnapshot ? grouped(data.participants_total) : "—");
       setText("status-articles", hasSnapshot ? grouped(data.articles_total) : "—");
       setText("status-schema", data.schema_version === null || data.schema_version === undefined ? "—" : String(data.schema_version));
