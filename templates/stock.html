@@ -607,7 +607,7 @@
   <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/indices"{% if mode == "index" %} aria-current="page"{% endif %}>المؤشرات</a>
 </div>
 
-<div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}" data-empty="{% if mode == "user" && items.is_empty() %}true{% else %}false{% endif %}">
+<div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}" data-start="{{ competition_start }}" data-empty="{% if mode == "user" && items.is_empty() %}true{% else %}false{% endif %}">
   <aside class="stock-sidebar{% if mode == "user" && items.is_empty() %} is-collapsed{% endif %}" id="stock-sidebar" aria-label="القائمة">
     <button type="button" class="stock-sidebar-toggle" id="stock-sidebar-toggle" aria-expanded="true" aria-controls="stock-sidebar-body">
       <span>{% if mode == "user" %}تصفّح المستخدمين{% else %}تصفّح المؤشرات{% endif %}</span>
@@ -991,6 +991,7 @@
       : "لا توجد بيانات كافية لهذه المؤشرات بعد.";
     function emptyDataMessage() {
       if (noSymbols) return EMPTY_MESSAGE;
+      if (currentRange || viewPanned) return "لا توجد بيانات في هذه الفترة الزمنية.";
       return mode === "user"
         ? "لا توجد بيانات كافية لهذا المستخدم بعد؛ ستظهر بعد أول تحديث."
         : "لا توجد بيانات كافية لهذا المؤشر بعد.";
@@ -1109,12 +1110,14 @@
     var currentRange = hasKey(RANGE_SECONDS, requestedRange) ? requestedRange : "";
     // The view ends at «now» unless a shared link pins it to an older window.
     // `e` is untrusted: only a positive integer survives, and never a future.
+    var competitionStart = Number(root.getAttribute("data-start")) || 0;
+    var loadedWindow = null;
     var viewEnd = nowSeconds();
     var viewPanned = false;
     if (/^\d+$/.test(requestedEnd)) {
       var endValue = Number(requestedEnd);
       if (endValue > 0) {
-        viewEnd = Math.min(endValue, nowSeconds());
+        viewEnd = Math.max(competitionStart, Math.min(endValue, nowSeconds()));
         viewPanned = nowSeconds() - viewEnd > 60;
       }
     }
@@ -1207,12 +1210,15 @@
         createdText,
         avg.toLocaleString("en-US", { maximumFractionDigits: 1 })
       );
-      var rangeText = currentRange
-        ? timeLabel(rangeButtons, "data-range", currentRange)
-        : "كل البيانات المحمّلة";
-      var note = "خلال " + rangeText + " · الفاصل " +
+      var step = INTERVALS[currentInterval] || 300;
+      loadedWindow = {
+        first: candles[0].time,
+        last: candles[total - 1].time + step,
+      };
+      paintTimeSummary();
+      var note = "الفترة " + legendStamp(loadedWindow.first) + " إلى " +
+        legendStamp(loadedWindow.last) + " UTC · الفاصل " +
         (INTERVAL_LABELS[currentInterval] || currentInterval) + " · " + total + " فترة";
-      if (viewPanned) note += " · حتى " + legendStamp(viewEnd) + " UTC";
       if (createdText === "—") note += " · تعذّر جلب عدّاد المقالات";
       setSummaryCaption(note);
     }
@@ -2238,6 +2244,14 @@
         previewRect.setAttribute("visibility", "visible");
       }
     }
+    function cancelPendingDrawing() {
+      if (pendingAnchor || previewPoint) {
+        pendingAnchor = null;
+        previewPoint = null;
+        renderDrawingPreview();
+        paintDrawingHint();
+      }
+    }
     function renderDrawings() {
       removeChildren(drawingShapes);
       drawings.forEach(function (drawing) {
@@ -2668,9 +2682,11 @@
     // «الفاصل» never rely on subtle button styling alone.
     function paintTimeSummary() {
       if (!rangeSummary) return;
-      var rangeText = currentRange
-        ? "المعروض: " + timeLabel(rangeButtons, "data-range", currentRange)
-        : "المعروض: كل البيانات المحمّلة";
+      var rangeText = loadedWindow
+        ? "المعروض: " + legendStamp(loadedWindow.first) + " ← " + legendStamp(loadedWindow.last)
+        : (currentRange
+          ? "المعروض: " + timeLabel(rangeButtons, "data-range", currentRange)
+          : "المعروض: كل البيانات المحمّلة");
       rangeSummary.textContent =
         rangeText + " · الفاصل: " + timeLabel(intervalButtons, "data-interval", currentInterval);
     }
@@ -2709,7 +2725,9 @@
     // «أحدث» only makes sense while the view sits before the newest bucket.
     function paintPanButtons() {
       var blocked = noSymbols || !currentSymbol;
-      if (panOlderButton) panOlderButton.disabled = blocked;
+      if (panOlderButton) {
+        panOlderButton.disabled = blocked || !competitionStart || viewEnd <= competitionStart;
+      }
       if (panNewerButton) panNewerButton.disabled = blocked || !viewPanned;
     }
 
@@ -3020,6 +3038,10 @@
     }
 
     function load() {
+      if (!viewPanned) viewEnd = nowSeconds();
+      cancelPendingDrawing();
+      loadedWindow = null;
+      paintTimeSummary();
       if (noSymbols) {
         setStatus(EMPTY_MESSAGE, "empty");
         setSummaryText("—", "—", "—");
@@ -3294,8 +3316,10 @@
         ? RANGE_SECONDS[currentRange]
         : requestedCount() * (INTERVALS[currentInterval] || 300);
       if (direction < 0) {
-        viewEnd = Math.max(0, viewEnd - step);
-        viewPanned = true;
+        var older = Math.max(competitionStart, viewEnd - step);
+        if (older >= viewEnd) return;
+        viewEnd = older;
+        viewPanned = viewEnd < nowSeconds();
       } else {
         var now = nowSeconds();
         // A single partial step lands inside the newest window: snap to «now»

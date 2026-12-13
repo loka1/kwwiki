@@ -158,6 +158,7 @@ pub struct StockTemplate {
     pub selected: String,
     pub selected_key: String,
     pub stats: Vec<StockMetric>,
+    pub competition_start: i64,
 }
 
 pub struct CompareItem {
@@ -931,6 +932,7 @@ pub(super) async fn users_page(
             .unwrap_or_default(),
         items,
         stats,
+        competition_start: crate::model::COMPETITION_START,
     }
 }
 
@@ -1053,5 +1055,6 @@ pub(super) async fn indices_page(
             .unwrap_or_default(),
         items,
         stats: Vec::new(),
+        competition_start: crate::model::COMPETITION_START,
     }
 }

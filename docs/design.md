@@ -230,7 +230,7 @@ moves with every refresh.
 | `.indicator-toggles` | SMA 9/21/50, EMA 9/21/50, VWAP, Bollinger(20, 2σ, on by default), RSI 14, ATR 14, volume and log-scale checkboxes (log disabled when the series has non-positive values); the 50-period pairs start off and draw as thin `#2dd4bf` (SMA 50) and `#c084fc` (EMA 50) lines with no price line, last value or marker, computed from the raw candles so they work in every chart type and stay out of the crosshair legend; the `#advanced-indicators` panel starts expanded so the switches are visible without a click |
 | `.range-tabs` / `.range-tab` | display-range presets 1h/6h/12h/اليوم/يومين/3 أيام/الأسبوع/أسبوعين/الشهر/3 أشهر/الكل (styles inline in `stock.html`); written to `?r=` and independent of the candle interval: finite ranges request `count = ceil(duration/interval)` clamped to 2–2000, `all` requests 2000, no range keeps 96 |
 | `.copy-view` / `.copy-fallback` / `.copy-status` | «نسخ رابط العرض» button copying the canonical `u/i/r/m/e` view URL (`e` is the panned window end), readonly fallback input, and aria-live status text |
-| `.fit-button` | “ملاءمة” fits every loaded bar (clearing the range preset), then recomputes the summary cards and caption for the full series, so the previous preset's totals never linger |
+| `.fit-button` | “ملاءمة” refits every loaded bar without changing «الفترة»/«الفاصل», then recomputes the summary cards and caption for the loaded window |
 | `.csv-button` | «تنزيل CSV» on the stock and compare pages; disabled styling (muted color/border, `cursor: not-allowed`) until the disclosure table has loaded rows (styles inline in `stock.html` and `compare.html`) |
 | `.stock-layout` | two-column stock view: right sidebar + chart, stacks under 1000px |
 | `.stock-view-switch` | in-page `/users` ↔ `/indices` context switch above the stock layout: a labelled `role="group"` («طريقة العرض») of two plain `.mini-tab` anchors with 44px targets, the current side carrying `.active` and `aria-current="page"` and a `--accent-soft` fill; the page script rewrites the hrefs with the current `r`/`i` and drops the view-specific `u`/`m` (styles inline in `stock.html`) |
@@ -595,8 +595,8 @@ clusters at ≥701px, full-width stacking below):
   window, and the legend spells out the order. The window counts come from
   `/api/home?range=<key>` (stock's `1M` maps to the API's `1m`); with no range
   selected the chart shows the whole series, so the stored totals are used.
-  Switching range or clearing it via «ملاءمة»/an interval tab reloads the
-  counts and re-applies the active sort; «التعديلات»، «اليوم» and «الاسم»
+  Switching range or interval reloads the counts and re-applies the active
+  sort; «التعديلات»، «اليوم» and «الاسم»
   remain available.
 - Below the chart layout, `#stock-faq` («الأسئلة الشائعة») is the same shared
   block on both views: ten plain-language questions covering the two views and
@@ -891,12 +891,13 @@ the no-horizontal-scroll contract at 360px.
   to the toggle; its search hides non-matches and Up/Down/Home/End/Escape work
   the visible list. Range presets switch to the preset interval
   and reuse the in-page cache when available (otherwise refetch); the copied
-  view link includes `u`/`i`/`r`/`m`; `R` clears the cache and refetches unless
+  view link includes `u`/`i`/`r`/`m`/`e`; `R` clears the cache, refreshes the
+  unpinned window to now, and refetches unless
   focus is in an input. Unknown `?i=`/`?r=` values (including inherited keys
   such as `constructor`) are checked as own properties only and fall back to
   the 5-minute interval and the full-range view, so no English identifier can
   leak into the picker labels; «ملاءمة» recomputes the summary cards and
-  caption for the whole loaded series. «تنزيل CSV» is disabled until the
+  caption for the loaded window. «تنزيل CSV» is disabled until the
   disclosure table has rows and disables again whenever that table is
   cleared. With no participants
   the `/users` sidebar and chart read «لا يوجد مستخدمون في هذه اللقطة بعد؛

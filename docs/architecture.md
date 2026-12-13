@@ -402,7 +402,7 @@ over `/api/series`; dropdowns and the matching button rows select `?i=`
 the chart type (candles/Heikin-Ashi/bars/line/area). Range and interval are
 independent: a finite range requests `count = ceil(rangeSeconds / intervalSeconds)`
 clamped to 2–2000, `all` requests 2000, and no range keeps the 96-bucket
-default. «ملاءمة» clears the range.
+default. «ملاءمة» refits the loaded window without changing «الفترة» or «الفاصل».
 Candle windows are explicit: the pages can ask for older/newer history by
 sending `to` (Unix seconds) and `count` (2–2000, default 96) with the
 mode/symbol/interval/metric, so a range preset never forces the candle
@@ -416,8 +416,8 @@ and area are shared, with SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ) on by
 default, optional RSI(14)/ATR(14), volume and log-scale toggles. The chart box
 carries a crosshair legend (time, selected metric, open/high/low/close, volume,
 plus Bollinger/RSI/ATR cells that appear only when enabled) and a
-visible-range high/low row. «نسخ رابط العرض» copies the canonical `u/i/r/m`
-URL (with a readonly fallback input); `m` is the user metric — `articles`
+visible-range high/low row. «نسخ رابط العرض» copies the canonical `u/i/r/m/e`
+URL (`e` is the panned window end) (with a readonly fallback input); `m` is the user metric — `articles`
 (default), `edits`, `bytes`, `net` or `perArticle` — and index pages omit it
 because the symbol is the metric. Both pages open on «المقالات المنشأة»
 (`articles`); the time and indicator controls sit above the chart and the
@@ -450,7 +450,7 @@ it enables only after loaded candles produce at least one row.
 
 Time-control changes are ordered and reflected immediately: every
 range/interval/metric/«ملاءمة» click calls `syncUrl()` (canonical
-`u/i/r/m`) before `load()`, so the address bar, copy link and picker targets
+`u/i/r/m/e`) before `load()`, so the address bar, copy link and picker targets
 describe the view being fetched. `load()` increments a request sequence even
 when it serves from the in-page cache, and the `/api/user` summary cards keep
 their own sequence; a response for a superseded symbol/interval/metric is
@@ -798,8 +798,9 @@ clamped to the competition end); an all-zero 72-hour column is backfilled from
 range endpoint.
 
 The stock chart preset `?r=` (`1h|6h|12h|1d|2d|3d|1w|2w|1M|3m|all`) is a separate
-vocabulary: it chooses an interval and bar cap inside `/api/series`, not a
-`RangeKey` SQL window. Do not merge the two or add `1M` to `RangeKey`.
+vocabulary: it fixes only the requested history (translated to `count`), never
+the candle interval, and is not a `RangeKey` SQL window. Do not merge the two or
+add `1M` to `RangeKey`.
 
 ## Crawl surface
 

@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use axum::response::Json;
 
 use crate::db::Db;
-use crate::model::{RangeKey, UserRow};
+use crate::model::{RangeKey, UserRow, COMPETITION_START};
 use crate::series::{SeriesResponse, DEFAULT_SERIES_COUNT};
 use crate::time;
 
@@ -261,7 +261,7 @@ pub(super) async fn api_series(
             return Ok(Json(empty_series("user", &symbol, &interval, &metric)));
         }
     }
-    // Round the cache key to the minute: callers send `to=now` on every click,
+    // Round the cache key to the minute: callers send `to=now` on every load,
     // and the 60 s TTL already bounds how stale a payload may get.
     let cache_to = to.div_euclid(60) * 60;
     let key = series_key(
@@ -317,7 +317,7 @@ fn series_window(to: Option<i64>, count: Option<i64>) -> Result<(i64, i64), ApiE
     let to = match to {
         None => now,
         Some(to) if to <= 0 => return Err(bad_request()),
-        Some(to) => to.min(now),
+        Some(to) => to.min(now).max(COMPETITION_START),
     };
     let count = count.unwrap_or(DEFAULT_SERIES_COUNT);
     if !(SERIES_MIN_COUNT..=SERIES_MAX_COUNT).contains(&count) {
