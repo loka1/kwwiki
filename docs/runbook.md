@@ -1039,3 +1039,47 @@ the first rollout or any change to the component definition.
   and `/healthz` (worst case, a crawler that ignores robots can still fetch
   them). Every sitemap URL is absolute against the fixed `SITE_ORIGIN`, so a
   local or custom-host deployment still advertises the production origin.
+
+### Known operational limits (read-only audit)
+
+The limits below come from a read-only check of the live Toolforge deployment;
+nothing in the current configuration was changed to produce them.
+
+- **No database backup job.** `kubectl get cronjobs` shows no backup CronJob,
+  and the only copy of the database is the live
+  `$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3` on the shared mount. The five-minute
+  refresh rewrites that file in place from the replica and Action API, and
+  `article_refs` refills lazily (six-hour TTL, 24-hour orphan sweep), so losing
+  the file costs a reconstruction after the next runs, not analytics history:
+  the SQLite store is derived data, not a system of record.
+- **Thin failure evidence.** The platform retains about an hour of job logs and
+  one retained Job. A failure older than that leaves only its `refresh_runs`
+  row (`started_at`, `status`, `detail`), so the log line explaining an
+  `error` status may already be gone.
+- **Replica lag is invisible in freshness.** `generated_at` is the refresh
+  run's start and advances with the run even when the replica returns rows only
+  up to a few minutes earlier. A fresh footer or `/api/status` therefore proves
+  the job ran, not that the newest stored revision is current; check
+  `max(ts)` in `revisions` for that.
+- **Free pages and an unpruned run log.** Each snapshot rewrite leaves free
+  pages in the file (`PRAGMA freelist_count` above zero), and `refresh_runs`
+  gains a row every five minutes and is never pruned. Both are negligible now
+  (about 1.6 MiB total by the competition end) but grow monotonically.
+
+The audit used only read-only commands:
+
+```bash
+# No backup job in the namespace.
+kubectl get cronjobs
+
+# What survived of the failure history (older Jobs/logs are already gone).
+sqlite3 "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" \
+  'select started_at,status,substr(detail,1,120) from refresh_runs order by id desc limit 20;'
+
+# Lag and growth, integrity, and the journal left on disk.
+sqlite3 "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" \
+  'pragma quick_check; pragma freelist_count;
+   select strftime("%Y-%m-%dT%H:%M:%SZ", max(ts), "unixepoch") from revisions;'
+sqlite3 "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" 'pragma journal_mode;'  # truncate
+ls -l "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3"*                          # no stale journal file alongside
+```
