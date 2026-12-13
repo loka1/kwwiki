@@ -418,3 +418,20 @@ async fn api_series_index_ignores_display_symbol_and_shares_cache() {
     .await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
 }
+
+#[tokio::test]
+async fn api_home_stats_only_returns_just_the_window() {
+    let state = test_state();
+
+    let (status, value) = get_json(state.clone(), "/api/home?range=3d&stats_only=1").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["range"], "3d");
+    assert_eq!(value["range_stats"]["key"], "3d");
+    assert!(value.get("users").is_none());
+    assert!(value.get("articles").is_none());
+    assert!(value.get("hours").is_none());
+    assert!(value.get("generated_at").is_some());
+
+    let (status, headers, body) = get_full(state, "/api/home?stats_only=1").await;
+    assert_bad_request(status, &headers, &body, "/api/home?stats_only=1");
+}

@@ -76,13 +76,15 @@ columns. `/articles` filters creations by `created_ts` and keeps the window in
 its pager, chips, saved filters and CSV export; `/monitor` filters rows by the
 matching edit counter (`edits_1h/6h/24h/72h/yesterday/7d`; the rolling
 `12h`/`2d`/`2w`/`1m`/`3m` counters are fetched lazily from
-`/api/home?range=<key>` once per key, and the month option always comes from
-that endpoint). Full key/bounds/API details are in
+`/api/home?range=<key>&stats_only=1` once per key, and the month option always
+comes from that endpoint). Full key/bounds/API details are in
 [`docs/architecture.md`](docs/architecture.md#time-ranges).
 
 `/api/home?range=<key>` returns the normal payload plus `range` and
 `range_stats` (`key`, inclusive `since`/`until`, `totals`, `users` with
-`edits`/`articles`/`bytes`/`net`); the fields are absent for the default view.
+`edits`/`articles`/`bytes`/`net`); `stats_only=1` returns only these fields
+(540 B instead of ~185 KB on the seeded store), and the fields are absent for
+the default view.
 
 Monitor saved views live only in the browser (`localStorage`). «تصدير العروض»
 downloads them as `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (version 4, with an

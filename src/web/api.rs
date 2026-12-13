@@ -74,6 +74,18 @@ pub(super) async fn api_home(
     let query = query_or_bad_request(query)?;
     let snapshot = state.cache.get();
     let now = time::now();
+    // Monitor only needs the per-user counts for a rolling window; keep that
+    // response small instead of re-sending the whole snapshot. An explicit
+    // stats-only request with a missing/unknown range is a client error rather
+    // than a silent full payload.
+    if matches!(query.stats_only.as_deref(), Some("1") | Some("true")) {
+        let key = RangeKey::parse(query_value(&query.range)).ok_or_else(bad_request)?;
+        return Ok(Json(serde_json::json!({
+            "generated_at": snapshot.generated_at,
+            "range": key.key(),
+            "range_stats": range_stats(&state, key, now),
+        })));
+    }
     let hours = state
         .db
         .hourly_activity(now, HOME_ACTIVITY_HOURS)
@@ -97,32 +109,38 @@ pub(super) async fn api_home(
     // An absent, `today` or unknown `range` keeps the payload above exactly
     // as before: the home page's current numbers are the default view.
     if let Some(key) = RangeKey::parse(query_value(&query.range)) {
-        let first_ts = if key == RangeKey::All {
-            state.db.first_event_ts().unwrap_or_else(|error| {
-                tracing::warn!(%error, "first event query failed");
-                None
-            })
-        } else {
-            None
-        };
-        let (since, until) = key.bounds(now, first_ts);
-        let activity = state
-            .db
-            .range_activity(since, until)
-            .unwrap_or_else(|error| {
-                tracing::warn!(%error, "range activity query failed");
-                Default::default()
-            });
         value["range"] = serde_json::Value::String(key.key().into());
-        value["range_stats"] = serde_json::json!({
-            "key": key.key(),
-            "since": since,
-            "until": until,
-            "totals": activity.totals,
-            "users": activity.users,
-        });
+        value["range_stats"] = range_stats(&state, key, now);
     }
     Ok(Json(value))
+}
+
+/// The request-time statistics for one window, shared by the full and the
+/// stats-only `/api/home` responses.
+fn range_stats(state: &AppState, key: RangeKey, now: i64) -> serde_json::Value {
+    let first_ts = if key == RangeKey::All {
+        state.db.first_event_ts().unwrap_or_else(|error| {
+            tracing::warn!(%error, "first event query failed");
+            None
+        })
+    } else {
+        None
+    };
+    let (since, until) = key.bounds(now, first_ts);
+    let activity = state
+        .db
+        .range_activity(since, until)
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "range activity query failed");
+            Default::default()
+        });
+    serde_json::json!({
+        "key": key.key(),
+        "since": since,
+        "until": until,
+        "totals": activity.totals,
+        "users": activity.users,
+    })
 }
 
 pub(super) async fn api_monitor(State(state): State<AppState>) -> Json<serde_json::Value> {

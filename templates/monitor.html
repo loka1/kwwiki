@@ -896,7 +896,7 @@
       return map;
     }
     function fetchRangeEdits(range) {
-      return fetch("/api/home?range=" + range, { cache: "no-store" })
+      return fetch("/api/home?range=" + range + "&stats_only=1", { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
           return response.json();

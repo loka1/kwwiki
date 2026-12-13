@@ -59,6 +59,9 @@ pub struct PageQuery {
 #[derive(Deserialize)]
 pub struct RangeQuery {
     range: Option<String>,
+    /// `1`/`true` returns only the requested range statistics (monitor uses it
+    /// to fill rolling window counts without re-sending the whole snapshot).
+    stats_only: Option<String>,
 }
 
 #[derive(Deserialize)]
