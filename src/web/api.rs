@@ -276,6 +276,11 @@ pub(super) async fn api_series(
         let _compute = SERIES_COMPUTE_LOCK
             .lock()
             .expect("series compute mutex poisoned");
+        // A concurrent identical miss may have filled the cache while this
+        // task waited for the compute lock; reuse it instead of scanning again.
+        if let Some(response) = cached_series(&key) {
+            return Ok(response);
+        }
         let response = match crate::series::compute_window(
             &state.db,
             mode,

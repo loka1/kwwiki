@@ -1043,7 +1043,7 @@ leak a path or SQL fragment to the client. The series cache is process-wide so
 it survives `AppState` clones, but its key includes the connection's address,
 so two stores (tests, or a second `Db`) never share an entry; the
 snapshot version in the key makes a refresh compute fresh candles immediately,
-and the resolved `to`/`count` in the key keeps differently paged windows in
+and the minute-rounded `to` plus `count` in the key keeps differently paged windows in
 separate entries (defaults are normalized to now/96 before hashing).
 `SERIES_CACHE_TTL_S = 60` bounds reuse of an old payload; at
 `SERIES_CACHE_MAX = 256` / `SERIES_CACHE_MAX_POINTS = 120_000` the store evicts
