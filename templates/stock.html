@@ -621,6 +621,8 @@
           <label class="check" title="متوسط متحرك بسيط لـ 21 فترة"><input type="checkbox" id="ind-sma21"> SMA 21 — متوسط بسيط</label>
           <label class="check" title="متوسط متحرك أسّي لـ 9 فترات"><input type="checkbox" id="ind-ema9" checked> EMA 9 — متوسط أسّي</label>
           <label class="check" title="متوسط متحرك أسّي لـ 21 فترة"><input type="checkbox" id="ind-ema21"> EMA 21 — متوسط أسّي</label>
+          <label class="check" title="متوسط متحرك بسيط لـ 50 فترة"><input type="checkbox" id="ind-sma50"> SMA 50 — متوسط بسيط</label>
+          <label class="check" title="متوسط متحرك أسّي لـ 50 فترة"><input type="checkbox" id="ind-ema50"> EMA 50 — متوسط أسّي</label>
           <label class="check" title="متوسط مرجّح بالحجم"><input type="checkbox" id="ind-vwap"> VWAP — متوسط مرجّح</label>
           <label class="check" title="نطاق بولينجر لـ 20 فترة"><input type="checkbox" id="ind-bb" checked> بولينجر 20 — نطاق</label>
           <label class="check" title="مؤشر القوة النسبية 14"><input type="checkbox" id="ind-rsi"> RSI 14 — قوة نسبية</label>
@@ -649,7 +651,8 @@
       <p class="summary-caption" id="summary-caption" role="status" aria-live="polite">جارٍ تحميل الملخص…</p>
     </div>
 
-    <div id="candle-chart" class="candle-chart" role="img" aria-label="مخطط شموع للبيانات المحمّلة">
+    <div id="candle-chart" class="candle-chart" role="img" aria-label="مخطط شموع للبيانات المحمّلة"
+      tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight + - Home" aria-describedby="chart-keys-hint">
       <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
       <div class="chart-legend" id="chart-legend">
         <p class="legend-hint" id="legend-hint">حرّك المؤشر على الشموع</p>
@@ -679,6 +682,7 @@
         </div>
       </div>
     </div>
+    <p class="chart-keys-hint" id="chart-keys-hint">لوحة المفاتيح: الأسهم للتنقل، +/− للتكبير، Home للملاءمة.</p>
     <details class="chart-data" id="chart-data">
       <summary>عرض البيانات كجدول <span class="chart-data-count" id="chart-data-count"></span></summary>
       <div class="chart-data-scroll">
@@ -914,6 +918,8 @@
     var sma21Toggle = document.getElementById("ind-sma21");
     var ema9Toggle = document.getElementById("ind-ema9");
     var ema21Toggle = document.getElementById("ind-ema21");
+    var sma50Toggle = document.getElementById("ind-sma50");
+    var ema50Toggle = document.getElementById("ind-ema50");
     var vwapToggle = document.getElementById("ind-vwap");
     var volumeToggle = document.getElementById("ind-volume");
     var logToggle = document.getElementById("ind-log");
@@ -1556,6 +1562,11 @@
       document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, .indicator-toggles input").forEach(function (el) {
         el.disabled = true;
       });
+      container.removeAttribute("tabindex");
+      container.removeAttribute("aria-keyshortcuts");
+      container.removeAttribute("aria-describedby");
+      var keysHint = document.getElementById("chart-keys-hint");
+      if (keysHint) keysHint.hidden = true;
       return;
     }
 
@@ -1782,6 +1793,14 @@
     });
     var ema21Series = chart.addLineSeries({
       color: "#fb7185", lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    var sma50Series = chart.addLineSeries({
+      color: "#2dd4bf", lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false,
+    });
+    var ema50Series = chart.addLineSeries({
+      color: "#c084fc", lineWidth: 1, priceLineVisible: false,
       lastValueVisible: false, crosshairMarkerVisible: false,
     });
     var vwapSeries = chart.addLineSeries({
@@ -2244,6 +2263,8 @@
       sma21Series.setData(sma21Toggle.checked ? smaValues(candles, 21) : []);
       ema9Series.setData(ema9Toggle.checked ? emaValues(candles, 9) : []);
       ema21Series.setData(ema21Toggle.checked ? emaValues(candles, 21) : []);
+      sma50Series.setData(sma50Toggle.checked ? smaValues(candles, 50) : []);
+      ema50Series.setData(ema50Toggle.checked ? emaValues(candles, 50) : []);
       vwapSeries.setData(vwapToggle.checked ? vwapValues(candles, latest.volume) : []);
       var bb = bbToggle.checked ? bollingerValues(candles, 20, 2) : [];
       bbMidSeries.setData(bb.map(function (point) { return { time: point.time, value: point.mid }; }));
@@ -2728,7 +2749,7 @@
         if (latest && latest.candles && latest.candles.length) fitView(latest.candles.length);
       });
     });
-    [sma9Toggle, sma21Toggle, ema9Toggle, ema21Toggle, vwapToggle, volumeToggle, bbToggle, rsiToggle, atrToggle].forEach(function (toggle) {
+    [sma9Toggle, sma21Toggle, ema9Toggle, ema21Toggle, sma50Toggle, ema50Toggle, vwapToggle, volumeToggle, bbToggle, rsiToggle, atrToggle].forEach(function (toggle) {
       toggle.addEventListener("change", redraw);
     });
     logToggle.addEventListener("change", applyScaleMode);
@@ -2737,7 +2758,7 @@
     // The summary is recomputed for the full series through the same
     // afterData/updateSummary path the loads use, so the cards and caption
     // never keep the previous preset's numbers.
-    document.getElementById("fit-chart").addEventListener("click", function () {
+    function fitAll() {
       currentRange = "";
       rangeBars = 0;
       paintRangeButtons();
@@ -2749,6 +2770,36 @@
       } else {
         chart.timeScale().fitContent();
       }
+    }
+    document.getElementById("fit-chart").addEventListener("click", fitAll);
+
+    // Keyboard control is bound to the chart box alone: page scrolling with
+    // arrows (and the Escape handling for fullscreen/line mode) is untouched
+    // everywhere else. Only handled keys cancel their default action.
+    var KEY_PAN = 0.1;
+    function panChart(direction) {
+      var range = chart.timeScale().getVisibleLogicalRange();
+      if (!range || !isFinite(range.from) || !isFinite(range.to)) return;
+      var span = range.to - range.from;
+      if (!(span > 0)) return;
+      var step = Math.max(1, span * KEY_PAN);
+      try {
+        chart.timeScale().setVisibleLogicalRange({
+          from: range.from + direction * step,
+          to: range.to + direction * step,
+        });
+      } catch (error) {}
+    }
+    container.addEventListener("keydown", function (event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      var key = event.key;
+      if (key === "ArrowLeft") panChart(-1);
+      else if (key === "ArrowRight") panChart(1);
+      else if (key === "+" || key === "=") zoomChart(0.7);
+      else if (key === "-" || key === "_") zoomChart(1.4);
+      else if (key === "Home") fitAll();
+      else return;
+      event.preventDefault();
     });
 
     // Keyboard refresh: «R» refetches the current series. Ignored while a

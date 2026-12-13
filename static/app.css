@@ -2511,6 +2511,25 @@ section.articles-summary {
   font-size: var(--fs-xs);
 }
 
+/* The chart box is a keyboard stop (arrows pan, +/− zoom, Home fits), so it
+   carries the shared accent ring while focused; no control lives inside the
+   role="img" subtree. */
+#candle-chart:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chart-keys-hint {
+  margin-block-start: 0.35rem;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.chart-keys-hint[hidden] {
+  display: none;
+}
+
 /* Chart frame + attribution overlay: the TradingView link is moved out of the
    role="img" chart box into this overlay (see the shared helper in base.html)
    so the image subtree has no focusable children. The overlay spans the chart
