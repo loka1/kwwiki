@@ -895,10 +895,15 @@
       else canonical.searchParams.delete("u");
       history.replaceState(null, "", canonical);
     }
-    var currentInterval = INTERVALS[requestedInterval] ? requestedInterval : "5m";
+    // URL presets are untrusted: `?i=constructor` must not resolve an
+    // inherited Object property (it would print function source in the UI).
+    function hasKey(table, key) {
+      return !!key && Object.prototype.hasOwnProperty.call(table, key);
+    }
+    var currentInterval = hasKey(INTERVALS, requestedInterval) ? requestedInterval : "5m";
     var currentRange = "";
     var rangeBars = 0;
-    if (requestedRange && RANGE_PRESETS[requestedRange]) {
+    if (hasKey(RANGE_PRESETS, requestedRange)) {
       currentRange = requestedRange;
       currentInterval = RANGE_PRESETS[requestedRange].interval;
       rangeBars = RANGE_PRESETS[requestedRange].bars;
@@ -1572,6 +1577,9 @@
         secondsVisible: false,
         rightOffset: 4,
         lockVisibleTimeRangeOnResize: true,
+        // 1px is the floor instead of the 8px default: the whole loaded
+        // series must stay reachable by zoom-out even at 360px.
+        minBarSpacing: 1,
       },
       crosshair: {
         mode: LightweightCharts.CrosshairMode.Normal,
@@ -1592,6 +1600,41 @@
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
     });
     kwwikiChartAttribution(container);
+    // ---------- resizes keep the user's window ----------
+    // lockVisibleTimeRangeOnResize preserves time-based zooms, but any refit
+    // on resize would still throw away the user's zoom/pan. Pin the last
+    // logical range and re-apply it after a window or fullscreen resize; only
+    // fit when no usable range exists yet (first paint).
+    var pinnedRange = null;
+    var pinnedWidth = container.clientWidth || 0;
+    var restoringPinnedRange = false;
+    chart.timeScale().subscribeVisibleLogicalRangeChange(function (range) {
+      if (restoringPinnedRange || !range) return;
+      // Ignore the logical churn a resize itself causes: keep the range that
+      // was on screen before the width changed and restore it afterwards.
+      if ((container.clientWidth || 0) !== pinnedWidth) return;
+      if (!isFinite(range.from) || !isFinite(range.to)) return;
+      pinnedRange = { from: range.from, to: range.to };
+    });
+    function refitOrKeepRange() {
+      if (!(latest && latest.candles && latest.candles.length)) return;
+      if (!pinnedRange) {
+        fitView(latest.candles.length);
+        return;
+      }
+      pinnedWidth = container.clientWidth || 0;
+      restoringPinnedRange = true;
+      try {
+        chart.timeScale().setVisibleLogicalRange(pinnedRange);
+        var actual = chart.timeScale().getVisibleLogicalRange();
+        if (actual && isFinite(actual.from) && isFinite(actual.to)) {
+          pinnedRange = { from: actual.from, to: actual.to };
+        }
+      } catch (error) {
+      } finally {
+        restoringPinnedRange = false;
+      }
+    }
     var chartFrame = container.closest(".chart-frame") || container;
     var zoomInButton = document.getElementById("zoom-in");
     var zoomOutButton = document.getElementById("zoom-out");
@@ -2060,8 +2103,11 @@
         priceWidth = 64;
       }
       var usable = Math.max(180, width - priceWidth - 6);
-      var spacing = count > 0 ? Math.floor(usable / count) : 10;
-      spacing = Math.max(8, Math.min(40, spacing));
+      // Never floor the spacing: the pane width divided by the bar count is
+      // exactly what fitContent needs, and on a 360px page all 96 buckets
+      // only fit at ~2.7px. The old 8px floor showed a third of the series.
+      var spacing = count > 0 ? usable / count : 10;
+      spacing = Math.max(1, Math.min(40, spacing));
       var visibleBars = Math.max(1, Math.floor(usable / spacing));
       var rightOffset = 2;
       if (count < visibleBars) {
@@ -2069,9 +2115,17 @@
         // the right edge so the single wide bar stays readable.
         rightOffset = Math.max(2, Math.min(30, Math.round((visibleBars - count) / 2)));
       }
-      chart.timeScale().applyOptions({ minBarSpacing: 8, rightOffset: rightOffset });
+      chart.timeScale().applyOptions({ rightOffset: rightOffset });
       chart.timeScale().fitContent();
       chart.timeScale().applyOptions({ barSpacing: spacing });
+      // A programmatic fit sets the baseline that later resizes restore.
+      pinnedWidth = container.clientWidth || 0;
+      try {
+        var fitted = chart.timeScale().getVisibleLogicalRange();
+        if (fitted && isFinite(fitted.from) && isFinite(fitted.to)) {
+          pinnedRange = { from: fitted.from, to: fitted.to };
+        }
+      } catch (error) {}
     }
 
     // Stack the auxiliary panes from the bottom of the plot (volume, then RSI,
@@ -2640,8 +2694,8 @@
     rangeButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         var key = button.getAttribute("data-range");
+        if (!hasKey(RANGE_PRESETS, key)) return;
         var preset = RANGE_PRESETS[key];
-        if (!preset) return;
         currentRange = key;
         currentInterval = preset.interval;
         rangeBars = preset.bars;
@@ -2680,6 +2734,9 @@
     logToggle.addEventListener("change", applyScaleMode);
     // «ملاءمة» always means the whole loaded series, so it clears the range
     // preset rather than keeping a bar cap that would leave part of it hidden.
+    // The summary is recomputed for the full series through the same
+    // afterData/updateSummary path the loads use, so the cards and caption
+    // never keep the previous preset's numbers.
     document.getElementById("fit-chart").addEventListener("click", function () {
       currentRange = "";
       rangeBars = 0;
@@ -2688,6 +2745,7 @@
       if (mode === "user") loadRangeCounts();
       if (latest && latest.candles && latest.candles.length) {
         fitView(latest.candles.length);
+        afterData(latest, requestSeq);
       } else {
         chart.timeScale().fitContent();
       }
@@ -2712,7 +2770,9 @@
       new ResizeObserver(function () {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function () {
-          if (latest && latest.candles && latest.candles.length) fitView(latest.candles.length);
+          // Never refit on resize: fullscreen, window and drawer width
+          // changes keep the bars the user chose on screen.
+          refitOrKeepRange();
         }, 150);
       }).observe(container);
     }

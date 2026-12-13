@@ -632,7 +632,7 @@
     var METRICS = ["articles", "edits", "bytes", "net"];
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800, "1M": 2592000 };
     if (METRICS.indexOf(currentMetric) === -1) currentMetric = "articles";
-    if (!INTERVALS[currentInterval]) currentInterval = "5m";
+    if (!Object.prototype.hasOwnProperty.call(INTERVALS, currentInterval)) currentInterval = "5m";
 
     var scale = "relative";
     var dataA = null;
