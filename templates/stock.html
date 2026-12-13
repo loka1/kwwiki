@@ -964,6 +964,18 @@
       <p>من مربع البحث أو التصفية في الشريط الجانبي؛ اكتب جزءًا من اسم المشارك أو المؤشر لتضييق القائمة، ثم اختر النتيجة لعرضها.</p>
     </details>
     <details class="faq-item">
+      <summary>كيف أرسم على المخطط؟</summary>
+      <p>من قائمة «أدوات الرسم» اختر «خط سعر أفقي» بنقرة واحدة، أو «خط اتجاه»/«مستطيل» بنقرتين. أثناء الرسم يظهر خط معاينة متقطع، و«Esc» يلغي الأداة. خيار «مسح الكل» يزيل الرسوم وخطوط السعر، وتبقى الرسوم محفوظة أثناء التنقل والتكبير.</p>
+    </details>
+    <details class="faq-item">
+      <summary>هل يمكنني الرسم بلوحة المفاتيح؟</summary>
+      <p>نعم: بعد اختيار «خط اتجاه» أو «مستطيل»، بقّ المخطط في التركيز واستخدم الأسهم لتحريك مؤشر الرسم (Shift لخطوة أكبر)، ثم «Enter» أو المسافة لتثبيت كل نقطة. أثناء الرسم تُعطَّل أسهم التنقل بين الشموع حتى لا تتحرك النافذة.</p>
+    </details>
+    <details class="faq-item">
+      <summary>كيف أغيّر نوع المخطط أو الفاصل؟</summary>
+      <p>من قائمة «النوع» اختر الشموع أو الأعمدة أو المساحة، ومن «الفاصل» اختر عرض الشمعة. يمكنك أيضًا سحب المخطط أفقيًا للتنقل، واستخدام عجلة الفأرة للتكبير، و«Home» لملاءمة كل البيانات، و«R» لإعادة جلب السلسلة.</p>
+    </details>
+    <details class="faq-item">
       <summary>من أين تأتي البيانات ومتى تتحدث؟</summary>
       <p>تُبنى اللقطة من نسخة قاعدة بيانات الويكي المكرّرة (replica) وواجهة برمجة الوسائط (API) وتُخزَّن محليًا، وتظهر كل خمس دقائق تقريبًا. إعادة تحميل الصفحة تجلب أحدث لقطة مخزنة لا تعديلات حية.</p>
     </details>
@@ -3451,6 +3463,9 @@
     }
     container.addEventListener("keydown", function (event) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // While a two-point drawing tool is armed the arrows move its virtual
+      // cursor, so chart panning/zooming must stand down.
+      if (activeTool === "trend" || activeTool === "rect") return;
       var key = event.key;
       if (key === "ArrowLeft") panChart(-1);
       else if (key === "ArrowRight") panChart(1);
