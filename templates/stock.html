@@ -2722,11 +2722,18 @@
       if (chartTypeSelect) chartTypeSelect.value = currentChartType;
     }
 
-    // «أحدث» only makes sense while the view sits before the newest bucket.
+    function panStep() {
+      return currentRange && RANGE_SECONDS[currentRange]
+        ? RANGE_SECONDS[currentRange]
+        : requestedCount() * (INTERVALS[currentInterval] || 300);
+    }
+    // «أحدث» only makes sense while the view sits before the newest bucket;
+    // «أقدم» stops before the oldest useful window (to=start is empty).
     function paintPanButtons() {
       var blocked = noSymbols || !currentSymbol;
+      var step = panStep();
       if (panOlderButton) {
-        panOlderButton.disabled = blocked || !competitionStart || viewEnd <= competitionStart;
+        panOlderButton.disabled = blocked || !competitionStart || viewEnd - step <= competitionStart;
       }
       if (panNewerButton) panNewerButton.disabled = blocked || !viewPanned;
     }
@@ -3312,13 +3319,12 @@
     // or by the loaded bucket span when no range is set.
     function panWindow(direction) {
       if (noSymbols || !currentSymbol) return;
-      var step = currentRange && RANGE_SECONDS[currentRange]
-        ? RANGE_SECONDS[currentRange]
-        : requestedCount() * (INTERVALS[currentInterval] || 300);
+      var step = panStep();
       if (direction < 0) {
-        var older = Math.max(competitionStart, viewEnd - step);
-        if (older >= viewEnd) return;
-        viewEnd = older;
+        // Never request to=start: it is an empty window. Stop before the
+        // oldest bucket that still has room for a full visible span.
+        if (viewEnd - step <= competitionStart) return;
+        viewEnd -= step;
         viewPanned = viewEnd < nowSeconds();
       } else {
         var now = nowSeconds();
