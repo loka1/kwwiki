@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::arwiki::ArwikiClient;
 use crate::db::Db;
-use crate::model::{build_snapshot, ArticleMeta, COMPETITION_END, COMPETITION_START};
+use crate::model::{build_snapshot, ArticleMeta, Snapshot, COMPETITION_END, COMPETITION_START};
 use crate::replica::Replica;
 use crate::time;
 
@@ -86,11 +86,11 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
         }
     }
 
-    let mut snapshot = build_snapshot(end, &participants, &meta, &stored, &articles_meta);
-    // Window math uses the competition-clamped `end`; freshness uses the run
-    // time so the dashboard does not freeze as stale after the deadline.
-    snapshot.generated_at = started;
-    snapshot.source = "replica+api".into();
+    let snapshot = finish_snapshot(
+        build_snapshot(end, &participants, &meta, &stored, &articles_meta),
+        started,
+        "replica+api",
+    );
     db.save_snapshot(&snapshot)?;
     db.record_refresh_run(
         started,
@@ -113,6 +113,15 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
         refs: refs_count,
         source: snapshot.source,
     })
+}
+
+/// Separate window math from freshness: the snapshot's window ends at the
+/// competition-clamped `end` (built by `build_snapshot`), while `generated_at`
+/// is the run start so the dashboard does not freeze as stale after the deadline.
+fn finish_snapshot(mut snapshot: Snapshot, started: i64, source: &str) -> Snapshot {
+    snapshot.generated_at = started;
+    snapshot.source = source.to_string();
+    snapshot
 }
 
 /// Replica window for `[start, end]` in the replica's `YYYYMMDDHHMMSS` format.
@@ -139,6 +148,7 @@ fn prune_missing(articles_meta: &mut HashMap<i64, ArticleMeta>, missing: &[i64])
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Event, Participant};
 
     #[test]
     fn replica_window_keeps_the_inclusive_end() {
@@ -173,5 +183,50 @@ mod tests {
         assert!(!articles_meta.contains_key(&1));
         assert!(articles_meta.contains_key(&2));
         assert_eq!(articles_meta.len(), 1);
+    }
+
+    #[test]
+    fn finish_snapshot_after_deadline_stamps_run_time_but_clamps_the_window() {
+        let started = COMPETITION_END + 86_400;
+        let (participants, events) = synthetic();
+        let built = build_snapshot(
+            COMPETITION_END,
+            &participants,
+            &HashMap::new(),
+            &events,
+            &HashMap::new(),
+        );
+        // Sanity: the window math already ends at the competition boundary.
+        assert_eq!(built.window_start, COMPETITION_START);
+        assert_eq!(built.window_end, COMPETITION_END);
+
+        let snapshot = finish_snapshot(built, started, "replica+api");
+
+        assert_eq!(snapshot.generated_at, started);
+        assert_eq!(snapshot.window_start, COMPETITION_START);
+        assert_eq!(snapshot.window_end, COMPETITION_END);
+        assert_eq!(snapshot.source, "replica+api");
+    }
+
+    #[test]
+    fn finish_snapshot_during_competition_keeps_window_at_run_time() {
+        let started = COMPETITION_START + 5 * 86_400;
+        let (participants, events) = synthetic();
+        let snapshot = finish_snapshot(
+            build_snapshot(
+                started,
+                &participants,
+                &HashMap::new(),
+                &events,
+                &HashMap::new(),
+            ),
+            started,
+            "replica+api",
+        );
+
+        assert_eq!(snapshot.generated_at, started);
+        assert_eq!(snapshot.window_start, COMPETITION_START);
+        assert_eq!(snapshot.window_end, started);
+        assert_eq!(snapshot.source, "replica+api");
     }
 }
