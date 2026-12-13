@@ -2704,6 +2704,41 @@ section.articles-summary {
   border-color: var(--accent);
 }
 
+.chart-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.chart-tool {
+  min-inline-size: 2.25rem;
+}
+
+.chart-tool[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+
+.chart-frame:fullscreen {
+  inline-size: 100vw;
+  block-size: 100vh;
+  background: var(--bg);
+}
+
+.chart-frame:fullscreen #candle-chart {
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.chart-frame:fullscreen .chart-legend {
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+}
+
 .stock-note {
   margin-block-start: 0.5rem;
   color: var(--muted);
@@ -2865,6 +2900,10 @@ section.articles-summary {
 
   .pagination a {
     min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+  }
+
+  .chart-tool {
     min-inline-size: 2.75rem;
   }
 

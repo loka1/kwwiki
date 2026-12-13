@@ -600,6 +600,16 @@
         </div>
         <button type="button" id="fit-chart" class="fit-button" title="اعرض السلسلة المحمّلة كاملة">ملاءمة</button>
       </section>
+      <section class="filter-cluster chart-tools" aria-labelledby="chart-tools-label">
+        <span class="filter-cluster-label" id="chart-tools-label">أدوات الرسم</span>
+        <div class="chart-actions" id="chart-actions" role="group" aria-label="أدوات الرسم البياني">
+          <button type="button" class="fit-button chart-tool" id="zoom-in" title="تكبير الرسم" aria-label="تكبير الرسم">+</button>
+          <button type="button" class="fit-button chart-tool" id="zoom-out" title="تصغير الرسم" aria-label="تصغير الرسم">−</button>
+          <button type="button" class="fit-button chart-tool" id="magnet-toggle" aria-pressed="false" title="التصاق المؤشر بأقرب سعر">مغناطيس</button>
+          <button type="button" class="fit-button chart-tool" id="chart-fullscreen" aria-pressed="false" title="عرض الرسم على كامل الشاشة">ملء الشاشة</button>
+          <button type="button" class="fit-button chart-tool" id="chart-snapshot" title="تنزيل صورة الرسم">صورة</button>
+        </div>
+      </section>
       <details class="filter-cluster advanced" id="advanced-indicators" open>
         <summary>مؤشرات إضافية (اختياري)</summary>
         <div class="filter-cluster indicator-toggles" id="indicator-toggles" role="group" aria-label="مؤشرات إضافية على الرسم">
@@ -1556,9 +1566,106 @@
         borderColor: "#30363d",
         timeVisible: true,
         secondsVisible: false,
+        rightOffset: 4,
+        lockVisibleTimeRangeOnResize: true,
       },
+      crosshair: {
+        mode: LightweightCharts.CrosshairMode.Normal,
+        vertLine: {
+          color: "#58a6ff",
+          width: 1,
+          style: LightweightCharts.LineStyle.Dashed,
+          labelBackgroundColor: "#1f6feb",
+        },
+        horzLine: {
+          color: "#58a6ff",
+          width: 1,
+          style: LightweightCharts.LineStyle.Dashed,
+          labelBackgroundColor: "#1f6feb",
+        },
+      },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
     });
     kwwikiChartAttribution(container);
+    var chartFrame = container.closest(".chart-frame") || container;
+    var zoomInButton = document.getElementById("zoom-in");
+    var zoomOutButton = document.getElementById("zoom-out");
+    var magnetButton = document.getElementById("magnet-toggle");
+    var fullscreenButton = document.getElementById("chart-fullscreen");
+    var snapshotButton = document.getElementById("chart-snapshot");
+    var magnetOn = false;
+
+    function zoomChart(factor) {
+      var range = chart.timeScale().getVisibleLogicalRange();
+      if (!range) {
+        chart.timeScale().fitContent();
+        return;
+      }
+      var center = (range.from + range.to) / 2;
+      var half = Math.max(2.5, ((range.to - range.from) * factor) / 2);
+      chart.timeScale().setVisibleLogicalRange({ from: center - half, to: center + half });
+    }
+    if (zoomInButton) zoomInButton.addEventListener("click", function () { zoomChart(0.7); });
+    if (zoomOutButton) zoomOutButton.addEventListener("click", function () { zoomChart(1.4); });
+    if (magnetButton) {
+      magnetButton.addEventListener("click", function () {
+        magnetOn = !magnetOn;
+        chart.applyOptions({
+          crosshair: {
+            mode: magnetOn ? LightweightCharts.CrosshairMode.Magnet : LightweightCharts.CrosshairMode.Normal,
+          },
+        });
+        magnetButton.setAttribute("aria-pressed", magnetOn ? "true" : "false");
+        magnetButton.classList.toggle("active", magnetOn);
+      });
+    }
+    function paintFullscreenButton() {
+      if (!fullscreenButton) return;
+      var active = document.fullscreenElement === chartFrame;
+      fullscreenButton.setAttribute("aria-pressed", active ? "true" : "false");
+      fullscreenButton.classList.toggle("active", active);
+      fullscreenButton.textContent = active ? "خروج من الشاشة" : "ملء الشاشة";
+    }
+    if (fullscreenButton) {
+      fullscreenButton.addEventListener("click", function () {
+        if (document.fullscreenElement === chartFrame) {
+          if (document.exitFullscreen) document.exitFullscreen();
+          return;
+        }
+        if (!chartFrame.requestFullscreen) return;
+        chartFrame.requestFullscreen().catch(function () { /* unsupported */ });
+      });
+      document.addEventListener("fullscreenchange", paintFullscreenButton);
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && document.fullscreenElement === chartFrame && document.exitFullscreen) {
+          document.exitFullscreen();
+        }
+      });
+    }
+    if (snapshotButton) {
+      snapshotButton.addEventListener("click", function () {
+        var canvas;
+        try {
+          canvas = chart.takeScreenshot();
+        } catch (error) {
+          canvas = container.querySelector("canvas");
+        }
+        if (!canvas || !canvas.toBlob) return;
+        canvas.toBlob(function (blob) {
+          if (!blob) return;
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement("a");
+          link.href = url;
+          link.download = "kwwiki-" + filePart(currentSymbol, "symbol") + "-" + filePart(currentInterval, "interval") + "-" + fileStamp() + ".png";
+          link.rel = "noopener";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        }, "image/png");
+      });
+    }
 
     // Canvas text does not repaint when the Cairo webfont finishes loading.
     if (document.fonts) {
