@@ -309,10 +309,13 @@ active filters are mirrored as removable `.filter-chip` buttons under the
 updated line plus «مسح الكل»; clicking a chip clears just that filter and
 re-renders. A «مريح/مكثف» density switch (`aria-pressed`) adds/removes
 `#monitor-table.dense`, persists in `localStorage` under
-`kwwiki.monitor.density` and defaults to «مريح»; the second sticky header row
-is offset by the runtime-measured `--m-head-h`, so font/density changes cannot
-leave a gap. The selection bar is sticky below the measured chrome
-(`--m-chrome-h`), keeping «قارن المحددين» reachable while a long table scrolls.
+`kwwiki.monitor.density` and defaults to «مريح»; both sticky header rows sit
+at a runtime `--m-page-offset` (the site-chrome overlap, raised to the bottom
+of a visible compare bar + 4px), the second adding the runtime-measured
+`--m-head-h` so font/density changes cannot leave a gap, with a `--surface-2`
+band masking the vacated offset. The selection bar is sticky at
+`calc(var(--m-chrome-h) + 0.35rem)`, keeping «قارن المحددين» reachable while a
+long table scrolls.
 Grouped radio rows live in `.check-group` elements with `role="group"` and an
 Arabic label (the import mode is a `role="radiogroup"`), and every saved-view
 delete button carries a per-view `aria-label` («حذف العرض: <name>») beside its

@@ -239,6 +239,7 @@ moves with every refresh.
 | `.stock-stats` / `.stock-stat` | per-user summary cards refreshed from `/api/user` (edits, articles, added/net bytes, today's edits, average gap, 7-day moving average, last edit) |
 | `.interval-tabs` / `.interval-tab` | period switch 1د/5د/10د/15د/«ساعة»/«ساعتان»/يوم/أسبوع/شهر; the 5-minute tab is active by default and the choice is kept in `?i=`. `/compare` uses the same control without the 2h tab |
 | `.candle-chart` | 440px Lightweight Charts container for candles, line, or area plus volume and indicator overlays (520px at ≥1700px); bar spacing and price-scale margins adapt to the interval, viewport and enabled overlays; hosts the absolutely positioned legend |
+| `.chart-frame` / `.chart-attribution` | positioned wrapper around a Lightweight Charts `role="img"` box and its attribution overlay (inset 0, `z-index: 3`, `pointer-events: none` except the link); the shared `kwwikiChartAttribution` helper in `base.html` lifts the library-injected TradingView link out of the image subtree into the overlay, where it stays visible in the bottom corner and keyboard reachable with the 2px focus ring |
 | `.load-bar` | fixed 3px top sweep while `/api/series` loads (disabled under reduced motion) |
 | `.chart-load-pill` | in-chart status pill «جارٍ تحميل البيانات…» |
 | `.chart-legend` / `.legend-hint` / `.legend-body` | crosshair legend frame, its «حرّك المؤشر على الشموع» hint, and the hidden value block |
@@ -266,10 +267,10 @@ moves with every refresh.
 | `.filter-chips` / `.filter-chip` / `.filter-chips-label` / `.filter-chip-clear` | script-rendered active-filter strip under the monitor updated line (hidden when empty): one removable pill per search/scope/group/size/change/wiki-group/pace/period/minimum-edit filter, a «فلاتر نشطة» label and «مسح الكل» |
 | `.density-toggle` / `#monitor-table.dense` | «مريح/مكثف» row-density switch (`aria-pressed`) that shrinks table padding/font and the selection checkbox; the choice persists in `localStorage` under `kwwiki.monitor.density` |
 | `.table-wrap` | horizontal/vertical scroll container with rounded border |
-| `.monitor-table` | sortable table with 19 data columns after a leading «تحديد» selection column: sticky grouped header rows with `scope="col|colgroup"`, a sticky user-name column (the second cell, `nth-child(2)`, since selection comes first), totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups. The gap group is «متوسط الفاصل (تعديل)» (بين التعديلات) and «متوسط الفاصل (مقالة)» (بين المقالات); the second header row's sticky offset is measured at runtime into `--m-head-h` after font/density changes. The table sits in a `role="region" tabindex="0"` wrap with an sr-only `<caption>` |
+| `.monitor-table` | sortable table with 19 data columns after a leading «تحديد» selection column: sticky grouped header rows with `scope="col|colgroup"`, a sticky user-name column (the second cell, `nth-child(2)`, since selection comes first), totals footer; المستخدم/المجموعة are the always-rendered base columns, followed by the toggleable pace 1 / edits 5 / articles 5 / gaps 2 / summary 4 groups. The gap group is «متوسط الفاصل (تعديل)» (بين التعديلات) and «متوسط الفاصل (مقالة)» (بين المقالات); both header rows pin at a runtime `--m-page-offset` (the site-chrome overlap, raised to the bottom of a visible compare bar + 4px); the second adds the measured first-row height `--m-head-h` (`calc(var(--m-page-offset) + var(--m-head-h))`), and a `::before` band painted in `--surface-2` masks the vacated offset so no row digits peek through. The table sits in a `role="region" tabindex="0"` wrap with an sr-only `<caption>` |
 | `.sort-btn` | real button inside each sortable `th[data-key]`: transparent, inherits the header font, keeps the whole cell clickable, gets the 2px focus ring, and is the target of the `aria-sort` toggle (ascending/descending; name/group ascending by default, numeric descending) |
 | `.select-col` / `.select-cell` / `.row-select` / `.row-selected` | leading «تحديد» checkbox column (fixed 2.8rem, centered, not sticky) and the picked-row highlight; at ≤700px the column widens to 3.25rem and `.row-select` is a 2.75rem `appearance: none` tap target drawing a 1rem SVG box (accent fill + tick when checked); never a data column, column-toggle group, CSV field or saved-view field |
-| `.compare-bar` / `.compare-hint` / `.compare-note` / `.compare-action` | inline selection strip above the monitor table (styles inline in `monitor.html`): one-pick hint, the two-pick «قارن المحددين» pill linking to `/compare?mode=user&a=…&b=…`, and the monitor's own `.compare-note` two-pick-limit message; hidden at zero picks and sticky below the measured chrome height (`--m-chrome-h`) so the picks stay reachable over a long table |
+| `.compare-bar` / `.compare-hint` / `.compare-note` / `.compare-action` | inline selection strip above the monitor table (styles inline in `monitor.html`): one-pick hint, the two-pick «قارن المحددين» pill linking to `/compare?mode=user&a=…&b=…`, and the monitor's own `.compare-note` two-pick-limit message; hidden at zero picks and sticky at `calc(var(--m-chrome-h) + 0.35rem)` so the picks stay reachable over a long table; while visible its bottom edge + 4px feeds the table's `--m-page-offset`, so the sticky header clears the bar instead of painting over it |
 | `.monitor-columns` | «الأعمدة» tray in the action row (styles inline in `monitor.html`) |
 | `.monitor-views` / `.view-save` / `.view-list` / `.view-apply` / `.view-default` / `.view-del` / `.view-empty` / `.view-io` / `.view-mode` / `.view-error` | «العروض المحفوظة» tray: name input + save button, saved-view list with apply/delete and the «افتراضي» marker, the export/import buttons with their hidden file input, the merge/replace radiogroup, and the `role="alert"` import-error line (styles inline in `monitor.html`) |
 | `.pace-badge` / `.pace-up` / `.pace-flat` / `.pace-quiet` | derived «وتيرة» pill: صاعدة (accent), مستقرة (surface), هادئة (muted outline) |
@@ -302,7 +303,7 @@ moves with every refresh.
 | `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), Arabic source label (`replica+api` → «قاعدة بيانات المسابقة وواجهة ويكيبيديا», `demo` → «بيانات تجريبية», other keys verbatim) and waiting text; `aria-live="polite"` |
 | `.meta-chip` | danger-outlined «بيانات قديمة» chip, shown only when `stale` |
 | `.status` / `.status-head` / `.status-intro` / `.status-back` / `.status-chip` / `.status-group` / `.status-group-title` / `.status-grid` / `.status-grid-pipeline` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-check` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): back link, freshness chip (`.fresh`/`.stale`/`.wait`), two titled groups — «اللقطة الحالية» with an auto-fitting `minmax(11rem, 1fr)` grid and «التحديث والفحص» with three columns (one ≤700px) — tabular values, the last-run badge (`.ok`/`.error`/`.none`), the 1-second auto-refresh countdown, «آخر فحص للصفحة HH:MM:SS» in local time (updated on every render), `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails. The chip and badge each carry a colored dot via `::before`, so status is not colour-only |
-| `.header-inner` | full-width header row; stats wrap on 701–1200px and, at ≤700px, scroll horizontally with a visible 4px `--border` scrollbar, `scroll-padding-inline: 0.75rem`, an inline-end edge mask fade and `scroll-snap-type: x proximity` |
+| `.header-inner` | full-width header row; stats wrap on 701–1200px and, at ≤700px, scroll horizontally with a visible 4px `--border` scrollbar, `scroll-padding-inline: 0.75rem`, an inline-end edge mask fade and `scroll-snap-type: x proximity`; the whole strip is a focusable labelled `role="group"` (`aria-label="شريط الإحصاءات"`, `tabindex="0"`) with an inset focus ring (`outline-offset: -2px`) |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
 | `.site-footer` | bottom band: footer status row, developer/bot/X credits, then repository, GPL license and `/status` links |
 | `.nf` / `.nf-code` / `.nf-path` / `.nf-links` | 404 page frame (max 40rem): oversized accent «404», heading and explanation, the attempted path in an LTR monospace pill that wraps anywhere, and the six section pills; links stretch full width under 420px (styles inline in `404.html`) |
@@ -550,14 +551,18 @@ clusters at ≥701px, full-width stacking below):
 
 ## External assets
 
-Three files load from jsDelivr and one webfont stylesheet from Google Fonts;
-nothing else is fetched cross-origin. ApexCharts (`apexcharts.min.js`,
+Three chart files load from jsDelivr and Cairo from Google Fonts: one
+stylesheet from `fonts.googleapis.com` plus the woff2 files it references on
+`fonts.gstatic.com`. ApexCharts (`apexcharts.min.js`,
 `apexcharts.css`) is used by `/` only, Lightweight Charts by the stock
-(`/users`, `/indices`) and compare pages. Each CDN tag is pinned to an exact
-version and carries `integrity="sha384-…"` (base64 SHA-384 of the decoded
+(`/users`, `/indices`) and compare pages. Each jsDelivr tag is pinned to an
+exact version and carries `integrity="sha384-…"` (base64 SHA-384 of the decoded
 response body) plus `crossorigin="anonymous"` — SRI needs a CORS fetch, and
 jsDelivr answers `access-control-allow-origin: *` on all three files. The
-templates keep their offline fallback text so a blocked or failed asset
+Google Fonts stylesheet and the woff2 responses carry no SRI: the CSS is
+generated per user agent and names font URLs that are not in our markup, so
+Cairo stays pinned by the `family=Cairo:wght@400;500;600;700` request instead.
+The templates keep their offline fallback text so a blocked or failed asset
 degrades to a message instead of an empty chart.
 
 | Asset | URL | Version | `sha384-` |
@@ -565,13 +570,15 @@ degrades to a message instead of an empty chart.
 | ApexCharts JS | `https://cdn.jsdelivr.net/npm/apexcharts@4.7.0/dist/apexcharts.min.js` | 4.7.0 | `Hf0cGsweCbozkRP14s5KIue6STJYKaoipB/i1gTdbX+umKD59qA/Szk42FPMuKtB` |
 | ApexCharts CSS | `https://cdn.jsdelivr.net/npm/apexcharts@4.7.0/dist/apexcharts.css` | 4.7.0 | `GF1s8jF32zLD57ceFeeUbNlkqBeskIzefks9OiUhn+m5GiKoRcZwv97Mdfhv30dy` |
 | Lightweight Charts | `https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js` | 4.2.0 | `OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA` |
-| Cairo | `https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap` | 400–700 | — (Google serves dynamic CSS; no SRI) |
+| Cairo stylesheet | `https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap` | 400–700 | — (Google generates the CSS per user agent; no SRI) |
+| Cairo woff2 | `https://fonts.gstatic.com/…` (URLs returned by that stylesheet) | — | — (font files are referenced from the generated CSS; no SRI) |
 
-Refreshing a hash after a version bump: `curl --compressed -sSL <url> |
+Refreshing a jsDelivr hash after a version bump: `curl --compressed -sSL <url> |
 openssl dgst -sha384 -binary | openssl base64 -A`, then prefix `sha384-`. The
 `--compressed` flag matters — hash the decoded body the browser sees, not the
 wire bytes. Never pin a moving tag (`@4`, `@4.2`), and if a tag fails its hash
 in a browser revert that tag (and its hash) rather than leave the page broken.
+The Google Fonts stylesheet and its woff2 files have no hash to refresh.
 
 ## Rules
 
@@ -579,7 +586,7 @@ in a browser revert that tag (and its hash) rather than leave the page broken.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors outside `:root`; spacing and type come from
   the authored scale (4px step, six sizes) rather than ad-hoc values.
-- **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts `4.7.0` (home heatmap, participation, hourly activity) and Lightweight Charts `4.2.0` (stock and compare pages), both from jsDelivr. Exact versions only, each tag carrying `integrity="sha384-…"` + `crossorigin="anonymous"` (hashes in §External assets). Cairo is the only font.
+- **CSS is inlined** by the templates; there is no asset route. External stylesheets are the Cairo request to `fonts.googleapis.com` (its woff2 files come from `fonts.gstatic.com`) and ApexCharts' stylesheet on `/`; scripts are ApexCharts `4.7.0` (home heatmap, participation, hourly activity) and Lightweight Charts `4.2.0` (stock and compare pages), both from jsDelivr. The jsDelivr tags are exact versions, each carrying `integrity="sha384-…"` + `crossorigin="anonymous"` (hashes in §External assets); the Google Fonts stylesheet and woff2 files are pinned by the family request but carry no SRI. Cairo is the only font.
 - **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`,
   `templates/articles.html` (active-filter chips render server-side; the script
   implements «نسخ رابط التصفية» and its readonly fallback plus the saved-filter
@@ -645,10 +652,11 @@ the no-horizontal-scroll contract at 360px.
 
 - **Skip link + landmark.** `base.html` starts with `.skip-link` («تخطَّ إلى المحتوى») targeting `main#main-content`, which carries `tabindex="-1"` so focus moves there. The link is the first tab stop, is 44px tall, and the sticky chrome is cleared with `scroll-padding-block-start`.
 - **Current page.** Every nav tab sets `aria-current="page"` when active and is drawn with `--fg` bold text plus a 2px inset accent underline — not colour alone; pagination does the same for the current page.
-- **Focus.** `:focus-visible` is a 2px `--accent` ring at 2px offset on every keyboard target (links, buttons, tabs, filter summaries, stock links, pagination, monitor rows, saved-view controls and the skip link); custom search/filter wrappers show a `:focus-within` ring.
+- **Focus.** `:focus-visible` is a 2px `--accent` ring, at 2px offset by default, on keyboard targets (links, buttons, tabs, filter summaries, stock links, pagination, saved-view controls and the skip link). The sticky header strip is a target too, but a labelled group: `.header-inner` carries `role="group"`, `aria-label="شريط الإحصاءات"` and `tabindex="0"`, and draws its ring inset (`outline-offset: -2px`) so it stays inside the band instead of spilling over the page; page/table containers that would clip an outer ring (`main#main-content`, a focused monitor row, tray option rows) use the same inset variant, while ordinary controls keep the 2px outward offset. Custom search/filter wrappers show a `:focus-within` ring.
 - **Scrollable table regions.** `/articles` and `/monitor` wrap their tables in `.table-wrap` with `role="region"`, an Arabic `aria-label` (جدول المقالات / جدول المستخدمين) and `tabindex="0"`, and each table carries a visually hidden `<caption>`; header cells use `scope="col|colgroup"`, so keyboard users can scroll a wide table and assistive tech announces both the region and its purpose. Monitor sortable headers add `aria-sort` to the active column and expose the real `.sort-btn` inside the `th`.
+- **Chart images.** A chart box that carries `role="img"` must have no focusable descendants: a control inside an image role is a nested-interactive violation and its subtree is not announced as controls. The Lightweight Charts containers therefore keep `role="img"` plus a summary `aria-label` on the chart box alone, while the library's injected TradingView link is moved by `kwwikiChartAttribution` into a sibling `.chart-attribution` overlay inside `.chart-frame` (inset 0, `pointer-events: none` except the link); the link remains tabbable and keeps its 2px `--accent` focus ring. Do not add links, buttons or `tabindex` elements inside a `role="img"` chart.
 - **Neutral swap.** «تبديل» between the compare pickers is a transparent, muted anchor with a 1px `--border` edge; hover keeps the transparent fill and shifts the border to `--muted` with `--fg` text. It deliberately takes neither side colour (side أ accent, side ب orange), so it reads as a neutral action between the two tinted pickers; plain clicks swap in place while modifier/middle clicks follow the server-rendered swapped href.
-- **Tabular gaps and measured sticky offsets.** The monitor's two gap columns (`col-gaps`) are `.num` cells with tabular numerals, so «متوسط الفاصل (تعديل)» and «متوسط الفاصل (مقالة)» line up across rows. The second sticky header row is offset by the runtime-measured `--m-head-h` (font and density changes move the first row), and the comparison bar pins under `--m-chrome-h`.
+- **Tabular gaps and measured sticky offsets.** The monitor's two gap columns (`col-gaps`) are `.num` cells with tabular numerals, so «متوسط الفاصل (تعديل)» and «متوسط الفاصل (مقالة)» line up across rows. Both sticky header rows sit at a runtime `--m-page-offset` equal to the site-chrome overlap (raised to the bottom of a visible compare bar + 4px); the second adds the runtime-measured `--m-head-h`, because font and density changes move the first row, and a `--surface-2` band masks the vacated offset. The comparison bar itself pins at `calc(var(--m-chrome-h) + 0.35rem)`.
 - **Transparent active row.** The selected `.stock-link` keeps a transparent background and is marked by the 2px accent inline-start border plus `--fg`/600 text; the compare picker adds `--surface-2` to fit its framed slot. Selection never shifts row height or turns the row into a filled button.
 - **Mobile targets.** At ≤700px every tapped control has a 44px (`2.75rem`) block-size floor: native buttons/selects/submit inputs/summaries plus the tabs, skip link, action links, pagination, filter rows/actions and the search fields; the `/articles` «تصدير CSV» pill and reset links are centred `inline-flex` 44px targets, and each monitor row checkbox is a 2.75rem `appearance: none` hit box around a 1rem glyph (its column widens to 3.25rem). An open filter tray is full width, and at ≤520px the labelled numeric row
   stretches with its input full width. Visible text is never below 11px — the shared rule raises the page-scoped sub-11px labels.
@@ -748,9 +756,13 @@ the no-horizontal-scroll contract at 360px.
   grouped into labelled clusters (بحث/الفترة/المجموعات/مؤشرات) and the active
   ones render as removable `.filter-chip` buttons under the updated line with
   «مسح الكل»; «مريح/مكثف» switches row density and persists in `localStorage`
-  under `kwwiki.monitor.density` (default «مريح»). The second sticky header row
-  is offset by a runtime-measured `--m-head-h`, and the comparison bar is sticky
-  under `--m-chrome-h`, so both stay usable while the long table scrolls. The
+  under `kwwiki.monitor.density` (default «مريح»). The first sticky header row
+  sits at `--m-page-offset` (the chrome overlap, raised to clear a visible
+  compare bar), the second at `calc(var(--m-page-offset) + var(--m-head-h))`
+  with `--m-head-h` measured at runtime, and a `--surface-2` band masks the
+  vacated offset; the comparison bar itself is sticky at
+  `calc(var(--m-chrome-h) + 0.35rem)`, so all stay usable while the long table
+  scrolls. The
   wave is presentation-only: the saved-view schema is **unchanged** and stays
   `kwwiki.monitor.views.v4` (no version bump).
 - **`/compare`:** the page starts loading both sides at once, shows the

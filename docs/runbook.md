@@ -116,7 +116,7 @@ geolocation=()`, but the Toolforge edge replaces it with
 `browsing-topics=()` before the response leaves, so the camera/microphone/
 geolocation policy never reaches clients (a local `curl` against the process
 still shows it). The app deliberately sets no CSP (inline CSS/script plus the
-jsDelivr charts) and no HSTS (Toolforge terminates TLS); the edge adds HSTS and
+pinned jsDelivr charts) and no HSTS (Toolforge terminates TLS); the edge adds HSTS and
 a report-only CSP of its own, so those two on the wire are not the app's.
 
 ## Fallbacks and 404
@@ -797,8 +797,11 @@ Never commit `data/*.db*`.
 
 - Editing `data/home.json` only changes labels/placeholder values; the live snapshot comes from SQLite.
 - SQLite files under `data/` are ignored by the watcher (`--ignore 'data/*.db*'`).
-- The overview uses ApexCharts 4 and the stock pages Lightweight Charts 4.2 from
-  jsDelivr; without network the chart box shows its fallback text.
+- Chart assets are pinned, not floating: ApexCharts `4.7.0` (JS + CSS) on `/`
+  only, Lightweight Charts `4.2.0` on `/users`, `/indices` and `/compare`, both
+  from jsDelivr with `integrity="sha384-…"` + `crossorigin="anonymous"` (hashes
+  in `design.md` §External assets). Without network the chart box shows its
+  fallback text.
 
 ## Checks
 
