@@ -62,6 +62,8 @@
     display: none;
   }
   .stock-layout[data-empty="true"] .stock-head-actions,
+  .stock-layout[data-empty="true"] .chart-selects,
+  .stock-layout[data-empty="true"] .drawing-status,
   .stock-layout[data-empty="true"] .chart-controls,
   .stock-layout[data-empty="true"] #user-sort {
     display: none;
@@ -267,6 +269,119 @@
     color: var(--fg);
     font-size: var(--fs-sm);
     font-weight: 600;
+  }
+  /* Trading-style selector row: native selects so the browser owns touch,
+     keyboard and picker behaviour. Each select is a labelled control above
+     the legacy quick-preset buttons, never instead of them. */
+  .chart-selects {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.45rem 0.6rem;
+    margin-block: 0.55rem 0.35rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .chart-select {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .chart-select-label {
+    padding-inline: 0.2rem;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .chart-select select {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: 2.25rem;
+    padding-block: 0.2rem;
+    padding-inline: 0.5rem 1.4rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+  }
+  .chart-select select:hover {
+    border-color: var(--accent);
+  }
+  .chart-select select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .drawing-status {
+    margin-block: 0.1rem 0;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    line-height: 1.6;
+  }
+  .drawing-status[hidden] {
+    display: none;
+  }
+  /* Drawing overlay sits above the chart canvases; it only takes pointer
+     events while a two-click tool (trend line, rectangle) is armed. */
+  .drawing-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .drawing-layer .drawing-capture {
+    fill: transparent;
+    pointer-events: none;
+  }
+  .drawing-shape {
+    vector-effect: non-scaling-stroke;
+  }
+  .drawing-shape-trend {
+    stroke: #58a6ff;
+    stroke-width: 1.5;
+  }
+  .drawing-shape-rect {
+    fill: rgba(88, 166, 255, 0.12);
+    stroke: #58a6ff;
+    stroke-width: 1.25;
+  }
+  .drawing-anchor {
+    fill: #58a6ff;
+  }
+  .drawing-preview .drawing-shape-trend {
+    stroke-dasharray: 5 4;
+  }
+  .drawing-preview .drawing-shape-rect {
+    fill: rgba(88, 166, 255, 0.08);
+    stroke-dasharray: 5 4;
+  }
+  #candle-chart.drawing-mode,
+  #candle-chart.drawing-mode canvas {
+    cursor: crosshair;
+  }
+  #candle-chart.drawing-mode .drawing-layer {
+    pointer-events: auto;
+  }
+  #candle-chart.drawing-mode .drawing-capture {
+    pointer-events: all;
+  }
+  @media (max-width: 640px) {
+    .chart-select {
+      flex: 1 1 8.5rem;
+    }
+    .chart-select select {
+      min-block-size: 2.75rem;
+    }
   }
   /* The active choice must read at a glance, not just by a 2px edge. */
   .stock-layout .mini-tab.active,
@@ -533,6 +648,60 @@
         <span class="copy-status" id="copy-status" role="status" aria-live="polite"></span>
       </div>
     </div>
+
+    <div class="chart-selects" id="chart-selects" role="group" aria-label="اختيارات الرسم البياني">
+      <label class="chart-select">
+        <span class="chart-select-label">الفترة</span>
+        <select id="range-select" aria-label="الفترة الزمنية المعروضة">
+          <option value="1h">آخر ساعة</option>
+          <option value="6h">6 ساعات</option>
+          <option value="12h">12 ساعة</option>
+          <option value="1d" selected>اليوم</option>
+          <option value="2d">يومين</option>
+          <option value="3d">3 أيام</option>
+          <option value="1w">الأسبوع</option>
+          <option value="2w">أسبوعين</option>
+          <option value="1M">الشهر</option>
+          <option value="3m">3 أشهر</option>
+          <option value="all">الكل</option>
+        </select>
+      </label>
+      <label class="chart-select">
+        <span class="chart-select-label">الفاصل</span>
+        <select id="interval-select" aria-label="الفاصل الزمني لكل عمود">
+          <option value="1m">1 دقيقة</option>
+          <option value="5m" selected>5 دقائق</option>
+          <option value="10m">10 دقائق</option>
+          <option value="15m">15 دقيقة</option>
+          <option value="1h">ساعة</option>
+          <option value="2h">ساعتان</option>
+          <option value="1d">يوم</option>
+          <option value="1w">أسبوع</option>
+          <option value="1M">شهر</option>
+        </select>
+      </label>
+      <label class="chart-select">
+        <span class="chart-select-label">نوع الرسم</span>
+        <select id="chart-type-select" aria-label="نوع الرسم البياني">
+          <option value="candles" selected>شموع</option>
+          <option value="heikin">هيكن آشي</option>
+          <option value="bars">أعمدة</option>
+          <option value="line">خط</option>
+          <option value="area">مساحة</option>
+        </select>
+      </label>
+      <label class="chart-select">
+        <span class="chart-select-label">أدوات الرسم</span>
+        <select id="drawing-tool-select" aria-label="أداة الرسم النشطة">
+          <option value="none" selected>مؤشر (بدون رسم)</option>
+          <option value="priceline">خط سعر أفقي</option>
+          <option value="trend">خط اتجاه</option>
+          <option value="rect">مستطيل</option>
+          <option value="clear">مسح الكل</option>
+        </select>
+      </label>
+    </div>
+    <p class="drawing-status" id="drawing-status" role="status" aria-live="polite">أدوات الرسم: «خط سعر أفقي» بنقرة واحدة، و«خط اتجاه» أو «مستطيل» بنقرتين. اضغط Esc للإلغاء.</p>
 
     {% if mode == "user" && items.is_empty() %}
     <p class="panel-note" id="stock-empty">لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.</p>
@@ -957,6 +1126,10 @@
     var rsiToggle = document.getElementById("ind-rsi");
     var atrToggle = document.getElementById("ind-atr");
     var rangeButtons = Array.prototype.slice.call(document.querySelectorAll(".range-tab"));
+    var rangeSelect = document.getElementById("range-select");
+    var intervalSelect = document.getElementById("interval-select");
+    var chartTypeSelect = document.getElementById("chart-type-select");
+    var drawingSelect = document.getElementById("drawing-tool-select");
     var copyButton = document.getElementById("copy-view");
     var copyFallback = document.getElementById("copy-fallback");
     var copyStatus = document.getElementById("copy-status");
@@ -968,6 +1141,7 @@
     paintRangeButtons();
     paintPanButtons();
     var currentChartType = "candles";
+    paintChartTypeButtons();
     var currentMetric = mode === "index"
       ? currentSymbol
       : (METRICS.indexOf(requestedMetric) !== -1 ? requestedMetric : "articles");
@@ -1597,7 +1771,7 @@
         "تعذّر تحميل مكتبة الرسم البياني، فلا توجد بيانات لعرضها.",
         "تعذّر تحميل مكتبة الرسم البياني"
       );
-      document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, #pan-older, #pan-newer, .indicator-toggles input").forEach(function (el) {
+      document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, #pan-older, #pan-newer, #range-select, #interval-select, #chart-type-select, #drawing-tool-select, #line-tool, #line-clear, .indicator-toggles input").forEach(function (el) {
         el.disabled = true;
       });
       container.removeAttribute("tabindex");
@@ -1735,8 +1909,9 @@
       document.addEventListener("fullscreenchange", paintFullscreenButton);
       document.addEventListener("keydown", function (event) {
         if (event.key !== "Escape" || document.fullscreenElement !== chartFrame) return;
-        // Line mode cancels first; leaving fullscreen takes a second Escape.
-        if (lineModeOn) return;
+        // Line/drawing tools cancel first; leaving fullscreen takes a
+        // second Escape.
+        if (lineModeOn || activeTool !== "none") return;
         if (document.exitFullscreen) document.exitFullscreen();
       });
     }
@@ -1887,9 +2062,10 @@
       chart.priceScale(scaleId).applyOptions({ visible: false, borderVisible: false });
     });
 
-    // ---------- horizontal price lines (drawing tool) ----------
+    // ---------- drawing tools: price lines, trend lines, rectangles ----------
     var lineToolButton = document.getElementById("line-tool");
     var lineClearButton = document.getElementById("line-clear");
+    var drawingStatus = document.getElementById("drawing-status");
     var lineModeOn = false;
     var priceLines = [];
     // Lines live on whichever price series currently carries data; they are
@@ -1950,7 +2126,208 @@
       detachPriceLines();
       priceLines = [];
       paintLineControls();
-      setLineMode(false);
+      if (activeTool === "priceline") setActiveTool("none");
+      else setLineMode(false);
+    }
+
+    // ---------- two-click overlays (trend line, rectangle) ----------
+    // Drawings are anchored to (time, price) pairs, never to pixels, so the
+    // SVG overlay is reprojected on every zoom, pan and resize. Stored in
+    // memory for the session; مسح الكل drops them together with price lines.
+    var SVG_NS = "http://www.w3.org/2000/svg";
+    var DRAWING_TOOLS = { none: true, priceline: true, trend: true, rect: true };
+    var activeTool = "none";
+    var pendingAnchor = null;
+    var previewPoint = null;
+    var drawings = [];
+    var drawingFrame = 0;
+
+    var drawingLayer = document.createElementNS(SVG_NS, "svg");
+    drawingLayer.setAttribute("class", "drawing-layer");
+    drawingLayer.setAttribute("aria-hidden", "true");
+    drawingLayer.setAttribute("focusable", "false");
+    var drawingCapture = document.createElementNS(SVG_NS, "rect");
+    drawingCapture.setAttribute("class", "drawing-capture");
+    drawingCapture.setAttribute("x", "0");
+    drawingCapture.setAttribute("y", "0");
+    drawingCapture.setAttribute("width", "100%");
+    drawingCapture.setAttribute("height", "100%");
+    var drawingShapes = document.createElementNS(SVG_NS, "g");
+    drawingShapes.setAttribute("class", "drawing-shapes");
+    var drawingPreview = document.createElementNS(SVG_NS, "g");
+    drawingPreview.setAttribute("class", "drawing-preview");
+    var previewLine = document.createElementNS(SVG_NS, "line");
+    previewLine.setAttribute("class", "drawing-shape drawing-shape-trend");
+    previewLine.setAttribute("visibility", "hidden");
+    var previewRect = document.createElementNS(SVG_NS, "rect");
+    previewRect.setAttribute("class", "drawing-shape drawing-shape-rect");
+    previewRect.setAttribute("visibility", "hidden");
+    var previewAnchor = document.createElementNS(SVG_NS, "circle");
+    previewAnchor.setAttribute("class", "drawing-anchor");
+    previewAnchor.setAttribute("r", "3");
+    previewAnchor.setAttribute("visibility", "hidden");
+    drawingPreview.appendChild(previewLine);
+    drawingPreview.appendChild(previewRect);
+    drawingPreview.appendChild(previewAnchor);
+    drawingLayer.appendChild(drawingCapture);
+    drawingLayer.appendChild(drawingShapes);
+    drawingLayer.appendChild(drawingPreview);
+    container.appendChild(drawingLayer);
+
+    function removeChildren(node) {
+      while (node.firstChild) node.removeChild(node.firstChild);
+    }
+    function drawingX(time) {
+      if (time === null || time === undefined) return null;
+      var x;
+      try {
+        x = chart.timeScale().timeToCoordinate(time);
+      } catch (error) {
+        return null;
+      }
+      return x === null || !isFinite(x) ? null : x;
+    }
+    function drawingY(price) {
+      if (price === null || price === undefined || !isFinite(price)) return null;
+      var y;
+      try {
+        y = priceHostSeries().priceToCoordinate(price);
+      } catch (error) {
+        return null;
+      }
+      return y === null || !isFinite(y) ? null : y;
+    }
+    function svgShape(kind, className) {
+      var node = document.createElementNS(SVG_NS, kind);
+      node.setAttribute("class", "drawing-shape " + className);
+      return node;
+    }
+    function renderDrawingPreview() {
+      previewLine.setAttribute("visibility", "hidden");
+      previewRect.setAttribute("visibility", "hidden");
+      previewAnchor.setAttribute("visibility", "hidden");
+      if (!pendingAnchor) return;
+      var x1 = drawingX(pendingAnchor.time);
+      var y1 = drawingY(pendingAnchor.price);
+      if (x1 === null || y1 === null) return;
+      previewAnchor.setAttribute("cx", x1);
+      previewAnchor.setAttribute("cy", y1);
+      previewAnchor.setAttribute("visibility", "visible");
+      if (!previewPoint) return;
+      var x2 = drawingX(previewPoint.time);
+      var y2 = drawingY(previewPoint.price);
+      if (x2 === null || y2 === null) return;
+      if (activeTool === "trend") {
+        previewLine.setAttribute("x1", x1);
+        previewLine.setAttribute("y1", y1);
+        previewLine.setAttribute("x2", x2);
+        previewLine.setAttribute("y2", y2);
+        previewLine.setAttribute("visibility", "visible");
+      } else if (activeTool === "rect") {
+        previewRect.setAttribute("x", Math.min(x1, x2));
+        previewRect.setAttribute("y", Math.min(y1, y2));
+        previewRect.setAttribute("width", Math.abs(x2 - x1));
+        previewRect.setAttribute("height", Math.abs(y2 - y1));
+        previewRect.setAttribute("visibility", "visible");
+      }
+    }
+    function renderDrawings() {
+      removeChildren(drawingShapes);
+      drawings.forEach(function (drawing) {
+        var x1 = drawingX(drawing.from.time);
+        var y1 = drawingY(drawing.from.price);
+        var x2 = drawingX(drawing.to.time);
+        var y2 = drawingY(drawing.to.price);
+        if (x1 === null || y1 === null || x2 === null || y2 === null) return;
+        if (drawing.type === "trend") {
+          var line = svgShape("line", "drawing-shape-trend");
+          line.setAttribute("x1", x1);
+          line.setAttribute("y1", y1);
+          line.setAttribute("x2", x2);
+          line.setAttribute("y2", y2);
+          drawingShapes.appendChild(line);
+        } else {
+          var rect = svgShape("rect", "drawing-shape-rect");
+          rect.setAttribute("x", Math.min(x1, x2));
+          rect.setAttribute("y", Math.min(y1, y2));
+          rect.setAttribute("width", Math.abs(x2 - x1));
+          rect.setAttribute("height", Math.abs(y2 - y1));
+          drawingShapes.appendChild(rect);
+        }
+      });
+      renderDrawingPreview();
+    }
+    function scheduleDrawings() {
+      if (!window.requestAnimationFrame) {
+        renderDrawings();
+        return;
+      }
+      if (drawingFrame) return;
+      drawingFrame = window.requestAnimationFrame(function () {
+        drawingFrame = 0;
+        renderDrawings();
+      });
+    }
+    // Both subscriptions fire on zoom/pan; the rAF throttle collapses them.
+    chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleDrawings);
+    function drawingHint() {
+      if (activeTool === "priceline") {
+        return "خط السعر مسلّح: انقر على المخطط لإضافة خط أفقي. اضغط Esc للإلغاء.";
+      }
+      if (activeTool === "trend") {
+        return pendingAnchor
+          ? "خط الاتجاه: انقر نقطة النهاية. Esc للإلغاء."
+          : "خط الاتجاه مسلّح: انقر نقطة البداية ثم نقطة النهاية. Esc للإلغاء.";
+      }
+      if (activeTool === "rect") {
+        return pendingAnchor
+          ? "المستطيل: انقر الزاوية المقابلة. Esc للإلغاء."
+          : "المستطيل مسلّح: انقر الزاوية الأولى ثم الزاوية المقابلة. Esc للإلغاء.";
+      }
+      return "أدوات الرسم: «خط سعر أفقي» بنقرة واحدة، و«خط اتجاه» أو «مستطيل» بنقرتين. اضغط Esc للإلغاء.";
+    }
+    function paintDrawingHint() {
+      if (drawingStatus) drawingStatus.textContent = drawingHint();
+    }
+    function setActiveTool(tool) {
+      if (!DRAWING_TOOLS[tool]) tool = "none";
+      setLineMode(tool === "priceline");
+      activeTool = tool;
+      pendingAnchor = null;
+      previewPoint = null;
+      container.classList.toggle("drawing-mode", tool === "trend" || tool === "rect");
+      if (drawingSelect) drawingSelect.value = tool;
+      paintDrawingHint();
+      renderDrawings();
+    }
+    function clearAllDrawings() {
+      drawings = [];
+      pendingAnchor = null;
+      previewPoint = null;
+      detachPriceLines();
+      priceLines = [];
+      paintLineControls();
+      setActiveTool("none");
+      if (drawingSelect) drawingSelect.value = "none";
+      renderDrawings();
+    }
+    function anchorFromPoint(point) {
+      if (!point) return null;
+      var time;
+      var price;
+      try {
+        time = chart.timeScale().coordinateToTime(point.x);
+        price = priceHostSeries().coordinateToPrice(point.y);
+      } catch (error) {
+        return null;
+      }
+      if (time === null || time === undefined) return null;
+      if (price === null || price === undefined || !isFinite(price)) return null;
+      return { time: time, price: price };
+    }
+    function pointFromEvent(event) {
+      var box = drawingLayer.getBoundingClientRect();
+      return { x: event.clientX - box.left, y: event.clientY - box.top };
     }
 
     chart.subscribeClick(function (param) {
@@ -1960,19 +2337,61 @@
       if (price === null || !isFinite(price)) return;
       addPriceLine(price);
     });
+    drawingLayer.addEventListener("click", function (event) {
+      if (activeTool !== "trend" && activeTool !== "rect") return;
+      var anchor = anchorFromPoint(pointFromEvent(event));
+      if (!anchor) {
+        if (drawingStatus) {
+          drawingStatus.textContent = "انقر داخل منطقة الرسم قرب الشموع لاختيار النقطة.";
+        }
+        return;
+      }
+      if (!pendingAnchor) {
+        pendingAnchor = anchor;
+        previewPoint = anchor;
+        paintDrawingHint();
+        renderDrawings();
+        return;
+      }
+      drawings.push({ type: activeTool, from: pendingAnchor, to: anchor });
+      pendingAnchor = null;
+      previewPoint = null;
+      paintDrawingHint();
+      renderDrawings();
+    });
+    drawingLayer.addEventListener("pointermove", function (event) {
+      if (!pendingAnchor) return;
+      previewPoint = anchorFromPoint(pointFromEvent(event));
+      renderDrawingPreview();
+    });
+    drawingLayer.addEventListener("pointerleave", function () {
+      previewPoint = null;
+      renderDrawingPreview();
+    });
     if (lineToolButton) {
       lineToolButton.addEventListener("click", function () {
-        setLineMode(!lineModeOn);
+        setActiveTool(activeTool === "priceline" ? "none" : "priceline");
       });
     }
     if (lineClearButton) {
       lineClearButton.addEventListener("click", clearPriceLines);
     }
+    if (drawingSelect) {
+      drawingSelect.addEventListener("change", function () {
+        if (drawingSelect.value === "clear") {
+          clearAllDrawings();
+          return;
+        }
+        setActiveTool(drawingSelect.value);
+      });
+    }
     document.addEventListener("keydown", function (event) {
-      if (event.key !== "Escape" || !lineModeOn) return;
-      setLineMode(false);
+      if (event.key !== "Escape") return;
+      if (activeTool === "none" && !lineModeOn) return;
+      setActiveTool("none");
     });
     paintLineControls();
+    paintDrawingHint();
 
     chart.subscribeCrosshairMove(function (param) {
       if (!latest || legend.hidden) return;
@@ -1987,6 +2406,7 @@
 
     chart.timeScale().subscribeVisibleTimeRangeChange(function (range) {
       updateRangeLegend(range);
+      scheduleDrawings();
     });
 
     // Heikin-Ashi transform: every bar is smoothed and its open continues from
@@ -2254,6 +2674,7 @@
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
       });
+      if (intervalSelect) intervalSelect.value = currentInterval;
       paintTimeSummary();
     }
 
@@ -2263,7 +2684,19 @@
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
       });
+      // No stored range means «all loaded data»; show that as «الكل» rather
+      // than a blank select.
+      if (rangeSelect) rangeSelect.value = currentRange || "all";
       paintTimeSummary();
+    }
+
+    function paintChartTypeButtons() {
+      chartTypeButtons.forEach(function (button) {
+        var active = button.getAttribute("data-chart") === currentChartType;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      if (chartTypeSelect) chartTypeSelect.value = currentChartType;
     }
 
     // «أحدث» only makes sense while the view sits before the newest bucket.
@@ -2333,6 +2766,9 @@
         var hovered = candleByTime.get(hoverTime);
         if (hovered) renderLegend(hovered);
       }
+      // Trend lines and rectangles anchor to time/price, so they must be
+      // reprojected whenever the chart's data or scale changes.
+      scheduleDrawings();
     }
 
     function fmtLegend(value) {
@@ -2752,33 +3188,61 @@
         }
       });
     }
+    // One code path per selection change, shared by the dropdowns and the
+    // legacy quick-preset buttons, so a user action issues exactly one
+    // series request.
+    function selectInterval(key) {
+      if (!hasKey(INTERVALS, key)) return;
+      // The interval is independent of «الفترة»: it never clears the range.
+      currentInterval = key;
+      paintIntervalButtons();
+      paintRangeButtons();
+      syncUrl();
+      if (mode === "user") loadRangeCounts();
+      load();
+    }
+    function selectRange(key) {
+      if (!hasKey(RANGE_SECONDS, key)) return;
+      // A range only changes how much wall-clock time is requested; it keeps
+      // the chosen candle interval and starts the window at «now».
+      currentRange = key;
+      viewEnd = nowSeconds();
+      viewPanned = false;
+      paintRangeButtons();
+      paintIntervalButtons();
+      syncUrl();
+      if (mode === "user") loadRangeCounts();
+      load();
+    }
+    function setChartType(key) {
+      if (["candles", "heikin", "bars", "line", "area"].indexOf(key) === -1) return;
+      currentChartType = key;
+      paintChartTypeButtons();
+      detachPriceLines();
+      redraw();
+      attachPriceLines();
+      if (latest && latest.candles && latest.candles.length) fitView(latest.candles.length);
+    }
     intervalButtons.forEach(function (button) {
       button.addEventListener("click", function () {
-        // The interval is independent of «الفترة»: it never clears the range.
-        currentInterval = button.getAttribute("data-interval");
-        paintIntervalButtons();
-        paintRangeButtons();
-        syncUrl();
-        if (mode === "user") loadRangeCounts();
-        load();
+        selectInterval(button.getAttribute("data-interval"));
       });
     });
+    if (intervalSelect) {
+      intervalSelect.addEventListener("change", function () {
+        selectInterval(intervalSelect.value);
+      });
+    }
     rangeButtons.forEach(function (button) {
       button.addEventListener("click", function () {
-        var key = button.getAttribute("data-range");
-        if (!hasKey(RANGE_SECONDS, key)) return;
-        // A range only changes how much wall-clock time is requested; it keeps
-        // the chosen candle interval and starts the window at «now».
-        currentRange = key;
-        viewEnd = nowSeconds();
-        viewPanned = false;
-        paintRangeButtons();
-        paintIntervalButtons();
-        syncUrl();
-        if (mode === "user") loadRangeCounts();
-        load();
+        selectRange(button.getAttribute("data-range"));
       });
     });
+    if (rangeSelect) {
+      rangeSelect.addEventListener("change", function () {
+        selectRange(rangeSelect.value);
+      });
+    }
     metricButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         currentMetric = button.getAttribute("data-metric");
@@ -2791,18 +3255,14 @@
     });
     chartTypeButtons.forEach(function (button) {
       button.addEventListener("click", function () {
-        currentChartType = button.getAttribute("data-chart");
-        chartTypeButtons.forEach(function (other) {
-          var active = other === button;
-          other.classList.toggle("active", active);
-          other.setAttribute("aria-pressed", active ? "true" : "false");
-        });
-        detachPriceLines();
-        redraw();
-        attachPriceLines();
-        if (latest && latest.candles && latest.candles.length) fitView(latest.candles.length);
+        setChartType(button.getAttribute("data-chart"));
       });
     });
+    if (chartTypeSelect) {
+      chartTypeSelect.addEventListener("change", function () {
+        setChartType(chartTypeSelect.value);
+      });
+    }
     [sma9Toggle, sma21Toggle, ema9Toggle, ema21Toggle, sma50Toggle, ema50Toggle, vwapToggle, volumeToggle, bbToggle, rsiToggle, atrToggle].forEach(function (toggle) {
       toggle.addEventListener("change", redraw);
     });
@@ -2895,6 +3355,9 @@
           // Never refit on resize: fullscreen, window and drawer width
           // changes keep the bars the user chose on screen.
           refitOrKeepRange();
+          // The overlay is positioned in CSS pixels, so a width change means
+          // every drawing must be projected again.
+          renderDrawings();
         }, 150);
       }).observe(container);
     }

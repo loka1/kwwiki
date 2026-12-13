@@ -397,16 +397,21 @@ table shows the last `generated_at` (server-rendered from the snapshot, then
 refreshed from the endpoint).
 
 **Stock pages (`/users`, `/indices`).** Both default to the 5-minute interval
-over `/api/series`; `?i=` selects 1m/5m/10m/15m/1h/2h/1d/1w/1M, and the range
-tabs (`?r=1h|6h|12h|1d|2d|3d|1w|2w|1M|3m|all`) pick an interval and cap the
-visible bars inside the 96-bucket response: 1h→1m×60, 6h→5m×72, 12h→15m×48,
-1d→15m×96, 2d→1h×48,
-3d→1h×72, 1w→2h×84, 2w→1d×14, 1M→1d×30, 3m→1d×90, all→1d with every loaded bar. «ملاءمة» clears the range.
+over `/api/series`; dropdowns and the matching button rows select `?i=`
+(1m/5m/10m/15m/1h/2h/1d/1w/1M), `?r=` (1h/6h/12h/1d/2d/3d/1w/2w/1M/3m/all) and
+the chart type (candles/Heikin-Ashi/bars/line/area). Range and interval are
+independent: a finite range requests `count = ceil(rangeSeconds / intervalSeconds)`
+clamped to 2–2000, `all` requests 2000, and no range keeps the 96-bucket
+default. «ملاءمة» clears the range.
 Candle windows are explicit: the pages can ask for older/newer history by
 sending `to` (Unix seconds) and `count` (2–2000, default 96) with the
-mode/symbol/interval/metric, so the «الفترة» preset no longer has to match the
-selected candle interval; `to` defaults to now, a future `to` clamps to now,
-and each distinct window is cached separately by the endpoint. Candles, line
+mode/symbol/interval/metric, so a range preset never forces the candle
+interval; `to` defaults to now, a future `to` clamps to now, and each distinct
+window is cached separately. The «أقدم»/«أحدث» buttons shift `to` by the range
+(or by the loaded bucket span) and persist it as `?e=` when off-now. Drawing
+tools overlay horizontal price lines, trend lines and rectangles on an SVG
+layer, reprojected after zoom/pan/resize; `مسح الكل` clears both drawings and
+price lines. Candles, line
 and area are shared, with SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ) on by
 default, optional RSI(14)/ATR(14), volume and log-scale toggles. The chart box
 carries a crosshair legend (time, selected metric, open/high/low/close, volume,
