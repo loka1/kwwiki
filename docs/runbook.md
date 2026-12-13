@@ -998,6 +998,25 @@ page, and `--sheet-scrollbar` holds the measured scrollbar gap. Close the tray
 (or resize past 700px): the class and the property are gone and scrolling is
 restored. On desktop the class never appears.
 
+With a sheet open, its first child must be the injected close row (e.g. on
+home «حجم المقالة»):
+
+```js
+const row = document.querySelector(".filter-menu > .filter-sheet-head");
+const btn = row && row.querySelector(".filter-close");
+[row && row.className, btn && btn.textContent, btn && btn.getAttribute("aria-label"),
+ btn && btn.getBoundingClientRect().height]; // ["filter-sheet-head", "إغلاق", "إغلاق فلتر: حجم المقالة", ≥44]
+```
+
+Click it: the tray closes, focus lands on its `summary`, the row is removed,
+and `html.sheet-open` plus `--sheet-scrollbar` clear. Open a nested subfilter
+(«حسب القواعد» → «المجموعات») and click the parent's close row: the subfilter
+collapses first, then the parent closes and focuses its `summary`. Reopen the
+tray and resize past 700px: every tray closes and no `.filter-sheet-head`
+remains. At ≥701px opening a tray must not add the row. On home the
+page-level «إغلاق» still closes all trays; it sits outside the menus, so each
+tray still carries its own injected row.
+
 On `/monitor`, open «المستخدمون» (`#m-users`), choose «حسب القواعد» so the
 nested «المجموعات» subfilter (`#m-groups`) appears, open it, and press Escape
 with focus inside: the subfilter closes first and focus lands on its

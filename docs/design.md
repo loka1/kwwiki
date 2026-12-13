@@ -465,6 +465,31 @@ a second dropdown chrome or recolor these controls.
   re-syncs the lock for every tray, so it releases when the last sheet closes,
   and crossing the 700px breakpoint in either direction removes both the class
   and the property.
+- **Injected sheet close row.** At ≤700px an open tray whose `.filter-menu` has
+  no authored close gets `.filter-sheet-head` inserted as its first child
+  (`ensureSheetClose` in `base.html`): one `button.filter-close.filter-action`
+  with the text «إغلاق» and `aria-label` «إغلاق فلتر: <summary label>»
+  (falling back to «إغلاق الفلتر» when the summary has no text). The guard
+  skips a menu that already starts with `.filter-sheet-head` or owns a direct
+  `.filter-close`/`#filter-close`, or a direct `.filter-bar` containing either
+  one or the text «إغلاق», so an authored control is never duplicated. Home's
+  `#filter-close` is a page-level toolbar button outside the trays: it neither
+  suppresses nor duplicates the per-tray row, and keeps closing every tray.
+  Clicking the injected button collapses any open nested `details.subfilter`
+  inside that tray first, closes the tray, re-syncs `html.sheet-open` (which
+  unlocks the page once the last sheet closes) and focuses the tray's
+  `summary`. The `focusin` dismissal skips `.filter-sheet-head` (and
+  `.filter-bar`) so the handler runs before the sheet can be torn down. The
+  row is removed when the tray closes and on the 700px breakpoint change in
+  either direction (which also closes every open tray), is never injected on
+  desktop, and is seeded on load for trays that are already open.
+- The row is sticky in flow at the top of a bottom sheet (negative-block-start
+  offset equal to the menu padding, `z-index: 3`, `--surface` background,
+  bottom `--border-soft` rule) with a 44px (`2.75rem`) button;
+  `:has(> .filter-sheet-head)` raises the menu's `scroll-padding-block-start`
+  to 3.5rem and pins the section captions below the row. Inside a nested
+  `.subfilter` menu, which is inline and does not scroll, the row is
+  `position: static` and reads as a compact band.
 - Escape closes the deepest open tray and returns focus to its `summary` on
   home (`.heatmap-controls`); the monitor's document handler does the same for
   its filters, skipping `defaultPrevented` events and trays without layout
