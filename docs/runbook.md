@@ -578,6 +578,82 @@ DB_PATH=/tmp/kwtest.db cargo run
 
 Never commit `data/*.db*`.
 
+## Backup and restore
+
+`scripts/backup.sh` takes a consistent online copy of the SQLite snapshot with
+the SQLite backup API (`.backup`), verifies it, and keeps the newest seven
+archives. It is **opt-in**: nothing runs it on a schedule, and the live
+Toolforge configuration has no backup CronJob (see *Known operational limits*
+below).
+
+```bash
+# local: data/kwwiki.db → backups/kwwiki-YYYYmmddTHHMMSSZ.sqlite3
+bash scripts/backup.sh
+
+# explicit database and destination
+bash scripts/backup.sh "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" /tmp/kwwiki-backups
+
+# on Toolforge, from the tool account (absolute paths; a job's cwd is not the repo)
+become quarry-documentation bash /workspace/scripts/backup.sh \
+  "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" "$TOOL_DATA_DIR/kwwiki/backups"
+```
+
+The database argument falls back to `$KW_DB`, then `$DB_PATH` (the variable the
+app itself reads), then `data/kwwiki.db`; the destination falls back to
+`backups/` in the current directory. The script requires `sqlite3`, writes to a
+temp file beside the final name, requires `PRAGMA integrity_check` and
+`PRAGMA quick_check` to return `ok`, and only then renames the file to
+`kwwiki-<UTC stamp>.sqlite3`. On any failure it exits non-zero and removes the
+temp file. It never writes to the source database and never replaces an existing
+archive: a second run in the same second fails instead of clobbering the first.
+Because `.backup` uses a read transaction, it is safe while the five-minute
+refresh is writing, though the copy reflects the state at the moment it ran.
+
+Retention: after each successful archive the `kwwiki-*.sqlite3` names in the
+destination are sorted newest-first and everything past the seventh is deleted.
+Copy archives elsewhere if you need a longer history; the store is derived data,
+so a lost database costs a reconstruction after the next refresh, not analytics
+history. Keep the destination outside the checkout or add it to `.gitignore`:
+archives are data and are never committed.
+
+### Restore
+
+Restore only while nothing writes the file, and verify before restarting:
+
+```bash
+# 1. stop the writer (the scheduled refresh) and the readers (web service)
+become quarry-documentation toolforge jobs delete kwwiki-refresh
+become quarry-documentation toolforge webservice stop
+
+# 2. check the archive, then put it in place of the live database
+sqlite3 backups/kwwiki-YYYYmmddTHHMMSSZ.sqlite3 'pragma integrity_check;'  # expect ok
+cp backups/kwwiki-YYYYmmddTHHMMSSZ.sqlite3 "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3"
+chmod 664 "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3"
+sqlite3 "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" 'pragma integrity_check;'
+
+# 3. restart the readers, then re-create the writer
+become quarry-documentation toolforge webservice start
+become quarry-documentation toolforge jobs load toolforge-jobs.yaml
+```
+
+Copy only the `.sqlite3` archive. Do not restore the live database's leftover
+`-wal`/`-journal` file with it: the archive is self-contained.
+
+To inspect a backup without touching the live file, restore to a new path
+instead — every `DB_PATH` consumer, including a local `cargo run`, reads that
+copy:
+
+```bash
+cp backups/kwwiki-YYYYmmddTHHMMSSZ.sqlite3 /tmp/restored.sqlite3
+sqlite3 /tmp/restored.sqlite3 'pragma quick_check; select count(*) from revisions;'
+DB_PATH=/tmp/restored.sqlite3 cargo run
+```
+
+Scheduling stays opt-in. To add it, create a second job (for example daily at
+03:17 UTC) pointing at the script with `--mount all` and an absolute destination
+under `$TOOL_DATA_DIR`; nothing in `toolforge-jobs.yaml` or the live namespace
+does this by default, so backups stop when you stop running them.
+
 ## Pages and lazy endpoints
 
 - `/` — header metrics, today cards and the today-scoped index cards
@@ -1071,7 +1147,8 @@ nothing in the current configuration was changed to produce them.
   refresh rewrites that file in place from the replica and Action API, and
   `article_refs` refills lazily (six-hour TTL, 24-hour orphan sweep), so losing
   the file costs a reconstruction after the next runs, not analytics history:
-  the SQLite store is derived data, not a system of record.
+  the SQLite store is derived data, not a system of record. Backups are manual:
+  see *Backup and restore* for `scripts/backup.sh`.
 - **Thin failure evidence.** The platform retains about an hour of job logs and
   one retained Job. A failure older than that leaves only its `refresh_runs`
   row (`started_at`, `status`, `detail`), so the log line explaining an
