@@ -1652,7 +1652,19 @@
           canvas = container.querySelector("canvas");
         }
         if (!canvas || !canvas.toBlob) return;
-        canvas.toBlob(function (blob) {
+        // The chart's layout background is transparent, so blit it onto an
+        // opaque page-coloured canvas before exporting: transparent PNGs turn
+        // the muted grid/axis colours unreadable on light viewers.
+        var output = document.createElement("canvas");
+        output.width = canvas.width;
+        output.height = canvas.height;
+        var context = output.getContext("2d");
+        var background = getComputedStyle(document.documentElement)
+          .getPropertyValue("--bg").trim() || "#0d1117";
+        context.fillStyle = background;
+        context.fillRect(0, 0, output.width, output.height);
+        context.drawImage(canvas, 0, 0);
+        output.toBlob(function (blob) {
           if (!blob) return;
           var url = URL.createObjectURL(blob);
           var link = document.createElement("a");
