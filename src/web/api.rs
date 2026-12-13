@@ -79,6 +79,14 @@ pub(super) async fn api_home(
     let query = query_or_bad_request(query)?;
     let now = time::now();
     let stats_only = matches!(query.stats_only.as_deref(), Some("1") | Some("true"));
+    let users_view = match query.view.as_deref() {
+        None => false,
+        Some("users") => true,
+        Some(_) => return Err(bad_request()),
+    };
+    if stats_only && users_view {
+        return Err(bad_request());
+    }
     let key = RangeKey::parse(query_value(&query.range));
     if stats_only && key.is_none() {
         return Err(bad_request());
@@ -88,6 +96,14 @@ pub(super) async fn api_home(
     // worker while SQLite/NFS serves the payload.
     let value = tokio::task::spawn_blocking(move || -> Result<serde_json::Value, ApiError> {
         let snapshot = state.cache.get();
+        if users_view {
+            return Ok(serde_json::json!({
+                "generated_at": snapshot.generated_at,
+                "source": snapshot.source,
+                "users": snapshot.users,
+                "articles": snapshot.articles,
+            }));
+        }
         if stats_only {
             let key = key.ok_or_else(bad_request)?;
             return Ok(serde_json::json!({

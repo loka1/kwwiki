@@ -579,3 +579,30 @@ async fn api_series_cache_isolates_distinct_counts() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(cached, value);
 }
+
+#[tokio::test]
+async fn api_home_users_view_returns_only_participants_and_articles() {
+    let state = test_state();
+    state
+        .db
+        .save_snapshot(&Snapshot {
+            generated_at: 100,
+            source: "replica+api".into(),
+            participants_total: 1,
+            users: vec![test_user("Alpha")],
+            ..Snapshot::default()
+        })
+        .unwrap();
+
+    let (status, value) = get_json(state.clone(), "/api/home?view=users").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(value.get("users").is_some());
+    assert!(value.get("articles").is_some());
+    assert!(value.get("groups").is_none());
+    assert!(value.get("daily").is_none());
+    assert!(value.get("hours").is_none());
+
+    let (status, value) = get_json(state, "/api/home?view=bogus").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(value["error"], "bad_request");
+}

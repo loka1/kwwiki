@@ -1508,7 +1508,7 @@
 
     function loadHome() {
       if (homePromise) return homePromise;
-      homePromise = fetch("/api/home", { cache: "no-store" })
+      homePromise = fetch("/api/home?view=users", { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
           return response.json();
