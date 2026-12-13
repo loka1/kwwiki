@@ -481,10 +481,15 @@
     <option value="" selected>اليوم (افتراضي)</option>
     <option value="1h">آخر ساعة</option>
     <option value="6h">6 ساعات</option>
+    <option value="12h">12 ساعة</option>
+    <option value="1d">آخر 24 ساعة</option>
+    <option value="2d">يومان</option>
     <option value="3d">3 أيام</option>
     <option value="yesterday">أمس</option>
     <option value="1w">أسبوع</option>
+    <option value="2w">أسبوعان</option>
     <option value="1m">شهر</option>
+    <option value="3m">3 أشهر</option>
     <option value="all">الكل</option>
   </select>
   <span class="range-status" id="range-status" role="status" aria-live="polite">يعرض بيانات اليوم الافتراضية.</span>
@@ -1174,10 +1179,11 @@
     var savedChange = null;
     var heatmapNoteDefault = "";
     var indicesDefaultHTML = "";
-    var RANGE_KEYS = ["1h", "6h", "3d", "yesterday", "1w", "1m", "all"];
+    var RANGE_KEYS = ["1h", "6h", "12h", "1d", "2d", "3d", "yesterday", "1w", "2w", "1m", "3m", "all"];
     var RANGE_NAMES = {
-      "1h": "آخر ساعة", "6h": "6 ساعات", "3d": "3 أيام",
-      yesterday: "أمس", "1w": "أسبوع", "1m": "شهر", all: "الكل",
+      "1h": "آخر ساعة", "6h": "6 ساعات", "12h": "12 ساعة", "1d": "آخر 24 ساعة",
+      "2d": "يومان", "3d": "3 أيام", yesterday: "أمس", "1w": "أسبوع",
+      "2w": "أسبوعان", "1m": "شهر", "3m": "3 أشهر", all: "الكل",
     };
 
     function checkedValues(name) {

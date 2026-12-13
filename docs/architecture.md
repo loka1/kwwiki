@@ -153,7 +153,7 @@ page stays open. All are cached in the page.
 the snapshot; the four index cards are today-scoped («مقالات أُنشئت اليوم»,
 «تعديلات اليوم», «تعديلات اليوم على المقالات القائمة», «مستخدمون نشطون اليوم»)
 and label their signed change «مقارنة بالأمس». A «المدة» selector above the
-cards switches the overview to `1h`/`6h`/`3d`/`yesterday`/`1w`/`1m`/`all`;
+cards switches the overview to `1h`/`6h`/`12h`/`1d`/`2d`/`3d`/`yesterday`/`1w`/`2w`/`1m`/`3m`/`all`;
 the four index cards, heatmap and participation chart then read the window's
 `range_stats`, while the today-only sections keep their server-rendered
 snapshot and say «هذا القسم يعرض بيانات اليوم فقط» and the other fixed
@@ -278,7 +278,9 @@ shows «صاعدة» when the last hour has activity and «هادئة» otherwis
 «الفترة» is a single-select filter over one row counter per option:
 `1h`→`edits_1h`, `6h`→`edits_6h`, `1d`→`edits_24h`, `3d`→`edits_72h`,
 `yesterday`→`edits_yesterday`, `1w`→`edits_7d`, `1m`→`edits_month`, and
-`all`→`edits_total` (no filter). A non-`all` selection keeps only rows with a
+`all`→`edits_total` (no filter). The newer `12h`/`2d`/`2w`/`3m` options have no
+snapshot column: the page lazily fetches `/api/home?range=<key>` once per key and
+uses that per-user edit count instead. A non-`all` selection keeps only rows with a
 positive count in that field, composes with every other filter, and feeds the
 totals/CSV/«نسخ أسماء المعروضين». `edits_72h`, `edits_yesterday` and
 `edits_month` ship in `/api/monitor`; `edits_month` is the rolling 30-day count
@@ -377,9 +379,9 @@ refreshed from the endpoint).
 
 **Stock pages (`/users`, `/indices`).** Both default to the 5-minute interval
 over `/api/series`; `?i=` selects 1m/5m/10m/15m/1h/2h/1d/1w/1M, and the range
-tabs (`?r=1h|1d|3d|1w|1M|all`) pick an interval and cap the visible bars inside
-the 96-bucket response: 1h→1m×60, 1d→15m×96, 3d→1h×72, 1w→2h×84, 1M→1d×30,
-all→1d with every loaded bar. «ملاءمة» clears the range. Candles, line
+tabs (`?r=1h|12h|1d|2d|3d|1w|2w|1M|3m|all`) pick an interval and cap the visible
+bars inside the 96-bucket response: 1h→1m×60, 12h→15m×48, 1d→15m×96, 2d→1h×48,
+3d→1h×72, 1w→2h×84, 2w→1d×14, 1M→1d×30, 3m→1d×90, all→1d with every loaded bar. «ملاءمة» clears the range. Candles, line
 and area are shared, with SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ) on by
 default, optional RSI(14)/ATR(14), volume and log-scale toggles. The chart box
 carries a crosshair legend (time, selected metric, open/high/low/close, volume,
@@ -570,8 +572,8 @@ the headers so the message fits 360px. A touch-only «اسحب الجدول أف
 appears ≤700px only when rows exist.
 
 A server-rendered «الفترة» strip above the filters is a GET form of
-`range` buttons (`1h`, `6h`, `1d` labelled «اليوم», `3d`, `yesterday`, `1w`,
-`1m`, `all`), each carrying every other active filter as a hidden field and
+`range` buttons (`1h`, `6h`, `12h`, `1d` labelled «اليوم», `2d`, `3d`, `yesterday`,
+`1w`, `2w`, `1m`, `3m`, `all`), each carrying every other active filter as a hidden field and
 resetting to page 1. The active button gets `is-active` and
 `aria-current="true"`; `all` is active when no `range` is present. The window
 filters creations by `created_ts` using the shared inclusive bounds above, so
@@ -712,10 +714,9 @@ window. Each surface owns its default:
 | `/monitor` | `all` (no filter) | a per-row edit counter, filtered client-side |
 | `/api/home` | no range fields at all | adds `range` and `range_stats` when a valid key is sent |
 
-The home selector offers `1h`, `6h`, `3d`, `yesterday`, `1w`, `1m`, `all`
-(plus the default اليوم); `1d` is a shared key used by `/articles` (labelled
-«اليوم») and `/monitor` («آخر 24 ساعة») but is not one of the home options, and
-an initial `?range=1d` is removed from the home URL. Home persists the choice
+The home selector offers `1h`, `6h`, `12h`, `1d`, `2d`, `3d`, `yesterday`, `1w`,
+`2w`, `1m`, `3m`, `all` plus the default اليوم; every key round-trips through
+`?range=` and the API's `range_stats`. Home persists the choice
 with `history.replaceState` as `?range=<key>` (the default removes the query)
 and caches each window's `range_stats` per key for the page's lifetime. While a range is
 active the four index cards show that window's edits, created articles, added
@@ -766,7 +767,7 @@ start clamped to the competition end); a missing month
 count — or a zero month count next to a positive week count — and an all-zero
 72-hour column are backfilled from these range endpoints.
 
-The stock and compare chart preset `?r=` (`1h|1d|3d|1w|1M|all`) is a separate
+The stock chart preset `?r=` (`1h|12h|1d|2d|3d|1w|2w|1M|3m|all`) is a separate
 vocabulary: it chooses an interval and bar cap inside `/api/series`, not a
 `RangeKey` SQL window. Do not merge the two or add `1M` to `RangeKey`.
 

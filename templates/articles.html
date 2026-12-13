@@ -329,11 +329,15 @@
 
 {% let range_1h = query.contains("&range=1h") %}
 {% let range_6h = query.contains("&range=6h") %}
+{% let range_12h = query.contains("&range=12h") %}
 {% let range_1d = query.contains("&range=1d") %}
+{% let range_2d = query.contains("&range=2d") %}
 {% let range_3d = query.contains("&range=3d") %}
 {% let range_yesterday = query.contains("&range=yesterday") %}
 {% let range_1w = query.contains("&range=1w") %}
+{% let range_2w = query.contains("&range=2w") %}
 {% let range_1m = query.contains("&range=1m") %}
+{% let range_3m = query.contains("&range=3m") %}
 {% let range_some = query.contains("&range=") %}
 {% let range_key = query.split("&range=").nth(1).unwrap_or("").split('&').next().unwrap_or("") %}
 {% let advanced_count = (creator != "") as u32 + (min_bytes != "") as u32 + (min_refs != "") as u32 + (min_images != "") as u32 + (min_categories != "") as u32 + (has_langlinks as u32) + (has_infobox as u32) + (has_refs as u32) %}
@@ -362,11 +366,15 @@
     {% if per_page != 100 %}<input type="hidden" name="per_page" value="{{ per_page }}">{% endif %}
     <button type="submit" name="range" value="1h" class="range-option{% if range_1h %} is-active{% endif %}"{% if range_1h %} aria-current="true"{% endif %}>آخر ساعة</button>
     <button type="submit" name="range" value="6h" class="range-option{% if range_6h %} is-active{% endif %}"{% if range_6h %} aria-current="true"{% endif %}>آخر 6 ساعات</button>
+    <button type="submit" name="range" value="12h" class="range-option{% if range_12h %} is-active{% endif %}"{% if range_12h %} aria-current="true"{% endif %}>آخر 12 ساعة</button>
     <button type="submit" name="range" value="1d" class="range-option{% if range_1d %} is-active{% endif %}"{% if range_1d %} aria-current="true"{% endif %}>اليوم</button>
+    <button type="submit" name="range" value="2d" class="range-option{% if range_2d %} is-active{% endif %}"{% if range_2d %} aria-current="true"{% endif %}>يومان</button>
     <button type="submit" name="range" value="3d" class="range-option{% if range_3d %} is-active{% endif %}"{% if range_3d %} aria-current="true"{% endif %}>3 أيام</button>
     <button type="submit" name="range" value="yesterday" class="range-option{% if range_yesterday %} is-active{% endif %}"{% if range_yesterday %} aria-current="true"{% endif %}>أمس</button>
     <button type="submit" name="range" value="1w" class="range-option{% if range_1w %} is-active{% endif %}"{% if range_1w %} aria-current="true"{% endif %}>أسبوع</button>
+    <button type="submit" name="range" value="2w" class="range-option{% if range_2w %} is-active{% endif %}"{% if range_2w %} aria-current="true"{% endif %}>أسبوعان</button>
     <button type="submit" name="range" value="1m" class="range-option{% if range_1m %} is-active{% endif %}"{% if range_1m %} aria-current="true"{% endif %}>شهر</button>
+    <button type="submit" name="range" value="3m" class="range-option{% if range_3m %} is-active{% endif %}"{% if range_3m %} aria-current="true"{% endif %}>3 أشهر</button>
     <button type="submit" name="range" value="all" class="range-option{% if !range_some %} is-active{% endif %}"{% if !range_some %} aria-current="true"{% endif %}>الكل</button>
   </form>
 
@@ -461,7 +469,7 @@
 <div class="filter-chips" role="group" aria-label="التصفية النشطة">
   {% if range_some %}
   <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية الفترة">
-    <span class="chip-label">الفترة</span><span class="chip-value">{% if range_1h %}آخر ساعة{% else if range_6h %}آخر 6 ساعات{% else if range_1d %}اليوم{% else if range_3d %}3 أيام{% else if range_yesterday %}أمس{% else if range_1w %}أسبوع{% else if range_1m %}شهر{% else %}الكل{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
+    <span class="chip-label">الفترة</span><span class="chip-value">{% if range_1h %}آخر ساعة{% else if range_6h %}آخر 6 ساعات{% else if range_12h %}12 ساعة{% else if range_1d %}اليوم{% else if range_2d %}يومان{% else if range_3d %}3 أيام{% else if range_yesterday %}أمس{% else if range_1w %}أسبوع{% else if range_2w %}أسبوعان{% else if range_1m %}شهر{% else if range_3m %}3 أشهر{% else %}الكل{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if q != "" %}

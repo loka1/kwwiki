@@ -553,10 +553,14 @@
         <span class="filter-cluster-label" id="tool-range-label">الفترة</span>
         <div class="mini-tabs" id="range-tabs" role="group" aria-label="اختر الفترة">
           <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
+          <button type="button" class="mini-tab range-tab" data-range="12h" aria-pressed="false">12 ساعة</button>
           <button type="button" class="mini-tab range-tab" data-range="1d" aria-pressed="false">اليوم</button>
+          <button type="button" class="mini-tab range-tab" data-range="2d" aria-pressed="false">يومين</button>
           <button type="button" class="mini-tab range-tab" data-range="3d" aria-pressed="false">3 أيام</button>
           <button type="button" class="mini-tab range-tab" data-range="1w" aria-pressed="false">الأسبوع</button>
+          <button type="button" class="mini-tab range-tab" data-range="2w" aria-pressed="false">أسبوعين</button>
           <button type="button" class="mini-tab range-tab" data-range="1M" aria-pressed="false">الشهر</button>
+          <button type="button" class="mini-tab range-tab" data-range="3m" aria-pressed="false">3 أشهر</button>
           <button type="button" class="mini-tab range-tab" data-range="all" aria-pressed="false">الكل</button>
         </div>
         <span class="filter-sub-label" id="tool-interval-label">كل</span>
@@ -865,13 +869,18 @@
     // The series endpoint returns at most 96 buckets per interval, so each
     // range preset picks the interval whose 96-bucket window covers its label
     // and caps the visible bars to that window (0 = show every loaded bar):
-    // 1h→60×1m, 1d→96×15m, 3d→72×1h, 1w→84×2h, 1M→30×1d, all→every 1d bar.
+    // 1h→60×1m, 12h→48×15m, 1d→96×15m, 2d→48×1h, 3d→72×1h,
+    // 1w→84×2h, 2w→14×1d, 1M→30×1d, 3m→90×1d, all→every 1d bar.
     var RANGE_PRESETS = {
       "1h": { interval: "1m", bars: 60 },
       "1d": { interval: "15m", bars: 96 },
+      "12h": { interval: "15m", bars: 48 },
+      "2d": { interval: "1h", bars: 48 },
       "3d": { interval: "1h", bars: 72 },
       "1w": { interval: "2h", bars: 84 },
+      "2w": { interval: "1d", bars: 14 },
       "1M": { interval: "1d", bars: 30 },
+      "3m": { interval: "1d", bars: 90 },
       "all": { interval: "1d", bars: 0 },
     };
     function keyOf(link) { return link.getAttribute("data-key") || link.getAttribute("data-symbol"); }

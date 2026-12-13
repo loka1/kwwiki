@@ -421,14 +421,18 @@
         <div class="check-group" role="group" aria-label="نوافذ قصيرة">
           <label class="check"><input type="radio" name="m-range" value="1h"> آخر ساعة</label>
           <label class="check"><input type="radio" name="m-range" value="6h"> آخر 6 ساعات</label>
+          <label class="check"><input type="radio" name="m-range" value="12h"> آخر 12 ساعة</label>
           <label class="check"><input type="radio" name="m-range" value="1d"> آخر 24 ساعة</label>
           <label class="check"><input type="radio" name="m-range" value="yesterday"> أمس</label>
         </div>
         <p class="filter-caption">نوافذ أوسع</p>
         <div class="check-group" role="group" aria-label="نوافذ أوسع">
+          <label class="check"><input type="radio" name="m-range" value="2d"> آخر يومين</label>
           <label class="check"><input type="radio" name="m-range" value="3d"> آخر 3 أيام</label>
           <label class="check"><input type="radio" name="m-range" value="1w"> آخر 7 أيام</label>
+          <label class="check"><input type="radio" name="m-range" value="2w"> آخر أسبوعين</label>
           <label class="check"><input type="radio" name="m-range" value="1m"> آخر 30 يومًا</label>
+          <label class="check"><input type="radio" name="m-range" value="3m"> آخر 3 أشهر</label>
           <label class="check"><input type="radio" name="m-range" value="all" checked> الكل</label>
         </div>
       </div>
@@ -658,13 +662,21 @@
     var rangeNames = {
       "1h": "آخر ساعة",
       "6h": "آخر 6 ساعات",
+      "12h": "آخر 12 ساعة",
       "1d": "آخر 24 ساعة",
+      "2d": "آخر يومين",
       "3d": "آخر 3 أيام",
       yesterday: "أمس",
       "1w": "آخر 7 أيام",
+      "2w": "آخر أسبوعين",
       "1m": "آخر 30 يومًا",
+      "3m": "آخر 3 أشهر",
       all: "الكل",
     };
+    // Windows without a fixed snapshot column fall back to `/api/home?range=`.
+    // One map per requested key: `{[name]: edits}`, filled lazily on demand.
+    var rangeCounts = {};
+    var rangeRequests = {};
     // Arabic labels for raw `wiki_groups` keys, in display precedence order.
     // Keys without a label are dropped: the UI never shows English group names.
     var wikiGroupLabels = {
@@ -733,16 +745,24 @@
       return mode === "up" || mode === "flat" || mode === "quiet" ? mode : "all";
     }
     function validRange(value) {
-      return typeof value === "string" && Object.prototype.hasOwnProperty.call(rangeFields, value)
+      return typeof value === "string" && Object.prototype.hasOwnProperty.call(rangeNames, value)
         ? value
         : "all";
     }
     function currentRange() {
       return validRange(one("m-range", "all"));
     }
+    function fixedRange(range) {
+      var key = validRange(range);
+      return Object.prototype.hasOwnProperty.call(rangeFields, key);
+    }
     function rangeCount(row, range) {
-      var field = rangeFields[validRange(range)];
-      return field ? Number(row[field] || 0) : 0;
+      var key = validRange(range);
+      if (Object.prototype.hasOwnProperty.call(rangeFields, key)) {
+        return Number(row[rangeFields[key]] || 0);
+      }
+      var map = rangeCounts[key];
+      return map ? Number(map[row.name] || 0) : 0;
     }
     function currentMin1h() {
       var input = document.getElementById("m-min-1h");
@@ -862,6 +882,28 @@
         })
         .then(monthEditsMap);
     }
+    // Fill `rangeCounts[key]` once per non-fixed window. A failed fetch stores
+    // an empty map (all counts zero) and notes it, so the table stays usable
+    // and the request is not repeated.
+    function ensureRangeCounts(range) {
+      var key = validRange(range);
+      if (fixedRange(key) || Object.prototype.hasOwnProperty.call(rangeCounts, key)) {
+        return Promise.resolve();
+      }
+      if (rangeRequests[key]) return rangeRequests[key];
+      rangeRequests[key] = fetchRangeEdits(key)
+        .then(function (map) {
+          rangeCounts[key] = map;
+        })
+        .catch(function () {
+          rangeCounts[key] = {};
+          updatedNote.textContent = " · تعذّر تحميل أعداد الفترة";
+        })
+        .then(function () {
+          rangeRequests[key] = null;
+        });
+      return rangeRequests[key];
+    }
     function needsMonthCounts(list) {
       for (var i = 0; i < list.length; i += 1) {
         var row = list[i];
@@ -931,6 +973,11 @@
             renderGroupMenu();
             syncSummaries();
             render();
+            return ensureRangeCounts(currentRange()).then(function () {
+              if (seq !== requestSeq) return;
+              syncSummaries();
+              render();
+            });
           });
         })
         .catch(function () {
@@ -1563,6 +1610,12 @@
       clearSelection();
       syncSummaries();
       render();
+      var restoredRange = currentRange();
+      ensureRangeCounts(restoredRange).then(function () {
+        if (currentRange() !== restoredRange) return;
+        syncSummaries();
+        render();
+      });
     }
     function currentFilters() {
       return {
@@ -2157,6 +2210,14 @@
         clearPresets();
         syncSummaries();
         render();
+        if (input.name === "m-range") {
+          var picked = currentRange();
+          ensureRangeCounts(picked).then(function () {
+            if (currentRange() !== picked) return;
+            syncSummaries();
+            render();
+          });
+        }
       });
     });
 
