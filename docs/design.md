@@ -483,6 +483,9 @@ a second dropdown chrome or recolor these controls.
   one or the text «إغلاق», so an authored control is never duplicated. Home's
   `#filter-close` is a page-level toolbar button outside the trays: it neither
   suppresses nor duplicates the per-tray row, and keeps closing every tray.
+  It stays `disabled` while no `.heatmap-controls details[open]` exists,
+  re-syncs on every tray `toggle`, close and page load, and returns focus to
+  the last open `summary` after the click has disabled it.
   Clicking the injected button collapses any open nested `details.subfilter`
   inside that tray first, closes the tray, re-syncs `html.sheet-open` (which
   unlocks the page once the last sheet closes) and focuses the tray's
