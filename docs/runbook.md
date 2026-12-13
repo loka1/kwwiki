@@ -639,6 +639,16 @@ archives are data and are never committed.
 
 ### Restore
 
+`/status` shows the newest archive in its ninth card, «آخر نسخة احتياطية»
+(UTC stamp plus a size such as «1.1 م.ب», or «لا توجد نسخة بعد»), and
+`/api/status` carries the same values as `last_backup_at` / `last_backup_size`
+(null when no archive exists). The page reads the `backups` sibling of the
+live database file — `$TOOL_DATA_DIR/kwwiki/backups` on Toolforge,
+`data/backups` locally — unless `KW_BACKUP_DIR` overrides the directory.
+A missing or unreadable directory only shows the empty state and never fails
+the page, so check the card after the first scheduled run to confirm the
+backup job is writing where the web app reads.
+
 Restore only while nothing writes the file, and verify before restarting:
 
 ```bash

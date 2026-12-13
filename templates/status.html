@@ -235,6 +235,12 @@
         <p class="status-value small" dir="ltr"><a href="/healthz">/healthz</a></p>
         <p class="status-note">استجابة نصية قصيرة من الخادم نفسه</p>
       </article>
+
+      <article class="status-card">
+        <h3>آخر نسخة احتياطية</h3>
+        <p class="status-value small" dir="auto" id="status-backup-at">{{ status.last_backup_at }}</p>
+        <p class="status-note">الحجم: <span id="status-backup-size">{{ status.last_backup_size }}</span></p>
+      </article>
     </div>
   </section>
 
@@ -292,6 +298,21 @@
 
     function grouped(n) {
       return String(Math.max(0, Math.floor(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+
+    function sizeText(value) {
+      var text = value.toFixed(1);
+      return text.slice(-2) === ".0" ? text.slice(0, -2) : text;
+    }
+
+    function humanSize(bytes) {
+      var b = Math.max(0, Math.floor(Number(bytes) || 0));
+      if (b < 1024) return grouped(b) + " بايت";
+      var kib = b / 1024;
+      if (kib < 1024) return sizeText(kib) + " ك.ب";
+      var mib = kib / 1024;
+      if (mib < 1024) return sizeText(mib) + " م.ب";
+      return sizeText(mib / 1024) + " ج.ب";
     }
 
     function refreshLabel(status) {
@@ -384,6 +405,11 @@
       setText("status-participants", hasSnapshot ? grouped(data.participants_total) : "—");
       setText("status-articles", hasSnapshot ? grouped(data.articles_total) : "—");
       setText("status-schema", data.schema_version === null || data.schema_version === undefined ? "—" : String(data.schema_version));
+
+      var backupAt = data.last_backup_at === null || data.last_backup_at === undefined ? null : Number(data.last_backup_at);
+      setText("status-backup-at", backupAt === null ? "لا توجد نسخة بعد" : iso(backupAt));
+      var backupSize = data.last_backup_size === null || data.last_backup_size === undefined ? null : Number(data.last_backup_size);
+      setText("status-backup-size", backupSize === null ? "—" : humanSize(backupSize));
 
       var run = data.refresh;
       setText("status-refresh-status", run ? refreshLabel(run.status) : "لا يوجد سجل تحديث");

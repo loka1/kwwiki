@@ -633,12 +633,12 @@ memory. There is no server-side saved state.
 
 **`/status`.** Read-only operator page, reachable from the footer («حالة
 النظام») and deliberately not one of the six nav tabs (`active_tab = ""`). A
-«↩ العودة إلى النظرة العامة» link sits above the frame, and eight cards render
+«↩ العودة إلى النظرة العامة» link sits above the frame, and nine cards render
 server-side from the same `StatusData`/shell meta in two titled groups:
 «اللقطة الحالية» (snapshot age and ISO time, participants, article creations,
 schema version) and «التحديث والفحص» (last refresh run with Arabic
 «ناجح»/«فاشل», finish time and duration; newest ingested revision time and the
-replica lag; data source; `/healthz` link). A
+replica lag; data source; `/healthz` link; newest backup archive). A
 freshness chip reads «بيانات حديثة» / «بيانات قديمة» / «بانتظار أول تحديث»;
 the chip and the last-run badge each prepend a colored dot, so state is not
 colour-only. The status surface marks a snapshot stale at **300 s** (`age_s >=
@@ -655,7 +655,15 @@ under an hour, «متأخر N ساعة وM دقيقة» under a day (zero minute
 ingestion frontier, not the age of the snapshot: a
 five-minute-old snapshot can still be caught up, and a just-written snapshot
 can carry a lagging replica. Without a snapshot or without any revision row,
-both fields are null, the card shows `—`, and no lag is implied. The page
+both fields are null, the card shows `—`, and no lag is implied. The ninth
+card is «آخر نسخة احتياطية»: it reads the newest `kwwiki-*.sqlite3` name from
+the archive directory — `KW_BACKUP_DIR` when set, otherwise the `backups`
+sibling of the live database (`$TOOL_DATA_DIR/kwwiki/backups` on Toolforge,
+`data/backups` locally) — and shows the UTC stamp encoded in the file name plus
+its human-readable size («1.1 م.ب» style, one decimal, `.0` trimmed). Archive
+names are fixed-width, so name order is age order; malformed names and
+non-files are skipped. A missing, empty or unreadable directory is not an
+error: the card reads «لا توجد نسخة بعد» and the page still renders. The page
 script re-fetches `/api/status`
 every 60 s, re-renders the same cards, ticks a 1-second «التحديث التلقائي بعد
 mm:ss» countdown, stamps «آخر فحص للصفحة HH:MM:SS» in the browser's local time
@@ -948,7 +956,7 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 | Route | Returns |
 |---|---|
 | `/api/meta` | `generated_at`, `source`, `participants_total`, `articles_total`, `stale` — the header/footer status contract; `stale` uses the shell's 900 s window |
-| `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `latest_revision_at`/`replica_lag_s` (newest stored revision and `max(0, generated_at - latest_revision_at)`, both null without a snapshot or revisions), `articles_total`, `participants_total`, `schema_version`, and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
+| `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `latest_revision_at`/`replica_lag_s` (newest stored revision and `max(0, generated_at - latest_revision_at)`, both null without a snapshot or revisions), `articles_total`, `participants_total`, `schema_version`, optional `last_backup_at`/`last_backup_size` (newest `kwwiki-*.sqlite3` archive's UTC stamp and byte size; both null when the backup directory is missing, empty or unreadable), and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
 | `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups` and the rolling `edits_month`), wiki groups, daily rows, `daily_top` (up to seven newest-first day leaders with `date`, `edits` and `articles` name/count pairs), article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel. `?range=<key>` additionally returns `range` and `range_stats` (key, inclusive `since`/`until`, `totals`, per-user rows), computed from `revisions` per request; absent/blank/`today`/unknown keeps the plain payload |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
 | `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume from `revisions`, computed in `spawn_blocking` so the SQLite mutex is never held on a Tokio worker; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices). Results are cached for 60 s (max 32 entries), keyed by database identity + snapshot version + mode/symbol/interval/metric, so a refresh invalidates the entry; a failed computation is a 500 `{"error":"internal"}` |

@@ -302,7 +302,7 @@ moves with every refresh.
 | `.header-status` / `.refresh-count` | header countdown cell («التحديث القادم بعد mm:ss»), tabular and separated by a hairline |
 | `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), Arabic source label (`replica+api` → «قاعدة بيانات المسابقة وواجهة ويكيبيديا», `demo` → «بيانات تجريبية», other keys verbatim) and waiting text; `aria-live="polite"` |
 | `.meta-chip` | danger-outlined «بيانات قديمة» chip, shown only when `stale` |
-| `.status` / `.status-head` / `.status-intro` / `.status-back` / `.status-chip` / `.status-group` / `.status-group-title` / `.status-grid` / `.status-grid-pipeline` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-check` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): back link, freshness chip (`.fresh`/`.stale`/`.wait`), two titled groups — «اللقطة الحالية» with an auto-fitting `minmax(11rem, 1fr)` grid and «التحديث والفحص» with three columns (one ≤700px) — tabular values, the last-run badge (`.ok`/`.error`/`.none`), the 1-second auto-refresh countdown, «آخر فحص للصفحة HH:MM:SS» in local time (updated on every render), `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails. The chip and badge each carry a colored dot via `::before`, so status is not colour-only |
+| `.status` / `.status-head` / `.status-intro` / `.status-back` / `.status-chip` / `.status-group` / `.status-group-title` / `.status-grid` / `.status-grid-pipeline` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-check` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): back link, freshness chip (`.fresh`/`.stale`/`.wait`), two titled groups — «اللقطة الحالية» with an auto-fitting `minmax(11rem, 1fr)` grid and «التحديث والفحص» with an auto-fitting `minmax(11rem, 1fr)` grid that collapses to one column ≤700px — nine cards in total, tabular values, the last-run badge (`.ok`/`.error`/`.none`), the ninth card «آخر نسخة احتياطية» (UTC stamp + «1.1 م.ب» size or «لا توجد نسخة بعد»), the 1-second auto-refresh countdown, «آخر فحص للصفحة HH:MM:SS» in local time (updated on every render), `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails. The chip and badge each carry a colored dot via `::before`, so status is not colour-only |
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and, at ≤700px, scroll horizontally with a visible 4px `--border` scrollbar, `scroll-padding-inline: 0.75rem`, an inline-end edge mask fade and `scroll-snap-type: x proximity`; the whole strip is a focusable labelled `role="group"` (`aria-label="شريط الإحصاءات"`, `tabindex="0"`) with an inset focus ring (`outline-offset: -2px`) |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
 | `.site-footer` | bottom band: footer status row, developer/bot/X credits, then repository, GPL license and `/status` links |
@@ -678,9 +678,10 @@ the no-horizontal-scroll contract at 360px.
   «بانتظار أول تحديث»; the «بيانات قديمة» chip appears once the snapshot is
   older than 15 minutes. The shell derives "has snapshot" from a non-empty,
   non-`demo` source.
-- **`/status`:** eight cards in two titled groups — «اللقطة الحالية» (age and
+- **`/status`:** nine cards in two titled groups — «اللقطة الحالية» (age and
   time, participants, articles, schema) and «التحديث والفحص» (last refresh,
-  data source, latest imported revision + replica lag, `/healthz`) — are
+  data source, latest imported revision + replica lag, `/healthz`, last
+  backup archive) — are
   server-rendered from the same `StatusData`
   as `/api/status`, then re-fetched every 60 s and re-rendered in place without
   a reload; a 1-second countdown reads «التحديث التلقائي بعد mm:ss» / «جارٍ
@@ -692,7 +693,11 @@ the no-horizontal-scroll contract at 360px.
   can still be shown). «تأخر النسخة» reads «متزامن» up to 120 s of skew,
   «متأخر N دقيقة» under an hour, «متأخر N ساعة وM دقيقة» under a day (zero
   minutes dropped), and «متأخر N يوم وM ساعة» from a day up (zero hours
-  dropped), using the shared `time::arabic_count` noun forms. A failed poll
+  dropped), using the shared `time::arabic_count` noun forms. «آخر نسخة
+  احتياطية» shows the newest archive's UTC stamp and a binary-unit size —
+  «512 بايت», «2 ك.ب», «1.1 م.ب», «1.5 ج.ب», one decimal with a whole `.0`
+  trimmed — or «لا توجد نسخة بعد» with `—` for the size when the directory is
+  missing or empty. A failed poll
   unhides the soft «تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.» line and
   schedules the next poll; the rendered values stay. `refresh.status` is
   labelled «ناجح»/«فاشل», and its free-form detail is never sent. The footer

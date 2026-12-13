@@ -2,6 +2,9 @@
 //! fallback, the status page with its shared data, and the debug reload
 //! version.
 
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::extract::{OriginalUri, State};
@@ -61,6 +64,10 @@ pub struct StatusData {
     pub articles_total: usize,
     pub participants_total: usize,
     pub schema_version: Option<String>,
+    /// Newest `kwwiki-*.sqlite3` archive: its UTC stamp and size, or `None`
+    /// when the backup directory is missing, empty or unreadable.
+    pub last_backup_at: Option<i64>,
+    pub last_backup_size: Option<u64>,
     pub refresh: Option<RefreshRunView>,
 }
 
@@ -76,6 +83,8 @@ impl StatusData {
             "articles_total": self.articles_total,
             "participants_total": self.participants_total,
             "schema_version": self.schema_version,
+            "last_backup_at": self.last_backup_at,
+            "last_backup_size": self.last_backup_size,
             "refresh": self.refresh.as_ref().map(|run| serde_json::json!({
                 "finished_at": run.finished_at,
                 "status": run.status,
@@ -99,6 +108,8 @@ pub struct StatusView {
     pub articles: String,
     pub participants: String,
     pub schema_version: String,
+    pub last_backup_at: String,
+    pub last_backup_size: String,
     pub refresh_status: String,
     pub refresh_status_class: &'static str,
     pub refresh_time: String,
@@ -114,6 +125,129 @@ pub struct StatusTemplate {
     pub meta: MetaStatus,
     pub active_tab: &'static str,
     pub status: StatusView,
+}
+
+/// Archive names created by `src/backup.rs`: fixed-width `YYYYmmddTHHMMSSZ`
+/// between the prefix and suffix, so lexical order is chronological order.
+const BACKUP_PREFIX: &str = "kwwiki-";
+const BACKUP_SUFFIX: &str = ".sqlite3";
+
+/// Newest archive in a backup directory: the UTC stamp encoded in its name and
+/// its size on disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct BackupInfo {
+    pub taken_at: i64,
+    pub size: u64,
+}
+
+/// Directory holding the archives. `KW_BACKUP_DIR` wins (tests and a moved
+/// store); otherwise the `backups` sibling of the live database, which is
+/// `/data/.../kwwiki/backups` on Toolforge and `data/backups` locally.
+pub(super) fn backup_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("KW_BACKUP_DIR") {
+        return PathBuf::from(dir);
+    }
+    match crate::db::path_from_env().parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join("backups"),
+        _ => PathBuf::from("backups"),
+    }
+}
+
+/// Newest `kwwiki-*.sqlite3` archive in `dir`, chosen by name. A missing,
+/// empty or unreadable directory is `None`: the status page must render even
+/// when no backup has ever run. Entries whose stamp is malformed or that are
+/// not regular files are skipped.
+pub(super) fn latest_backup(dir: &Path) -> Option<BackupInfo> {
+    let mut newest: Option<(String, BackupInfo)> = None;
+    for entry in fs::read_dir(dir).ok()?.flatten() {
+        let file_name = entry.file_name();
+        let Some(name) = file_name.to_str() else {
+            continue;
+        };
+        let Some(stamp) = name
+            .strip_prefix(BACKUP_PREFIX)
+            .and_then(|rest| rest.strip_suffix(BACKUP_SUFFIX))
+        else {
+            continue;
+        };
+        let Some(taken_at) = parse_backup_stamp(stamp) else {
+            continue;
+        };
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        if !metadata.is_file() {
+            continue;
+        }
+        if newest
+            .as_ref()
+            .is_some_and(|(current, _)| name <= current.as_str())
+        {
+            continue;
+        }
+        newest = Some((
+            name.to_owned(),
+            BackupInfo {
+                taken_at,
+                size: metadata.len(),
+            },
+        ));
+    }
+    newest.map(|(_, info)| info)
+}
+
+/// `YYYYmmddTHHMMSSZ` → UTC epoch seconds. A malformed name is ignored rather
+/// than failing the whole directory read.
+fn parse_backup_stamp(stamp: &str) -> Option<i64> {
+    let (date, time) = stamp.split_once('T')?;
+    let time = time.strip_suffix('Z')?;
+    if date.len() != 8 || time.len() != 6 {
+        return None;
+    }
+    if !date.bytes().chain(time.bytes()).all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let year: i64 = date.get(0..4)?.parse().ok()?;
+    let month: i64 = date.get(4..6)?.parse().ok()?;
+    let day: i64 = date.get(6..8)?.parse().ok()?;
+    let hour: i64 = time.get(0..2)?.parse().ok()?;
+    let minute: i64 = time.get(2..4)?.parse().ok()?;
+    let second: i64 = time.get(4..6)?.parse().ok()?;
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
+        return None;
+    }
+    Some(
+        crate::time::days_from_civil(year, month, day) * 86_400
+            + hour * 3_600
+            + minute * 60
+            + second,
+    )
+}
+
+/// Human-readable archive size with the site's Arabic unit abbreviations:
+/// «512 بايت», «2 ك.ب», «1.1 م.ب», «1.5 ج.ب». Scaled units keep one decimal
+/// (whole values drop the `.0`) because an operator only needs the order.
+pub(super) fn human_size(bytes: u64) -> String {
+    const KIB: f64 = 1024.0;
+    let bytes_f = bytes as f64;
+    if bytes_f < KIB {
+        return format!("{} بايت", crate::time::format_num(bytes as i64));
+    }
+    let (value, unit) = if bytes_f < KIB * KIB {
+        (bytes_f / KIB, "ك.ب")
+    } else if bytes_f < KIB * KIB * KIB {
+        (bytes_f / (KIB * KIB), "م.ب")
+    } else {
+        (bytes_f / (KIB * KIB * KIB), "ج.ب")
+    };
+    let text = format!("{value:.1}");
+    let text = text.strip_suffix(".0").unwrap_or(&text);
+    format!("{text} {unit}")
 }
 
 /// Read the last refresh run directly: the existing helper selects only
@@ -141,6 +275,16 @@ pub(super) fn last_refresh_run(db: &Db) -> Option<RefreshRunView> {
 }
 
 pub(super) fn status_data(state: &AppState, snapshot: &Snapshot) -> StatusData {
+    status_data_in(state, snapshot, &backup_dir())
+}
+
+/// `status_data` with an explicit archive directory, so tests never mutate the
+/// process environment. Production passes [`backup_dir`].
+pub(super) fn status_data_in(
+    state: &AppState,
+    snapshot: &Snapshot,
+    backup_dir: &Path,
+) -> StatusData {
     let now = time::now();
     let has_snapshot = snapshot.is_live();
     let generated_at = has_snapshot.then_some(snapshot.generated_at);
@@ -156,6 +300,7 @@ pub(super) fn status_data(state: &AppState, snapshot: &Snapshot) -> StatusData {
     let replica_lag_s = generated_at
         .zip(latest_revision_at)
         .map(|(generated, latest)| generated.saturating_sub(latest).max(0));
+    let backup = latest_backup(backup_dir);
     StatusData {
         now,
         has_snapshot,
@@ -167,6 +312,8 @@ pub(super) fn status_data(state: &AppState, snapshot: &Snapshot) -> StatusData {
         articles_total: snapshot.articles.len(),
         participants_total: snapshot.participants_total,
         schema_version: state.db.schema_version().ok(),
+        last_backup_at: backup.map(|info| info.taken_at),
+        last_backup_size: backup.map(|info| info.size),
         refresh: last_refresh_run(&state.db),
     }
 }
@@ -287,6 +434,14 @@ impl StatusView {
             articles: count(data.articles_total),
             participants: count(data.participants_total),
             schema_version: data.schema_version.clone().unwrap_or_else(|| "—".into()),
+            last_backup_at: data
+                .last_backup_at
+                .map(time::format_iso)
+                .unwrap_or_else(|| "لا توجد نسخة بعد".into()),
+            last_backup_size: data
+                .last_backup_size
+                .map(human_size)
+                .unwrap_or_else(|| "—".into()),
             refresh_status: refresh
                 .map(|run| refresh_label(&run.status))
                 .unwrap_or_else(|| "لا يوجد سجل تحديث".into()),
@@ -624,5 +779,117 @@ mod status_lag_tests {
         let (_, html) = get(router(no_revisions), "/status").await;
         assert!(html.contains("id=\"status-latest-revision\">—<"));
         assert!(html.contains("id=\"status-replica-lag\">—<"));
+    }
+}
+
+#[cfg(test)]
+mod status_backup_tests {
+    use super::*;
+    use crate::db::Db;
+    use crate::web::SnapshotCache;
+
+    fn state() -> AppState {
+        let db = Db::in_memory().unwrap();
+        let cache = SnapshotCache::new(&db);
+        AppState { db, cache }
+    }
+
+    fn write_backup(dir: &Path, stamp: &str, bytes: usize) -> PathBuf {
+        fs::create_dir_all(dir).unwrap();
+        let path = dir.join(format!("{BACKUP_PREFIX}{stamp}{BACKUP_SUFFIX}"));
+        fs::write(&path, vec![b'x'; bytes]).unwrap();
+        path
+    }
+
+    fn render_status(state: &AppState, backup_dir: &Path) -> String {
+        let snapshot = state.cache.get();
+        let data = status_data_in(state, &snapshot, backup_dir);
+        StatusTemplate {
+            css: "",
+            live_reload: false,
+            content: page_content(&snapshot),
+            meta: meta_status(&snapshot),
+            active_tab: "",
+            status: StatusView::new(&data),
+        }
+        .render()
+        .unwrap()
+    }
+
+    #[test]
+    fn latest_backup_picks_the_newest_name_and_reports_its_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let backups = dir.path().join("backups");
+        write_backup(&backups, "20260101T030000Z", 5);
+        write_backup(&backups, "20260301T030000Z", 11);
+        write_backup(&backups, "20260201T030000Z", 7);
+        // Junk must never shadow a valid archive.
+        fs::write(backups.join("notes.txt"), b"x").unwrap();
+        fs::write(backups.join("kwwiki-not-a-stamp.sqlite3"), b"x").unwrap();
+        fs::write(backups.join("kwwiki-20260401T030000Z.sqlite3.tmp"), b"x").unwrap();
+        fs::create_dir(backups.join("kwwiki-20260501T030000Z.sqlite3")).unwrap();
+
+        let info = latest_backup(&backups).unwrap();
+        assert_eq!(info.taken_at, 1_772_334_000); // 2026-03-01T03:00:00Z
+        assert_eq!(info.size, 11);
+    }
+
+    #[test]
+    fn latest_backup_is_none_for_missing_empty_and_junk_directories() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(latest_backup(&dir.path().join("missing")), None);
+        assert_eq!(latest_backup(dir.path()), None);
+
+        fs::write(dir.path().join("kwwiki-20260101T030000Z.db"), b"x").unwrap();
+        fs::write(dir.path().join("kwwiki-bogus.sqlite3"), b"x").unwrap();
+        assert_eq!(latest_backup(dir.path()), None);
+    }
+
+    #[test]
+    fn human_size_switches_units_and_trims_whole_decimals() {
+        assert_eq!(human_size(0), "0 بايت");
+        assert_eq!(human_size(512), "512 بايت");
+        assert_eq!(human_size(1_024), "1 ك.ب");
+        assert_eq!(human_size(2_048), "2 ك.ب");
+        assert_eq!(human_size(1_153_434), "1.1 م.ب");
+        assert_eq!(human_size(1_048_576), "1 م.ب");
+        assert_eq!(human_size(1_610_612_736), "1.5 ج.ب");
+    }
+
+    #[test]
+    fn status_data_exposes_the_backup_fields_and_their_empty_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let backups = dir.path().join("backups");
+        write_backup(&backups, "20260301T030000Z", 1_153_434);
+
+        let state = state();
+        let snapshot = state.cache.get();
+        let json = status_data_in(&state, &snapshot, &backups).json();
+        assert_eq!(json["last_backup_at"].as_i64(), Some(1_772_334_000));
+        assert_eq!(json["last_backup_size"].as_u64(), Some(1_153_434));
+
+        let empty = status_data_in(&state, &snapshot, &dir.path().join("missing")).json();
+        assert!(empty["last_backup_at"].is_null());
+        assert!(empty["last_backup_size"].is_null());
+    }
+
+    #[test]
+    fn status_page_renders_the_backup_card_with_time_and_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let backups = dir.path().join("backups");
+        write_backup(&backups, "20260301T030000Z", 1_153_434);
+
+        let html = render_status(&state(), &backups);
+        assert!(html.contains("<h3>آخر نسخة احتياطية</h3>"));
+        assert!(html.contains("id=\"status-backup-at\">2026-03-01T03:00:00Z<"));
+        assert!(html.contains("id=\"status-backup-size\">1.1 م.ب<"));
+    }
+
+    #[test]
+    fn status_page_renders_the_backup_empty_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let html = render_status(&state(), &dir.path().join("missing"));
+        assert!(html.contains("id=\"status-backup-at\">لا توجد نسخة بعد<"));
+        assert!(html.contains("id=\"status-backup-size\">—<"));
     }
 }
