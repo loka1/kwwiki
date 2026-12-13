@@ -580,6 +580,14 @@ clusters at ≥701px, full-width stacking below):
   navigation landmark, and the script adds the current `r`/`i` while dropping
   the view-specific `u`/`m`, so switching preserves the window without
   duplicating the site tab bar.
+- The users sidebar ranks participants with «المقالات» selected by default
+  (descending): each row shows `articles · edits` for the chart's current
+  window, and the legend spells out the order. The window counts come from
+  `/api/home?range=<key>` (stock's `1M` maps to the API's `1m`); with no range
+  selected the chart shows the whole series, so the stored totals are used.
+  Switching range or clearing it via «ملاءمة»/an interval tab reloads the
+  counts and re-applies the active sort; «التعديلات»، «اليوم» and «الاسم»
+  remain available.
 - Below the chart layout, `#stock-faq` («الأسئلة الشائعة») is the same shared
   block on both views: ten plain-language questions covering the two views and
   their data source, what an «مؤشر» aggregates here, candle anatomy, المدة vs

@@ -486,15 +486,17 @@
       </label>
       {% if mode == "user" %}
       <div class="mini-tabs" id="user-sort" role="group" aria-label="ترتيب المستخدمين">
-        <button type="button" class="mini-tab" data-sort="name" data-label="الاسم" aria-pressed="false">الاسم</button>
+        <button type="button" class="mini-tab" data-sort="articles" data-label="المقالات" aria-pressed="true">المقالات</button>
         <button type="button" class="mini-tab" data-sort="edits" data-label="التعديلات" aria-pressed="false">التعديلات</button>
         <button type="button" class="mini-tab" data-sort="today" data-label="اليوم" aria-pressed="false">اليوم</button>
+        <button type="button" class="mini-tab" data-sort="name" data-label="الاسم" aria-pressed="false">الاسم</button>
       </div>
+      <p class="stock-list-legend">المقالات · التعديلات<span id="stock-list-range"></span></p>
       {% endif %}
       <ul id="stock-list">
         {% for item in items %}
         <li>
-          <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-key="{{ item.key }}" data-name="{{ item.name }}" data-symbol="{{ item.key }}"{% if item.active %} aria-current="true"{% endif %}>{{ item.name }}</button>
+          <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-key="{{ item.key }}" data-name="{{ item.name }}" data-symbol="{{ item.key }}"{% if item.active %} aria-current="true"{% endif %}><span class="stock-link-name">{{ item.name }}</span><span class="stock-link-counts" data-counts hidden></span></button>
         </li>
         {% endfor %}
       </ul>
@@ -1128,14 +1130,105 @@
     syncViewSwitch();
 
     // One /api/home fetch feeds both the sort counts and the article panel.
-    var sortKey = "";
-    var sortDir = 1;
+    var sortKey = mode === "user" ? "articles" : "";
+    var sortDir = -1;
     var sortButtons = Array.prototype.slice.call(document.querySelectorAll("#user-sort .mini-tab"));
     var homeData = null;
     var homeUsers = {};
     var homePromise = null;
     var homeFailed = false;
     var articlesBody = document.getElementById("user-articles-body");
+    // Per-user articles/edits for the chart's selected range. With no range the
+    // chart shows the whole stored series, so totals are used instead.
+    var rangeUserCounts = null;
+    var rangeLoadedKey = "";
+    var rangeSeq = 0;
+
+    function apiRangeKey() {
+      if (!currentRange) return "";
+      return currentRange === "1M" ? "1m" : currentRange;
+    }
+
+    function countsFor(name) {
+      if (!name) return null;
+      if (currentRange) {
+        if (rangeLoadedKey !== apiRangeKey() || !rangeUserCounts) return null;
+        return rangeUserCounts[name] || { articles: 0, edits: 0 };
+      }
+      var row = homeUsers[name];
+      return row
+        ? { articles: Number(row.articles_total) || 0, edits: Number(row.edits_total) || 0 }
+        : null;
+    }
+
+    function renderCounts() {
+      var rangeEl = document.getElementById("stock-list-range");
+      if (rangeEl) {
+        rangeEl.textContent = currentRange && typeof timeLabel === "function"
+          ? " — " + timeLabel(rangeButtons, "data-range", currentRange)
+          : " — كل المسابقة";
+      }
+      links.forEach(function (link) {
+        var box = link.querySelector("[data-counts]");
+        if (!box) return;
+        var counts = countsFor(nameOf(link));
+        if (!counts) {
+          box.hidden = true;
+          box.textContent = "";
+          box.removeAttribute("title");
+          box.removeAttribute("aria-label");
+          return;
+        }
+        var text = fmt(counts.articles) + " مقالة · " + fmt(counts.edits) + " تعديل";
+        box.hidden = false;
+        box.textContent = text;
+        box.title = text;
+        box.setAttribute("aria-label", box.title);
+      });
+    }
+
+    function loadRangeCounts() {
+      var key = apiRangeKey();
+      if (!key) {
+        rangeSeq += 1;
+        rangeUserCounts = null;
+        rangeLoadedKey = "";
+        renderCounts();
+        sortLinks();
+        return Promise.resolve();
+      }
+      var seq = ++rangeSeq;
+      return fetch("/api/home?range=" + encodeURIComponent(key), { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("http " + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          if (seq !== rangeSeq) return;
+          var stats = data && data.range_stats;
+          var rows = stats && Array.isArray(stats.users) ? stats.users : [];
+          var map = {};
+          rows.forEach(function (row) {
+            if (row && typeof row.name === "string") {
+              map[row.name] = {
+                articles: Number(row.articles) || 0,
+                edits: Number(row.edits) || 0,
+              };
+            }
+          });
+          rangeUserCounts = map;
+          rangeLoadedKey = key;
+          renderCounts();
+          sortLinks();
+        })
+        .catch(function () {
+          if (seq !== rangeSeq) return;
+          rangeUserCounts = null;
+          rangeLoadedKey = "";
+          renderCounts();
+          sortLinks();
+        });
+    }
 
     function setArticlesMessage(text) {
       if (!articlesBody) return;
@@ -1178,6 +1271,7 @@
             if (row && row.name) homeUsers[row.name] = row;
           });
           setHomeFailed(false);
+          renderCounts();
           sortLinks();
           renderUserArticles();
         })
@@ -1225,15 +1319,19 @@
     }
 
     function sortValue(link) {
-      var row = homeUsers[nameOf(link)];
-      if (!row) return 0;
-      return Number(sortKey === "today" ? row.edits_today : row.edits_total) || 0;
+      if (sortKey === "today") {
+        var row = homeUsers[nameOf(link)];
+        return row ? Number(row.edits_today) || 0 : 0;
+      }
+      var counts = countsFor(nameOf(link));
+      if (!counts) return 0;
+      return sortKey === "edits" ? counts.edits : counts.articles;
     }
     function sortLinks() {
       if (mode !== "user" || !sortKey) return;
       if (homeFailed) return;
       // A numeric sort without fetched counts would reorder every row as 0.
-      if (sortKey !== "name" && !links.some(function (link) { return homeUsers[nameOf(link)]; })) return;
+      if (sortKey !== "name" && !links.some(function (link) { return countsFor(nameOf(link)); })) return;
       var list = document.getElementById("stock-list");
       if (!list) return;
       links.slice().sort(function (a, b) {
@@ -1341,7 +1439,11 @@
       flush();
     }
 
-    if (mode === "user" && !noSymbols) loadHome();
+    if (mode === "user") {
+      paintSortButtons();
+      if (!noSymbols) loadHome();
+      loadRangeCounts();
+    }
 
     // ---------- copy the current view link (independent of the chart) ----------
     function setCopyStatus(text) {
@@ -2284,6 +2386,7 @@
         paintIntervalButtons();
         paintRangeButtons();
         syncUrl();
+        if (mode === "user") loadRangeCounts();
         load();
       });
     });
@@ -2298,6 +2401,7 @@
         paintRangeButtons();
         paintIntervalButtons();
         syncUrl();
+        if (mode === "user") loadRangeCounts();
         load();
       });
     });
@@ -2332,6 +2436,7 @@
       rangeBars = 0;
       paintRangeButtons();
       syncUrl();
+      if (mode === "user") loadRangeCounts();
       if (latest && latest.candles && latest.candles.length) {
         fitView(latest.candles.length);
       } else {
