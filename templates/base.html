@@ -91,7 +91,7 @@
 
   <div class="site-chrome">
     <header class="site-header">
-      <div class="header-inner">
+      <div class="header-inner" role="group" aria-label="شريط الإحصاءات" tabindex="0">
         <div class="header-status">
           <span class="refresh-count" id="meta-countdown" data-generated-at="{{ meta.generated_at }}" data-has-snapshot="{{ meta.has_snapshot }}">{{ meta.countdown }}</span>
         </div>
@@ -334,6 +334,37 @@
         });
       }, true);
     })();
+  </script>
+
+  <script>
+    // lightweight-charts injects its mandatory TradingView attribution link
+    // (#tv-attr-logo) inside the chart container. Pages give that container
+    // role="img" so the canvas has an accessible summary, and a focusable link
+    // inside an image role is a nested-interactive violation. Lift the link
+    // above the container in a positioned overlay: it stays visible in the
+    // bottom corner and keyboard reachable, while the image subtree keeps no
+    // focusable children. The library's own absolute offsets (left/bottom,
+    // 10px) then resolve against the overlay, which spans the frame.
+    window.kwwikiChartAttribution = function (container) {
+      if (!container) return;
+      var frame = container.parentElement;
+      var overlay;
+      if (frame && frame.classList.contains("chart-frame")) {
+        overlay = frame.querySelector(".chart-attribution");
+      } else {
+        frame = document.createElement("div");
+        frame.className = "chart-frame";
+        container.parentNode.insertBefore(frame, container);
+        frame.appendChild(container);
+      }
+      if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.className = "chart-attribution";
+        frame.appendChild(overlay);
+      }
+      var logo = container.querySelector("#tv-attr-logo");
+      if (logo && logo.parentElement !== overlay) overlay.appendChild(logo);
+    };
   </script>
 
   {% block scripts %}{% endblock %}

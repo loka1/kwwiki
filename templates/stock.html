@@ -68,6 +68,13 @@
     font-size: 0.8rem;
     line-height: 1.6;
   }
+  /* Group headings inside #stock-list. They are real list items (a
+     role="presentation" li empties the list and trips axe's list rule). */
+  .stock-group-label {
+    padding-block-start: 0.35rem;
+    padding-block-end: 0.05rem;
+    padding-inline: 0.55rem;
+  }
   .chart-data {
     margin-block: 0.6rem 0;
     min-inline-size: 0;
@@ -381,16 +388,16 @@
       </div>
       {% endif %}
       <ul id="stock-list">
-        {% if items.is_empty() %}
-        <li class="stock-empty panel-note" role="status">لا يوجد مستخدمون في هذه اللقطة بعد.</li>
-        {% endif %}
         {% for item in items %}
         <li>
           <button type="button" class="stock-link{% if item.active %} active{% endif %}" data-key="{{ item.key }}" data-name="{{ item.name }}" data-symbol="{{ item.key }}"{% if item.active %} aria-current="true"{% endif %}>{{ item.name }}</button>
         </li>
         {% endfor %}
-        <li class="stock-filter-empty panel-note" id="stock-filter-empty" role="status" hidden>لا توجد نتائج مطابقة.</li>
       </ul>
+      {% if items.is_empty() %}
+      <p class="stock-empty panel-note" role="status">لا يوجد مستخدمون في هذه اللقطة بعد.</p>
+      {% endif %}
+      <p class="stock-filter-empty panel-note" id="stock-filter-empty" role="status" hidden>لا توجد نتائج مطابقة.</p>
     </div>
   </aside>
 
@@ -1121,9 +1128,7 @@
 
     function groupLabel(text) {
       var label = document.createElement("li");
-      label.className = "panel-note";
-      label.setAttribute("role", "presentation");
-      label.style.padding = "0.35rem 0.55rem 0.05rem";
+      label.className = "panel-note stock-group-label";
       label.textContent = text;
       return label;
     }
@@ -1159,7 +1164,7 @@
         if (current) current.hidden = !visible;
       }
       Array.prototype.forEach.call(list.children, function (child) {
-        if (child.getAttribute("role") === "presentation") {
+        if (child.classList.contains("stock-group-label")) {
           flush();
           current = child;
           visible = false;
@@ -1285,6 +1290,7 @@
         secondsVisible: false,
       },
     });
+    kwwikiChartAttribution(container);
 
     // Canvas text does not repaint when the Cairo webfont finishes loading.
     if (document.fonts) {

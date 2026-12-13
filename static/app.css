@@ -216,6 +216,11 @@ h1 {
   display: none;
 }
 
+.header-inner:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .stats {
   display: flex;
   flex-wrap: nowrap;
@@ -2433,6 +2438,31 @@ section.articles-summary {
 
 .candle-chart .chart-load-pill {
   font-size: var(--fs-xs);
+}
+
+/* Chart frame + attribution overlay: the TradingView link is moved out of the
+   role="img" chart box into this overlay (see the shared helper in base.html)
+   so the image subtree has no focusable children. The overlay spans the chart
+   so the link's own 10px offsets land in the same bottom corner as before. */
+.chart-frame {
+  position: relative;
+}
+
+.chart-attribution {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.chart-attribution #tv-attr-logo {
+  pointer-events: auto;
+}
+
+.chart-attribution #tv-attr-logo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .load-bar {
