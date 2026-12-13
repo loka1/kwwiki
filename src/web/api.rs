@@ -252,66 +252,56 @@ pub(super) async fn api_series(
     // Validate `to`/`count` before the unknown-symbol shortcut returns an
     // empty series, so a malformed window is a 400 for every symbol.
     let (to, count) = series_window(query.to, query.count)?;
-    if mode == "user" {
-        let snapshot = state.cache.get();
-        // Unknown participants cannot have stored revisions. Answer with an
-        // empty series instead of computing (or caching an arbitrary key), so
-        // a client cycling fake names cannot force full-history work.
-        if symbol.is_empty() || !snapshot.users.iter().any(|user| user.name == symbol) {
-            return Ok(Json(empty_series("user", &symbol, &interval, &metric)));
+    // Everything below touches the snapshot cache, SQLite or the process
+    // series cache, so keep it off the async workers. The blocking task also
+    // serves cache hits, removing the version query/mutex from the request
+    // path entirely.
+    let computed = tokio::task::spawn_blocking(move || -> Result<Arc<SeriesResponse>, ApiError> {
+        if mode == "user" {
+            let snapshot = state.cache.get();
+            // Unknown participants cannot have stored revisions. Answer with
+            // an empty series instead of computing (or caching an arbitrary
+            // key), so a client cycling fake names cannot force scans.
+            if symbol.is_empty() || !snapshot.users.iter().any(|user| user.name == symbol) {
+                return Ok(Arc::new(empty_series("user", &symbol, &interval, &metric)));
+            }
         }
-    }
-    // Round the cache key to the minute: callers send `to=now` on every load,
-    // and the 60 s TTL already bounds how stale a payload may get.
-    let cache_to = to.div_euclid(60) * 60;
-    let key = series_key(
-        &state.db, mode, &symbol, &interval, &metric, cache_to, count,
-    );
-    if let Some(response) = cached_series(&key) {
-        return Ok(Json((*response).clone()));
-    }
-
-    // Bucketing scans the stored revisions and serializes the OHLC candles, so
-    // it runs on a blocking thread: it must not hold the SQLite mutex on a
-    // Tokio worker (the same pattern as the refresh job).
-    let db = state.db.clone();
-    let (task_mode, task_symbol, task_interval, task_metric) =
-        (mode, symbol.clone(), interval.clone(), metric.clone());
-    let computed = tokio::task::spawn_blocking(move || {
-        crate::series::compute_window(
-            &db,
-            task_mode,
-            &task_symbol,
-            &task_interval,
-            &task_metric,
+        // Round the cache key to the minute: callers send `to=now` on every
+        // load, and the 60 s TTL already bounds how stale a payload may get.
+        let cache_to = to.div_euclid(60) * 60;
+        let key = series_key(&state.db, mode, &symbol, &interval, &metric, cache_to, count);
+        if let Some(response) = cached_series(&key) {
+            return Ok(response);
+        }
+        let response = match crate::series::compute_window(
+            &state.db,
+            mode,
+            &symbol,
+            &interval,
+            &metric,
             to,
             count,
-        )
+        ) {
+            Ok(response) => Arc::new(response),
+            Err(error) => {
+                tracing::error!(%error, %mode, %symbol, %interval, %metric, "series computation failed");
+                return Err(internal_error());
+            }
+        };
+        store_series(key, &state.db, Arc::clone(&response));
+        Ok(response)
     })
     .await;
     match computed {
-        Ok(Ok(response)) => {
-            let response = Arc::new(response);
-            store_series(key, &state.db, Arc::clone(&response));
-            Ok(Json((*response).clone()))
-        }
-        Ok(Err(error)) => {
-            tracing::error!(%error, %mode, %symbol, %interval, %metric, "series computation failed");
-            Err(internal_error())
-        }
-        // The blocking task panicked or was cancelled; the caller gets the
-        // same shape as a failed query.
+        Ok(Ok(response)) => Ok(Json((*response).clone())),
+        Ok(Err(error)) => Err(error),
         Err(error) => {
-            tracing::error!(%error, %mode, %symbol, %interval, %metric, "series task failed");
+            tracing::error!(%error, "series task failed");
             Err(internal_error())
         }
     }
 }
 
-/// Resolve the optional window parameters. `to` defaults to the server clock
-/// and is clamped to it, so a client cannot ask for candles from the future;
-/// `count` defaults to [`DEFAULT_SERIES_COUNT`]. Zero, negative, malformed or
-/// oversized values are rejected with the shared JSON 400.
 fn series_window(to: Option<i64>, count: Option<i64>) -> Result<(i64, i64), ApiError> {
     let now = time::now();
     let to = match to {
