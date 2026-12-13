@@ -580,11 +580,13 @@ Never commit `data/*.db*`.
 
 ## Backup and restore
 
-`scripts/backup.sh` takes a consistent online copy of the SQLite snapshot with
-the SQLite backup API (`.backup`), verifies it, and keeps the newest seven
-archives. It is **opt-in**: nothing runs it automatically, but
+`kwwiki backup` takes a consistent online copy of the SQLite snapshot with
+`VACUUM INTO`, verifies it, and keeps the newest seven archives. It is the
+supported path on Toolforge because the runtime image has **no `sqlite3` CLI**;
+`scripts/backup.sh` does the same through the `sqlite3` shell and remains a
+local convenience only. Both are **opt-in**: nothing runs automatically, but
 `toolforge-jobs.yaml` includes an opt-in `kwwiki-backup` job you can load to
-run it daily at 03:10 UTC:
+run the Rust command daily at 03:10 UTC:
 
 ```bash
 become quarry-documentation toolforge jobs load toolforge-jobs.yaml
@@ -598,26 +600,33 @@ you run that command.
 
 ```bash
 # local: data/kwwiki.db → backups/kwwiki-YYYYmmddTHHMMSSZ.sqlite3
-bash scripts/backup.sh
+cargo run -- backup
 
 # explicit database and destination
-bash scripts/backup.sh "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" /tmp/kwwiki-backups
+cargo run -- backup /tmp/kwtest.db /tmp/kwwiki-backups
 
 # on Toolforge, from the tool account (absolute paths; a job's cwd is not the repo)
-become quarry-documentation bash /workspace/scripts/backup.sh \
+become quarry-documentation /workspace/target/release/kwwiki backup \
   "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" "$TOOL_DATA_DIR/kwwiki/backups"
+
+# local convenience only — needs the sqlite3 shell, which Toolforge lacks
+bash scripts/backup.sh
 ```
 
-The database argument falls back to `$KW_DB`, then `$DB_PATH` (the variable the
-app itself reads), then `data/kwwiki.db`; the destination falls back to
-`backups/` in the current directory. The script requires `sqlite3`, writes to a
-temp file beside the final name, requires `PRAGMA integrity_check` and
-`PRAGMA quick_check` to return `ok`, and only then renames the file to
-`kwwiki-<UTC stamp>.sqlite3`. On any failure it exits non-zero and removes the
-temp file. It never writes to the source database and never replaces an existing
-archive: a second run in the same second fails instead of clobbering the first.
-Because `.backup` uses a read transaction, it is safe while the five-minute
-refresh is writing, though the copy reflects the state at the moment it ran.
+The Rust command defaults the database to `$DB_PATH`, else
+`$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3`, else `data/kwwiki.db`, and the
+destination to `backups/`. The shell script keeps its own fallbacks (`$KW_DB`,
+then `$DB_PATH`, then `data/kwwiki.db`) and requires `sqlite3` on `PATH`.
+
+Both write a temp file beside the final name, require
+`PRAGMA integrity_check` and `PRAGMA quick_check` to return `ok`, and only then
+rename the file to `kwwiki-<UTC stamp>.sqlite3`; the Rust command prints that
+final path on stdout and exits non-zero on error. On any failure the temp file is
+removed. Neither writes to the source database or replaces an existing archive:
+a second run in the same second fails instead of clobbering the first.
+`VACUUM INTO` and `.backup` both read the source in a single transaction, so the
+copy is safe while the five-minute refresh is writing, though it reflects the
+state at the moment it ran.
 
 Retention: after each successful archive the `kwwiki-*.sqlite3` names in the
 destination are sorted newest-first and everything past the seventh is deleted.
@@ -660,9 +669,9 @@ DB_PATH=/tmp/restored.sqlite3 cargo run
 ```
 
 Scheduling stays opt-in. To add it, create a second job (for example daily at
-03:17 UTC) pointing at the script with `--mount all` and an absolute destination
-under `$TOOL_DATA_DIR`; nothing in `toolforge-jobs.yaml` or the live namespace
-does this by default, so backups stop when you stop running them.
+03:17 UTC) pointing at `kwwiki backup` with `--mount all` and an absolute
+destination under `$TOOL_DATA_DIR`; nothing in `toolforge-jobs.yaml` or the live
+namespace does this by default, so backups stop when you stop running them.
 
 ## Pages and lazy endpoints
 
@@ -1157,8 +1166,9 @@ nothing in the current configuration was changed to produce them.
   refresh rewrites that file in place from the replica and Action API, and
   `article_refs` refills lazily (six-hour TTL, 24-hour orphan sweep), so losing
   the file costs a reconstruction after the next runs, not analytics history:
-  the SQLite store is derived data, not a system of record. Backups are manual:
-  see *Backup and restore* for `scripts/backup.sh`.
+  the SQLite store is derived data, not a system of record. Backups are manual
+  or opt-in: see *Backup and restore* for `kwwiki backup` (and the
+  `sqlite3`-based `scripts/backup.sh` for local use).
 - **Thin failure evidence.** The platform retains about an hour of job logs and
   one retained Job. A failure older than that leaves only its `refresh_runs`
   row (`started_at`, `status`, `detail`), so the log line explaining an

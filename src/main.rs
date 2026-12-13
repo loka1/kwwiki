@@ -77,6 +77,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
 
+    // `kwwiki backup [db] [dest]`: verified copy, then prune. Runs before the
+    // database is opened so a missing file is an error, not a fresh empty DB.
+    if std::env::args().nth(1).as_deref() == Some("backup") {
+        let mut args = std::env::args().skip(2);
+        let db_path = args
+            .next()
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(kwwiki::db::path_from_env);
+        let dest = args
+            .next()
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from("backups"));
+        let archive = kwwiki::backup::run(&db_path, &dest, kwwiki::backup::DEFAULT_KEEP)?;
+        println!("{}", archive.display());
+        return Ok(());
+    }
+
     let port: u16 = std::env::var("PORT")
         .ok()
         .and_then(|v| v.parse().ok())

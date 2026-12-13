@@ -1,5 +1,6 @@
 pub mod articles;
 pub mod arwiki;
+pub mod backup;
 pub mod content;
 pub mod db;
 pub mod model;

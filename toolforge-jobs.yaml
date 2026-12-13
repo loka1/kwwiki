@@ -8,7 +8,7 @@
   timeout: 240
 # Opt-in: load the manifest to enable a daily verified SQLite backup.
 - name: kwwiki-backup
-  command: bash /workspace/scripts/backup.sh "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" "$TOOL_DATA_DIR/kwwiki/backups"
+  command: /workspace/target/release/kwwiki backup "$TOOL_DATA_DIR/kwwiki/kwwiki.sqlite3" "$TOOL_DATA_DIR/kwwiki/backups"
   image: tool-quarry-documentation/web:latest
   schedule: "10 3 * * *"
   mount: all
