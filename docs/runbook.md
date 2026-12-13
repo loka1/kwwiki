@@ -693,7 +693,10 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
 
 ## Pages and lazy endpoints
 
-- `/` — header metrics, today cards and the today-scoped index cards
+- `/` — opens with the «المسابقات» block (the active contest card with its
+  period/status and links to the six sections, beside a disabled «مسابقة جديدة»
+  card whose hint points to لوقا on arwiki; adding a contest is a code/registry
+  edit), then header metrics, today cards and the today-scoped index cards
   («مقالات أُنشئت اليوم», «تعديلات اليوم», «تعديلات اليوم على المقالات
   القائمة», «مستخدمون نشطون اليوم», each change labelled «مقارنة بالأمس») are
   server-rendered from the snapshot; the page fetches `/api/home` immediately

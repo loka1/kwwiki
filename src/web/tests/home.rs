@@ -95,3 +95,38 @@ async fn shell_renders_snapshot_status() {
     assert!(html.contains("id=\"meta-updated\">"));
     assert!(html.contains("data-has-snapshot=\"true\">التحديث القادم بعد 0"));
 }
+
+#[tokio::test]
+async fn home_renders_contest_registry_and_disabled_add_card() {
+    let (status, html) = get_html("/").await;
+    assert_eq!(status, StatusCode::OK);
+
+    let panel_start = html.find("class=\"contests\"").expect("contests panel");
+    let panel_end = html[panel_start..]
+        .find("</section>")
+        .map(|offset| panel_start + offset)
+        .expect("contests panel end");
+    let panel = &html[panel_start..panel_end];
+
+    assert!(panel.contains("aria-labelledby=\"contests-title\""));
+    assert!(panel.contains("مسابقة ويكيبيديا العربية الكبرى"));
+    assert!(panel.contains("10 ديسمبر 2026 – 30 يناير 2027"));
+    assert!(panel.contains(">نشطة<"));
+    assert!(panel.contains("class=\"contest-pages\""));
+    for href in [
+        "/",
+        "/monitor",
+        "/articles",
+        "/users",
+        "/indices",
+        "/compare",
+    ] {
+        assert!(
+            panel.contains(&format!("href=\"{href}\"")),
+            "missing {href} in contests panel"
+        );
+    }
+    assert!(panel.contains("id=\"contest-new-hint\""));
+    assert!(panel.contains("disabled aria-describedby=\"contest-new-hint\""));
+    assert!(panel.contains("https://ar.wikipedia.org/wiki/مستخدم:لوقا"));
+}

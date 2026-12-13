@@ -189,6 +189,9 @@ moves with every refresh.
 
 | Class | Purpose |
 |---|---|
+| `.contests` / `.contest-grid` | «المسابقات» section at the top of the home page: heading, a one-line note and a card grid that is 2-up from 760px and stacked below; tokens only, logical properties |
+| `.contest-card` / `.contest-pages` | registered-contest card (`--surface-2` fill, `--border` edge) with name, status badge, period and a wrapping row of page links (`--surface`, `--border-soft`) to the six sections |
+| `.contest-new` / `.contest-add` | disabled «مسابقة جديدة» card: dashed edge, muted name/period, outlined «غير مفعّلة» badge and a `disabled` `.contest-add` button, whose hint links developer لوقا on arwiki |
 | `.dual-row` | two-column grid holding «نبض المجموعات»/«مشاركة المستخدمين» and the daily/quality pair; stacks under 900px |
 | `.help-row` | two-column grid holding «خلاصة اليوم مقابل الأمس»/«تحتاج اهتمامًا»; stacks under 900px |
 | `.feature-row` | two-column grid for «سلاسل النشاط»/«أرقام قياسية خلال المسابقة» and «وافدون جدد»/«مقالات تحتاج مراجعة»; stacks under 700px |

@@ -30,6 +30,7 @@ pub struct HomeTemplate {
     pub content: HomeContent,
     pub meta: MetaStatus,
     pub active_tab: &'static str,
+    pub contests: &'static [content::Contest],
 }
 
 #[derive(Template, WebTemplate)]
@@ -226,6 +227,7 @@ pub(super) async fn home(State(state): State<AppState>) -> HomeTemplate {
         content: page_content(&snapshot),
         meta: meta_status(&snapshot),
         active_tab: "overview",
+        contests: content::contests(),
     }
 }
 

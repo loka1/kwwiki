@@ -149,7 +149,13 @@ page stays open. All are cached in the page.
 
 ## Pages
 
-**`/` (overview).** The header metrics, today cards and index cards render from
+**`/` (overview).** The top of the page is the «المسابقات» list from the
+static registry (`src/content.rs`: `Contest`, `ContestPage`, `contests()`):
+one active contest («مسابقة ويكيبيديا العربية الكبرى») with its period, status
+«نشطة» and links to all six pages, beside a disabled «مسابقة جديدة» card whose
+hint links developer لوقا on arwiki. There is no schema, no route and no
+runtime write path — adding a contest is a code/registry edit. The header
+metrics, today cards and index cards render from
 the snapshot; the four index cards are today-scoped («مقالات أُنشئت اليوم»,
 «تعديلات اليوم», «تعديلات اليوم على المقالات القائمة», «مستخدمون نشطون اليوم»)
 and label their signed change «مقارنة بالأمس». A «المدة» selector above the
@@ -1030,7 +1036,7 @@ cleared when it reaches `SERIES_CACHE_MAX = 32`.
 | `src/web/meta.rs` | crawl surface (`/robots.txt`, `/sitemap.xml`), `/healthz`, the 404 fallback, `/status` page/data and the debug reload version |
 | `src/web/format.rs` | formatting helpers: gap phrases through `time::arabic_count`, numbers, CSV cells and percent-encoding |
 | `src/web/tests/` | `#[cfg(test)]` router/page tests, split one module per surface with shared fixtures in `support.rs` |
-| `src/content.rs` | page labels + placeholder values (`data/home.json`) |
+| `src/content.rs` | page labels + placeholder values (`data/home.json`) and the static contest registry (`Contest`, `ContestPage`, `contests()`) |
 | `src/articles.rs` | default `/articles` page size (100); `per_page` also accepts 25/50/200 |
 | `templates/` | base shell (skip link, nav, footer); home, monitor, articles, compare, stock pages + inline scripts |
 | `static/app.css` | dark tokens, Cairo, layout, status/loading text |

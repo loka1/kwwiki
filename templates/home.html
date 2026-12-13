@@ -474,6 +474,34 @@
 
 {% block content %}
 <h1 class="sr-only">تحليل مساهمات مسابقة ويكيبيديا العربية الكبرى</h1>
+<section class="contests" aria-labelledby="contests-title">
+  <div class="contests-head">
+    <h2 id="contests-title">المسابقات</h2>
+    <p class="contests-note">اختر مسابقة لعرض صفحات التحليل الخاصة بها.</p>
+  </div>
+  <div class="contest-grid">
+    {% for contest in contests %}
+    <article class="contest-card">
+      <div class="contest-top">
+        <h3 class="contest-name"><a href="{{ contest.href }}">{{ contest.name }}</a></h3>
+        <span class="contest-status">{{ contest.status }}</span>
+      </div>
+      <p class="contest-period">{{ contest.period }}</p>
+      <nav class="contest-pages" aria-label="صفحات {{ contest.name }}">
+        {% for page in contest.pages %}<a href="{{ page.href }}">{{ page.label }}</a>{% endfor %}
+      </nav>
+    </article>
+    {% endfor %}
+    <article class="contest-card contest-new">
+      <div class="contest-top">
+        <h3 class="contest-name">مسابقة جديدة</h3>
+        <span class="contest-status">غير مفعّلة</span>
+      </div>
+      <p class="contest-period" id="contest-new-hint">إضافة مسابقات جديدة غير مفعّلة بعد. لتفعيلها أو لإضافة مسابقة أخرى، تواصل مع <a href="https://ar.wikipedia.org/wiki/مستخدم:لوقا" target="_blank" rel="noopener noreferrer">لوقا</a> في ويكيبيديا العربية.</p>
+      <button class="contest-add" type="button" disabled aria-describedby="contest-new-hint">إضافة مسابقة</button>
+    </article>
+  </div>
+</section>
 <p class="page-intro">نظرة سريعة: ملخص اليوم، ثم تقدم المسابقة وخريطة الحرارة، وبعدها المقارنات والتصنيفات والرسوم الزمنية وأحدث المقالات — اختر المدة من الشريط التالي لتحديث كل الأرقام معًا.</p>
 <div class="range-bar" role="group" aria-label="المدة الزمنية">
   <label class="range-label" for="range-select">المدة</label>
