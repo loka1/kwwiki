@@ -102,7 +102,9 @@ The app wraps the router with `CompressionLayer` (gzip + brotli) and a
 `Cache-Control: no-cache` middleware (`src/main.rs`). Bodies under 512 bytes,
 images, event streams, non-2xx responses and `/healthz` are never encoded;
 every response except `/healthz` is marked `no-cache` so browsers revalidate
-snapshot pages and `/api/*`. HTML/JSON typically shrink ~80% on the wire.
+snapshot pages and `/api/*`. Snapshot pages also carry an `ETag`; a repeat
+request with `If-None-Match` gets `304` and no body, while `/status` and
+`/api/*` have no validator. HTML/JSON typically shrink ~80% on the wire.
 Verify:
 
 ```bash
@@ -110,6 +112,10 @@ curl -sS -D- -o /dev/null -H 'Accept-Encoding: br, gzip' \
   https://quarry-documentation.toolforge.org/ | grep -i 'content-encoding\|cache-control'
 curl -sS -D- -o /dev/null https://quarry-documentation.toolforge.org/healthz | grep -i 'cache-control'
 # expect content-encoding on / and none on /healthz
+etag=$(curl -sI https://quarry-documentation.toolforge.org/overview | awk 'tolower($1)=="etag:"{print $2}' | tr -d '\r')
+curl -s -o /dev/null -w '%{http_code}\n' -H "If-None-Match: $etag" \
+  https://quarry-documentation.toolforge.org/overview
+# expect 304
 ```
 
 ## Security headers

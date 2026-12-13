@@ -65,8 +65,13 @@ Two tower-http layers wrap the router in `src/main.rs`: a `CompressionLayer`
 (gzip + brotli) for bodies ≥512 bytes that skips already-encoded responses,
 images, event streams, non-2xx statuses and `/healthz`, and a `cache_control`
 middleware that stamps `Cache-Control: no-cache` on every response except
-`/healthz`. HTML and JSON bodies measure roughly 80% smaller on the wire; both
-headers apply to the snapshot pages and all `/api/*` endpoints.
+`/healthz`, and a `page_etag` middleware that answers `If-None-Match` with
+`304` for the seven snapshot pages (`/`, `/overview`, `/monitor`, `/articles`,
+`/users`, `/indices`, `/compare`). The validator hashes a per-process nonce,
+the snapshot generation time and the full URI, so a deploy or a different
+query never reuses a stale page; `/status` and `/api/*` keep `no-cache`
+without an ETag. HTML and JSON bodies measure roughly 80% smaller on the wire;
+the headers apply to the snapshot pages and all `/api/*` endpoints.
 
 A router middleware (`security_headers` in `src/web/mod.rs`) adds five
 conservative headers to every response — pages, `/api/*`, `/articles.csv`, the
@@ -1024,7 +1029,7 @@ cleared when it reaches `SERIES_CACHE_MAX = 32`.
 
 | File | Responsibility |
 |---|---|
-| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` middleware, listener, shutdown; `ARWIKI_PROBE=1` builds an `ArwikiClient` only for its one startup `siteinfo` probe (no client is stored in `AppState`) |
+| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` + page-ETag middleware, listener, shutdown; `ARWIKI_PROBE=1` builds an `ArwikiClient` only for its one startup `siteinfo` probe (no client is stored in `AppState`) |
 | `src/lib.rs` | modules: `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
 | `src/model/mod.rs` | model module root: declares `build`, `home`, `range`, `snapshot` private and `tests` under `#[cfg(test)]`; re-exports `build_snapshot`, `ui_group`, `RangeKey`/`RangeActivity`/`RangeTotals`/`RangeUser` and every snapshot type; defines `COMPETITION_START`/`COMPETITION_END` |
 | `src/model/snapshot.rs` | serializable `Snapshot`, `UserRow`, `ArticleRow`, `ArticleMeta`, `DailyRow`, `DayTop`/`DayTopEntry`, `HourRow`, `GroupRow`, `Event`, `Participant`, `UserMeta`; `Snapshot::{is_live, top}` |
