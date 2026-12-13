@@ -582,9 +582,19 @@ Never commit `data/*.db*`.
 
 `scripts/backup.sh` takes a consistent online copy of the SQLite snapshot with
 the SQLite backup API (`.backup`), verifies it, and keeps the newest seven
-archives. It is **opt-in**: nothing runs it on a schedule, and the live
-Toolforge configuration has no backup CronJob (see *Known operational limits*
-below).
+archives. It is **opt-in**: nothing runs it automatically, but
+`toolforge-jobs.yaml` includes an opt-in `kwwiki-backup` job you can load to
+run it daily at 03:10 UTC:
+
+```bash
+become quarry-documentation toolforge jobs load toolforge-jobs.yaml
+become quarry-documentation toolforge jobs list
+become quarry-documentation toolforge jobs logs kwwiki-backup
+```
+
+Loading the manifest also refreshes `kwwiki-refresh`; both jobs use the same
+`web:latest` image and `--mount all`. The live configuration is unchanged until
+you run that command.
 
 ```bash
 # local: data/kwwiki.db → backups/kwwiki-YYYYmmddTHHMMSSZ.sqlite3
