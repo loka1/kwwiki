@@ -548,13 +548,38 @@ clusters at ≥701px, full-width stacking below):
 - Compare: النوع (user/index), المقياس (users only), الفترة، طريقة العرض,
   أدوات (fit and CSV). Same cluster geometry, no tray chrome.
 
+## External assets
+
+Three files load from jsDelivr and one webfont stylesheet from Google Fonts;
+nothing else is fetched cross-origin. ApexCharts (`apexcharts.min.js`,
+`apexcharts.css`) is used by `/` only, Lightweight Charts by the stock
+(`/users`, `/indices`) and compare pages. Each CDN tag is pinned to an exact
+version and carries `integrity="sha384-…"` (base64 SHA-384 of the decoded
+response body) plus `crossorigin="anonymous"` — SRI needs a CORS fetch, and
+jsDelivr answers `access-control-allow-origin: *` on all three files. The
+templates keep their offline fallback text so a blocked or failed asset
+degrades to a message instead of an empty chart.
+
+| Asset | URL | Version | `sha384-` |
+|---|---|---|---|
+| ApexCharts JS | `https://cdn.jsdelivr.net/npm/apexcharts@4.7.0/dist/apexcharts.min.js` | 4.7.0 | `Hf0cGsweCbozkRP14s5KIue6STJYKaoipB/i1gTdbX+umKD59qA/Szk42FPMuKtB` |
+| ApexCharts CSS | `https://cdn.jsdelivr.net/npm/apexcharts@4.7.0/dist/apexcharts.css` | 4.7.0 | `GF1s8jF32zLD57ceFeeUbNlkqBeskIzefks9OiUhn+m5GiKoRcZwv97Mdfhv30dy` |
+| Lightweight Charts | `https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js` | 4.2.0 | `OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA` |
+| Cairo | `https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap` | 400–700 | — (Google serves dynamic CSS; no SRI) |
+
+Refreshing a hash after a version bump: `curl --compressed -sSL <url> |
+openssl dgst -sha384 -binary | openssl base64 -A`, then prefix `sha384-`. The
+`--compressed` flag matters — hash the decoded body the browser sees, not the
+wire bytes. Never pin a moving tag (`@4`, `@4.2`), and if a tag fails its hash
+in a browser revert that tag (and its hash) rather than leave the page broken.
+
 ## Rules
 
 - **Arabic-only.** `<html lang="ar" dir="rtl">`; no language switch, no `?lang=` parameter, no LTR variant. The only English text is Latin project names/URLs.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors outside `:root`; spacing and type come from
   the authored scale (4px step, six sizes) rather than ad-hoc values.
-- **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts 4 (home heatmap, participation, hourly activity) and Lightweight Charts 4.2 (stock and compare pages), both from jsDelivr. Cairo is the only font.
+- **CSS is inlined** by the templates; there is no asset route. External stylesheets are Cairo (Google Fonts) and ApexCharts' stylesheet on `/`; scripts are ApexCharts `4.7.0` (home heatmap, participation, hourly activity) and Lightweight Charts `4.2.0` (stock and compare pages), both from jsDelivr. Exact versions only, each tag carrying `integrity="sha384-…"` + `crossorigin="anonymous"` (hashes in §External assets). Cairo is the only font.
 - **Inline app JavaScript** in `templates/home.html`, `templates/monitor.html`,
   `templates/articles.html` (active-filter chips render server-side; the script
   implements «نسخ رابط التصفية» and its readonly fallback plus the saved-filter
