@@ -435,3 +435,147 @@ async fn api_home_stats_only_returns_just_the_window() {
     let (status, headers, body) = get_full(state, "/api/home?stats_only=1").await;
     assert_bad_request(status, &headers, &body, "/api/home?stats_only=1");
 }
+
+#[tokio::test]
+async fn api_series_default_count_is_96_and_explicit_count_caps_it() {
+    let state = test_state();
+    let now = crate::time::now();
+    let to = now - 60;
+    let events: Vec<_> = (1..=150)
+        .map(|i| test_event(i, "Alpha", to - i * 60, false, 10))
+        .collect();
+    state.db.upsert_events(&events).unwrap();
+
+    // No `count`: the legacy 96-bucket cap still applies.
+    let path = format!("/api/series?mode=index&interval=1m&metric=edits&to={to}");
+    let (status, value) = get_json(state.clone(), &path).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["candles"].as_array().unwrap().len(), 96);
+    assert_eq!(value["meta"]["points"], 96);
+
+    // An explicit count returns exactly that many buckets and ends at `to`.
+    let path = format!("{path}&count=5");
+    let (status, value) = get_json(state, &path).await;
+    assert_eq!(status, StatusCode::OK);
+    let candles = value["candles"].as_array().unwrap();
+    assert_eq!(candles.len(), 5);
+    assert_eq!(candles[4]["time"].as_i64(), Some(to - 60));
+}
+
+#[tokio::test]
+async fn api_series_future_to_clamps_to_now() {
+    let state = test_state();
+    let now = crate::time::now();
+    state
+        .db
+        .upsert_events(&[
+            test_event(1, "Alpha", now - 30, false, 10),
+            // Stored but in the future: only a clamped `to` keeps it out.
+            test_event(2, "Alpha", now + 3_600, false, 10),
+        ])
+        .unwrap();
+
+    let path = format!(
+        "/api/series?mode=index&interval=1m&metric=edits&to={}&count=10",
+        now + 86_400
+    );
+    let (status, value) = get_json(state, &path).await;
+    assert_eq!(status, StatusCode::OK);
+    let volume: f64 = value["volume"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|point| point["value"].as_f64().unwrap())
+        .sum();
+    assert_eq!(volume, 1.0);
+    let last = value["candles"].as_array().unwrap().last().unwrap()["time"]
+        .as_i64()
+        .unwrap();
+    assert!(last <= crate::time::now());
+    assert!(volume < 2.0);
+}
+
+#[tokio::test]
+async fn api_series_past_to_excludes_later_events() {
+    let state = test_state();
+    let now = crate::time::now();
+    let to = now - 5 * 3_600;
+    state
+        .db
+        .upsert_events(&[
+            test_event(1, "Alpha", to - 120, false, 10),
+            // Before `now` but after the requested window end: excluded.
+            test_event(2, "Alpha", to + 3_600, false, 10),
+        ])
+        .unwrap();
+
+    let path = format!("/api/series?mode=index&interval=1h&metric=edits&to={to}&count=10");
+    let (status, value) = get_json(state, &path).await;
+    assert_eq!(status, StatusCode::OK);
+    let volume: f64 = value["volume"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|point| point["value"].as_f64().unwrap())
+        .sum();
+    assert_eq!(volume, 1.0);
+    let last = value["candles"].as_array().unwrap().last().unwrap()["time"]
+        .as_i64()
+        .unwrap();
+    assert!(last <= to);
+    // `generated_at` is the server clock even when the window ends in the past.
+    let generated_at = value["meta"]["generated_at"].as_i64().unwrap();
+    assert!(generated_at > to);
+    assert!(generated_at >= now - 60);
+}
+
+#[tokio::test]
+async fn api_series_rejects_invalid_window_parameters() {
+    let state = test_state();
+    for path in [
+        "/api/series?mode=index&to=0",
+        "/api/series?mode=index&to=-1",
+        "/api/series?mode=index&to=abc",
+        "/api/series?mode=index&count=1",
+        "/api/series?mode=index&count=2001",
+        "/api/series?mode=index&count=abc",
+        // An invalid window is a 400 even when the symbol would be empty.
+        "/api/series?mode=user&symbol=NoSuchUser&count=1",
+        "/api/series?mode=user&symbol=NoSuchUser&to=-5",
+    ] {
+        let (status, headers, body) = get_full(state.clone(), path).await;
+        assert_bad_request(status, &headers, &body, path);
+    }
+}
+
+#[tokio::test]
+async fn api_series_cache_isolates_distinct_counts() {
+    let state = test_state();
+    let now = crate::time::now();
+    let to = now - 3_600;
+    state
+        .db
+        .upsert_events(&[
+            test_event(1, "Alpha", to - 60, false, 10),
+            test_event(2, "Alpha", to - 3_660, false, 10),
+        ])
+        .unwrap();
+
+    let path = |count: i64| {
+        format!("/api/series?mode=index&interval=1h&metric=edits&to={to}&count={count}")
+    };
+    let (status, value) = get_json(state.clone(), &path(2)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["candles"].as_array().unwrap().len(), 2);
+
+    // A different count must not reuse the cached entry: with the table gone
+    // the recompute fails, which the cache would hide.
+    state.db.conn().execute("DROP TABLE revisions", []).unwrap();
+    let (status, _) = get_json(state.clone(), &path(3)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    // The same count is still served from its own entry.
+    let (status, cached) = get_json(state, &path(2)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(cached, value);
+}

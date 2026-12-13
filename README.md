@@ -86,6 +86,11 @@ comes from that endpoint). Full key/bounds/API details are in
 (540 B instead of ~185 KB on the seeded store), and the fields are absent for
 the default view.
 
+`/api/series?…&to=<unix seconds>&count=<2–2000>` pages the stock candles:
+`to` is the window end (default now, clamped to now, `≤ 0` or malformed → 400),
+`count` defaults to 96 and both resolved values are part of the 60 s cache key,
+while `meta.generated_at` stays the server clock.
+
 Monitor saved views live only in the browser (`localStorage`). «تصدير العروض»
 downloads them as `kwwiki-monitor-views-YYYYMMDD-HHMM.json` (version 4, with an
 `exported_at` stamp and each view's `range`); «استيراد العروض» restores such a

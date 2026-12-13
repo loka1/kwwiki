@@ -150,7 +150,7 @@ loader and are no-ops after the first fetch. The monitor table stays **lazy**:
 its HTML ships the headings, filters and controls, then an
 `IntersectionObserver` fetches `/api/monitor` with `rootMargin: 200px`.
 `/users` and `/indices` fetch `/api/series`
-for the selected symbol/interval/metric; `/users` also fetches `/api/user` for
+for the selected symbol/interval/metric and paged window (`to`/`count`); `/users` also fetches `/api/user` for
 the summary cards and `/api/home` once for the sidebar sort counts and the
 latest-articles table. `/compare` fetches `/api/series` twice in parallel (one
 per side) and memoizes each response by mode/symbol/interval/metric while the
@@ -400,7 +400,12 @@ over `/api/series`; `?i=` selects 1m/5m/10m/15m/1h/2h/1d/1w/1M, and the range
 tabs (`?r=1h|6h|12h|1d|2d|3d|1w|2w|1M|3m|all`) pick an interval and cap the
 visible bars inside the 96-bucket response: 1h→1m×60, 6h→5m×72, 12h→15m×48,
 1d→15m×96, 2d→1h×48,
-3d→1h×72, 1w→2h×84, 2w→1d×14, 1M→1d×30, 3m→1d×90, all→1d with every loaded bar. «ملاءمة» clears the range. Candles, line
+3d→1h×72, 1w→2h×84, 2w→1d×14, 1M→1d×30, 3m→1d×90, all→1d with every loaded bar. «ملاءمة» clears the range.
+Candle windows are explicit: the pages can ask for older/newer history by
+sending `to` (Unix seconds) and `count` (2–2000, default 96) with the
+mode/symbol/interval/metric, so the «الفترة» preset no longer has to match the
+selected candle interval; `to` defaults to now, a future `to` clamps to now,
+and each distinct window is cached separately by the endpoint. Candles, line
 and area are shared, with SMA 9/21, EMA 9/21, VWAP, Bollinger(20, 2σ) on by
 default, optional RSI(14)/ATR(14), volume and log-scale toggles. The chart box
 carries a crosshair legend (time, selected metric, open/high/low/close, volume,
@@ -990,13 +995,14 @@ caps the window at 168 hours; `/api/home` asks for the last 48.
 | `/api/status` | `now`, optional `generated_at`/`age_s`, `stale`, `latest_revision_at` (newest stored revision; null only when no revision exists) and `replica_lag_s` (`max(0, generated_at - latest_revision_at)`; null when either the snapshot or the revision frontier is missing, so revisions without a snapshot still yield a non-null `latest_revision_at`), `articles_total`, `participants_total`, `schema_version`, optional `last_backup_at`/`last_backup_size` (newest `kwwiki-*.sqlite3` archive's UTC stamp and byte size; both null when the backup directory is missing, empty or unreadable), `backup_stale` (true with no archive or when `now - last_backup_at > 93,600` s — the daily 03:10 UTC job plus two hours of grace), and the last `refresh` (`finished_at`, `status`, `duration_s`) without its free-form detail; `stale` is true with no snapshot or `age_s >= 300`, and `/status` renders from the same struct |
 | `/api/home` | snapshot timestamp/source, `window_start`/`window_end`, users (with `wiki_groups` and the rolling `edits_month`), wiki groups, daily rows, `daily_top` (up to seven newest-first day leaders with `date`, `edits` and `articles` name/count pairs), article rows (with metadata + `prev_gap_s`), and `hours` (48 ascending UTC buckets: `t`, `edits`, `articles`, `editors`) used by the progress panel, today-vs-yesterday table, needs-attention list, «خريطة الحرارة», pulse, participation, rankings, daily chart, hourly activity panel, quality panel, streaks, records, arrivals, review-flag list, recent-articles table, user sidebar sort and user latest-articles panel. `?range=<key>` additionally returns `range` and `range_stats` (plus `stats_only=1` for generated_at/range/range_stats only) (key, inclusive `since`/`until`, `totals`, per-user rows), computed from `revisions` per request; absent/blank/`today`/unknown keeps the plain payload |
 | `/api/monitor` | `generated_at`, `source` and the full participant rows used by the table's windows, gaps, summary and pace cells (the «آخر تحديث» line) |
-| `/api/series?mode=user\|index&symbol=…&interval=…&metric=…` | up to 96 OHLC candles + volume from `revisions`, computed in `spawn_blocking` so the SQLite mutex is never held on a Tokio worker; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices). Results are cached for 60 s (max 512 entries, user entries evicted before index entries), keyed by database identity + snapshot version + mode/symbol/interval/metric, so a refresh invalidates the entry; an invalid `mode`/`interval`/`metric` is a 400 `{"error":"bad_request"}`, `mode=index` ignores `symbol`, an unknown user symbol returns an empty series without touching `revisions`, and a failed computation is a 500 `{"error":"internal"}` |
+| `/api/series?mode=user\|index&symbol=…&interval=…&metric=…&to=…&count=…` | up to `count` OHLC candles + volume from `revisions`, computed in `spawn_blocking` so the SQLite mutex is never held on a Tokio worker; intervals 1m/5m/10m/15m/1h/2h/1d/1w/1M (edits, articles, bytes, net, ratios, and the cumulative `newEditors`, `creationShare`, `avgBytes` indices). `to` is the window end in Unix seconds (default now, clamped to now, `to ≤ 0` or malformed → 400) and `count` is 2–2000 (default 96, out of range or malformed → 400); the bucket count shrinks when the stored history is shorter, and `meta.generated_at` stays the server clock. Results are cached for 60 s (max 512 entries, user entries evicted before index entries), keyed by database identity + snapshot version + mode/symbol/interval/metric + the resolved `to`/`count`, so a refresh invalidates the entry and different windows never share candles; an invalid `mode`/`interval`/`metric` is a 400 `{"error":"bad_request"}`, `mode=index` ignores `symbol`, an unknown user symbol returns an empty series without touching `revisions`, and a failed computation is a 500 `{"error":"internal"}` |
+
 | `/api/user?u=…` | one participant row for the stock-page summary cards; an unknown or absent `u` is 404 `{"error":"not_found"}` |
 
 All six return JSON, never HTML, and read only SQLite (the snapshot or revision
 rows). `/api/monitor`, `/api/meta` and `/api/status` are parameterless;
 `/api/home` accepts `range`, `/api/series` accepts
-`mode`/`symbol`/`interval`/`metric`, and `/api/user` accepts `u`. They carry `Cache-Control: no-cache`
+`mode`/`symbol`/`interval`/`metric`/`to`/`count`, and `/api/user` accepts `u`. They carry `Cache-Control: no-cache`
 and are gzip/brotli compressed when the client accepts it. `/api/meta` is polled by the shell every 60 s and
 `/api/status` by `/status` every 60 s; the overview fetches `/api/home`
 immediately and the monitor table on visibility, and `/api/series` refetches
@@ -1013,6 +1019,11 @@ and never a silent default. `/api/series` additionally rejects an unknown
 all of those plus `existing/editors/newEditors/articlesPerEditor` in index
 mode. `mode=index`
 ignores and normalizes `symbol`, so it is not required to name a participant.
+`to`/`count` are resolved after the mode/interval/metric gates but before the
+unknown-symbol shortcut, so a malformed window is a 400 for any symbol: `to`
+must be a positive integer and `count` must be an integer in 2–2000; a `to`
+past the server clock is clamped to now rather than rejected, and an absent
+`to`/`count` uses now/96.
 This joins the existing failure codes: 404 `{"error":"not_found"}` for an
 unknown `/api/user` `u`, and 500 `{"error":"internal"}` for a failed series
 computation.
@@ -1025,6 +1036,8 @@ leak a path or SQL fragment to the client. The series cache is process-wide so
 it survives `AppState` clones, but its key includes the connection's address,
 so two stores (tests, or a second `Db`) never share an entry; the
 snapshot version in the key makes a refresh compute fresh candles immediately,
+and the resolved `to`/`count` in the key keeps differently paged windows in
+separate entries (defaults are normalized to now/96 before hashing).
 `SERIES_CACHE_TTL_S = 60` bounds reuse of an old payload; at
 `SERIES_CACHE_MAX = 512` the store evicts a user entry first, then the oldest
 index entry, so cycling many participant charts cannot flush every index key.
@@ -1048,8 +1061,8 @@ index entry, so cycling many participant charts cannot flush every index key.
 | `src/arwiki/http.rs` | shared request/JSON plumbing (`Deserialize`, `.query(params)`, error mapping) |
 | `src/arwiki/participants.rs` | participant wikitext (`parse_participants`) and account metadata (`list=users`: edit count, registration, `wiki_groups`) |
 | `src/arwiki/articles.rs` | `siteinfo`/`General`, `ArticleMetaBatch`, and article metadata (refs, langlinks, images, categories, infobox; missing-page ids) |
-| `src/series/mod.rs` | series root: private `aggregate` and `tests`; re-exports `compute` and defines `Candle`, `VolumePoint`, `SeriesMeta`, `SeriesResponse` |
-| `src/series/aggregate.rs` | `compute`/`compute_at`: bucketing of stored revisions into OHLC candles and volume points |
+| `src/series/mod.rs` | series root: private `aggregate` and `tests`; re-exports `compute`/`compute_window`, defines `DEFAULT_SERIES_COUNT` (96) and `Candle`, `VolumePoint`, `SeriesMeta`, `SeriesResponse` |
+| `src/series/aggregate.rs` | `compute` (now/96 wrapper), `compute_window` (explicit window end/count) and `compute_at`: bucketing of stored revisions into OHLC candles and volume points |
 | `src/series/tests.rs` | `#[cfg(test)]` interval and bucket tests |
 | `src/db/mod.rs` | store module root: `Db` (one mutex-guarded connection), `DbResult`, `open`/`in_memory`/`open_with_retry`, NFS pragmas (`TRUNCATE`, `synchronous=FULL`, 5 s `busy_timeout`), `path_from_env`; re-exports `SCHEMA_VERSION` and the metadata TTL constants |
 | `src/db/schema.rs` | `SCHEMA_VERSION` (`"4"`), DDL, idempotent column migrations, `schema_version()` |

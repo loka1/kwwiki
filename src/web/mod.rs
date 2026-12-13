@@ -87,6 +87,11 @@ pub struct SeriesQuery {
     symbol: Option<String>,
     interval: Option<String>,
     metric: Option<String>,
+    /// Window end in Unix seconds; defaults to now and is clamped to it.
+    to: Option<i64>,
+    /// Number of buckets, 2–2000; defaults to
+    /// [`crate::series::DEFAULT_SERIES_COUNT`].
+    count: Option<i64>,
 }
 
 /// Shared process state. Pages and lazy endpoints read the immutable snapshot;

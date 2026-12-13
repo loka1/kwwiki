@@ -623,6 +623,8 @@
       <section class="filter-cluster chart-tools" aria-labelledby="chart-tools-label">
         <span class="filter-cluster-label" id="chart-tools-label">أدوات الرسم</span>
         <div class="chart-actions" id="chart-actions" role="group" aria-label="أدوات الرسم البياني">
+          <button type="button" class="fit-button chart-tool" id="pan-older" title="أزح النافذة إلى فترة أقدم" aria-label="عرض فترة أقدم">أقدم</button>
+          <button type="button" class="fit-button chart-tool" id="pan-newer" title="أزح النافذة نحو الأحدث" aria-label="عرض فترة أحدث">أحدث</button>
           <button type="button" class="fit-button chart-tool" id="zoom-in" title="تكبير الرسم" aria-label="تكبير الرسم">+</button>
           <button type="button" class="fit-button chart-tool" id="zoom-out" title="تصغير الرسم" aria-label="تصغير الرسم">−</button>
           <button type="button" class="fit-button chart-tool" id="magnet-toggle" aria-pressed="false" title="التصاق المؤشر بأقرب سعر">مغناطيس</button>
@@ -880,30 +882,28 @@
 
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "2h": 7200, "1d": 86400, "1w": 604800, "1M": 2592000 };
     var METRICS = ["edits", "articles", "bytes", "net", "perArticle"];
-    // The series endpoint returns at most 96 buckets per interval, so each
-    // range preset picks the interval whose 96-bucket window covers its label
-    // and caps the visible bars to that window (0 = show every loaded bar):
-    // 1h→60×1m, 6h→72×5m, 12h→48×15m, 1d→96×15m, 2d→48×1h, 3d→72×1h,
-    // 1w→84×2h, 2w→14×1d, 1M→30×1d, 3m→90×1d, all→every 1d bar.
-    var RANGE_PRESETS = {
-      "1h": { interval: "1m", bars: 60 },
-      "6h": { interval: "5m", bars: 72 },
-      "1d": { interval: "15m", bars: 96 },
-      "12h": { interval: "15m", bars: 48 },
-      "2d": { interval: "1h", bars: 48 },
-      "3d": { interval: "1h", bars: 72 },
-      "1w": { interval: "2h", bars: 84 },
-      "2w": { interval: "1d", bars: 14 },
-      "1M": { interval: "1d", bars: 30 },
-      "3m": { interval: "1d", bars: 90 },
-      "all": { interval: "1d", bars: 0 },
+    // «الفترة» and «الفاصل» are independent: a range only fixes how much
+    // wall-clock time to request, never which candle interval to draw.
+    var RANGE_SECONDS = {
+      "1h": 3600, "6h": 21600, "12h": 43200, "1d": 86400, "2d": 172800,
+      "3d": 259200, "1w": 604800, "2w": 1209600, "1M": 2592000,
+      "3m": 7776000, "all": null,
     };
+    var DEFAULT_COUNT = 96;
+    function nowSeconds() { return Math.floor(Date.now() / 1000); }
+    function requestedCount() {
+      if (!currentRange) return DEFAULT_COUNT;
+      if (RANGE_SECONDS[currentRange] === null) return 2000;
+      var intervalSeconds = INTERVALS[currentInterval] || 300;
+      return Math.max(2, Math.min(2000, Math.ceil(RANGE_SECONDS[currentRange] / intervalSeconds)));
+    }
     function keyOf(link) { return link.getAttribute("data-key") || link.getAttribute("data-symbol"); }
     function nameOf(link) { return link.getAttribute("data-name") || link.textContent.trim(); }
     var urlParams = new URLSearchParams(location.search);
     var requested = urlParams.get("u") || "";
     var requestedInterval = urlParams.get("i") || "";
     var requestedRange = urlParams.get("r") || "";
+    var requestedEnd = urlParams.get("e") || "";
     var requestedMetric = urlParams.get("m") || "";
     var serverSelected = root.getAttribute("data-selected") || "";
     var initialLink = links.find(function (item) {
@@ -929,12 +929,18 @@
       return !!key && Object.prototype.hasOwnProperty.call(table, key);
     }
     var currentInterval = hasKey(INTERVALS, requestedInterval) ? requestedInterval : "5m";
-    var currentRange = "";
-    var rangeBars = 0;
-    if (hasKey(RANGE_PRESETS, requestedRange)) {
-      currentRange = requestedRange;
-      currentInterval = RANGE_PRESETS[requestedRange].interval;
-      rangeBars = RANGE_PRESETS[requestedRange].bars;
+    // A known range never changes the interval; an unknown one is ignored.
+    var currentRange = hasKey(RANGE_SECONDS, requestedRange) ? requestedRange : "";
+    // The view ends at «now» unless a shared link pins it to an older window.
+    // `e` is untrusted: only a positive integer survives, and never a future.
+    var viewEnd = nowSeconds();
+    var viewPanned = false;
+    if (/^\d+$/.test(requestedEnd)) {
+      var endValue = Number(requestedEnd);
+      if (endValue > 0) {
+        viewEnd = Math.min(endValue, nowSeconds());
+        viewPanned = nowSeconds() - viewEnd > 60;
+      }
     }
     var metricButtons = Array.prototype.slice.call(document.querySelectorAll(".metric-tab"));
     var chartTypeButtons = Array.prototype.slice.call(document.querySelectorAll(".chart-type-tab"));
@@ -955,9 +961,12 @@
     var copyFallback = document.getElementById("copy-fallback");
     var copyStatus = document.getElementById("copy-status");
     var csvButton = document.getElementById("download-csv");
+    var panOlderButton = document.getElementById("pan-older");
+    var panNewerButton = document.getElementById("pan-newer");
     var csvRows = [];
     paintIntervalButtons();
     paintRangeButtons();
+    paintPanButtons();
     var currentChartType = "candles";
     var currentMetric = mode === "index"
       ? currentSymbol
@@ -999,21 +1008,19 @@
         return;
       }
       var total = candles.length;
-      var take = rangeBars > 0 && rangeBars < total ? rangeBars : total;
-      var offset = total - take;
       var volume = (main && main.volume) || [];
       var edits = 0;
-      for (var i = offset; i < total; i++) {
+      for (var i = 0; i < total; i++) {
         edits += Number(volume[i] && volume[i].value) || 0;
       }
       edits = Math.round(edits);
       var aux = (articles && articles.candles) || [];
       var createdText = "—";
       if (aux.length === total) {
-        var created = Number(aux[total - 1].close) - Number(aux[offset].open);
+        var created = Number(aux[total - 1].close) - Number(aux[0].open);
         createdText = fmt(Math.max(0, Math.round(created)));
       }
-      var avg = take > 0 ? Math.round((edits / take) * 10) / 10 : 0;
+      var avg = total > 0 ? Math.round((edits / total) * 10) / 10 : 0;
       setSummaryText(
         fmt(edits),
         createdText,
@@ -1023,7 +1030,8 @@
         ? timeLabel(rangeButtons, "data-range", currentRange)
         : "كل البيانات المحمّلة";
       var note = "خلال " + rangeText + " · الفاصل " +
-        (INTERVAL_LABELS[currentInterval] || currentInterval) + " · " + take + " فترة";
+        (INTERVAL_LABELS[currentInterval] || currentInterval) + " · " + total + " فترة";
+      if (viewPanned) note += " · حتى " + legendStamp(viewEnd) + " UTC";
       if (createdText === "—") note += " · تعذّر جلب عدّاد المقالات";
       setSummaryCaption(note);
     }
@@ -1033,7 +1041,7 @@
         updateSummary(data, data);
         return;
       }
-      var key = [mode, currentSymbol, currentInterval, "articles"].join("|");
+      var key = [mode, currentSymbol, currentInterval, "articles", viewEnd, requestedCount()].join("|");
       if (articlesCache.has(key)) {
         updateSummary(data, articlesCache.get(key));
         return;
@@ -1043,6 +1051,8 @@
         symbol: currentSymbol,
         interval: currentInterval,
         metric: "articles",
+        to: String(viewEnd),
+        count: String(requestedCount()),
       });
       fetch("/api/series?" + params.toString(), { cache: "no-store" })
         .then(function (response) {
@@ -1172,7 +1182,10 @@
       for (var v = 0; v < viewSwitchLinks.length; v++) {
         var target = new URL(viewSwitchLinks[v].getAttribute("href"), location.href);
         if (currentRange) target.searchParams.set("r", currentRange);
+        else target.searchParams.delete("r");
         if (currentInterval) target.searchParams.set("i", currentInterval);
+        if (viewPanned && viewEnd < nowSeconds()) target.searchParams.set("e", String(viewEnd));
+        else target.searchParams.delete("e");
         viewSwitchLinks[v].setAttribute("href", target.pathname + target.search);
       }
     }
@@ -1584,7 +1597,7 @@
         "تعذّر تحميل مكتبة الرسم البياني، فلا توجد بيانات لعرضها.",
         "تعذّر تحميل مكتبة الرسم البياني"
       );
-      document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, .indicator-toggles input").forEach(function (el) {
+      document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, #pan-older, #pan-newer, .indicator-toggles input").forEach(function (el) {
         el.disabled = true;
       });
       container.removeAttribute("tabindex");
@@ -2196,16 +2209,8 @@
       });
     }
 
-    function applyRangeView(count) {
-      if (!(rangeBars > 0 && rangeBars < count)) return;
-      try {
-        chart.timeScale().setVisibleLogicalRange({ from: count - rangeBars - 0.5, to: count - 0.5 });
-      } catch (error) {}
-    }
-
     function fitView(count) {
       fitTimeScale(count);
-      applyRangeView(count);
     }
 
     function syncUrl() {
@@ -2214,11 +2219,15 @@
       url.searchParams.set("i", currentInterval);
       if (currentRange) url.searchParams.set("r", currentRange);
       else url.searchParams.delete("r");
+      // The window end is only worth sharing when the view is not at «now».
+      if (viewPanned && viewEnd < nowSeconds()) url.searchParams.set("e", String(viewEnd));
+      else url.searchParams.delete("e");
       if (mode === "user") url.searchParams.set("m", currentMetric);
       else url.searchParams.delete("m");
       history.replaceState(null, "", url);
       setCompareLink(currentSymbol);
       syncViewSwitch();
+      paintPanButtons();
     }
 
     function timeLabel(buttons, attr, value) {
@@ -2255,6 +2264,13 @@
         button.setAttribute("aria-pressed", active ? "true" : "false");
       });
       paintTimeSummary();
+    }
+
+    // «أحدث» only makes sense while the view sits before the newest bucket.
+    function paintPanButtons() {
+      var blocked = noSymbols || !currentSymbol;
+      if (panOlderButton) panOlderButton.disabled = blocked;
+      if (panNewerButton) panNewerButton.disabled = blocked || !viewPanned;
     }
 
     function paintMetricButtons() {
@@ -2567,7 +2583,8 @@
         setSummaryCaption(EMPTY_MESSAGE);
         return;
       }
-      var key = [mode, currentSymbol, currentInterval, currentMetric].join("|");
+      var count = requestedCount();
+      var key = [mode, currentSymbol, currentInterval, currentMetric, viewEnd, count].join("|");
       // Bump the sequence even on a cache hit: a slower in-flight request for
       // the previous selection must never overwrite the chart now on screen.
       var seq = ++requestSeq;
@@ -2590,6 +2607,8 @@
         symbol: currentSymbol,
         interval: currentInterval,
         metric: mode === "index" ? currentSymbol : currentMetric,
+        to: String(viewEnd),
+        count: String(count),
       });
       fetch("/api/series?" + params.toString(), { cache: "no-store" })
         .then(function (response) {
@@ -2699,6 +2718,9 @@
       link.addEventListener("click", function () {
         currentSymbol = keyOf(link);
         if (mode === "index") currentMetric = currentSymbol;
+        viewEnd = nowSeconds();
+        viewPanned = false;
+        paintPanButtons();
         if (indexDesc) indexDesc.textContent = INDEX_DESCRIPTIONS[currentSymbol] || "";
         setUserLinks(userName());
         setCompareLink(currentSymbol);
@@ -2732,9 +2754,8 @@
     }
     intervalButtons.forEach(function (button) {
       button.addEventListener("click", function () {
+        // The interval is independent of «الفترة»: it never clears the range.
         currentInterval = button.getAttribute("data-interval");
-        currentRange = "";
-        rangeBars = 0;
         paintIntervalButtons();
         paintRangeButtons();
         syncUrl();
@@ -2745,11 +2766,12 @@
     rangeButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         var key = button.getAttribute("data-range");
-        if (!hasKey(RANGE_PRESETS, key)) return;
-        var preset = RANGE_PRESETS[key];
+        if (!hasKey(RANGE_SECONDS, key)) return;
+        // A range only changes how much wall-clock time is requested; it keeps
+        // the chosen candle interval and starts the window at «now».
         currentRange = key;
-        currentInterval = preset.interval;
-        rangeBars = preset.bars;
+        viewEnd = nowSeconds();
+        viewPanned = false;
         paintRangeButtons();
         paintIntervalButtons();
         syncUrl();
@@ -2760,6 +2782,8 @@
     metricButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         currentMetric = button.getAttribute("data-metric");
+        viewEnd = nowSeconds();
+        viewPanned = false;
         paintMetricButtons();
         syncUrl();
         load();
@@ -2783,25 +2807,42 @@
       toggle.addEventListener("change", redraw);
     });
     logToggle.addEventListener("change", applyScaleMode);
-    // «ملاءمة» always means the whole loaded series, so it clears the range
-    // preset rather than keeping a bar cap that would leave part of it hidden.
-    // The summary is recomputed for the full series through the same
-    // afterData/updateSummary path the loads use, so the cards and caption
-    // never keep the previous preset's numbers.
+    // «ملاءمة» fits the loaded window; it never changes «الفترة» or «الفاصل».
+    // Zooming/panning client-side is always available on top of the window.
     function fitAll() {
-      currentRange = "";
-      rangeBars = 0;
-      paintRangeButtons();
-      syncUrl();
-      if (mode === "user") loadRangeCounts();
       if (latest && latest.candles && latest.candles.length) {
         fitView(latest.candles.length);
-        afterData(latest, requestSeq);
       } else {
         chart.timeScale().fitContent();
       }
     }
     document.getElementById("fit-chart").addEventListener("click", fitAll);
+
+    // Older/newer move the requested window: by the selected range duration,
+    // or by the loaded bucket span when no range is set.
+    function panWindow(direction) {
+      if (noSymbols || !currentSymbol) return;
+      var step = currentRange && RANGE_SECONDS[currentRange]
+        ? RANGE_SECONDS[currentRange]
+        : requestedCount() * (INTERVALS[currentInterval] || 300);
+      if (direction < 0) {
+        viewEnd = Math.max(0, viewEnd - step);
+        viewPanned = true;
+      } else {
+        var now = nowSeconds();
+        // A single partial step lands inside the newest window: snap to «now»
+        // instead of stopping a few stale seconds short of it.
+        var target = viewEnd + step;
+        if (now - target < step) target = now;
+        viewEnd = Math.min(now, target);
+        viewPanned = viewEnd < now;
+      }
+      paintPanButtons();
+      syncUrl();
+      load();
+    }
+    if (panOlderButton) panOlderButton.addEventListener("click", function () { panWindow(-1); });
+    if (panNewerButton) panNewerButton.addEventListener("click", function () { panWindow(1); });
 
     // Keyboard control is bound to the chart box alone: page scrolling with
     // arrows (and the Escape handling for fullscreen/line mode) is untouched

@@ -6,7 +6,7 @@ use crate::db::{Db, DbResult};
 use crate::model::{Event, COMPETITION_START};
 use crate::time;
 
-use super::{Candle, SeriesMeta, SeriesResponse, VolumePoint};
+use super::{Candle, SeriesMeta, SeriesResponse, VolumePoint, DEFAULT_SERIES_COUNT};
 
 pub fn compute(
     db: &Db,
@@ -18,6 +18,21 @@ pub fn compute(
     compute_at(db, mode, symbol, interval, metric, time::now())
 }
 
+/// Compute an explicit window: candles end at `window_end` (Unix seconds) and
+/// at most `count` buckets are returned, shrinking the start when the visible
+/// history is shorter. The caller resolves defaults and clamps the end.
+pub fn compute_window(
+    db: &Db,
+    mode: &str,
+    symbol: &str,
+    interval: &str,
+    metric: &str,
+    window_end: i64,
+    count: i64,
+) -> DbResult<SeriesResponse> {
+    compute_with(db, mode, symbol, interval, metric, window_end, count)
+}
+
 pub(super) fn compute_at(
     db: &Db,
     mode: &str,
@@ -26,17 +41,38 @@ pub(super) fn compute_at(
     metric: &str,
     now: i64,
 ) -> DbResult<SeriesResponse> {
+    compute_with(
+        db,
+        mode,
+        symbol,
+        interval,
+        metric,
+        now,
+        DEFAULT_SERIES_COUNT,
+    )
+}
+
+fn compute_with(
+    db: &Db,
+    mode: &str,
+    symbol: &str,
+    interval: &str,
+    metric: &str,
+    window_end: i64,
+    count: i64,
+) -> DbResult<SeriesResponse> {
     let step = interval_seconds(interval);
-    let count: i64 = 96;
     let user = (mode == "user").then_some(symbol);
-    let events = db.events_window(COMPETITION_START, now, user)?;
+    let events = db.events_window(COMPETITION_START, window_end, user)?;
     let mut meta = SeriesMeta {
         mode: mode.into(),
         symbol: symbol.into(),
         interval: interval.into(),
         metric: metric.into(),
         points: 0,
-        generated_at: now,
+        // The response timestamp is the server clock, not the window end: a
+        // client paging backwards still learns how fresh the payload is.
+        generated_at: time::now(),
     };
     if events.is_empty() {
         return Ok(SeriesResponse {
@@ -46,12 +82,12 @@ pub(super) fn compute_at(
         });
     }
 
-    let first = events.first().map(|event| event.ts).unwrap_or(now);
-    let last = events.last().map(|event| event.ts).unwrap_or(now);
-    // One bucket past the last event, never beyond now and never at or
-    // before that event, so a chart stops where the data stops instead of
-    // trailing empty buckets out to the present.
-    let mut end = now.max(last + 1).min(last + step);
+    let first = events.first().map(|event| event.ts).unwrap_or(window_end);
+    let last = events.last().map(|event| event.ts).unwrap_or(window_end);
+    // One bucket past the last event, never beyond the requested window end
+    // and never at or before that event, so a chart stops where the data
+    // stops instead of trailing empty buckets out to the window end.
+    let mut end = window_end.max(last + 1).min(last + step);
     // Daily and weekly candles must start on calendar boundaries, so round
     // the exclusive end up to the next multiple of the step. Intraday
     // intervals keep their rolling alignment.

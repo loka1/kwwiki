@@ -10,7 +10,7 @@ use axum::response::Json;
 
 use crate::db::Db;
 use crate::model::{RangeKey, UserRow};
-use crate::series::SeriesResponse;
+use crate::series::{SeriesResponse, DEFAULT_SERIES_COUNT};
 use crate::time;
 
 use super::format::query_value;
@@ -23,6 +23,11 @@ const HOME_ACTIVITY_HOURS: i64 = 48;
 
 /// Intervals the series store knows how to bucket.
 const SERIES_INTERVALS: [&str; 9] = ["1m", "5m", "10m", "15m", "1h", "2h", "1d", "1w", "1M"];
+
+/// Bounds of the explicit `count` parameter. One point cannot form a candle,
+/// and the ceiling keeps a single response (and its cache entry) bounded.
+const SERIES_MIN_COUNT: i64 = 2;
+const SERIES_MAX_COUNT: i64 = 2_000;
 
 /// Metrics a single participant's candles can show.
 const USER_METRICS: [&str; 7] = [
@@ -230,17 +235,26 @@ pub(super) async fn api_series(
     let symbol = if mode == "index" {
         String::new()
     } else {
-        let requested = query.symbol.unwrap_or_default();
+        query.symbol.unwrap_or_default()
+    };
+    // Validate `to`/`count` before the unknown-symbol shortcut returns an
+    // empty series, so a malformed window is a 400 for every symbol.
+    let (to, count) = series_window(query.to, query.count)?;
+    if mode == "user" {
         let snapshot = state.cache.get();
         // Unknown participants cannot have stored revisions. Answer with an
         // empty series instead of computing (or caching an arbitrary key), so
         // a client cycling fake names cannot force full-history work.
-        if requested.is_empty() || !snapshot.users.iter().any(|user| user.name == requested) {
-            return Ok(Json(empty_series("user", &requested, &interval, &metric)));
+        if symbol.is_empty() || !snapshot.users.iter().any(|user| user.name == symbol) {
+            return Ok(Json(empty_series("user", &symbol, &interval, &metric)));
         }
-        requested
-    };
-    let key = series_key(&state.db, mode, &symbol, &interval, &metric);
+    }
+    // Round the cache key to the minute: callers send `to=now` on every click,
+    // and the 60 s TTL already bounds how stale a payload may get.
+    let cache_to = to.div_euclid(60) * 60;
+    let key = series_key(
+        &state.db, mode, &symbol, &interval, &metric, cache_to, count,
+    );
     if let Some(response) = cached_series(&key) {
         return Ok(Json((*response).clone()));
     }
@@ -252,7 +266,15 @@ pub(super) async fn api_series(
     let (task_mode, task_symbol, task_interval, task_metric) =
         (mode, symbol.clone(), interval.clone(), metric.clone());
     let computed = tokio::task::spawn_blocking(move || {
-        crate::series::compute(&db, task_mode, &task_symbol, &task_interval, &task_metric)
+        crate::series::compute_window(
+            &db,
+            task_mode,
+            &task_symbol,
+            &task_interval,
+            &task_metric,
+            to,
+            count,
+        )
     })
     .await;
     match computed {
@@ -272,6 +294,24 @@ pub(super) async fn api_series(
             Err(internal_error())
         }
     }
+}
+
+/// Resolve the optional window parameters. `to` defaults to the server clock
+/// and is clamped to it, so a client cannot ask for candles from the future;
+/// `count` defaults to [`DEFAULT_SERIES_COUNT`]. Zero, negative, malformed or
+/// oversized values are rejected with the shared JSON 400.
+fn series_window(to: Option<i64>, count: Option<i64>) -> Result<(i64, i64), ApiError> {
+    let now = time::now();
+    let to = match to {
+        None => now,
+        Some(to) if to <= 0 => return Err(bad_request()),
+        Some(to) => to.min(now),
+    };
+    let count = count.unwrap_or(DEFAULT_SERIES_COUNT);
+    if !(SERIES_MIN_COUNT..=SERIES_MAX_COUNT).contains(&count) {
+        return Err(bad_request());
+    }
+    Ok((to, count))
 }
 
 fn empty_series(mode: &str, symbol: &str, interval: &str, metric: &str) -> SeriesResponse {
@@ -299,8 +339,11 @@ fn internal_error() -> (StatusCode, Json<serde_json::Value>) {
 /// Key of a computed series: the snapshot version changes on every refresh, so
 /// a new snapshot invalidates old payloads, and the database identity keeps two
 /// stores apart (the cache is process-wide because `AppState` is defined
-/// outside this module).
-type SeriesKey = (usize, i64, String, String, String, String);
+/// outside this module). The resolved `to` and `count` are part of the key:
+/// paging backwards or widening the window never reuses another window's
+/// candles, and defaults are normalized into their resolved values before the
+/// key is built.
+type SeriesKey = (usize, i64, String, String, String, String, i64, i64);
 
 struct CachedSeries {
     stored_at: i64,
@@ -310,20 +353,29 @@ struct CachedSeries {
     _db: Db,
 }
 
-/// How long a payload may be reused. Candles end at `now` and carry it as
-/// `meta.generated_at`, so an entry that outlived a refresh would freeze the
-/// chart at a stale timestamp.
+/// How long a payload may be reused. Candles end at the requested window end
+/// and a new snapshot invalidates the version in the key, so an entry that
+/// outlived a refresh would freeze the chart at a stale endpoint.
 const SERIES_CACHE_TTL_S: i64 = 60;
 
 /// Retained payloads. The cap covers every index key (9 intervals × 11
-/// metrics) so cycling them never evicts the whole map; user entries are
-/// evicted first, keeping the expensive whole-site series warm.
+/// metrics) so cycling them never evicts the whole map; explicit `to`/`count`
+/// windows and user entries are evicted first, keeping the expensive
+/// whole-site series warm.
 const SERIES_CACHE_MAX: usize = 512;
 
 static SERIES_CACHE: LazyLock<Mutex<HashMap<SeriesKey, CachedSeries>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn series_key(db: &Db, mode: &str, symbol: &str, interval: &str, metric: &str) -> SeriesKey {
+fn series_key(
+    db: &Db,
+    mode: &str,
+    symbol: &str,
+    interval: &str,
+    metric: &str,
+    to: i64,
+    count: i64,
+) -> SeriesKey {
     let version = db.try_snapshot_version().ok().flatten().unwrap_or(0);
     (
         db_identity(db),
@@ -332,6 +384,8 @@ fn series_key(db: &Db, mode: &str, symbol: &str, interval: &str, metric: &str) -
         symbol.to_owned(),
         interval.to_owned(),
         metric.to_owned(),
+        to,
+        count,
     )
 }
 
@@ -420,6 +474,8 @@ mod tests {
             symbol: Some("CacheProbe".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
+            to: None,
+            count: None,
         };
         let Json(first) = api_series(State(state.clone()), Ok(Query(query())))
             .await
@@ -459,6 +515,8 @@ mod tests {
             symbol: Some("CacheIso".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
+            to: None,
+            count: None,
         };
         let Json(filled) = api_series(State(state(with_events)), Ok(Query(query())))
             .await
@@ -485,6 +543,8 @@ mod tests {
             symbol: Some("NoSuchUser".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
+            to: None,
+            count: None,
         };
         let Json(empty) = api_series(State(state(db)), Ok(Query(query)))
             .await
@@ -506,6 +566,8 @@ mod tests {
             symbol: Some("Alpha".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
+            to: None,
+            count: None,
         };
         let (status, Json(body)) = api_series(State(state), Ok(Query(query)))
             .await

@@ -9,7 +9,11 @@ mod tests;
 
 use serde::Serialize;
 
-pub use aggregate::compute;
+pub use aggregate::{compute, compute_window};
+
+/// Buckets a series returns when the request does not pass `count`. The
+/// explicit-window API may ask for 2–2000 instead.
+pub const DEFAULT_SERIES_COUNT: i64 = 96;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Candle {
