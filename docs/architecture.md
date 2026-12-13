@@ -69,7 +69,7 @@ middleware that stamps `Cache-Control: no-cache` on every response except
 `304` for the seven snapshot pages (`/`, `/overview`, `/monitor`, `/articles`,
 `/users`, `/indices`, `/compare`). The validator hashes a build fingerprint (FNV-1a over `src/`, `templates/`,
 `static/app.css`, `data/home.json`, `Cargo.toml`, `Cargo.lock` and `build.rs`),
-the snapshot generation time and the full URI, so it is identical across
+the snapshot generation time, its stale bit and the full URI, so it is identical across
 replicas of one commit while a deploy or a different query never reuses a stale
 page. `/articles` with a rolling `range` is excluded because its rows follow
 wall-clock time; `/status` and `/api/*` keep `no-cache` without an ETag. HTML and JSON bodies measure roughly 80% smaller on the wire;
@@ -1032,7 +1032,7 @@ index entry, so cycling many participant charts cannot flush every index key.
 
 | File | Responsibility |
 |---|---|
-| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` + page-ETag middleware, listener, shutdown; `ARWIKI_PROBE=1` builds an `ArwikiClient` only for its one startup `siteinfo` probe (no client is stored in `AppState`) |
+| `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, compression + `Cache-Control` middleware, listener, shutdown; `ARWIKI_PROBE=1` builds an `ArwikiClient` only for its one startup `siteinfo` probe (no client is stored in `AppState`) |
 | `src/lib.rs` | modules: `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
 | `src/model/mod.rs` | model module root: declares `build`, `home`, `range`, `snapshot` private and `tests` under `#[cfg(test)]`; re-exports `build_snapshot`, `ui_group`, `RangeKey`/`RangeActivity`/`RangeTotals`/`RangeUser` and every snapshot type; defines `COMPETITION_START`/`COMPETITION_END` |
 | `src/model/snapshot.rs` | serializable `Snapshot`, `UserRow`, `ArticleRow`, `ArticleMeta`, `DailyRow`, `DayTop`/`DayTopEntry`, `HourRow`, `GroupRow`, `Event`, `Participant`, `UserMeta`; `Snapshot::{is_live, top}` |

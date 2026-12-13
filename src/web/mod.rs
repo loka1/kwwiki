@@ -6,13 +6,16 @@
 //! [`format`]. Everything a sibling module or the tests need is re-exported
 //! here, so `kwwiki::web::…` paths stay stable.
 
-use axum::extract::Request;
-use axum::http::{HeaderName, HeaderValue};
+use axum::extract::{Query, Request, State};
+use axum::http::{header, HeaderName, HeaderValue, Method, StatusCode, Uri};
 use axum::middleware::{self, Next};
+use axum::response::IntoResponse;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
 use serde::Deserialize;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -235,8 +238,86 @@ pub struct MetaStatus {
     pub countdown: String,
 }
 
+/// Pages whose HTML is a pure function of the snapshot and the request URI.
+/// `/status` is excluded because its refresh-run cards change independently.
+const REVALIDATED_PAGES: [&str; 7] = [
+    "/",
+    "/overview",
+    "/monitor",
+    "/articles",
+    "/users",
+    "/indices",
+    "/compare",
+];
+
+#[derive(serde::Deserialize)]
+struct PageRangeQuery {
+    range: Option<String>,
+}
+
+fn has_rolling_articles_range(uri: &Uri) -> bool {
+    let Ok(Query(query)) = Query::<PageRangeQuery>::try_from_uri(uri) else {
+        return false;
+    };
+    query.range.is_some_and(|range| {
+        matches!(
+            range.as_str(),
+            "1h" | "6h" | "12h" | "1d" | "2d" | "3d" | "1w" | "2w" | "1m" | "3m"
+        )
+    })
+}
+
+/// Answer `If-None-Match` for snapshot pages before rendering them. The ETag
+/// covers the build fingerprint, snapshot generation/staleness and full URI, so
+/// query-shaped pages (e.g. `/articles?q=…`) never share a validator.
+pub async fn page_etag(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    if request.method() != Method::GET && request.method() != Method::HEAD {
+        return next.run(request).await;
+    }
+    let path = request.uri().path();
+    if !REVALIDATED_PAGES.contains(&path) {
+        return next.run(request).await;
+    }
+    // `/articles` filters rolling windows against wall-clock time, so its HTML
+    // can change without a new snapshot. Leave those requests unvalidated;
+    // fixed windows (`yesterday`/`all`) still get an ETag.
+    if path == "/articles" && has_rolling_articles_range(request.uri()) {
+        return next.run(request).await;
+    }
+    let snapshot = state.cache.get();
+    let mut hasher = DefaultHasher::new();
+    env!("KW_BUILD_FINGERPRINT").hash(&mut hasher);
+    snapshot.generated_at.hash(&mut hasher);
+    snapshot_stale(&snapshot).hash(&mut hasher);
+    request
+        .uri()
+        .path_and_query()
+        .map(|p| p.as_str())
+        .hash(&mut hasher);
+    let etag = format!("\"{:016x}\"", hasher.finish());
+    if request
+        .headers()
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.split(',').any(|tag| tag.trim() == etag))
+    {
+        return (
+            StatusCode::NOT_MODIFIED,
+            [(header::ETAG, HeaderValue::from_str(&etag).unwrap())],
+        )
+            .into_response();
+    }
+    let mut response = next.run(request).await;
+    if response.status().is_success() {
+        if let Ok(value) = HeaderValue::from_str(&etag) {
+            response.headers_mut().insert(header::ETAG, value);
+        }
+    }
+    response
+}
+
 /// A snapshot is stale when it is absent or older than the freshness window.
-fn snapshot_stale(snapshot: &Snapshot) -> bool {
+pub fn snapshot_stale(snapshot: &Snapshot) -> bool {
     !snapshot.is_live() || time::now().saturating_sub(snapshot.generated_at) > STALE_AFTER_S
 }
 

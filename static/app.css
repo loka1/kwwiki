@@ -2111,11 +2111,13 @@ select:disabled {
   block-size: 0.75rem;
 }
 
-#monitor-table tbody tr.row-selected td {
+#monitor-table tbody tr.row-selected td,
+#monitor-table tbody tr.row-selected th {
   background: var(--surface-2);
 }
 
-#monitor-table tbody tr.row-selected:hover td:nth-child(2) {
+#monitor-table tbody tr.row-selected:hover td:nth-child(2),
+#monitor-table tbody tr.row-selected:hover th:nth-child(2) {
   background: var(--surface-2);
 }
 

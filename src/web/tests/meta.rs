@@ -339,3 +339,68 @@ async fn head_404_keeps_the_get_content_type_without_a_body() {
         .unwrap();
     assert!(body.is_empty());
 }
+
+#[tokio::test]
+async fn page_etag_answers_304_for_snapshot_pages_and_skips_rolling_articles() {
+    let state = test_state();
+    let app = router(state.clone()).layer(axum::middleware::from_fn_with_state(
+        state,
+        crate::web::page_etag,
+    ));
+
+    let first = app
+        .clone()
+        .oneshot(Request::get("/overview").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(first.status(), StatusCode::OK);
+    let etag = first
+        .headers()
+        .get(header::ETAG)
+        .expect("snapshot page must carry an ETag")
+        .clone();
+
+    let second = app
+        .clone()
+        .oneshot(
+            Request::get("/overview")
+                .header(header::IF_NONE_MATCH, etag.clone())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second.status(), StatusCode::NOT_MODIFIED);
+    assert_eq!(second.headers().get(header::ETAG), Some(&etag));
+    let body = axum::body::to_bytes(second.into_body(), 1024)
+        .await
+        .unwrap();
+    assert!(body.is_empty());
+
+    for path in ["/articles?range=1h", "/articles?range=%31h"] {
+        let res = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        assert!(res.headers().get(header::ETAG).is_none(), "{path}");
+    }
+
+    for path in ["/articles?range=all", "/articles?range=yesterday"] {
+        let res = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        assert!(res.headers().get(header::ETAG).is_some(), "{path}");
+    }
+
+    let status = app
+        .oneshot(Request::get("/status").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(status.status(), StatusCode::OK);
+    assert!(status.headers().get(header::ETAG).is_none());
+}

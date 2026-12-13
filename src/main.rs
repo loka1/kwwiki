@@ -1,10 +1,7 @@
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
-
-use axum::extract::{Request, State};
-use axum::http::{header, HeaderValue, StatusCode};
+use axum::extract::Request;
+use axum::http::header;
 use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use tower_http::compression::{CompressionLayer, CompressionLevel};
 use tracing_subscriber::EnvFilter;
 
@@ -55,83 +52,6 @@ impl tower_http::compression::predicate::Predicate for Compressible {
             None => true,
         }
     }
-}
-
-/// Pages whose HTML is a pure function of the snapshot and the request URI.
-/// `/status` is excluded because its refresh-run cards change independently.
-const REVALIDATED_PAGES: [&str; 7] = [
-    "/",
-    "/overview",
-    "/monitor",
-    "/articles",
-    "/users",
-    "/indices",
-    "/compare",
-];
-
-fn has_rolling_articles_range(query: Option<&str>) -> bool {
-    let Some(query) = query else { return false };
-    query.split('&').any(|pair| {
-        let Some(value) = pair.strip_prefix("range=") else {
-            return false;
-        };
-        matches!(
-            value,
-            "1h" | "6h" | "12h" | "1d" | "2d" | "3d" | "1w" | "2w" | "1m" | "3m"
-        )
-    })
-}
-
-/// Answer `If-None-Match` for snapshot pages before rendering them. The ETag
-/// covers the process nonce, snapshot generation and full URI, so query-shaped
-/// pages (e.g. `/articles?q=…`) never share a validator.
-async fn page_etag(
-    State(state): State<kwwiki::web::AppState>,
-    request: Request,
-    next: Next,
-) -> Response {
-    if request.method() != axum::http::Method::GET && request.method() != axum::http::Method::HEAD {
-        return next.run(request).await;
-    }
-    let path = request.uri().path();
-    if !REVALIDATED_PAGES.contains(&path) {
-        return next.run(request).await;
-    }
-    // `/articles` filters rolling windows against wall-clock time, so its HTML
-    // can change without a new snapshot. Leave those requests unvalidated;
-    // fixed windows (`yesterday`/`all`) still get an ETag.
-    if path == "/articles" && has_rolling_articles_range(request.uri().query()) {
-        return next.run(request).await;
-    }
-    let snapshot = state.cache.get();
-    let mut hasher = DefaultHasher::new();
-    env!("KW_BUILD_FINGERPRINT").hash(&mut hasher);
-    snapshot.generated_at.hash(&mut hasher);
-    request
-        .uri()
-        .path_and_query()
-        .map(|p| p.as_str())
-        .hash(&mut hasher);
-    let etag = format!("\"{:016x}\"", hasher.finish());
-    if request
-        .headers()
-        .get(header::IF_NONE_MATCH)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.split(',').any(|tag| tag.trim() == etag))
-    {
-        return (
-            StatusCode::NOT_MODIFIED,
-            [(header::ETAG, HeaderValue::from_str(&etag).unwrap())],
-        )
-            .into_response();
-    }
-    let mut response = next.run(request).await;
-    if response.status().is_success() {
-        if let Ok(value) = HeaderValue::from_str(&etag) {
-            response.headers_mut().insert(header::ETAG, value);
-        }
-    }
-    response
 }
 
 /// Snapshot pages and JSON must be revalidated; the health probe is left untouched.
@@ -230,7 +150,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     tracing::info!("listening on {bind}");
 
     let app = kwwiki::web::router(state.clone())
-        .layer(middleware::from_fn_with_state(state, page_etag))
+        .layer(middleware::from_fn_with_state(
+            state,
+            kwwiki::web::page_etag,
+        ))
         .layer(middleware::from_fn(cache_control))
         .layer(
             CompressionLayer::new()
