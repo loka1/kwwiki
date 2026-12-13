@@ -965,7 +965,7 @@
     </details>
     <details class="faq-item">
       <summary>كيف أرسم على المخطط؟</summary>
-      <p>من قائمة «أدوات الرسم» اختر «خط سعر أفقي» بنقرة واحدة، أو «خط اتجاه»/«مستطيل» بنقرتين. أثناء الرسم يظهر خط معاينة متقطع، و«Esc» يلغي الأداة. خيار «مسح الكل» يزيل الرسوم وخطوط السعر، وتبقى الرسوم محفوظة أثناء التنقل والتكبير.</p>
+      <p>من قائمة «أدوات الرسم» اختر «خط سعر أفقي» بنقرة واحدة، أو «خط اتجاه»/«مستطيل» بنقرتين. أثناء الرسم يظهر خط معاينة متقطع، و«Esc» يلغي الأداة. خيار «مسح الكل» يزيل الرسوم وخطوط السعر، وتبقى الرسوم محفوظة أثناء التنقل والتكبير، لكنها تُمسح عند تبديل السلسلة أو المقياس لأنها مرتبطة بأسعارها.</p>
     </details>
     <details class="faq-item">
       <summary>هل يمكنني الرسم بلوحة المفاتيح؟</summary>
@@ -3292,6 +3292,9 @@
       link.addEventListener("click", function () {
         currentSymbol = keyOf(link);
         if (mode === "index") currentMetric = currentSymbol;
+        // Price/time anchors belong to the series they were drawn on; keeping
+        // them over another symbol or metric would read as a false signal.
+        clearAllDrawings();
         viewEnd = nowSeconds();
         viewPanned = false;
         paintPanButtons();
@@ -3385,6 +3388,7 @@
     metricButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         currentMetric = button.getAttribute("data-metric");
+        clearAllDrawings();
         viewEnd = nowSeconds();
         viewPanned = false;
         paintMetricButtons();
@@ -3487,6 +3491,8 @@
       event.preventDefault();
       cache.clear();
       articlesCache.clear();
+      userArticles = {};
+      renderUserArticles();
       load();
     });
 
