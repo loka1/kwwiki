@@ -297,16 +297,100 @@
       mq.addEventListener("change", function () {
         var open = document.querySelectorAll("details.filter[open], details.subfilter[open]");
         for (var i = 0; i < open.length; i++) open[i].open = false;
+        removeAllSheetCloses();
         sheetLock.unlock();
       });
+
+      // A bottom sheet can otherwise only be dismissed by tapping the page
+      // behind it or pressing Escape, neither of which is discoverable on a
+      // phone. Every panel open at ≤700px gets one sticky «إغلاق» row as its
+      // first child; the row is removed on close so the authored markup never
+      // keeps it.
+      function filterName(details) {
+        var summary = details.querySelector(":scope > summary");
+        if (!summary) return "";
+        var label = summary.querySelector(".filter-label");
+        var name = "";
+        if (label) {
+          name = label.textContent || "";
+        } else {
+          for (var node = summary.firstChild; node; node = node.nextSibling) {
+            if (node.nodeType === 3) name += node.nodeValue;
+          }
+        }
+        return name.replace(/\s+/g, " ").trim();
+      }
+
+      function hasSheetClose(menu) {
+        if (menu.querySelector(":scope > .filter-sheet-head")) return true;
+        var own = menu.querySelectorAll(
+          ":scope > .filter-close, :scope > #filter-close, :scope > .filter-bar"
+        );
+        for (var i = 0; i < own.length; i++) {
+          var item = own[i];
+          if (!item.classList.contains("filter-bar")) return true;
+          if (
+            item.querySelector(".filter-close, #filter-close") ||
+            item.textContent.indexOf("إغلاق") !== -1
+          ) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function removeSheetClose(menu) {
+        var row = menu.querySelector(":scope > .filter-sheet-head");
+        if (row && row.parentNode) row.parentNode.removeChild(row);
+      }
+
+      function removeAllSheetCloses() {
+        var rows = document.querySelectorAll(".filter-menu > .filter-sheet-head");
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i].parentNode) rows[i].parentNode.removeChild(rows[i]);
+        }
+      }
+
+      function closeSheet(details) {
+        // A nested subfilter is the deepest layer on screen, so it closes
+        // before the sheet that owns the button (and before focus moves back).
+        var nested = details.querySelectorAll("details.subfilter[open]");
+        for (var i = 0; i < nested.length; i++) nested[i].open = false;
+        var summary = details.querySelector(":scope > summary");
+        details.open = false;
+        sheetLock.sync();
+        if (summary) summary.focus();
+      }
+
+      function ensureSheetClose(details) {
+        var menu = details.querySelector(":scope > .filter-menu");
+        if (!menu || hasSheetClose(menu)) return;
+        var row = document.createElement("div");
+        row.className = "filter-sheet-head";
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "filter-close filter-action";
+        button.textContent = "إغلاق";
+        var name = filterName(details);
+        button.setAttribute("aria-label", name ? "إغلاق فلتر: " + name : "إغلاق الفلتر");
+        button.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeSheet(details);
+        });
+        row.appendChild(button);
+        menu.insertBefore(row, menu.firstChild);
+      }
 
       // On the mobile sheet a panel covers the page, so tabbing out of it
       // dismisses it instead of leaving an orphaned tray open behind focus.
       document.addEventListener("focusin", function (e) {
         if (!mq.matches) return;
-        // The tray's own action bar (e.g. «إغلاق») must be able to run its
-        // handler and restore focus before the tray is dismissed.
-        if (e.target.closest && e.target.closest(".filter-bar")) return;
+        // The tray's own action bar and the injected sheet close row must be
+        // able to run their handlers and restore focus before the tray is
+        // dismissed; closing a nested subfilter under the pointer would also
+        // reflow the sheet and steal the click.
+        if (e.target.closest && e.target.closest(".filter-bar, .filter-sheet-head")) return;
         var open = document.querySelectorAll("details.filter[open], details.subfilter[open]");
         for (var i = 0; i < open.length; i++) {
           if (!open[i].contains(e.target)) open[i].open = false;
@@ -320,7 +404,12 @@
         var menu = d.querySelector(":scope > .filter-menu");
         if (!menu) return;
         menu.style.translate = "";
-        if (!d.open) return;
+        if (!d.open) {
+          removeSheetClose(menu);
+          return;
+        }
+        if (mq.matches) ensureSheetClose(d);
+        else removeSheetClose(menu);
         requestAnimationFrame(function () {
           if (window.matchMedia("(max-width: 700px)").matches) return;
           var r = menu.getBoundingClientRect();
@@ -333,6 +422,14 @@
           if (dx || dy) menu.style.translate = dx + "px " + dy + "px";
         });
       }, true);
+
+      // Panels may be open on first paint (articles keeps advanced filters
+      // open via markup); no toggle event fires for that markup, so seed the
+      // close row here as well.
+      if (mq.matches) {
+        var preopened = document.querySelectorAll("details.filter[open], details.subfilter[open]");
+        for (var p = 0; p < preopened.length; p++) ensureSheetClose(preopened[p]);
+      }
     })();
   </script>
 

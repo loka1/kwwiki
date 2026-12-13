@@ -1492,6 +1492,49 @@ select:disabled {
     transition-duration: 140ms;
   }
 
+  /* The sheet has no visible dismiss control of its own, so base.html injects
+     this row as the panel's first child. It is sticky in flow: rows scroll
+     under it, never end up permanently hidden behind it, and the menu's
+     scroll-padding keeps a focused row clear of the row while scrolling. */
+  .filter-sheet-head {
+    position: sticky;
+    inset-block-start: calc(-1 * var(--filter-menu-pad, 0.35rem));
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.25rem 0.4rem;
+    background: var(--surface);
+    border-block-end: 1px solid var(--border-soft);
+  }
+
+  .filter-sheet-head .filter-close {
+    min-block-size: 2.75rem;
+    padding-inline: 1.1rem;
+    font-weight: 600;
+  }
+
+  .filter-menu:has(> .filter-sheet-head) {
+    scroll-padding-block-start: 3.5rem;
+  }
+
+  /* Section captions pin below the close row instead of vanishing under it:
+     3.25rem row + 1px rule minus the negative stick offset the captions use. */
+  .filter > .filter-menu:has(> .filter-sheet-head) > h3,
+  .filter > .filter-menu:has(> .filter-sheet-head) > h4,
+  .filter > .filter-menu:has(> .filter-sheet-head) > .filter-caption,
+  .filter > .filter-menu:has(> .filter-sheet-head) > .filter-section-label {
+    inset-block-start: calc(3.25rem - var(--filter-menu-pad, 0.35rem) + 1px);
+  }
+
+  /* A nested subfilter menu is inline and does not scroll, so its close row is
+     a compact band there instead of another sticky edge. */
+  .subfilter .filter-sheet-head {
+    position: static;
+  }
+
   .filter-menu .filter-bar {
     padding-block-end: max(0.5rem, env(safe-area-inset-bottom));
   }
