@@ -245,6 +245,81 @@
   .articles-empty .filter-action {
     margin-block-start: 0.35rem;
   }
+  /* FAQ at the bottom of /articles. The stock FAQ styles are inline on
+     /users and /indices only, so this copy repeats the same visual language
+     (native details/summary, 44px rows, text +/− marker, one column on
+     phones, two from 900px) scoped to #articles-faq instead of adding a
+     second page-wide pattern. */
+  #articles-faq {
+    margin-block-start: 1rem;
+  }
+  #articles-faq .faq-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-block-start: 0.55rem;
+  }
+  #articles-faq .faq-item {
+    min-inline-size: 0;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+  }
+  #articles-faq .faq-item > summary {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-block: 0.45rem;
+    padding-inline: 0.7rem;
+    color: var(--fg);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 1.5;
+    list-style: none;
+    cursor: pointer;
+  }
+  #articles-faq .faq-item > summary::-webkit-details-marker {
+    display: none;
+  }
+  /* Text plus/minus instead of a directional chevron: it reads the same in
+     RTL and keeps the marker independent of the summary text. */
+  #articles-faq .faq-item > summary::after {
+    content: "+";
+    margin-inline-start: auto;
+    padding-inline-start: 0.6rem;
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1;
+  }
+  #articles-faq .faq-item[open] > summary::after {
+    content: "−";
+  }
+  #articles-faq .faq-item > summary:hover {
+    color: var(--accent);
+  }
+  #articles-faq .faq-item > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  #articles-faq .faq-item > p {
+    margin: 0;
+    padding-block: 0 0.7rem;
+    padding-inline: 0.7rem;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  #articles-faq .faq-item a {
+    color: var(--accent);
+  }
+  @media (min-width: 900px) {
+    #articles-faq .faq-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
 </style>
 {% endblock %}
 
@@ -599,6 +674,46 @@
 {% else %}
 <p class="note">لا توجد مقالات بعد. ستظهر القائمة بعد أول تحديث للمسابقة.</p>
 {% endif %}
+
+<section class="panel faq-panel" id="articles-faq" aria-labelledby="articles-faq-title">
+  <div class="panel-head">
+    <h2 id="articles-faq-title">الأسئلة الشائعة</h2>
+  </div>
+  <div class="faq-grid">
+    <details class="faq-item">
+      <summary>ما هذه الصفحة؟</summary>
+      <p>تعرض هذه الصفحة المقالات التي أنشأها المشاركون داخل فترة المسابقة، مع تاريخ الإنشاء والمنشئ وحجم المقالة وبياناتها الوصفية. تُعرض 100 مقالة في الصفحة افتراضيًا (ويمكن اختيار 25 أو 50 أو 100 أو 200)، وتنقلك أزرار «السابقة» و«التالية» أو أرقام الصفحات أسفل الجدول بين بقية النتائج.</p>
+    </details>
+    <details class="faq-item">
+      <summary>ما معنى «ويكيات أخرى»؟</summary>
+      <p>هو عدد النسخ من المقالة في لغات أخرى من ويكيبيديا، أي عدد وصلات اللغات (langlinks) المسجّلة للصفحة. الرقم الأكبر من صفر يعني أن للمقالة نسخًا بلغات أخرى، و«—» تعني أن العدد لم يُجمع بعد.</p>
+    </details>
+    <details class="faq-item">
+      <summary>ما المقصود بـ«صور/تصنيفات/مراجع/الحجم»؟</summary>
+      <p>«صور» و«تصنيفات» و«مراجع» أعداد: عدد ملفات الصور، والتصنيفات، والمراجع (الاستشهادات) في نص المقالة. أما «الحجم» فهو حجم المقالة بالبايت عند إنشائها. كل هذه القيم مأخوذة من نص الصفحة وقت جمع البيانات.</p>
+    </details>
+    <details class="faq-item">
+      <summary>ما هو «الفاصل عن المقالة السابقة»؟</summary>
+      <p>هو الفاصل الزمني بين إنشاء هذه المقالة وإنشاء المقالة السابقة لنفس المنشئ داخل المسابقة؛ يساعدك على تمييز الوتيرة السريعة من المتقطعة. إذا كانت هذه أول مقالة للمنشئ فلا توجد مقالة سابقة، ويظهر بدلًا من الفاصل «أول مقالة».</p>
+    </details>
+    <details class="faq-item">
+      <summary>كيف أفلتر حسب الفترة أو الفلاتر المتقدمة؟</summary>
+      <p>استخدم شريط «الفترة» أعلى الجدول لاختيار نافذة مثل آخر ساعة أو اليوم أو الأسبوع أو الشهر أو «الكل». أما «فلاتر متقدمة» فتفتح حقول المنشئ والحد الأدنى للحجم والمراجع والصور والتصنيفات ومربعات «ويكي أخرى» و«معلومات» و«مراجع»، ثم اضغط «تطبيق». يحفظ «التصفيات المحفوظة» تركيبة الفلاتر في متصفحك لتعود إليها لاحقًا، وروابط «إعادة ضبط» تعيدك إلى القائمة الكاملة.</p>
+    </details>
+    <details class="faq-item">
+      <summary>كيف أصدّر النتائج؟</summary>
+      <p>اضغط «تصدير CSV» بجانب الفلاتر لتنزيل كل الصفوف المطابقة للتصفية الحالية، لا الصفحة المعروضة فقط، حتى 10,000 صف وبترميز UTF-8. إذا تجاوزت النتائج هذا الحد فسيشمل الملف أول 10,000 صف؛ ضيّق الفترة أو الفلاتر للحصول على الباقي.</p>
+    </details>
+    <details class="faq-item">
+      <summary>لماذا قد تكون بعض الحقول «—»؟</summary>
+      <p>لأن بعض الحقول تُجمع من صفحة المقالة بعد إنشائها؛ إذا لم تُفحص الصفحة بعد أو كانت اللقطة أقدم من الحقل نفسه ظهر «—» بدل الرقم. «—» لا تعني صفرًا، بل تعني أن القيمة غير معروفة في هذه اللقطة.</p>
+    </details>
+    <details class="faq-item">
+      <summary>من أين تأتي البيانات ومتى تتحدث؟</summary>
+      <p>تُبنى اللقطة من نسخة قاعدة بيانات الويكي المكرّرة (replica) وواجهة برمجة الوسائط (API)، وتُخزَّن محليًا وتظهر كل خمس دقائق تقريبًا؛ إعادة تحميل الصفحة تجلب أحدث لقطة مخزنة لا تعديلات حية. راجع <a href="/status">صفحة الحالة</a> لمعرفة وقت آخر تحديث.</p>
+    </details>
+  </div>
+</section>
 
 {% if !query.is_empty() %}
 <script>
