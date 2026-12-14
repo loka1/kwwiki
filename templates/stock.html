@@ -704,6 +704,7 @@
           <option value="priceline">خط سعر أفقي</option>
           <option value="trend">خط اتجاه</option>
           <option value="rect">مستطيل</option>
+          <option value="undo">تراجع عن آخر عنصر</option>
           <option value="clear">مسح الكل</option>
         </select>
       </label>
@@ -965,7 +966,7 @@
     </details>
     <details class="faq-item">
       <summary>كيف أرسم على المخطط؟</summary>
-      <p>من قائمة «أدوات الرسم» اختر «خط سعر أفقي» بنقرة واحدة، أو «خط اتجاه»/«مستطيل» بنقرتين. أثناء الرسم يظهر خط معاينة متقطع، و«Esc» يلغي الأداة. خيار «مسح الكل» يزيل الرسوم وخطوط السعر، وتبقى الرسوم محفوظة أثناء التنقل والتكبير، لكنها تُمسح عند تبديل السلسلة أو المقياس لأنها مرتبطة بأسعارها، وتظهر في صورة «صورة» التي تنزّلها.</p>
+      <p>من قائمة «أدوات الرسم» اختر «خط سعر أفقي» بنقرة واحدة، أو «خط اتجاه»/«مستطيل» بنقرتين. أثناء الرسم يظهر خط معاينة متقطع، و«Esc» يلغي الأداة. خيار «تراجع» يحذف آخر رسم أو خط سعر (أو Ctrl+Z)، وخيار «مسح الكل» يزيل الرسوم وخطوط السعر، وتبقى الرسوم محفوظة أثناء التنقل والتكبير، لكنها تُمسح عند تبديل السلسلة أو المقياس لأنها مرتبطة بأسعارها، وتظهر في صورة «صورة» التي تنزّلها.</p>
     </details>
     <details class="faq-item">
       <summary>هل يمكنني الرسم بلوحة المفاتيح؟</summary>
@@ -2171,7 +2172,7 @@
     }
     function addPriceLine(price) {
       var index = priceLines.length + 1;
-      priceLines.push({ price: price, line: createTrackedPriceLine(priceLineHost, price, index) });
+      priceLines.push({ price: price, line: createTrackedPriceLine(priceLineHost, price, index), seq: ++actionSeq });
       paintLineControls();
     }
     function clearPriceLines() {
@@ -2189,6 +2190,7 @@
     var SVG_NS = "http://www.w3.org/2000/svg";
     var DRAWING_TOOLS = { none: true, priceline: true, trend: true, rect: true };
     var activeTool = "none";
+    var actionSeq = 0;
     var pendingAnchor = null;
     var previewPoint = null;
     var lastCrosshairPoint = null;
@@ -2406,6 +2408,7 @@
     }
     function clearAllDrawings() {
       drawings = [];
+      actionSeq = 0;
       pendingAnchor = null;
       previewPoint = null;
       detachPriceLines();
@@ -2414,6 +2417,28 @@
       setActiveTool("none");
       if (drawingSelect) drawingSelect.value = "none";
       renderDrawings();
+    }
+    function undoDrawing() {
+      var lastDrawing = drawings.length ? drawings[drawings.length - 1] : null;
+      var lastLine = priceLines.length ? priceLines[priceLines.length - 1] : null;
+      if (!lastDrawing && !lastLine) {
+        if (drawingStatus) drawingStatus.textContent = "لا يوجد رسم أو خط سعر للتراجع عنه.";
+        return;
+      }
+      if (lastDrawing && (!lastLine || lastDrawing.seq > lastLine.seq)) {
+        drawings.pop();
+        renderDrawings();
+      } else {
+        priceLines.pop();
+        // Re-create the remaining lines so their «خط N» labels stay 1..n.
+        detachPriceLines();
+        attachPriceLines();
+        paintLineControls();
+      }
+      setActiveTool("none");
+      if (drawingSelect) drawingSelect.value = "none";
+      paintDrawingHint();
+      if (drawingStatus) drawingStatus.textContent = "تم التراجع عن آخر عنصر. Esc للإلغاء.";
     }
     function anchorFromPoint(point) {
       if (!point) return null;
@@ -2461,7 +2486,7 @@
         if (drawingStatus) drawingStatus.textContent = "حرّك المؤشر بالأسهم ثم اضغط Enter لاختيار نقطة مختلفة.";
         return;
       }
-      drawings.push({ type: activeTool, from: pendingAnchor, to: anchor });
+      drawings.push({ type: activeTool, from: pendingAnchor, to: anchor, seq: ++actionSeq });
       pendingAnchor = null;
       previewPoint = null;
       paintDrawingHint();
@@ -2495,6 +2520,12 @@
       placeDrawingPoint(point);
       keyboardCursor = point;
     });
+    container.addEventListener("keydown", function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        undoDrawing();
+      }
+    });
     drawingLayer.addEventListener("pointermove", function (event) {
       if (!pendingAnchor) return;
       previewPoint = anchorFromPoint(pointFromEvent(event));
@@ -2516,6 +2547,10 @@
       drawingSelect.addEventListener("change", function () {
         if (drawingSelect.value === "clear") {
           clearAllDrawings();
+          return;
+        }
+        if (drawingSelect.value === "undo") {
+          undoDrawing();
           return;
         }
         setActiveTool(drawingSelect.value);
