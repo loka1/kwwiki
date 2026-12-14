@@ -704,7 +704,7 @@
           <option value="priceline">خط سعر أفقي</option>
           <option value="trend">خط اتجاه</option>
           <option value="rect">مستطيل</option>
-          <option value="undo">تراجع عن آخر عنصر</option>
+          <option value="undo" id="drawing-undo-option" disabled>تراجع عن آخر عنصر</option>
           <option value="clear">مسح الكل</option>
         </select>
       </label>
@@ -2118,6 +2118,7 @@
     // ---------- drawing tools: price lines, trend lines, rectangles ----------
     var lineToolButton = document.getElementById("line-tool");
     var lineClearButton = document.getElementById("line-clear");
+    var undoOption = document.getElementById("drawing-undo-option");
     var drawingStatus = document.getElementById("drawing-status");
     var lineModeOn = false;
     var priceLines = [];
@@ -2140,6 +2141,9 @@
         axisLabelVisible: true,
         title: "خط " + index,
       });
+    }
+    function paintUndoOption() {
+      if (undoOption) undoOption.disabled = drawings.length === 0 && priceLines.length === 0;
     }
     function paintLineControls() {
       var count = priceLines.length;
@@ -2174,11 +2178,13 @@
       var index = priceLines.length + 1;
       priceLines.push({ price: price, line: createTrackedPriceLine(priceLineHost, price, index), seq: ++actionSeq });
       paintLineControls();
+      paintUndoOption();
     }
     function clearPriceLines() {
       detachPriceLines();
       priceLines = [];
       paintLineControls();
+      paintUndoOption();
       if (activeTool === "priceline") setActiveTool("none");
       else setLineMode(false);
     }
@@ -2414,6 +2420,7 @@
       detachPriceLines();
       priceLines = [];
       paintLineControls();
+      paintUndoOption();
       setActiveTool("none");
       if (drawingSelect) drawingSelect.value = "none";
       renderDrawings();
@@ -2440,6 +2447,7 @@
       setActiveTool("none");
       if (drawingSelect) drawingSelect.value = "none";
       paintDrawingHint();
+      paintUndoOption();
       if (drawingStatus) drawingStatus.textContent = "تم التراجع عن آخر عنصر. Esc للإلغاء.";
     }
     function anchorFromPoint(point) {
@@ -2489,6 +2497,7 @@
         return;
       }
       drawings.push({ type: activeTool, from: pendingAnchor, to: anchor, seq: ++actionSeq });
+      paintUndoOption();
       pendingAnchor = null;
       previewPoint = null;
       paintDrawingHint();
