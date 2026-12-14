@@ -965,7 +965,7 @@
     </details>
     <details class="faq-item">
       <summary>كيف أرسم على المخطط؟</summary>
-      <p>من قائمة «أدوات الرسم» اختر «خط سعر أفقي» بنقرة واحدة، أو «خط اتجاه»/«مستطيل» بنقرتين. أثناء الرسم يظهر خط معاينة متقطع، و«Esc» يلغي الأداة. خيار «مسح الكل» يزيل الرسوم وخطوط السعر، وتبقى الرسوم محفوظة أثناء التنقل والتكبير، لكنها تُمسح عند تبديل السلسلة أو المقياس لأنها مرتبطة بأسعارها.</p>
+      <p>من قائمة «أدوات الرسم» اختر «خط سعر أفقي» بنقرة واحدة، أو «خط اتجاه»/«مستطيل» بنقرتين. أثناء الرسم يظهر خط معاينة متقطع، و«Esc» يلغي الأداة. خيار «مسح الكل» يزيل الرسوم وخطوط السعر، وتبقى الرسوم محفوظة أثناء التنقل والتكبير، لكنها تُمسح عند تبديل السلسلة أو المقياس لأنها مرتبطة بأسعارها، وتظهر في صورة «صورة» التي تنزّلها.</p>
     </details>
     <details class="faq-item">
       <summary>هل يمكنني الرسم بلوحة المفاتيح؟</summary>
@@ -1987,6 +1987,7 @@
         context.fillStyle = background;
         context.fillRect(0, 0, output.width, output.height);
         context.drawImage(canvas, 0, 0);
+        paintSnapshotDrawings(context, output);
         output.toBlob(function (blob) {
           if (!blob) return;
           var url = URL.createObjectURL(blob);
@@ -2318,6 +2319,47 @@
       });
       renderDrawingPreview();
     }
+    // Lightweight Charts screenshots contain its canvases but not the SVG
+    // annotation layer, so blit committed drawings onto the exported PNG.
+    function paintSnapshotDrawings(context, output) {
+      if (!drawingShapes || !drawingShapes.children.length) return;
+      var box = container.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      var sx = output.width / box.width;
+      var sy = output.height / box.height;
+      var lineWidth = 1.5 * ((sx + sy) / 2);
+      context.save();
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      Array.prototype.forEach.call(drawingShapes.children, function (shape) {
+        if (shape.tagName === "line") {
+          var x1 = parseFloat(shape.getAttribute("x1"));
+          var y1 = parseFloat(shape.getAttribute("y1"));
+          var x2 = parseFloat(shape.getAttribute("x2"));
+          var y2 = parseFloat(shape.getAttribute("y2"));
+          if (![x1, y1, x2, y2].every(isFinite)) return;
+          context.beginPath();
+          context.moveTo(x1 * sx, y1 * sy);
+          context.lineTo(x2 * sx, y2 * sy);
+          context.strokeStyle = "#58a6ff";
+          context.lineWidth = lineWidth;
+          context.stroke();
+        } else if (shape.tagName === "rect") {
+          var x = parseFloat(shape.getAttribute("x"));
+          var y = parseFloat(shape.getAttribute("y"));
+          var width = parseFloat(shape.getAttribute("width"));
+          var height = parseFloat(shape.getAttribute("height"));
+          if (![x, y, width, height].every(isFinite)) return;
+          context.fillStyle = "rgba(88, 166, 255, 0.12)";
+          context.strokeStyle = "#58a6ff";
+          context.lineWidth = lineWidth;
+          context.fillRect(x * sx, y * sy, width * sx, height * sy);
+          context.strokeRect(x * sx, y * sy, width * sx, height * sy);
+        }
+      });
+      context.restore();
+    }
+
     function scheduleDrawings() {
       if (!window.requestAnimationFrame) {
         renderDrawings();
