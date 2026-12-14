@@ -2429,9 +2429,11 @@
         drawings.pop();
         renderDrawings();
       } else {
+        // Detach before popping: otherwise the popped line is no longer in
+        // the array and its native chart line would stay visible forever.
+        detachPriceLines();
         priceLines.pop();
         // Re-create the remaining lines so their «خط N» labels stay 1..n.
-        detachPriceLines();
         attachPriceLines();
         paintLineControls();
       }
