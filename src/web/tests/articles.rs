@@ -513,7 +513,7 @@ async fn articles_csv_neutralizes_formula_like_fields() {
     assert!(csv.contains("\"'-2\","));
     assert!(csv.contains("\"'@x\","));
     // Ordinary text is untouched, and the URL column stays as it was.
-    assert!(csv.contains("مقالة عادية,Alpha,"));
+    assert!(csv.contains("مقالة عادية,قائمة,Alpha,"));
     assert!(!csv.contains("'مقالة عادية"));
     assert!(csv.contains("https://ar.wikipedia.org/wiki/%40x"));
 }
@@ -538,6 +538,8 @@ async fn articles_csv_matches_article_filters() {
         "sort=title&dir=asc",
         "sort=bytes&dir=asc",
         "sort=langlinks&dir=asc",
+        "status=redirected",
+        "status=deleted",
     ] {
         let (status, _, csv) = get_full(state.clone(), &format!("/articles.csv?{filter}")).await;
         assert_eq!(status, StatusCode::OK, "{filter}");
@@ -597,6 +599,56 @@ async fn articles_summary_describes_the_filtered_set() {
     assert!(filtered.contains("<strong class=\"summary-value\">1,600</strong>"));
     assert!(filtered.contains("<strong class=\"summary-value\">7.5</strong>"));
     assert!(filtered.contains("<strong class=\"summary-value\">12 ساعة</strong>"));
+}
+
+#[tokio::test]
+async fn articles_status_filter_selects_live_redirected_and_deleted() {
+    let state = seeded_articles_state();
+
+    let (status, html) = get_with_state(state.clone(), "/articles?status=redirected").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("كتاب باءا"));
+    assert!(!html.contains("مقدمة ألفا"));
+    assert!(!html.contains("صفحة جيما"));
+    assert!(!html.contains("قسم دالتا"));
+    assert!(html.contains("class=\"article-status is-redirected\">محوّلة</span>"));
+    assert!(html.contains("value=\"redirected\" selected"));
+    assert!(html.contains(">الحالة</span>"));
+    assert!(html.contains("href=\"/articles.csv?status=redirected\" download"));
+
+    let (status, html) = get_with_state(state.clone(), "/articles?status=deleted").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("صفحة جيما"));
+    assert!(html.contains("class=\"article-status is-deleted\">محذوفة</span>"));
+    assert!(!html.contains("كتاب باءا"));
+    assert_eq!(html.matches("article-status is-").count(), 1);
+
+    let (status, html) = get_with_state(state.clone(), "/articles?status=live").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("مقدمة ألفا"));
+    assert!(html.contains("قسم دالتا"));
+    assert!(!html.contains("كتاب باءا"));
+    assert!(!html.contains("صفحة جيما"));
+    assert_eq!(html.matches("article-status is-live").count(), 2);
+
+    // Unknown status falls back to all, and is not echoed as active.
+    let (status, html) = get_with_state(state, "/articles?status=bogus").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(html.matches("article-status is-").count(), 4);
+    assert!(!html.contains("value=\"bogus\""));
+}
+
+#[tokio::test]
+async fn articles_status_filter_applies_to_csv_export() {
+    let state = seeded_articles_state();
+    let (status, headers, csv) = get_full(state.clone(), "/articles.csv?status=deleted").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers.get("x-total-rows").unwrap().to_str().unwrap(), "1");
+    let lines: Vec<&str> = csv.lines().collect();
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].contains("العنوان,الحالة,المنشئ"));
+    assert!(lines[1].starts_with("صفحة جيما,محذوفة,"));
+    assert!(!csv.contains("كتاب باءا"));
 }
 
 #[tokio::test]

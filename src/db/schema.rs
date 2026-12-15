@@ -4,7 +4,7 @@ use rusqlite::Connection;
 
 use super::Db;
 
-pub const SCHEMA_VERSION: &str = "4";
+pub const SCHEMA_VERSION: &str = "5";
 
 pub(super) fn init(conn: &Connection) -> rusqlite::Result<()> {
     // TRUNCATE, never WAL: Toolforge NFS does not reliably provide the
@@ -41,6 +41,7 @@ pub(super) fn init(conn: &Connection) -> rusqlite::Result<()> {
                  categories INTEGER,
                  infobox INTEGER,
                  missing_at INTEGER,
+                 redirected INTEGER,
                  updated_at INTEGER NOT NULL
              );
              CREATE TABLE IF NOT EXISTS snapshot (
@@ -88,6 +89,7 @@ const ARTICLE_META_COLUMNS: &[(&str, &str)] = &[
     ("categories", "INTEGER"),
     ("infobox", "INTEGER"),
     ("missing_at", "INTEGER"),
+    ("redirected", "INTEGER"),
 ];
 
 /// Widen an older `article_refs` table in place. `CREATE TABLE IF NOT EXISTS`
@@ -201,6 +203,7 @@ mod tests {
             images: Some(3),
             categories: Some(4),
             infobox: Some(false),
+            ..Default::default()
         };
         db.save_metadata(8, &rich, 1_000).unwrap();
         drop(db);

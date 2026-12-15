@@ -106,6 +106,7 @@ fn copies_article_metadata_and_creation_gaps() {
             images: Some(5),
             categories: Some(6),
             infobox: Some(true),
+            ..Default::default()
         },
     );
     let snapshot = build_snapshot(now, &participants, &HashMap::new(), &events, &articles_meta);

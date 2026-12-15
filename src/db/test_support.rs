@@ -42,5 +42,6 @@ pub(super) fn full_meta() -> ArticleMeta {
         images: Some(1),
         categories: Some(2),
         infobox: Some(false),
+        ..Default::default()
     }
 }

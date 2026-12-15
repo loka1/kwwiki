@@ -10,14 +10,15 @@ use axum::response::Response;
 
 use crate::articles;
 use crate::content::{self, HomeContent};
-use crate::model::{RangeKey, Snapshot, UserRow};
+use crate::model::{ArticleStatus, RangeKey, Snapshot, UserRow};
 use crate::time;
 use crate::time::arabic_count;
 
 use super::format::{
     average_text, compact_gap, contains_ignore_case, count_or_dash, csv_document, csv_filename,
-    delta_class, encode_query_value, format_last_edit, humanize_gap, optional_order, parse_flag,
-    parse_minimum, query_value, signed_number,
+    delta_class, encode_query_value, format_last_edit, humanize_gap, optional_order,
+    parse_article_status, parse_flag, parse_minimum, query_value, signed_number, status_filter_key,
+    status_label,
 };
 use super::{
     meta_status, AppState, CompareQuery, MetaStatus, PageQuery, SymbolQuery, CSV_MAX_ROWS,
@@ -42,6 +43,8 @@ pub struct OverviewTemplate {
     pub content: HomeContent,
     pub meta: MetaStatus,
     pub active_tab: &'static str,
+    /// Active article status filter key: `all`, `live`, `redirected` or `deleted`.
+    pub status: &'static str,
 }
 
 #[derive(Template, WebTemplate)]
@@ -70,6 +73,10 @@ pub struct RowView {
     pub infobox: String,
     /// Time since the same creator's previous article, in Arabic words.
     pub prev_gap: String,
+    /// Stable status key for CSS classes and tests.
+    pub status_key: &'static str,
+    /// Arabic status label shown in the table.
+    pub status_label: &'static str,
 }
 
 pub struct PageLink {
@@ -105,6 +112,7 @@ pub struct ArticlesTemplate {
     pub end_index: usize,
     pub pages: Vec<PageLink>,
     /// Active filter values, echoed back into the form.
+    pub status: &'static str,
     pub q: String,
     pub creator: String,
     pub min_bytes: String,
@@ -159,6 +167,8 @@ pub struct StockTemplate {
     pub selected_key: String,
     pub stats: Vec<StockMetric>,
     pub competition_start: i64,
+    /// Active article status filter key.
+    pub status: &'static str,
 }
 
 pub struct CompareItem {
@@ -243,14 +253,19 @@ pub(super) async fn home(State(state): State<AppState>) -> HomeTemplate {
     }
 }
 
-pub(super) async fn overview(State(state): State<AppState>) -> OverviewTemplate {
+pub(super) async fn overview(
+    State(state): State<AppState>,
+    Query(query): Query<super::RangeQuery>,
+) -> OverviewTemplate {
     let snapshot = state.cache.get();
+    let status = parse_article_status(&query.status).unwrap_or(None);
     OverviewTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
         content: page_content(&snapshot),
         meta: meta_status(&snapshot),
         active_tab: "overview",
+        status: status_filter_key(status),
     }
 }
 
@@ -557,6 +572,7 @@ struct ArticleSelection<'a> {
     q: Option<&'a str>,
     creator: Option<&'a str>,
     range: Option<RangeKey>,
+    status: Option<ArticleStatus>,
     min_bytes: Option<i64>,
     min_refs: Option<i64>,
     has_langlinks: bool,
@@ -587,6 +603,7 @@ impl ArticleSelection<'_> {
             ("q", self.q.map(str::to_string)),
             ("creator", self.creator.map(str::to_string)),
             ("range", self.range.map(|key| key.key().to_string())),
+            ("status", self.status.map(|status| status.key().to_string())),
             ("min_bytes", self.min_bytes.map(|value| value.to_string())),
             ("min_refs", self.min_refs.map(|value| value.to_string())),
             ("has_langlinks", self.has_langlinks.then(|| "1".to_string())),
@@ -633,6 +650,7 @@ fn select_articles<'a>(snapshot: &'a Snapshot, params: &'a PageQuery) -> Article
     // falls back to it through `RangeKey::parse`.
     let range = RangeKey::parse(query_value(&params.range)).filter(|key| *key != RangeKey::All);
     let range_bounds = range.map(|key| key.bounds(time::now(), None));
+    let status = parse_article_status(&params.status).unwrap_or(None);
     let min_bytes = parse_minimum(&params.min_bytes);
     let min_refs = parse_minimum(&params.min_refs);
     let has_langlinks = parse_flag(&params.has_langlinks);
@@ -680,6 +698,7 @@ fn select_articles<'a>(snapshot: &'a Snapshot, params: &'a PageQuery) -> Article
                 && range_bounds.is_none_or(|(since, until)| {
                     article.created_ts >= since && article.created_ts <= until
                 })
+                && status.is_none_or(|status| article.status == status)
                 && min_bytes.is_none_or(|minimum| article.bytes >= minimum)
                 && min_refs.is_none_or(|minimum| article.refs.is_some_and(|refs| refs >= minimum))
                 && (!has_langlinks || article.langlinks.is_some_and(|count| count > 0))
@@ -719,6 +738,7 @@ fn select_articles<'a>(snapshot: &'a Snapshot, params: &'a PageQuery) -> Article
         q,
         creator,
         range,
+        status,
         min_bytes,
         min_refs,
         has_langlinks,
@@ -824,6 +844,8 @@ pub(super) async fn article_list(
                 None => "—".into(),
             },
             prev_gap: humanize_gap(article.prev_gap_s),
+            status_key: article.status.key(),
+            status_label: status_label(article.status),
         })
         .collect();
 
@@ -854,6 +876,7 @@ pub(super) async fn article_list(
                 active: num == page,
             })
             .collect(),
+        status: status_filter_key(selection.status),
         q: selection.q.unwrap_or_default().to_string(),
         creator: selection.creator.unwrap_or_default().to_string(),
         min_bytes: selection
@@ -891,6 +914,7 @@ pub(super) async fn users_page(
     Query(query): Query<SymbolQuery>,
 ) -> StockTemplate {
     let snapshot = state.cache.get();
+    let status = parse_article_status(&query.status).unwrap_or(None);
     let mut items: Vec<StockItem> = snapshot
         .users
         .iter()
@@ -912,8 +936,23 @@ pub(super) async fn users_page(
     let selected_name = selected_item.map(|item| item.name.clone());
     let stats = selected_name
         .as_deref()
-        .and_then(|name| snapshot.users.iter().find(|user| user.name == name))
-        .map(user_stats)
+        .and_then(|name| {
+            snapshot
+                .users
+                .iter()
+                .find(|user| user.name == name)
+                .cloned()
+        })
+        .map(|mut user| {
+            if let Some(status) = status {
+                user.articles_total = snapshot
+                    .articles
+                    .iter()
+                    .filter(|article| article.creator == user.name && article.status == status)
+                    .count() as i64;
+            }
+            user_stats(&user)
+        })
         .unwrap_or_default();
     StockTemplate {
         css: include_str!("../../static/app.css"),
@@ -933,6 +972,7 @@ pub(super) async fn users_page(
         items,
         stats,
         competition_start: crate::model::COMPETITION_START,
+        status: status_filter_key(status),
     }
 }
 
@@ -1021,6 +1061,7 @@ pub(super) async fn indices_page(
     Query(query): Query<SymbolQuery>,
 ) -> StockTemplate {
     let snapshot = state.cache.get();
+    let status = parse_article_status(&query.status).unwrap_or(None);
     let mut items: Vec<StockItem> = INDEXES
         .iter()
         .map(|(key, name, _)| StockItem {
@@ -1056,5 +1097,6 @@ pub(super) async fn indices_page(
         items,
         stats: Vec::new(),
         competition_start: crate::model::COMPETITION_START,
+        status: status_filter_key(status),
     }
 }

@@ -37,11 +37,25 @@ async fn home_renders_content_and_tabs() {
     assert!(html.contains("حجم نسبي"));
     assert!(html.contains("type=\"checkbox\""));
     assert!(html.contains("apexcharts@4"));
+    assert!(html.contains("id=\"overview-status\""));
+    assert!(html.contains("حالة المقالات"));
     assert!(!html.contains("heat-download"));
     assert!(!html.contains("?lang="));
 
     #[cfg(debug_assertions)]
     assert!(html.contains("/__dev/version"));
+}
+
+#[tokio::test]
+async fn overview_status_filter_echoes_the_selected_state() {
+    let (status, html) = get_with_state(live_state(), "/overview?status=deleted").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("value=\"deleted\" selected"));
+    assert!(html.contains("value=\"redirected\""));
+    // Unknown status falls back to the default option.
+    let (status, html) = get_with_state(live_state(), "/overview?status=bogus").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("value=\"all\" selected"));
 }
 
 #[tokio::test]

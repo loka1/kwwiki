@@ -312,6 +312,7 @@ pub fn build_snapshot(
                 categories: meta.and_then(|meta| meta.categories),
                 infobox: meta.and_then(|meta| meta.infobox),
                 prev_gap_s: prev_gap.get(&event.rev_id).copied().flatten(),
+                status: meta.map(|meta| meta.status).unwrap_or_default(),
             }
         })
         .collect();

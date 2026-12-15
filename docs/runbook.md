@@ -498,19 +498,27 @@ curl -sS "$base/api/home" | jq '{generated_at, window_end}'
 
 ### Article metadata and the schema
 
+Every refresh first classifies each created page with `prop=info`
+(recipe 5b, ≤50 titles per batch): `missing` becomes deleted, `redirect` becomes
+redirected, otherwise live. Statuses are stored in `article_refs.redirected`
+and `missing_at` without resetting metadata freshness; `GET /api/status` and
+the snapshot filters expose the result. A failed status batch logs a warning
+and keeps cached statuses.
+
 The same refresh step fills `article_refs` for creations whose row is missing,
 incomplete or older than six hours (`REFS_MAX_AGE_S`). Each ≤50-title batch asks
-`prop=revisions|langlinks|images|categories` with `lllimit/imlimit/cllimit=max`
+`prop=info|revisions|langlinks|images|categories` with `lllimit/imlimit/cllimit=max`
 and `rvslots=main`, then stores the `<ref` count, infobox flag and the three
 list counts (all nullable). Pages the API returns with `pageid: null` (deleted
 between the replica pass and the metadata query) get a `missing_at` tombstone
-and their cached values cleared. The same refresh cycle also removes every
-page id the batch reported missing from the in-memory metadata map used to
-build the snapshot, so a tombstoned article cannot keep publishing old
-refs/langlinks/images/categories. `metadata_needed` skips a fresh tombstone for
-seven days (`MISSING_RETRY_S`), then retries it once: success clears it in
-`save_metadata`, while a page still missing is restamped. A failed batch
-keeps the previous cached values and does not fail the run.
+and their cached values cleared. The same refresh cycle marks every page id the
+batch reported missing as deleted in the in-memory metadata map used to build
+the snapshot, so a tombstoned article cannot keep publishing old
+refs/langlinks/images/categories while its `deleted` status stays filterable.
+`metadata_needed` skips a fresh tombstone for seven days (`MISSING_RETRY_S`),
+then retries it once: success clears it in `save_metadata`, while a page still
+missing is restamped. A failed batch keeps the previous cached values and does
+not fail the run.
 
 #### Orphan `article_refs` sweep
 
@@ -538,11 +546,12 @@ creations versus 602 distinct page ids — which is expected, not a missing
 metadata row.
 
 Schema version 3 added the nullable metadata columns; version 4 adds the
-nullable `missing_at` tombstone. The constant is `SCHEMA_VERSION` in
+nullable `missing_at` tombstone and version 5 adds the nullable `redirected`
+status flag. The constant is `SCHEMA_VERSION` in
 `src/db/schema.rs` (re-exported as `db::SCHEMA_VERSION`). Opening the DB
 (`web` or `refresh`) checks
 `PRAGMA table_info(article_refs)` and adds any missing column with `ALTER TABLE
-… ADD COLUMN`, then stamps `schema_version=4`; the migration is idempotent,
+… ADD COLUMN`, then stamps `schema_version=5`; the migration is idempotent,
 needs no manual command, and old rows simply read `NULL` until the next
 metadata refresh fills them. Because list continuation is not followed, counts
 are capped at the API list limit (`max`); this is a documented lower bound, not
@@ -898,8 +907,8 @@ first and use `toolforge jobs logs kwwiki-backup` after the first scheduled run.
   linking back to `/articles?<filters>&page=1` with an × delete and a count of
   active filters; saving the same name replaces that entry, and no saved filter
   is auto-applied on load.
-- `/articles.csv` — same `select_articles` filters, `range` window and sorts as
-  `/articles`, without paging. UTF-8 BOM + CRLF, 13 Arabic headers, timestamped attachment
+- `/articles.csv` — same `select_articles` filters, `status` filter, `range` window and sorts as
+  `/articles`, without paging. UTF-8 BOM + CRLF, 14 Arabic headers (including «الحالة»), timestamped attachment
   filename, at most 10,000 rows; `X-Truncated` is `1` when clipped, and
   `X-Total-Rows` is the full filtered count. A text field starting with `=`,
   `+`, `-`, `@`, tab or CR is quoted and prefixed with `'` so a spreadsheet

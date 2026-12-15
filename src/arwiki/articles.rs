@@ -4,7 +4,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::time::Duration;
 
-use crate::model::ArticleMeta;
+use crate::model::{ArticleMeta, ArticleStatus};
 
 use super::{ApiResult, ArwikiClient};
 
@@ -37,6 +37,35 @@ impl ArwikiClient {
         Ok(response.query.general)
     }
 
+    /// One `prop=info` query per ≤50 pages to classify each created page as
+    /// live, redirected, or deleted. Matching is by normalized title: a page
+    /// moved away leaves a redirect at the original title with a different id.
+    pub async fn article_statuses(
+        &self,
+        pages: &[(i64, String)],
+    ) -> ApiResult<HashMap<i64, ArticleStatus>> {
+        let mut out = HashMap::new();
+        for chunk in pages.chunks(50) {
+            let titles = chunk
+                .iter()
+                .map(|(_, title)| title.as_str())
+                .collect::<Vec<_>>()
+                .join("|");
+            let params = [
+                ("action", "query"),
+                ("prop", "info"),
+                ("titles", titles.as_str()),
+                ("format", "json"),
+                ("formatversion", "2"),
+                ("maxlag", "5"),
+            ];
+            let response: RevisionsResponse = self.json(&params).await?;
+            collect_statuses(response, chunk, &mut out);
+            tokio::time::sleep(Duration::from_millis(150)).await;
+        }
+        Ok(out)
+    }
+
     /// One query per ≤50 pages: wikitext plus langlinks, images and categories.
     ///
     /// `maxlag=5` and the 150 ms pause match the rest of the client. A page
@@ -52,7 +81,7 @@ impl ArwikiClient {
                 .join("|");
             let params = [
                 ("action", "query"),
-                ("prop", "revisions|langlinks|images|categories"),
+                ("prop", "info|revisions|langlinks|images|categories"),
                 ("rvprop", "content|timestamp"),
                 ("rvslots", "main"),
                 ("lllimit", "max"),
@@ -95,6 +124,30 @@ fn collect_meta(response: RevisionsResponse) -> (HashMap<i64, ArticleMeta>, Vec<
 /// Map the titles the API reported as missing back to the page ids the worker
 /// asked for. Titles are compared with underscores folded to spaces because
 /// the API may normalize them.
+fn collect_statuses(
+    response: RevisionsResponse,
+    chunk: &[(i64, String)],
+    out: &mut HashMap<i64, ArticleStatus>,
+) {
+    let wanted: HashMap<String, i64> = chunk
+        .iter()
+        .map(|(page_id, title)| (title_key(title), *page_id))
+        .collect();
+    for page in response.query.pages {
+        let Some(page_id) = wanted.get(&title_key(&page.title)).copied() else {
+            continue;
+        };
+        let status = if page.missing || page.pageid.filter(|id| *id > 0).is_none() {
+            ArticleStatus::Deleted
+        } else if page.redirect {
+            ArticleStatus::Redirected
+        } else {
+            ArticleStatus::Live
+        };
+        out.insert(page_id, status);
+    }
+}
+
 fn missing_ids(chunk: &[(i64, String)], titles: &[String]) -> Vec<i64> {
     if titles.is_empty() {
         return Vec::new();
@@ -120,6 +173,7 @@ fn page_meta(page: ApiPage) -> ArticleMeta {
         langlinks,
         images,
         categories,
+        redirect,
         ..
     } = page;
     let content = revisions
@@ -135,6 +189,11 @@ fn page_meta(page: ApiPage) -> ArticleMeta {
         images: Some(images.len() as i64),
         categories: Some(categories.len() as i64),
         infobox,
+        status: if redirect {
+            ArticleStatus::Redirected
+        } else {
+            ArticleStatus::Live
+        },
     }
 }
 
@@ -199,6 +258,10 @@ struct ApiPage {
     /// Echoed back by the API; used to tie a missing page to the requested id.
     #[serde(default)]
     title: String,
+    #[serde(default)]
+    redirect: bool,
+    #[serde(default)]
+    missing: bool,
     #[serde(default)]
     revisions: Option<Vec<ApiRevision>>,
     /// List props are counted only; their item shape is not modelled.
@@ -326,6 +389,48 @@ mod tests {
         assert_eq!(missing_ids(&underscored, &["باء جديدة".to_string()]), [12]);
         assert!(missing_ids(&chunk, &[]).is_empty());
         assert_eq!(title_key(" ألف_باء "), "ألف باء");
+    }
+
+    #[test]
+    fn classifies_live_redirected_and_deleted_pages() {
+        let response: RevisionsResponse = serde_json::from_str(
+            r#"{
+                "query": { "pages": [
+                    {"pageid": 11, "title": "ألف"},
+                    {"pageid": 22, "title": "باء", "redirect": true},
+                    {"pageid": null, "title": "جيم", "missing": true}
+                ] }
+            }"#,
+        )
+        .unwrap();
+        let chunk = vec![
+            (11, "ألف".to_string()),
+            (12, "باء".to_string()),
+            (13, "جيم".to_string()),
+            (14, "دال".to_string()),
+        ];
+        let mut out = HashMap::new();
+        collect_statuses(response, &chunk, &mut out);
+        assert_eq!(out.get(&11), Some(&ArticleStatus::Live));
+        assert_eq!(out.get(&12), Some(&ArticleStatus::Redirected));
+        assert_eq!(out.get(&13), Some(&ArticleStatus::Deleted));
+        // A title the API did not echo leaves the previous status untouched.
+        assert!(!out.contains_key(&14));
+    }
+
+    #[test]
+    fn metadata_marks_redirect_pages() {
+        let response: RevisionsResponse = serde_json::from_str(
+            r##"{"query":{"pages":[
+                {"pageid":22,"title":"باء","redirect":true,
+                 "revisions":[{"slots":{"main":{"content":"#تحويل [[ألف]]"}}}]}
+            ]}}"##,
+        )
+        .unwrap();
+        let page = response.query.pages.into_iter().next().unwrap();
+        let meta = page_meta(page);
+        assert_eq!(meta.status, ArticleStatus::Redirected);
+        assert_eq!(meta.refs, Some(0));
     }
 
     #[test]

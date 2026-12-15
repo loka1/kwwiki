@@ -319,6 +319,13 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+  .chart-status-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    line-height: 1.6;
+  }
   .drawing-status {
     margin-block: 0.1rem 0;
     color: var(--muted);
@@ -708,6 +715,16 @@
           <option value="clear">مسح الكل</option>
         </select>
       </label>
+      <label class="chart-select">
+        <span class="chart-select-label">حالة المقالات</span>
+        <select id="article-status-select" aria-label="حالة المقالات">
+          <option value="all"{% if status == "all" %} selected{% endif %}>كل الحالات</option>
+          <option value="live"{% if status == "live" %} selected{% endif %}>قائمة</option>
+          <option value="redirected"{% if status == "redirected" %} selected{% endif %}>محوّلة</option>
+          <option value="deleted"{% if status == "deleted" %} selected{% endif %}>محذوفة</option>
+        </select>
+      </label>
+      <p class="chart-status-note" id="article-status-note">يُصفّي هذا الاختيار عدّادات المقالات والقوائم والرسوم البيانية حسب حالة المقالة.</p>
     </div>
     <p class="drawing-status" id="drawing-status" role="status" aria-live="polite">أدوات الرسم: «خط سعر أفقي» بنقرة واحدة، و«خط اتجاه» أو «مستطيل» بنقرتين. اضغط Esc للإلغاء.</p>
 
@@ -1121,6 +1138,13 @@
     var currentInterval = hasKey(INTERVALS, requestedInterval) ? requestedInterval : "5m";
     // A known range never changes the interval; an unknown one is ignored.
     var currentRange = hasKey(RANGE_SECONDS, requestedRange) ? requestedRange : "";
+    var STATUS_KEYS = ["all", "live", "redirected", "deleted"];
+    var STATUS_LABELS = { live: "قائمة", redirected: "محوّلة", deleted: "محذوفة" };
+    var requestedStatus = (urlParams.get("status") || "").toLowerCase();
+    var currentStatus = STATUS_KEYS.indexOf(requestedStatus) !== -1 ? requestedStatus : "all";
+    function statusQuery() {
+      return currentStatus === "all" ? "" : "&status=" + encodeURIComponent(currentStatus);
+    }
     // The view ends at «now» unless a shared link pins it to an older window.
     // `e` is untrusted: only a positive integer survives, and never a future.
     var competitionStart = Number(root.getAttribute("data-start")) || 0;
@@ -1153,6 +1177,7 @@
     var intervalSelect = document.getElementById("interval-select");
     var chartTypeSelect = document.getElementById("chart-type-select");
     var drawingSelect = document.getElementById("drawing-tool-select");
+    var articleStatusSelect = document.getElementById("article-status-select");
     var copyButton = document.getElementById("copy-view");
     var copyFallback = document.getElementById("copy-fallback");
     var copyStatus = document.getElementById("copy-status");
@@ -1163,6 +1188,7 @@
     paintIntervalButtons();
     paintRangeButtons();
     paintPanButtons();
+    if (articleStatusSelect) articleStatusSelect.value = currentStatus;
     var currentChartType = "candles";
     paintChartTypeButtons();
     var currentMetric = mode === "index"
@@ -1241,7 +1267,7 @@
         updateSummary(data, data);
         return;
       }
-      var key = [mode, currentSymbol, currentInterval, "articles", viewEnd, requestedCount()].join("|");
+      var key = [mode, currentSymbol, currentInterval, "articles", viewEnd, requestedCount(), currentStatus].join("|");
       if (articlesCache.has(key)) {
         updateSummary(data, articlesCache.get(key));
         return;
@@ -1254,6 +1280,7 @@
         to: String(viewEnd),
         count: String(requestedCount()),
       });
+      if (currentStatus !== "all") params.set("status", currentStatus);
       fetch("/api/series?" + params.toString(), { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
@@ -1292,13 +1319,14 @@
     function loadUserStats(symbol) {
       if (mode !== "user" || !statsBox) return;
       var seq = ++statsSeq;
-      fetch("/api/user?u=" + encodeURIComponent(symbol), { cache: "no-store" })
+      var requestStatus = currentStatus;
+      fetch("/api/user?u=" + encodeURIComponent(symbol) + statusQuery(), { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
           return response.json();
         })
         .then(function (user) {
-          if (seq !== statsSeq || symbol !== currentSymbol) return;
+          if (seq !== statsSeq || symbol !== currentSymbol || requestStatus !== currentStatus) return;
           var gap = user.avg_gap_s
             ? (user.avg_gap_s < 3600 ? Math.max(1, Math.floor(user.avg_gap_s / 60)) + " د" : Math.floor(user.avg_gap_s / 3600) + " س")
             : "—";
@@ -1386,6 +1414,8 @@
         if (currentInterval) target.searchParams.set("i", currentInterval);
         if (viewPanned && viewEnd < nowSeconds()) target.searchParams.set("e", String(viewEnd));
         else target.searchParams.delete("e");
+        if (currentStatus !== "all") target.searchParams.set("status", currentStatus);
+        else target.searchParams.delete("status");
         viewSwitchLinks[v].setAttribute("href", target.pathname + target.search);
       }
     }
@@ -1413,10 +1443,15 @@
       return currentRange === "1M" ? "1m" : currentRange;
     }
 
+    function rangeCountsKey() {
+      var key = apiRangeKey();
+      return key ? key + "|" + currentStatus : "";
+    }
+
     function countsFor(name) {
       if (!name) return null;
       if (currentRange) {
-        if (rangeLoadedKey !== apiRangeKey() || !rangeUserCounts) return null;
+        if (rangeLoadedKey !== rangeCountsKey() || !rangeUserCounts) return null;
         return rangeUserCounts[name] || { articles: 0, edits: 0 };
       }
       var row = homeUsers[name];
@@ -1452,8 +1487,9 @@
     }
 
     function loadRangeCounts() {
-      var key = apiRangeKey();
-      if (!key) {
+      var rangeKey = apiRangeKey();
+      var key = rangeCountsKey();
+      if (!rangeKey) {
         rangeSeq += 1;
         rangeUserCounts = null;
         rangeLoadedKey = "";
@@ -1462,13 +1498,14 @@
         return Promise.resolve();
       }
       var seq = ++rangeSeq;
-      return fetch("/api/home?range=" + encodeURIComponent(key) + "&stats_only=1", { cache: "no-store" })
+      var requestStatus = currentStatus;
+      return fetch("/api/home?range=" + encodeURIComponent(rangeKey) + "&stats_only=1" + statusQuery(), { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
           return response.json();
         })
         .then(function (data) {
-          if (seq !== rangeSeq) return;
+          if (seq !== rangeSeq || requestStatus !== currentStatus) return;
           var stats = data && data.range_stats;
           var rows = stats && Array.isArray(stats.users) ? stats.users : [];
           var map = {};
@@ -1486,7 +1523,7 @@
           sortLinks();
         })
         .catch(function () {
-          if (seq !== rangeSeq) return;
+          if (seq !== rangeSeq || requestStatus !== currentStatus) return;
           rangeUserCounts = null;
           rangeLoadedKey = "";
           renderCounts();
@@ -1523,12 +1560,14 @@
 
     function loadHome() {
       if (homePromise) return homePromise;
-      homePromise = fetch("/api/home?view=users", { cache: "no-store" })
+      var requestStatus = currentStatus;
+      var promise = fetch("/api/home?view=users" + statusQuery(), { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
           return response.json();
         })
         .then(function (data) {
+          if (requestStatus !== currentStatus) return;
           homeData = data || {};
           userArticles = {};
           homeUsers = {};
@@ -1541,11 +1580,13 @@
           renderUserArticles();
         })
         .catch(function () {
+          if (requestStatus !== currentStatus) return;
           homePromise = null;
           setHomeFailed(true);
           setArticlesMessage("تعذّر تحميل بيانات الترتيب/المقالات.");
         });
-      return homePromise;
+      homePromise = promise;
+      return promise;
     }
     function renderUserArticles() {
       if (!articlesBody) return;
@@ -1554,22 +1595,24 @@
         setArticlesMessage("لا بيانات لعرض المقالات.");
         return;
       }
-      if (userArticles[name]) {
-        paintUserArticles(userArticles[name], name);
+      var cacheKey = name + "|" + currentStatus;
+      if (userArticles[cacheKey]) {
+        paintUserArticles(userArticles[cacheKey], name);
         return;
       }
       setArticlesMessage("جارٍ تحميل مقالات المستخدم…");
       var request = ++userArticlesRequest;
-      fetch("/api/home?view=user-articles&u=" + encodeURIComponent(name), { cache: "no-store" })
+      var requestStatus = currentStatus;
+      fetch("/api/home?view=user-articles&u=" + encodeURIComponent(name) + statusQuery(), { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
           return response.json();
         })
         .then(function (data) {
-          if (request !== userArticlesRequest || userName() !== name) return;
+          if (request !== userArticlesRequest || userName() !== name || requestStatus !== currentStatus) return;
           var rows = (Array.isArray(data && data.articles) ? data.articles : [])
             .sort(function (a, b) { return (Number(b.created_ts) || 0) - (Number(a.created_ts) || 0); });
-          userArticles[name] = rows;
+          userArticles[cacheKey] = rows;
           paintUserArticles(rows, name);
         })
         .catch(function () {
@@ -1596,6 +1639,14 @@
         link.rel = "noopener";
         link.textContent = article.title;
         titleCell.appendChild(link);
+        var statusKey = article.status === "redirected" || article.status === "deleted"
+          ? article.status
+          : "live";
+        var badge = document.createElement("span");
+        badge.className = "article-status is-" + statusKey;
+        badge.textContent = STATUS_LABELS[statusKey] || STATUS_LABELS.live;
+        titleCell.appendChild(document.createTextNode(" "));
+        titleCell.appendChild(badge);
         tr.appendChild(titleCell);
         [fmt(article.bytes), article.refs == null ? "—" : fmt(article.refs)].forEach(function (value) {
           var cell = document.createElement("td");
@@ -2822,6 +2873,8 @@
       url.searchParams.set("i", currentInterval);
       if (currentRange) url.searchParams.set("r", currentRange);
       else url.searchParams.delete("r");
+      if (currentStatus !== "all") url.searchParams.set("status", currentStatus);
+      else url.searchParams.delete("status");
       // The window end is only worth sharing when the view is not at «now».
       if (viewPanned && viewEnd < nowSeconds()) url.searchParams.set("e", String(viewEnd));
       else url.searchParams.delete("e");
@@ -3218,7 +3271,7 @@
         return;
       }
       var count = requestedCount();
-      var key = [mode, currentSymbol, currentInterval, currentMetric, viewEnd, count].join("|");
+      var key = [mode, currentSymbol, currentInterval, currentMetric, viewEnd, count, currentStatus].join("|");
       // Bump the sequence even on a cache hit: a slower in-flight request for
       // the previous selection must never overwrite the chart now on screen.
       var seq = ++requestSeq;
@@ -3244,6 +3297,7 @@
         to: String(viewEnd),
         count: String(count),
       });
+      if (currentStatus !== "all") params.set("status", currentStatus);
       fetch("/api/series?" + params.toString(), { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
@@ -3446,6 +3500,36 @@
       if (mode === "user") loadRangeCounts();
       load();
     }
+    function selectStatus(key) {
+      if (STATUS_KEYS.indexOf(key) === -1 || key === currentStatus) {
+        if (articleStatusSelect) articleStatusSelect.value = currentStatus;
+        return;
+      }
+      currentStatus = key;
+      if (articleStatusSelect) articleStatusSelect.value = currentStatus;
+      cache.clear();
+      articlesCache.clear();
+      userArticles = {};
+      userArticlesRequest += 1;
+      homePromise = null;
+      homeData = null;
+      homeUsers = {};
+      rangeUserCounts = null;
+      rangeLoadedKey = "";
+      rangeSeq += 1;
+      statsSeq += 1;
+      requestSeq += 1;
+      renderCounts();
+      sortLinks();
+      syncUrl();
+      if (mode === "user") {
+        if (articlesBody) setArticlesMessage("جارٍ تحميل مقالات المستخدم…");
+        loadHome();
+        loadRangeCounts();
+        loadUserStats(currentSymbol);
+      }
+      load();
+    }
     function setChartType(key) {
       if (["candles", "heikin", "bars", "line", "area"].indexOf(key) === -1) return;
       currentChartType = key;
@@ -3473,6 +3557,11 @@
     if (rangeSelect) {
       rangeSelect.addEventListener("change", function () {
         selectRange(rangeSelect.value);
+      });
+    }
+    if (articleStatusSelect) {
+      articleStatusSelect.addEventListener("change", function () {
+        selectStatus(articleStatusSelect.value);
       });
     }
     metricButtons.forEach(function (button) {
@@ -3583,8 +3672,23 @@
       cache.clear();
       articlesCache.clear();
       userArticles = {};
-      renderUserArticles();
+      userArticlesRequest += 1;
+      homePromise = null;
+      homeData = null;
+      homeUsers = {};
+      rangeUserCounts = null;
+      rangeLoadedKey = "";
+      rangeSeq += 1;
+      statsSeq += 1;
+      renderCounts();
+      sortLinks();
       load();
+      if (mode === "user") {
+        if (articlesBody) setArticlesMessage("جارٍ تحميل مقالات المستخدم…");
+        loadHome();
+        loadRangeCounts();
+        loadUserStats(currentSymbol);
+      }
     });
 
     var resizeTimer = null;

@@ -47,6 +47,7 @@ pub struct PageQuery {
     q: Option<String>,
     creator: Option<String>,
     range: Option<String>,
+    status: Option<String>,
     min_bytes: Option<String>,
     min_refs: Option<String>,
     has_langlinks: Option<String>,
@@ -62,6 +63,8 @@ pub struct PageQuery {
 #[derive(Deserialize)]
 pub struct RangeQuery {
     range: Option<String>,
+    /// `all` (default), `live`, `redirected` or `deleted`.
+    status: Option<String>,
     /// `1`/`true` returns only the requested range statistics (monitor uses it
     /// to fill rolling window counts without re-sending the whole snapshot).
     stats_only: Option<String>,
@@ -76,6 +79,7 @@ pub struct RangeQuery {
 #[derive(Deserialize)]
 pub struct SymbolQuery {
     u: Option<String>,
+    status: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -93,6 +97,8 @@ pub struct SeriesQuery {
     symbol: Option<String>,
     interval: Option<String>,
     metric: Option<String>,
+    /// `all` (default), `live`, `redirected` or `deleted`.
+    status: Option<String>,
     /// Window end in Unix seconds; defaults to now and is clamped to it.
     to: Option<i64>,
     /// Number of buckets, 2–2000; defaults to

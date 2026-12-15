@@ -81,6 +81,26 @@ pub struct UserRow {
     pub share_24h: i64,
 }
 
+/// Current wiki state of a page created during the competition.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArticleStatus {
+    #[default]
+    Live,
+    Redirected,
+    Deleted,
+}
+
+impl ArticleStatus {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Live => "live",
+            Self::Redirected => "redirected",
+            Self::Deleted => "deleted",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ArticleMeta {
     pub refs: Option<i64>,
@@ -88,6 +108,8 @@ pub struct ArticleMeta {
     pub images: Option<i64>,
     pub categories: Option<i64>,
     pub infobox: Option<bool>,
+    #[serde(default)]
+    pub status: ArticleStatus,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -111,6 +133,9 @@ pub struct ArticleRow {
     /// Seconds since the same creator's previous article creation, if any.
     #[serde(default)]
     pub prev_gap_s: Option<i64>,
+    /// Whether the page still exists as an article, became a redirect, or was deleted.
+    #[serde(default)]
+    pub status: ArticleStatus,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

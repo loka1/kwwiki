@@ -1,11 +1,13 @@
 //! Formatting helpers: Arabic counted phrases and gaps, numbers, CSV cells and
 //! percent-encoding for links and exports.
 
+use crate::model::ArticleStatus;
 use crate::time;
 
 /// CSV columns, in order. Arabic headers so the file opens readably in Excel.
-pub(super) const CSV_HEADERS: [&str; 13] = [
+pub(super) const CSV_HEADERS: [&str; 14] = [
     "العنوان",
+    "الحالة",
     "المنشئ",
     "تاريخ الإنشاء",
     "الحجم (بايت)",
@@ -38,6 +40,33 @@ pub(super) fn parse_minimum(raw: &Option<String>) -> Option<i64> {
 /// malformed value is the same as no filter.
 pub(super) fn parse_flag(raw: &Option<String>) -> bool {
     query_value(raw) == Some("1")
+}
+
+/// Parse `?status=all|live|redirected|deleted`. The web pages treat unknown
+/// values as `all`; API callers validate the result themselves.
+pub(super) fn parse_article_status(raw: &Option<String>) -> Result<Option<ArticleStatus>, ()> {
+    match query_value(raw).map(|value| value.to_ascii_lowercase()) {
+        None => Ok(None),
+        Some(value) => match value.as_str() {
+            "all" => Ok(None),
+            "live" => Ok(Some(ArticleStatus::Live)),
+            "redirected" => Ok(Some(ArticleStatus::Redirected)),
+            "deleted" => Ok(Some(ArticleStatus::Deleted)),
+            _ => Err(()),
+        },
+    }
+}
+
+pub(super) fn status_filter_key(status: Option<ArticleStatus>) -> &'static str {
+    status.map(ArticleStatus::key).unwrap_or("all")
+}
+
+pub(super) fn status_label(status: ArticleStatus) -> &'static str {
+    match status {
+        ArticleStatus::Live => "قائمة",
+        ArticleStatus::Redirected => "محوّلة",
+        ArticleStatus::Deleted => "محذوفة",
+    }
 }
 
 /// Order two optional metrics. Known values sort naturally; an uncollected
@@ -174,6 +203,8 @@ pub(super) fn csv_document(rows: &[&crate::model::ArticleRow]) -> String {
     out.push_str("\r\n");
     for article in rows {
         push_csv_field(&mut out, &article.title);
+        out.push(',');
+        push_csv_field(&mut out, status_label(article.status));
         out.push(',');
         push_csv_field(&mut out, &article.creator);
         out.push(',');

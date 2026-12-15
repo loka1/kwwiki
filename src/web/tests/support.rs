@@ -1,5 +1,5 @@
 use super::super::{router, AppState, SnapshotCache};
-use crate::model::{Snapshot, UserRow};
+use crate::model::{ArticleStatus, Snapshot, UserRow};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
@@ -137,6 +137,7 @@ pub(super) fn seeded_articles_state() -> AppState {
             categories: Some(27),
             infobox: Some(true),
             prev_gap_s: None,
+            status: ArticleStatus::Live,
         },
         crate::model::ArticleRow {
             page_id: 2,
@@ -152,6 +153,7 @@ pub(super) fn seeded_articles_state() -> AppState {
             categories: Some(2),
             infobox: Some(false),
             prev_gap_s: Some(1_800),
+            status: ArticleStatus::Redirected,
         },
         crate::model::ArticleRow {
             page_id: 3,
@@ -167,6 +169,7 @@ pub(super) fn seeded_articles_state() -> AppState {
             categories: None,
             infobox: None,
             prev_gap_s: Some(7_200),
+            status: ArticleStatus::Deleted,
         },
         crate::model::ArticleRow {
             page_id: 4,
@@ -182,6 +185,7 @@ pub(super) fn seeded_articles_state() -> AppState {
             categories: None,
             infobox: Some(true),
             prev_gap_s: Some(90_000),
+            status: ArticleStatus::Live,
         },
     ];
     let snapshot = Snapshot {
@@ -223,6 +227,7 @@ pub(super) fn quality_articles_state() -> AppState {
                 categories: even.then_some(3),
                 infobox: Some(even),
                 prev_gap_s: None,
+                status: ArticleStatus::Live,
             }
         })
         .collect();

@@ -3,7 +3,7 @@
 use rusqlite::params;
 use std::collections::{HashMap, HashSet};
 
-use crate::model::ArticleMeta;
+use crate::model::{ArticleMeta, ArticleStatus};
 
 use super::{Db, DbResult};
 
@@ -116,6 +116,56 @@ impl Db {
         Ok(out)
     }
 
+    /// Save the status pass for pages created during the competition. Live
+    /// and redirected rows keep their metadata freshness; a new row waits for
+    /// the next metadata fill. Deleted pages become tombstones without
+    /// refreshing an existing tombstone's retry timestamp.
+    pub fn save_article_statuses(
+        &self,
+        statuses: &HashMap<i64, ArticleStatus>,
+        now: i64,
+    ) -> DbResult<()> {
+        if statuses.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        {
+            let mut deleted = tx.prepare(
+                "INSERT INTO article_refs(page_id, missing_at, updated_at)
+                 VALUES(?1, ?2, ?2)
+                 ON CONFLICT(page_id) DO UPDATE SET
+                   missing_at=excluded.missing_at,
+                   updated_at=excluded.updated_at,
+                   redirected=NULL,
+                   refs=NULL, langlinks=NULL, images=NULL, categories=NULL, infobox=NULL
+                 WHERE article_refs.missing_at IS NULL",
+            )?;
+            let mut present = tx.prepare(
+                "INSERT INTO article_refs(page_id, redirected, updated_at)
+                 VALUES(?1, ?2, 0)
+                 ON CONFLICT(page_id) DO UPDATE SET
+                   redirected=excluded.redirected,
+                   missing_at=NULL
+                 WHERE article_refs.missing_at IS NOT NULL
+                    OR COALESCE(article_refs.redirected, 0) != excluded.redirected",
+            )?;
+            for (page_id, status) in statuses {
+                match status {
+                    ArticleStatus::Deleted => {
+                        deleted.execute(params![page_id, now])?;
+                    }
+                    ArticleStatus::Live | ArticleStatus::Redirected => {
+                        let redirected = i64::from(*status == ArticleStatus::Redirected);
+                        present.execute(params![page_id, redirected])?;
+                    }
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Tombstone pages the API reported with `pageid: null` (deleted between
     /// the replica pass and the metadata query) so the five-minute refresh
     /// stops asking for them. Any cached metadata is cleared with them.
@@ -131,6 +181,7 @@ impl Db {
                  VALUES(?1, ?2, ?2)
                  ON CONFLICT(page_id) DO UPDATE SET
                    missing_at=excluded.missing_at, updated_at=excluded.updated_at,
+                   redirected=NULL,
                    refs=NULL, langlinks=NULL, images=NULL, categories=NULL, infobox=NULL",
             )?;
             for page_id in page_ids {
@@ -144,15 +195,17 @@ impl Db {
     /// Save a page's metadata. A page that reappears after its tombstone is
     /// restored here: the conflict branch clears `missing_at`.
     pub fn save_metadata(&self, page_id: i64, meta: &ArticleMeta, now: i64) -> DbResult<()> {
+        let redirected = i64::from(meta.status == ArticleStatus::Redirected);
         self.conn().execute(
             "INSERT INTO article_refs
-             (page_id, refs, langlinks, images, categories, infobox, updated_at)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             (page_id, refs, langlinks, images, categories, infobox, redirected, updated_at)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT(page_id) DO UPDATE SET
-               missing_at=NULL,
-               refs=excluded.refs, langlinks=excluded.langlinks, images=excluded.images,
-               categories=excluded.categories, infobox=excluded.infobox,
-               updated_at=excluded.updated_at",
+                missing_at=NULL,
+                refs=excluded.refs, langlinks=excluded.langlinks, images=excluded.images,
+                categories=excluded.categories, infobox=excluded.infobox,
+                redirected=excluded.redirected,
+                updated_at=excluded.updated_at",
             params![
                 page_id,
                 meta.refs,
@@ -160,6 +213,7 @@ impl Db {
                 meta.images,
                 meta.categories,
                 meta.infobox,
+                redirected,
                 now
             ],
         )?;
@@ -169,18 +223,41 @@ impl Db {
     pub fn metadata_map(&self) -> DbResult<HashMap<i64, ArticleMeta>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT page_id, refs, langlinks, images, categories, infobox
-             FROM article_refs WHERE missing_at IS NULL",
+            "SELECT page_id, refs, langlinks, images, categories, infobox,
+                    missing_at, redirected
+             FROM article_refs",
         )?;
         let rows = stmt.query_map([], |row| {
+            let missing_at: Option<i64> = row.get(6)?;
+            let redirected: Option<i64> = row.get(7)?;
+            let deleted = missing_at.is_some();
+            let status = if deleted {
+                ArticleStatus::Deleted
+            } else if redirected.unwrap_or(0) != 0 {
+                ArticleStatus::Redirected
+            } else {
+                ArticleStatus::Live
+            };
+            let count = |index: usize| -> rusqlite::Result<Option<i64>> {
+                if deleted {
+                    Ok(None)
+                } else {
+                    row.get(index)
+                }
+            };
             Ok((
                 row.get::<_, i64>(0)?,
                 ArticleMeta {
-                    refs: row.get(1)?,
-                    langlinks: row.get(2)?,
-                    images: row.get(3)?,
-                    categories: row.get(4)?,
-                    infobox: row.get::<_, Option<i64>>(5)?.map(|value| value != 0),
+                    refs: count(1)?,
+                    langlinks: count(2)?,
+                    images: count(3)?,
+                    categories: count(4)?,
+                    infobox: if deleted {
+                        None
+                    } else {
+                        row.get::<_, Option<i64>>(5)?.map(|value| value != 0)
+                    },
+                    status,
                 },
             ))
         })?;
@@ -188,6 +265,36 @@ impl Db {
         for row in rows {
             let (page_id, meta) = row?;
             map.insert(page_id, meta);
+        }
+        Ok(map)
+    }
+
+    /// Current status for every row, used by chart and range queries that
+    /// filter revisions by the page's current wiki state.
+    pub fn article_status_map(&self) -> DbResult<HashMap<i64, ArticleStatus>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT page_id,
+                    CASE
+                      WHEN missing_at IS NOT NULL THEN 'deleted'
+                      WHEN COALESCE(redirected, 0) != 0 THEN 'redirected'
+                      ELSE 'live'
+                    END
+             FROM article_refs",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            let key: String = row.get(1)?;
+            let status = match key.as_str() {
+                "deleted" => ArticleStatus::Deleted,
+                "redirected" => ArticleStatus::Redirected,
+                _ => ArticleStatus::Live,
+            };
+            Ok((row.get::<_, i64>(0)?, status))
+        })?;
+        let mut map = HashMap::new();
+        for row in rows {
+            let (page_id, status) = row?;
+            map.insert(page_id, status);
         }
         Ok(map)
     }
@@ -224,9 +331,18 @@ mod tests {
             .unwrap();
         assert_eq!(missing_at, Some(now));
         // Tombstones hide cached metadata and are never refetched, not even
-        // after the six-hour TTL; the live page still is.
-        assert!(!db.metadata_map().unwrap().contains_key(&2));
-        assert!(!db.metadata_map().unwrap().contains_key(&3));
+        // after the six-hour TTL; the live page still is. The map still
+        // records the deleted status so snapshot pages can be filtered.
+        let tombstoned = db.metadata_map().unwrap();
+        assert_eq!(
+            tombstoned.get(&2).unwrap().status,
+            crate::model::ArticleStatus::Deleted
+        );
+        assert_eq!(tombstoned.get(&2).unwrap().refs, None);
+        assert_eq!(
+            tombstoned.get(&3).unwrap().status,
+            crate::model::ArticleStatus::Deleted
+        );
         assert_eq!(needed_ids(&db, &pages, now + REFS_MAX_AGE_S + 1), [1]);
 
         // A page that reappears is saved again and its tombstone is cleared.
@@ -322,6 +438,44 @@ mod tests {
     }
 
     #[test]
+    fn status_pass_tracks_redirects_deleted_pages_and_metadata() {
+        let db = Db::in_memory().unwrap();
+        let now = 10_000;
+        db.save_metadata(1, &full_meta(), now).unwrap();
+        db.save_metadata(2, &full_meta(), now).unwrap();
+
+        let statuses = HashMap::from([
+            (1, ArticleStatus::Live),
+            (2, ArticleStatus::Redirected),
+            (3, ArticleStatus::Deleted),
+        ]);
+        db.save_article_statuses(&statuses, now + 1).unwrap();
+
+        let map = db.metadata_map().unwrap();
+        assert_eq!(map.get(&1).unwrap().status, ArticleStatus::Live);
+        assert_eq!(map.get(&2).unwrap().status, ArticleStatus::Redirected);
+        // Redirecting keeps the collected metadata available.
+        assert_eq!(map.get(&2).unwrap().refs, Some(3));
+        assert_eq!(map.get(&3).unwrap().status, ArticleStatus::Deleted);
+        assert_eq!(map.get(&3).unwrap().refs, None);
+        assert_eq!(
+            db.article_status_map().unwrap().get(&2),
+            Some(&ArticleStatus::Redirected)
+        );
+        assert_eq!(
+            db.article_status_map().unwrap().get(&3),
+            Some(&ArticleStatus::Deleted)
+        );
+
+        // A page that comes back is live again and needs its metadata filled.
+        let restored = HashMap::from([(3, ArticleStatus::Live)]);
+        db.save_article_statuses(&restored, now + 2).unwrap();
+        let map = db.metadata_map().unwrap();
+        assert_eq!(map.get(&3).unwrap().status, ArticleStatus::Live);
+        assert_eq!(needed_ids(&db, &[(3, "C".to_string())], now + 2), [3]);
+    }
+
+    #[test]
     fn metadata_needed_backfills_null_columns_after_v3() {
         let db = Db::in_memory().unwrap();
         let now = 10_000;
@@ -331,6 +485,7 @@ mod tests {
             images: Some(0),
             categories: Some(3),
             infobox: Some(false),
+            ..Default::default()
         };
         db.save_metadata(1, &full, now).unwrap();
         // A v2 row: fresh updated_at, metadata columns NULL.

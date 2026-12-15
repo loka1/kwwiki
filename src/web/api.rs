@@ -9,11 +9,11 @@ use axum::http::StatusCode;
 use axum::response::Json;
 
 use crate::db::Db;
-use crate::model::{RangeKey, UserRow, COMPETITION_START};
+use crate::model::{ArticleStatus, RangeKey, UserRow, COMPETITION_START};
 use crate::series::{SeriesResponse, DEFAULT_SERIES_COUNT};
 use crate::time;
 
-use super::format::query_value;
+use super::format::{parse_article_status, query_value};
 use super::meta::status_data;
 use super::{snapshot_stale, AppState, RangeQuery, SeriesQuery, SymbolQuery};
 
@@ -88,6 +88,7 @@ pub(super) async fn api_home(
     if stats_only && (users_view || user_articles_view) {
         return Err(bad_request());
     }
+    let status_filter = parse_article_status(&query.status).map_err(|_| bad_request())?;
     let key = RangeKey::parse(query_value(&query.range));
     if stats_only && key.is_none() {
         return Err(bad_request());
@@ -105,7 +106,10 @@ pub(super) async fn api_home(
                 snapshot
                     .articles
                     .iter()
-                    .filter(|article| article.creator == name)
+                    .filter(|article| {
+                        article.creator == name
+                            && status_filter.is_none_or(|status| article.status == status)
+                    })
                     .cloned()
                     .collect()
             };
@@ -116,15 +120,32 @@ pub(super) async fn api_home(
             }));
         }
         if users_view {
+            let status_counts: HashMap<&str, i64> = match status_filter {
+                Some(status) => {
+                    let mut counts = HashMap::new();
+                    for article in &snapshot.articles {
+                        if article.status == status {
+                            *counts.entry(article.creator.as_str()).or_insert(0) += 1;
+                        }
+                    }
+                    counts
+                }
+                None => HashMap::new(),
+            };
             // The sidebar only needs these four columns; projecting here keeps
             // the lean view small even though UserRow has ~30 fields.
             let users: Vec<_> = snapshot
                 .users
                 .iter()
                 .map(|user| {
+                    let articles_total = if status_filter.is_some() {
+                        status_counts.get(user.name.as_str()).copied().unwrap_or(0)
+                    } else {
+                        user.articles_total
+                    };
                     serde_json::json!({
                         "name": user.name,
-                        "articles_total": user.articles_total,
+                        "articles_total": articles_total,
                         "edits_total": user.edits_total,
                         "edits_today": user.edits_today,
                     })
@@ -141,7 +162,7 @@ pub(super) async fn api_home(
             return Ok(serde_json::json!({
                 "generated_at": snapshot.generated_at,
                 "range": key.key(),
-                "range_stats": range_stats(&state, key, now)?,
+                "range_stats": range_stats(&state, key, now, status_filter)?,
             }));
         }
         let hours = state
@@ -151,6 +172,18 @@ pub(super) async fn api_home(
                 tracing::warn!(%error, "hourly activity query failed");
                 Vec::new()
             });
+        let articles: Vec<_> = snapshot
+            .articles
+            .iter()
+            .filter(|article| status_filter.is_none_or(|status| article.status == status))
+            .collect();
+        let count_status = |status: ArticleStatus| {
+            snapshot
+                .articles
+                .iter()
+                .filter(|article| article.status == status)
+                .count()
+        };
         let mut value = serde_json::json!({
             "generated_at": snapshot.generated_at,
             "source": snapshot.source,
@@ -161,14 +194,20 @@ pub(super) async fn api_home(
             "groups": snapshot.groups,
             "daily": snapshot.daily,
             "daily_top": snapshot.daily_top,
-            "articles": snapshot.articles,
+            "articles": articles,
+            "article_status_counts": {
+                "all": snapshot.articles.len(),
+                "live": count_status(ArticleStatus::Live),
+                "redirected": count_status(ArticleStatus::Redirected),
+                "deleted": count_status(ArticleStatus::Deleted),
+            },
             "hours": hours,
         });
         // An absent, `today` or unknown `range` keeps the payload above exactly
         // as before: the home page's current numbers are the default view.
         if let Some(key) = key {
             value["range"] = serde_json::Value::String(key.key().into());
-            value["range_stats"] = range_stats(&state, key, now)?;
+            value["range_stats"] = range_stats(&state, key, now, status_filter)?;
         }
         Ok(value)
     })
@@ -182,7 +221,12 @@ pub(super) async fn api_home(
 
 /// The request-time statistics for one window, shared by the full and the
 /// stats-only `/api/home` responses.
-fn range_stats(state: &AppState, key: RangeKey, now: i64) -> Result<serde_json::Value, ApiError> {
+fn range_stats(
+    state: &AppState,
+    key: RangeKey,
+    now: i64,
+    status: Option<ArticleStatus>,
+) -> Result<serde_json::Value, ApiError> {
     let first_ts = if key == RangeKey::All {
         state.db.first_event_ts().map_err(|error| {
             tracing::warn!(%error, "first event query failed");
@@ -192,10 +236,13 @@ fn range_stats(state: &AppState, key: RangeKey, now: i64) -> Result<serde_json::
         None
     };
     let (since, until) = key.bounds(now, first_ts);
-    let activity = state.db.range_activity(since, until).map_err(|error| {
-        tracing::warn!(%error, "range activity query failed");
-        internal_error()
-    })?;
+    let activity = state
+        .db
+        .range_activity_filtered(since, until, status)
+        .map_err(|error| {
+            tracing::warn!(%error, "range activity query failed");
+            internal_error()
+        })?;
     Ok(serde_json::json!({
         "key": key.key(),
         "since": since,
@@ -251,13 +298,23 @@ pub(super) async fn api_user(
 ) -> Result<Json<UserRow>, ApiError> {
     let query = query_or_bad_request(query)?;
     let snapshot = state.cache.get();
+    let status_filter = parse_article_status(&query.status).map_err(|_| bad_request())?;
     let name = query.u.unwrap_or_default();
     snapshot
         .users
         .iter()
         .find(|user| user.name == name)
         .cloned()
-        .map(Json)
+        .map(|mut user| {
+            if let Some(status) = status_filter {
+                user.articles_total = snapshot
+                    .articles
+                    .iter()
+                    .filter(|article| article.creator == user.name && article.status == status)
+                    .count() as i64;
+            }
+            Json(user)
+        })
         .ok_or_else(|| {
             (
                 StatusCode::NOT_FOUND,
@@ -281,6 +338,7 @@ pub(super) async fn api_series(
         return Err(bad_request());
     }
     let metric = query.metric.unwrap_or_else(|| "articles".into());
+    let status = parse_article_status(&query.status).map_err(|_| bad_request())?;
     let metrics: &[&str] = if mode == "index" {
         &INDEX_METRICS
     } else {
@@ -317,7 +375,14 @@ pub(super) async fn api_series(
         // Round the cache key to the minute: callers send `to=now` on every
         // load, and the 60 s TTL already bounds how stale a payload may get.
         let cache_to = to.div_euclid(60) * 60;
-        let key = series_key(&state.db, mode, &symbol, &interval, &metric, cache_to, count);
+        let spec = crate::series::SeriesSpec {
+            mode,
+            symbol: &symbol,
+            interval: &interval,
+            metric: &metric,
+            status,
+        };
+        let key = series_key(&state.db, &spec, cache_to, count);
         if let Some(response) = cached_series(&key) {
             return Ok(response);
         }
@@ -329,15 +394,7 @@ pub(super) async fn api_series(
         if let Some(response) = cached_series(&key) {
             return Ok(response);
         }
-        let response = match crate::series::compute_window(
-            &state.db,
-            mode,
-            &symbol,
-            &interval,
-            &metric,
-            to,
-            count,
-        ) {
+        let response = match crate::series::compute_window(&state.db, &spec, to, count) {
             Ok(response) => Arc::new(response),
             Err(error) => {
                 tracing::error!(%error, %mode, %symbol, %interval, %metric, "series computation failed");
@@ -401,7 +458,7 @@ fn internal_error() -> (StatusCode, Json<serde_json::Value>) {
 /// paging backwards or widening the window never reuses another window's
 /// candles, and defaults are normalized into their resolved values before the
 /// key is built.
-type SeriesKey = (usize, i64, String, String, String, String, i64, i64);
+type SeriesKey = (usize, i64, String, String, String, String, String, i64, i64);
 
 struct CachedSeries {
     stored_at: i64,
@@ -433,23 +490,19 @@ static SERIES_COMPUTE_LOCK: Mutex<()> = Mutex::new(());
 static SERIES_CACHE: LazyLock<Mutex<HashMap<SeriesKey, CachedSeries>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn series_key(
-    db: &Db,
-    mode: &str,
-    symbol: &str,
-    interval: &str,
-    metric: &str,
-    to: i64,
-    count: i64,
-) -> SeriesKey {
+fn series_key(db: &Db, spec: &crate::series::SeriesSpec<'_>, to: i64, count: i64) -> SeriesKey {
     let version = db.try_snapshot_version().ok().flatten().unwrap_or(0);
     (
         db_identity(db),
         version,
-        mode.to_owned(),
-        symbol.to_owned(),
-        interval.to_owned(),
-        metric.to_owned(),
+        spec.mode.to_owned(),
+        spec.symbol.to_owned(),
+        spec.interval.to_owned(),
+        spec.metric.to_owned(),
+        spec.status
+            .map(ArticleStatus::key)
+            .unwrap_or("all")
+            .to_owned(),
         to,
         count,
     )
@@ -523,6 +576,7 @@ mod tests {
         let state = state(Db::in_memory().unwrap());
         let query = SymbolQuery {
             u: Some("Nope".into()),
+            status: None,
         };
         let (status, Json(body)) = api_user(State(state), Ok(Query(query)))
             .await
@@ -554,6 +608,7 @@ mod tests {
             symbol: Some("CacheProbe".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
+            status: None,
             to: None,
             count: None,
         };
@@ -595,6 +650,7 @@ mod tests {
             symbol: Some("CacheIso".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
+            status: None,
             to: None,
             count: None,
         };
@@ -623,6 +679,7 @@ mod tests {
             symbol: Some("NoSuchUser".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
+            status: None,
             to: None,
             count: None,
         };
@@ -646,6 +703,7 @@ mod tests {
             symbol: Some("Alpha".into()),
             interval: Some("1h".into()),
             metric: Some("edits".into()),
+            status: None,
             to: None,
             count: None,
         };

@@ -1,7 +1,7 @@
 use super::aggregate::{compute_at, interval_seconds, SeriesState};
 use super::*;
 use crate::db::Db;
-use crate::model::{Event, COMPETITION_START};
+use crate::model::{ArticleStatus, Event, COMPETITION_START};
 use crate::time;
 
 fn event(rev_id: i64, user: &str, ts: i64, creation: bool) -> Event {
@@ -190,4 +190,79 @@ fn two_hour_buckets_are_seven_thousand_two_hundred_apart() {
         assert_eq!(pair[1].time - pair[0].time, 7_200);
     }
     assert_eq!(series.candles.last().map(|c| c.close), Some(2.0));
+}
+
+#[test]
+fn status_filter_keeps_only_events_of_matching_pages() {
+    let db = Db::in_memory().unwrap();
+    let now = COMPETITION_START + 3 * 86_400 + 6 * 3_600;
+    let mut live = event(1, "A", now - 3_600, true);
+    live.page_id = 10;
+    let mut redirected = event(2, "B", now - 1_800, true);
+    redirected.page_id = 11;
+    let mut deleted = event(3, "C", now - 900, true);
+    deleted.page_id = 12;
+    db.upsert_events(&[live, redirected, deleted]).unwrap();
+    db.save_article_statuses(
+        &std::collections::HashMap::from([
+            (10, ArticleStatus::Live),
+            (11, ArticleStatus::Redirected),
+            (12, ArticleStatus::Deleted),
+        ]),
+        now,
+    )
+    .unwrap();
+
+    let redirected_series = compute_window(
+        &db,
+        &SeriesSpec {
+            mode: "index",
+            symbol: "",
+            interval: "1h",
+            metric: "articles",
+            status: Some(ArticleStatus::Redirected),
+        },
+        now,
+        96,
+    )
+    .unwrap();
+    assert_eq!(redirected_series.candles.last().map(|c| c.close), Some(1.0));
+    assert_eq!(
+        redirected_series
+            .volume
+            .iter()
+            .map(|p| p.value)
+            .sum::<f64>(),
+        1.0
+    );
+
+    let deleted_series = compute_window(
+        &db,
+        &SeriesSpec {
+            mode: "index",
+            symbol: "",
+            interval: "1h",
+            metric: "articles",
+            status: Some(ArticleStatus::Deleted),
+        },
+        now,
+        96,
+    )
+    .unwrap();
+    assert_eq!(deleted_series.candles.last().map(|c| c.close), Some(1.0));
+
+    let live_series = compute_window(
+        &db,
+        &SeriesSpec {
+            mode: "index",
+            symbol: "",
+            interval: "1h",
+            metric: "articles",
+            status: Some(ArticleStatus::Live),
+        },
+        now,
+        96,
+    )
+    .unwrap();
+    assert_eq!(live_series.candles.last().map(|c| c.close), Some(1.0));
 }

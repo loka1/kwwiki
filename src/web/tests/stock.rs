@@ -13,6 +13,8 @@ async fn stock_pages_render() {
     assert!(users.contains("تعديلات/مقالة"));
     assert!(users.contains("البايتات المضافة"));
     assert!(users.contains("id=\"stock-filter\""));
+    assert!(users.contains("id=\"article-status-select\""));
+    assert!(users.contains("value=\"all\" selected"));
     assert!(users.contains("متوسط الفاصل بين التعديلات"));
 
     let (status, indices) = get_with_state(live_state(), "/indices").await;
@@ -24,4 +26,10 @@ async fn stock_pages_render() {
     assert!(indices.contains("data-key=\"bytes\""));
     assert!(indices.contains("مساهمون جدد"));
     assert!(indices.contains("data-key=\"newEditors\""));
+    assert!(indices.contains("id=\"article-status-select\""));
+
+    let (status, redirected) =
+        get_with_state(live_state(), "/indices?u=articles&status=redirected").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(redirected.contains("value=\"redirected\" selected"));
 }

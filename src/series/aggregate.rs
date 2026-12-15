@@ -3,10 +3,10 @@
 use std::collections::HashSet;
 
 use crate::db::{Db, DbResult};
-use crate::model::{Event, COMPETITION_START};
+use crate::model::{ArticleStatus, Event, COMPETITION_START};
 use crate::time;
 
-use super::{Candle, SeriesMeta, SeriesResponse, VolumePoint, DEFAULT_SERIES_COUNT};
+use super::{Candle, SeriesMeta, SeriesResponse, SeriesSpec, VolumePoint, DEFAULT_SERIES_COUNT};
 
 pub fn compute(
     db: &Db,
@@ -23,14 +23,11 @@ pub fn compute(
 /// history is shorter. The caller resolves defaults and clamps the end.
 pub fn compute_window(
     db: &Db,
-    mode: &str,
-    symbol: &str,
-    interval: &str,
-    metric: &str,
+    spec: &SeriesSpec<'_>,
     window_end: i64,
     count: i64,
 ) -> DbResult<SeriesResponse> {
-    compute_with(db, mode, symbol, interval, metric, window_end, count)
+    compute_with(db, spec, window_end, count)
 }
 
 pub(super) fn compute_at(
@@ -43,10 +40,13 @@ pub(super) fn compute_at(
 ) -> DbResult<SeriesResponse> {
     compute_with(
         db,
-        mode,
-        symbol,
-        interval,
-        metric,
+        &SeriesSpec {
+            mode,
+            symbol,
+            interval,
+            metric,
+            status: None,
+        },
         now,
         DEFAULT_SERIES_COUNT,
     )
@@ -54,16 +54,30 @@ pub(super) fn compute_at(
 
 fn compute_with(
     db: &Db,
-    mode: &str,
-    symbol: &str,
-    interval: &str,
-    metric: &str,
+    spec: &SeriesSpec<'_>,
     window_end: i64,
     count: i64,
 ) -> DbResult<SeriesResponse> {
+    let SeriesSpec {
+        mode,
+        symbol,
+        interval,
+        metric,
+        status,
+    } = *spec;
     let step = interval_seconds(interval);
     let user = (mode == "user").then_some(symbol);
-    let events = db.events_window(COMPETITION_START, window_end, user)?;
+    let mut events = db.events_window(COMPETITION_START, window_end, user)?;
+    if let Some(status) = status {
+        let statuses = db.article_status_map()?;
+        events.retain(|event| {
+            statuses
+                .get(&event.page_id)
+                .copied()
+                .unwrap_or(ArticleStatus::Live)
+                == status
+        });
+    }
     let mut meta = SeriesMeta {
         mode: mode.into(),
         symbol: symbol.into(),

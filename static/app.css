@@ -3647,6 +3647,33 @@ td .skeleton,
   color: var(--muted);
 }
 
+/* Current wiki state of a created article (live / redirected / deleted). */
+.article-status {
+  display: inline-block;
+  padding-inline: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.article-status.is-live {
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.article-status.is-redirected {
+  color: var(--flame);
+  border-color: var(--flame);
+}
+
+.article-status.is-deleted {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
 .groups-chart {
   min-block-size: 240px;
 }

@@ -634,3 +634,80 @@ async fn api_home_users_view_and_user_articles_are_scoped() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(value["error"], "bad_request");
 }
+
+#[tokio::test]
+async fn api_home_filters_articles_and_users_by_status() {
+    use crate::model::{ArticleRow, ArticleStatus};
+    let state = test_state();
+    state
+        .db
+        .save_snapshot(&Snapshot {
+            generated_at: 100,
+            source: "replica+api".into(),
+            participants_total: 2,
+            users: vec![test_user("Alpha"), test_user("Beta")],
+            articles: vec![
+                ArticleRow {
+                    page_id: 1,
+                    title: "Live".into(),
+                    creator: "Alpha".into(),
+                    created_ts: 10,
+                    status: ArticleStatus::Live,
+                    ..Default::default()
+                },
+                ArticleRow {
+                    page_id: 2,
+                    title: "Redirect".into(),
+                    creator: "Alpha".into(),
+                    created_ts: 20,
+                    status: ArticleStatus::Redirected,
+                    ..Default::default()
+                },
+                ArticleRow {
+                    page_id: 3,
+                    title: "Deleted".into(),
+                    creator: "Beta".into(),
+                    created_ts: 30,
+                    status: ArticleStatus::Deleted,
+                    ..Default::default()
+                },
+            ],
+            ..Snapshot::default()
+        })
+        .unwrap();
+
+    let (status, value) = get_json(state.clone(), "/api/home?view=users&status=redirected").await;
+    assert_eq!(status, StatusCode::OK);
+    let users = value["users"].as_array().unwrap();
+    assert_eq!(users[0]["articles_total"], 1);
+    assert_eq!(users[1]["articles_total"], 0);
+
+    let (status, value) = get_json(
+        state.clone(),
+        "/api/home?view=user-articles&u=Alpha&status=redirected",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let articles = value["articles"].as_array().unwrap();
+    assert_eq!(articles.len(), 1);
+    assert_eq!(articles[0]["title"], "Redirect");
+    assert_eq!(articles[0]["status"], "redirected");
+
+    let (status, value) = get_json(state.clone(), "/api/home?status=deleted").await;
+    assert_eq!(status, StatusCode::OK);
+    let articles = value["articles"].as_array().unwrap();
+    assert_eq!(articles.len(), 1);
+    assert_eq!(articles[0]["title"], "Deleted");
+    assert_eq!(value["article_status_counts"]["all"], 3);
+    assert_eq!(value["article_status_counts"]["deleted"], 1);
+    assert_eq!(value["article_status_counts"]["redirected"], 1);
+    assert_eq!(value["article_status_counts"]["live"], 1);
+
+    let (status, value) = get_json(state.clone(), "/api/user?u=Alpha&status=redirected").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["articles_total"], 1);
+
+    let (status, value) = get_json(state, "/api/home?status=bogus").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(value["error"], "bad_request");
+}

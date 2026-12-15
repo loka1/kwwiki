@@ -9,7 +9,19 @@ mod tests;
 
 use serde::Serialize;
 
+use crate::model::ArticleStatus;
+
 pub use aggregate::{compute, compute_window};
+
+/// Chart series parameters resolved from the request query.
+#[derive(Clone, Copy, Debug)]
+pub struct SeriesSpec<'a> {
+    pub mode: &'a str,
+    pub symbol: &'a str,
+    pub interval: &'a str,
+    pub metric: &'a str,
+    pub status: Option<ArticleStatus>,
+}
 
 /// Buckets a series returns when the request does not pass `count`. The
 /// explicit-window API may ask for 2–2000 instead.

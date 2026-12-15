@@ -200,6 +200,13 @@ re-renders on load, participation-tab switches, range changes and indicator
 toggles rather than keeping its loading placeholder.
 
 Above the cards, a muted orientation line explains what the page contains.
+The «حالة المقالات» selector next to «المدة» sends `?status=all|live|redirected|deleted`
+to `/api/home` (the value is also persisted in the URL as `?status=` and kept
+when the range changes). The API returns only matching rows in `articles` plus
+`article_status_counts`; the recent-articles table, «تحتاج اهتمامًا», the
+review-flags list, quality cards, streaks and records use that filtered list
+and show the shared status pill, while non-article activity sections stay
+unchanged. The selector note says exactly which sections it scopes.
 Secondary blocks — اليوم مقابل الأمس والمراجعة, سلاسل النشاط والأرقام القياسية,
 الوافدون الجدد والمراجعات and لوحات التصنيف — are native
 `<details class="fold">` open in the server markup, so they work without
@@ -396,8 +403,14 @@ group, pace and minimum-edit filters to their neutral values. The line above the
 table shows the last `generated_at` (server-rendered from the snapshot, then
 refreshed from the endpoint).
 
-**Stock pages (`/users`, `/indices`).** Both default to the 5-minute interval
-over `/api/series`; dropdowns and the matching button rows select `?i=`
+**Stock pages (`/users`, `/indices`).** Both pages carry the «حالة المقالات»
+selector (`?status=all|live|redirected|deleted`, default `all`) in the chart
+controls. It is passed to `/api/series` (which filters stored events by the
+page's current `article_refs` status; pages with no status row count as live),
+to `/api/home?view=users` and `view=user-articles`, to `/api/home?range=…&stats_only=1`
+for sidebar range counts, and to `/api/user` summary cards; cache keys include
+the status. User-article rows render the shared status pill. Both default to
+the 5-minute interval over `/api/series`; dropdowns and the matching button rows select `?i=`
 (1m/5m/10m/15m/1h/2h/1d/1w/1M), `?r=` (1h/6h/12h/1d/2d/3d/1w/2w/1M/3m/all) and
 the chart type (candles/Heikin-Ashi/bars/line/area). Range and interval are
 independent: a finite range requests `count = ceil(rangeSeconds / intervalSeconds)`
@@ -571,8 +584,9 @@ pages link here as `/compare?mode=…&a=<current symbol>`, and the shell
 carries a persistent «مقارنة» nav tab (`active_tab = "compare"`).
 
 **`/articles`.** Server-side filter of the snapshot before pagination: `range`
-(creation window; `all`, absent or unknown means no filter), `q`
-(case-insensitive substring over title or creator), `creator` (substring),
+(creation window; `all`, absent or unknown means no filter), `status`
+(`live`, `redirected` or `deleted`; `all`, absent or unknown means no filter),
+`q` (case-insensitive substring over title or creator), `creator` (substring),
 `min_bytes`, `min_refs`, `min_images`, `min_categories`, the flags
 `has_langlinks`/`has_infobox`/`has_refs` (active only when sent as `1`; the
 first and third require a known count > 0, the second a known infobox), `sort`
@@ -596,7 +610,7 @@ the main filter form. The primary row keeps search/sort/direction/page-size and
 the rare filters — creator, minimum size/refs/images/categories and the three
 metadata flags — sit behind a «فلاتر متقدمة» `<details>` whose badge counts the
 active advanced fields and which starts open when any is set. The toolbar
-count adds range + search + advanced fields + sort + direction + page size;
+count adds range + status + search + advanced fields + sort + direction + page size;
 «تطبيق» submits, and a «إعادة ضبط» link returns to plain `/articles` while a
 query is active. The result table's
 `<thead>` is sticky inside `.table-wrap`, rows highlight on hover/focus-within,
@@ -618,7 +632,7 @@ When the canonical filter suffix is non-empty, `/articles` renders an
 active-filter chip row (`role="group"`, «التصفية النشطة») above the table: one
 chip per non-default parameter in the order `range`, `q`, `creator`,
 `min_bytes`, `min_refs`, `has_langlinks`, `has_infobox`, `min_images`,
-`min_categories`, `has_refs`, `sort`, `dir`, `per_page`, each showing an Arabic
+`min_categories`, `has_refs`, `sort`, `dir`, `per_page`, `status`, each showing an Arabic
 label, the value and «×». A chip is a link that removes only its own parameter while keeping
 every other value (defaults omitted) and always returns to `?page=1`; the sort
 chip shows the Arabic sort name, the direction chip appears only when it
@@ -635,8 +649,8 @@ and average known «الفاصل عن المقالة السابقة» (بين ا
 has the value). The «تصدير CSV» link points at `/articles.csv` with the same
 percent-encoded filter and sort suffix minus paging, so the download and the
 table always select and order identically. The CSV is UTF-8 with a BOM and CRLF
-line endings, has 13
-Arabic headers (العنوان، المنشئ، تاريخ الإنشاء، الحجم (بايت)، التعديلات،
+line endings, has 14
+Arabic headers (العنوان، الحالة، المنشئ، تاريخ الإنشاء، الحجم (بايت)، التعديلات،
 المراجع، الويكيات الأخرى، الصور، التصنيفات، معلومات، الفاصل عن المقالة
 السابقة (ثانية)، معرف الصفحة، الرابط), quotes fields containing comma/quote/line break, prefixes a
 field that starts with `=`, `+`, `-`, `@`, tab or CR with `'` (inside the
@@ -649,10 +663,18 @@ UTC.
 Metadata columns — «ويكيات أخرى» (langlinks), «صور» (images), «تصنيفات»
 (categories), «معلومات» (infobox) and «الفاصل عن المقالة السابقة» (the gap
 بين المقالات — to the same creator's previous creation) — come from the Action
-API metadata cache (`prop=revisions|langlinks|images|categories`). Unknown
+API metadata cache (`prop=info|revisions|langlinks|images|categories`). Unknown
 counts render `—`; infobox renders «نعم» when present, «لا» when the fetched
 page is known to have none, and «—» when it has not been collected; a first
 article shows «أول مقالة».
+
+The current page state (`status`) is refreshed through recipe 5b
+(`prop=info`) on every refresh and drives the «الحالة» column and filter on
+`/articles`, the overview article sections, the stock users/indices pages,
+their user-article panels, `/api/home`, `/api/series` and range statistics.
+«الحالة» renders «قائمة» / «محوّلة» / «محذوفة» with the shared
+`.article-status.is-*` pill; deleted and redirected rows stay visible and keep
+their arwiki link.
 
 «التصفيات المحفوظة» is a client-only tray in the articles action row: it keeps
 named copies of the current query string (everything except `page`, so a
@@ -768,7 +790,7 @@ and «نشاط المسابقة اليومي» — show «هذا القسم لا
 selector's status line reports the range name and its UTC window,
 then returns to «يعرض بيانات اليوم الافتراضية.» on the default view.
 
-`/api/home?range=<key>` returns the ordinary payload plus:
+`/api/home?range=<key>&status=<key>` returns the ordinary payload plus:
 
 ```json
 {
@@ -789,7 +811,10 @@ then returns to «يعرض بيانات اليوم الافتراضية.» on th
 from `revisions` (`ts >= since AND ts <= until`) ordered by edits descending
 then name, and `totals` is the sum of those rows, so a header and its table
 cannot disagree. `articles` counts creations, which are also edits; `bytes`
-sums positive deltas only; `net` is signed. Both fields are absent for an
+sums positive deltas only; `net` is signed. A status filter joins
+`article_refs` and keeps only revisions whose page currently has that status
+(unknown pages count as live); the default `all` keeps every row. Both fields
+are absent for an
 absent, blank, `today` or unknown `range`, so the default payload keeps its
 previous shape. `all` looks up `MIN(ts)` first; if that query or the range query
 fails the handler logs it and serves a zero/empty window rather than failing
@@ -878,9 +903,16 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
    list, so the scan is small.
 4. Upsert revisions into SQLite (`rev_id` primary key; deletions are not
    reconciled, which is acceptable for this competition window).
-5. Fetch article metadata for creations whose `article_refs` row is missing,
+5. Classify every created page with recipe 5b (`prop=info`, ≤50 titles per
+   request): `missing` → deleted, `redirect` → redirected, otherwise live.
+   Matching is by normalized title so a moved page's redirect is classified
+   correctly. Statuses are stored in `article_refs` without resetting metadata
+   freshness; deleted pages keep a `missing_at` tombstone, and the record still
+   appears in `metadata_map` so the snapshot can filter it. A failed status
+   batch logs a warning and keeps cached statuses.
+6. Fetch article metadata for creations whose `article_refs` row is missing,
    incomplete, or older than six hours: one
-   `prop=revisions|langlinks|images|categories` request per ≤50 titles with
+   `prop=info|revisions|langlinks|images|categories` request per ≤50 titles with
    `lllimit/imlimit/cllimit=max`, `rvslots=main` and the usual `maxlag=5` +
    150 ms spacing. The ref count matches `<ref` only when the next character
    is a tag boundary (`>`, `/`, space, tab, carriage return or newline), so
@@ -892,9 +924,10 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
    tombstones are skipped, and one older than seven days is retried once,
    clearing the tombstone on success or restamping it if the page is still
    missing. In the same cycle, every page id the batch reported missing is
-   pruned from the metadata map the snapshot is built from (live pages and
-   ids absent from the cache are untouched), so a tombstoned page cannot
-   publish stale refs/langlinks/images/categories. List continuation is
+   marked deleted in the metadata map the snapshot is built from (live pages
+   and ids absent from the cache are untouched), so a tombstoned page cannot
+   publish stale refs/langlinks/images/categories while its `deleted` status
+   remains filterable. List continuation is
    **not** followed, so counts are capped at the API list limit.
 
    The same batch also retries *orphans*: a never-filled `article_refs` row
@@ -905,13 +938,14 @@ SQLite file while the web process reads it (`journal_mode=TRUNCATE`,
    with no stored title cannot be looked up and is skipped. The sweep only
    queues — the API decides whether the page still exists. A live page is
    refilled and leaves the sweep; only an API-confirmed `pageid: null` (plus
-   its metadata pruning) tombstones it. Ids in the current creation set are
+   its metadata tombstone) tombstones it. Ids in the current creation set are
    never swept, so the pass cannot tombstone a live article.
-6. Build one `Snapshot` (per-user windows/gaps, today/yesterday, daily series,
-   wiki-group aggregates, article rows with `prev_gap_s`) and write it to the
-   `snapshot` table. Creation gaps are keyed by revision id, never page id: a
-   page with a second parent-less revision is its own creation event and keeps
-   its own gap instead of inheriting or overwriting the first event's value.
+7. Build one `Snapshot` (per-user windows/gaps, today/yesterday, daily series,
+   wiki-group aggregates, article rows with `prev_gap_s` and `status`) and
+   write it to the `snapshot` table. Creation gaps are keyed by revision id,
+   never page id: a page with a second parent-less revision is its own
+   creation event and keeps its own gap instead of inheriting or overwriting
+   the first event's value.
 
 If the replica or participant fetch fails, the job exits non-zero and the old
 snapshot stays live. A failed metadata batch only keeps the previous cached
@@ -919,18 +953,19 @@ values. The footer shows the snapshot timestamp and an Arabic source label:
 `replica+api` → «قاعدة بيانات المسابقة وواجهة ويكيبيديا», `demo` →
 «بيانات تجريبية», and any other key verbatim.
 
-## SQLite schema (version 4)
+## SQLite schema (version 5)
 
 | Table | Contents |
 |---|---|
 | `revisions` | `rev_id`, user, unix timestamp, page id/title, parent id, size, previous size, delta, creation/minor flags; indexes `revisions_user_ts (user, ts)`, `revisions_ts (ts)` for the hourly range scan, `revisions_page (page_id)` |
-| `article_refs` | page id, nullable `<ref` count, `langlinks`, `images`, `categories`, `infobox`, nullable `missing_at` tombstone, `updated_at`; refreshed after six hours, and never-filled rows that dropped out of the creation set are retried after 24 h |
+| `article_refs` | page id, nullable `<ref` count, `langlinks`, `images`, `categories`, `infobox`, nullable `missing_at` tombstone, nullable `redirected` flag, `updated_at`; metadata refreshed after six hours, status refreshed every run (recipe 5b), and never-filled rows that dropped out of the creation set are retried after 24 h |
 | `snapshot` | one row: monotonically increasing `version`, `generated_at`, `source`, JSON payload |
 | `refresh_runs` | start/finish, status, source, detail for the cron log |
 | `meta` | `schema_version` and small key/value state |
 
 Version 3 added the nullable metadata columns; version 4 adds the nullable
-`missing_at` tombstone. The authoritative constant is `SCHEMA_VERSION` in
+`missing_at` tombstone; version 5 adds the nullable `redirected` status flag.
+The authoritative constant is `SCHEMA_VERSION` in
 `src/db/schema.rs` (re-exported as `db::SCHEMA_VERSION`); bump it there.
 `CREATE TABLE IF NOT EXISTS` cannot add columns, so
 startup checks `PRAGMA table_info(article_refs)` and runs one `ALTER TABLE ...

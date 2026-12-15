@@ -496,7 +496,15 @@
     <option value="3m">3 أشهر</option>
     <option value="all">الكل</option>
   </select>
+  <label class="range-label" for="overview-status">حالة المقالات</label>
+  <select class="range-select" id="overview-status" aria-label="حالة المقالات">
+    <option value="all"{% if status == "all" %} selected{% endif %}>كل الحالات</option>
+    <option value="live"{% if status == "live" %} selected{% endif %}>قائمة</option>
+    <option value="redirected"{% if status == "redirected" %} selected{% endif %}>محوّلة</option>
+    <option value="deleted"{% if status == "deleted" %} selected{% endif %}>محذوفة</option>
+  </select>
   <span class="range-status" id="range-status" role="status" aria-live="polite">يعرض بيانات اليوم الافتراضية.</span>
+  <span class="range-status" id="status-status" role="status" aria-live="polite">يُطبَّق فلتر الحالة على أقسام المقالات (القوائم والجودة والمراجعة والسلاسل والمقالات) فقط.</span>
 </div>
 <div class="top-row" id="sec-overview">
   <section class="today" aria-label="{{ content.today_title }}">
@@ -1183,6 +1191,8 @@
     // Range selector state. An empty key is the today view: it fetches the
     // payload with no `range` query and keeps every existing section intact.
     var rangeKey = "";
+    var statusFilter = "all";
+    var statusCounts = null;
     var rangeCache = {};
     var wikiUsers = {};
     var loadSeq = 0;
@@ -1197,6 +1207,8 @@
       "2d": "يومان", "3d": "3 أيام", yesterday: "أمس", "1w": "أسبوع",
       "2w": "أسبوعان", "1m": "شهر", "3m": "3 أشهر", all: "الكل",
     };
+    var STATUS_KEYS = ["all", "live", "redirected", "deleted"];
+    var STATUS_LABELS = { all: "كل الحالات", live: "قائمة", redirected: "محوّلة", deleted: "محذوفة" };
 
     function checkedValues(name) {
       return Array.prototype.map.call(
@@ -1683,7 +1695,11 @@
       return rangeActive() ? rangeCache[rangeKey] || null : null;
     }
     function homeUrl(key) {
-      return key ? "/api/home?range=" + encodeURIComponent(key) : "/api/home";
+      var params = new URLSearchParams();
+      if (key) params.set("range", key);
+      if (statusFilter !== "all") params.set("status", statusFilter);
+      var query = params.toString();
+      return "/api/home" + (query ? "?" + query : "");
     }
     function fetchPayload(key) {
       return fetch(homeUrl(key), { cache: "no-store" }).then(function (response) {
@@ -1697,7 +1713,12 @@
       daily = data.daily || [];
       dailyTop = data.daily_top || [];
       hours = data.hours || [];
-      articles = data.articles || [];
+      articles = (data.articles || []).filter(function (article) {
+        if (statusFilter === "all" || !article || article.status == null) return true;
+        return article.status === statusFilter;
+      });
+      statusCounts = data.article_status_counts || null;
+      updateStatusSummary();
       windowStart = Number(data.window_start || 0);
       windowEnd = Number(data.window_end || 0);
       wikiUsers = {};
@@ -1713,9 +1734,34 @@
       el.classList.toggle("is-loading", state === "loading");
       el.classList.toggle("is-error", state === "error");
     }
+    function updateStatusSummary() {
+      var el = document.getElementById("status-status");
+      if (!el) return;
+      var label = STATUS_LABELS[statusFilter] || STATUS_LABELS.all;
+      var countText = "";
+      if (statusCounts && statusCounts[statusFilter] != null) {
+        countText = " (" + fmt(statusCounts[statusFilter]) + ")";
+      }
+      el.textContent = "الحالة: " + label + countText +
+        " — يُطبَّق على أقسام المقالات (القوائم والجودة والمراجعة والسلاسل والمقالات) فقط.";
+    }
+    function articleStatusBadge(status) {
+      var key = status === "redirected" || status === "deleted" ? status : "live";
+      var span = document.createElement("span");
+      span.className = "article-status is-" + key;
+      span.textContent = STATUS_LABELS[key];
+      return span;
+    }
+    function articleEmptyText(defaultText) {
+      return statusFilter !== "all" && !articles.length ? "لا مقالات بهذه الحالة." : defaultText;
+    }
     function persistRange(key) {
       if (!window.history || !history.replaceState) return;
-      var url = location.pathname + (key ? "?range=" + key : "") + location.hash;
+      var params = new URLSearchParams();
+      if (key) params.set("range", key);
+      if (statusFilter !== "all") params.set("status", statusFilter);
+      var query = params.toString();
+      var url = location.pathname + (query ? "?" + query : "") + location.hash;
       try {
         history.replaceState(null, "", url);
       } catch (error) {
@@ -1991,6 +2037,21 @@
       }
       showRangeLoading();
       fetchRange(rangeKey);
+    }
+
+    function changeStatus(value) {
+      var next = STATUS_KEYS.indexOf(value) === -1 ? "all" : value;
+      if (next === statusFilter) return;
+      statusFilter = next;
+      var el = document.getElementById("overview-status");
+      if (el && el.value !== statusFilter) el.value = statusFilter;
+      persistRange(rangeKey);
+      updateStatusSummary();
+      rangeCache = {};
+      loaded = false;
+      loading = null;
+      loadSeq++;
+      loadData();
     }
 
     function loadData() {
@@ -3179,7 +3240,7 @@
       if (!body) return;
       body.innerHTML = "";
       if (!articles.length) {
-        body.innerHTML = "<tr><td colspan=\"5\" class=\"empty-cell\">لا مقالات بعد.</td></tr>";
+        body.innerHTML = "<tr><td colspan=\"5\" class=\"empty-cell\">" + articleEmptyText("لا مقالات بعد.") + "</td></tr>";
         return;
       }
       articles.slice().sort(function (a, b) { return b.created_ts - a.created_ts; })
@@ -3193,6 +3254,8 @@
           link.rel = "noopener";
           link.textContent = article.title;
           title.appendChild(link);
+          title.appendChild(document.createTextNode(" "));
+          title.appendChild(articleStatusBadge(article.status));
           tr.appendChild(title);
           [article.creator, article.created, fmt(article.bytes), article.refs == null ? "—" : fmt(article.refs)]
             .forEach(function (value, index) {
@@ -3326,7 +3389,7 @@
         .sort(function (a, b) { return a.refs - b.refs || a.bytes - b.bytes; })
         .slice(0, 8);
       if (!rows.length) {
-        list.innerHTML = "<li class=\"rank-item muted\">لا مقالات بمراجع معروفة بعد.</li>";
+        list.innerHTML = "<li class=\"rank-item muted\">" + articleEmptyText("لا مقالات بمراجع معروفة بعد.") + "</li>";
         return;
       }
       rows.forEach(function (article, index) {
@@ -3348,6 +3411,7 @@
         count.textContent = refsText(article.refs);
         top.appendChild(position);
         top.appendChild(link);
+        top.appendChild(articleStatusBadge(article.status));
         top.appendChild(count);
         var meta = document.createElement("div");
         meta.className = "rank-meta";
@@ -3773,7 +3837,7 @@
         .filter(function (article) { return article.refs === 0 || article.categories === 0; })
         .sort(function (a, b) { return (b.created_ts || 0) - (a.created_ts || 0); });
       if (!rows.length) {
-        list.innerHTML = "<li class=\"rank-item muted\">لا مقالات بلا مراجع أو تصنيفات معروفة.</li>";
+        list.innerHTML = "<li class=\"rank-item muted\">" + articleEmptyText("لا مقالات بلا مراجع أو تصنيفات معروفة.") + "</li>";
         return;
       }
       rows.slice(0, 8).forEach(function (article, index) {
@@ -3789,6 +3853,7 @@
         count.textContent = reviewFlagText(article);
         top.appendChild(position);
         top.appendChild(wikiNamedLink(article.title, "rank-name"));
+        top.appendChild(articleStatusBadge(article.status));
         top.appendChild(count);
         var created = article.created_ts ? dateText(article.created_ts) : article.created;
         item.appendChild(top);
@@ -4085,9 +4150,20 @@
     }
 
     var selectEl = document.getElementById("range-select");
-    var initialRange = new URLSearchParams(window.location.search).get("range");
+    var statusEl = document.getElementById("overview-status");
+    var initialParams = new URLSearchParams(window.location.search);
+    var initialRange = initialParams.get("range");
+    var statusParam = initialParams.get("status");
+    var serverStatus = statusEl && STATUS_KEYS.indexOf(statusEl.value) !== -1 ? statusEl.value : "all";
+    var initialStatusKey = statusParam == null ? null : statusParam.toLowerCase();
+    if (initialStatusKey && STATUS_KEYS.indexOf(initialStatusKey) !== -1) statusFilter = initialStatusKey;
+    else if (statusParam != null) statusFilter = "all";
+    else statusFilter = serverStatus;
     if (initialRange && RANGE_KEYS.indexOf(initialRange) !== -1) rangeKey = initialRange;
-    else if (initialRange) persistRange("");
+    var rangeInvalid = initialRange != null && RANGE_KEYS.indexOf(initialRange) === -1;
+    var statusInvalid = statusParam != null &&
+      (initialStatusKey === null || STATUS_KEYS.indexOf(initialStatusKey) === -1 || statusParam !== initialStatusKey);
+    if (rangeInvalid || statusInvalid) persistRange(rangeKey);
     var heatmapNoteEl = document.getElementById("heatmap-note");
     heatmapNoteDefault = heatmapNoteEl ? heatmapNoteEl.textContent : "";
     var indicesEl = document.getElementById("indices-cards");
@@ -4098,9 +4174,16 @@
         changeRange(selectEl.value);
       });
     }
+    if (statusEl) {
+      statusEl.value = statusFilter;
+      statusEl.addEventListener("change", function () {
+        changeStatus(statusEl.value);
+      });
+    }
     setTodayNotes();
     setFilterHints(rangeActive());
     applyRangeControlState(rangeActive());
+    updateStatusSummary();
     wirePartIndicatorControls();
     setRangeStatus(
       rangeActive() ? "جارٍ تحميل بيانات " + rangeName(rangeKey) + "…" : "يعرض بيانات اليوم الافتراضية.",

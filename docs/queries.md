@@ -114,7 +114,7 @@ One request per batch returns the wikitext plus the three list modules:
 
 ```text
 action=query
-prop=revisions|langlinks|images|categories
+prop=info|revisions|langlinks|images|categories
 rvprop=content|timestamp
 rvslots=main
 lllimit=max
@@ -139,6 +139,32 @@ No `continue` is followed for the list modules, so each count is capped at the
 `max` limit (typically 500). This is the refresh job's metadata
 source (`src/arwiki/articles.rs`, `ArwikiClient::article_metadata`), not a
 per-article wikitext scan.
+
+## 5b. Current page status (batch up to 50 titles)
+
+Every refresh classifies the competition's created pages with one lightweight
+`info` query per batch:
+
+```text
+action=query
+prop=info
+titles=<title1>|<title2>|...
+formatversion=2
+maxlag=5
+```
+
+Read `query.pages[]` and match by normalized title (`_` folded to space), not
+by returned `pageid`: a moved page leaves a redirect at the original title with
+a different page id.
+
+- `missing: true` (and usually `pageid: null`) → `deleted`
+- `redirect: true` → `redirected`
+- otherwise → `live`
+
+Unmatched titles keep their previous status. The pass runs before the metadata
+cache decision so deleted/restored/redirected pages reach `article_refs` even
+when metadata is still fresh. A status-query failure logs a warning and keeps
+the cached statuses; it does not fail the refresh.
 
 ## Failure handling
 
@@ -226,6 +252,9 @@ kept. Pages the API returns with `pageid: null` get a `missing_at` tombstone
 (cached values cleared) and are skipped by `metadata_needed` for seven days
 (`MISSING_RETRY_S`), then retried once; success clears the tombstone, while a
 still-missing page is restamped. The metadata columns arrived in schema
-version 3; version 4 adds `missing_at` (both via nullable `ALTER TABLE`
-migrations). A failed batch keeps the previous cache and does not fail the
-whole refresh.
+version 3; version 4 adds `missing_at` and version 5 adds `redirected` (both
+via nullable `ALTER TABLE` migrations). Recipe 5b runs every refresh and stores
+the current page state (`live` / `redirected` / `deleted`) without resetting
+metadata freshness; the snapshot exposes it as `articles[].status` and the
+filters use it. A failed status or metadata batch keeps the previous cache and
+does not fail the whole refresh.

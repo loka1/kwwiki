@@ -60,6 +60,14 @@ pub async fn run(db: &Db) -> RefreshResult<RefreshReport> {
         .into_iter()
         .collect();
 
+    if !creations.is_empty() {
+        match api.article_statuses(&creations).await {
+            Ok(statuses) => db.save_article_statuses(&statuses, started)?,
+            Err(error) => {
+                tracing::warn!(%error, "article status fetch failed; keeping cached statuses");
+            }
+        }
+    }
     let mut articles_meta = db.metadata_map()?;
     let mut needed = db.metadata_needed(&creations, started)?;
     // Rows that were never filled and dropped out of the article list would
@@ -137,11 +145,18 @@ fn replica_window(start: i64, end: i64) -> (String, String) {
     )
 }
 
-/// Drop deleted pages' cached metadata from the map the snapshot is built from,
-/// so a tombstoned page cannot publish stale refs/categories/images.
+/// Mark pages the metadata pass reports as missing in the in-memory map, so a
+/// tombstoned page cannot publish stale refs/categories/images and still shows
+/// its deleted state in the snapshot.
 fn prune_missing(articles_meta: &mut HashMap<i64, ArticleMeta>, missing: &[i64]) {
     for page_id in missing {
-        articles_meta.remove(page_id);
+        articles_meta.insert(
+            *page_id,
+            ArticleMeta {
+                status: crate::model::ArticleStatus::Deleted,
+                ..Default::default()
+            },
+        );
     }
 }
 
@@ -203,11 +218,20 @@ mod tests {
         );
         articles_meta.insert(2, ArticleMeta::default());
 
-        // Unknown ids are ignored; live pages survive.
+        // Unknown ids are ignored; missing pages stay in the map as deleted
+        // placeholders, while live pages survive.
         prune_missing(&mut articles_meta, &[1, 3]);
-        assert!(!articles_meta.contains_key(&1));
+        assert_eq!(
+            articles_meta.get(&1).unwrap().status,
+            crate::model::ArticleStatus::Deleted
+        );
+        assert_eq!(articles_meta.get(&1).unwrap().refs, None);
         assert!(articles_meta.contains_key(&2));
-        assert_eq!(articles_meta.len(), 1);
+        assert_eq!(
+            articles_meta.get(&3).unwrap().status,
+            crate::model::ArticleStatus::Deleted
+        );
+        assert_eq!(articles_meta.len(), 3);
     }
 
     #[test]
