@@ -437,6 +437,19 @@
     </label>
   </div>
 
+  <div class="filter-cluster" role="group" aria-labelledby="m-cluster-status">
+    <span class="filter-cluster-label" id="m-cluster-status">حالة المقالات</span>
+    <label class="search-box">
+      <span>الحالة</span>
+      <select id="m-status" aria-label="حالة المقالات">
+        <option value="all" selected>كل الحالات</option>
+        <option value="live">قائمة</option>
+        <option value="redirected">محوّلة</option>
+        <option value="deleted">محذوفة</option>
+      </select>
+    </label>
+  </div>
+
   <div class="filter-cluster" role="group" aria-labelledby="m-cluster-period">
     <span class="filter-cluster-label" id="m-cluster-period">الفترة</span>
     <details class="filter" id="m-rangef">
@@ -671,6 +684,10 @@
       observer: "الأكثر تغيرًا", top: "الأكثر نشاطًا", low: "الأقل نشاطًا",
     };
     var paceNames = { all: "الكل", up: "صاعدة", flat: "مستقرة", quiet: "هادئة" };
+    var STATUS_KEYS = ["all", "live", "redirected", "deleted"];
+    var statusNames = { all: "كل الحالات", live: "قائمة", redirected: "محوّلة", deleted: "محذوفة" };
+    var currentStatus = "all";
+    var statusSelect = document.getElementById("m-status");
     // The period filter reads one rolling count per row. «الكل» uses the
     // competition total; windows without a fixed snapshot column (including
     // «آخر 30 يومًا») come from `/api/home?range=` below, whose range payload
@@ -957,7 +974,7 @@
       if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
       updatedNote.textContent = " · جارٍ التحديث…";
 
-      fetch("/api/monitor", { cache: "no-store" })
+      fetch("/api/monitor" + (currentStatus === "all" ? "" : "?status=" + encodeURIComponent(currentStatus)), { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) throw new Error("http " + response.status);
           return response.json();
@@ -1920,6 +1937,17 @@
     });
 
     refreshButton.addEventListener("click", function () { loadData(true); });
+    if (statusSelect) {
+      statusSelect.addEventListener("change", function () {
+        var next = statusSelect.value;
+        if (STATUS_KEYS.indexOf(next) === -1) next = "all";
+        if (next === currentStatus) return;
+        currentStatus = next;
+        statusSelect.value = currentStatus;
+        clearPresets();
+        loadData(true);
+      });
+    }
     csvButton.addEventListener("click", downloadCsv);
     copyNamesButton.addEventListener("click", copyNames);
     body.addEventListener("click", function (event) {
@@ -1976,6 +2004,7 @@
     }
     function renderChips() {
       if (!chipBar) return;
+      var statusChip = currentStatus === "all" ? "" : chipFor("status", currentStatus, "حالة المقالات", statusNames[currentStatus] || currentStatus);
       var chips = [];
       var query = searchInput.value.trim();
       if (query) chips.push(chipFor("search", "", "بحث", query));
@@ -2000,6 +2029,7 @@
       if (range !== "all") chips.push(chipFor("range", range, "الفترة", rangeNames[range] || range));
       var min1h = currentMin1h();
       if (min1h > 0) chips.push(chipFor("min1h", "", "أدنى/ساعة", fmt(min1h)));
+      if (statusChip) chips.push(statusChip);
       if (!chips.length) {
         chipBar.innerHTML = "";
         chipBar.hidden = true;
@@ -2012,6 +2042,8 @@
     }
     function clearAllFilters() {
       searchInput.value = "";
+      currentStatus = "all";
+      if (statusSelect) statusSelect.value = "all";
       setChecked("m-scope", ["all"]);
       setChecked("m-group", []);
       setChecked("m-size", []);
@@ -2039,8 +2071,19 @@
         else if (type === "min1h") document.getElementById("m-min-1h").value = "0";
         else if (type === "wgroup") {
           setWikiGroups(selectedWikiGroups.filter(function (key) { return key !== value; }));
-        } else if (type === "all") clearAllFilters();
-        else return;
+        } else if (type === "status") {
+          currentStatus = "all";
+          if (statusSelect) statusSelect.value = "all";
+          clearPresets();
+          loadData(true);
+          return;
+        } else if (type === "all") {
+          clearAllFilters();
+          clearPresets();
+          syncSummaries();
+          loadData(true);
+          return;
+        } else return;
         clearPresets();
         syncSummaries();
         render();

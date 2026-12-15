@@ -210,6 +210,8 @@ pub struct CompareTemplate {
     pub key_b: String,
     pub metric: &'static str,
     pub interval: &'static str,
+    /// Active article status filter key.
+    pub status: &'static str,
     /// Snapshot-level rows for user comparisons; empty for index mode.
     pub rows: Vec<CompareRow>,
     /// True when the snapshot cannot supply two distinct sides.
@@ -376,7 +378,14 @@ fn compare_rows(snapshot: &Snapshot, a: &UserRow, b: &UserRow) -> Vec<CompareRow
     ]
 }
 /// `a`/`b` are canonical keys or unknown values normalized to server defaults.
-fn compare_href(mode: &str, a: &str, b: &str, metric: &str, interval: &str) -> String {
+fn compare_href(
+    mode: &str,
+    a: &str,
+    b: &str,
+    metric: &str,
+    interval: &str,
+    status: &str,
+) -> String {
     let mut href = format!(
         "/compare?mode={mode}&a={}&b={}&i={interval}",
         encode_query_value(a),
@@ -385,6 +394,10 @@ fn compare_href(mode: &str, a: &str, b: &str, metric: &str, interval: &str) -> S
     if mode == "user" {
         href.push_str("&m=");
         href.push_str(metric);
+    }
+    if status != "all" {
+        href.push_str("&status=");
+        href.push_str(status);
     }
     href
 }
@@ -431,6 +444,7 @@ pub(super) async fn compare_page(
     Query(query): Query<CompareQuery>,
 ) -> CompareTemplate {
     let snapshot = state.cache.get();
+    let status = status_filter_key(parse_article_status(&query.status).unwrap_or(None));
     let mode = if query.mode.as_deref() == Some("index") {
         "index"
     } else {
@@ -514,14 +528,14 @@ pub(super) async fn compare_page(
         .iter()
         .map(|(key, name)| {
             let href_a = if key == &key_b {
-                compare_href(mode, &key_b, &key_a, metric, interval)
+                compare_href(mode, &key_b, &key_a, metric, interval, status)
             } else {
-                compare_href(mode, key, &key_b, metric, interval)
+                compare_href(mode, key, &key_b, metric, interval, status)
             };
             let href_b = if key == &key_a {
-                compare_href(mode, &key_b, &key_a, metric, interval)
+                compare_href(mode, &key_b, &key_a, metric, interval, status)
             } else {
-                compare_href(mode, &key_a, key, metric, interval)
+                compare_href(mode, &key_a, key, metric, interval, status)
             };
             CompareItem {
                 key: key.clone(),
@@ -560,6 +574,7 @@ pub(super) async fn compare_page(
         key_b,
         metric,
         interval,
+        status,
         rows,
         items,
     }

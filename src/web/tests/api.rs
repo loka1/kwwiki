@@ -295,6 +295,83 @@ async fn api_monitor_exposes_window_counts() {
 }
 
 #[tokio::test]
+async fn api_monitor_filters_rows_and_article_counts_by_status() {
+    use crate::model::{ArticleRow, ArticleStatus};
+    let state = test_state();
+    let now = 1_797_000_000;
+    state
+        .db
+        .save_snapshot(&Snapshot {
+            generated_at: now,
+            source: "replica+api".into(),
+            window_end: now,
+            participants_total: 2,
+            users: vec![test_user("Alpha"), test_user("Beta")],
+            articles: vec![
+                ArticleRow {
+                    page_id: 1,
+                    title: "Live".into(),
+                    creator: "Alpha".into(),
+                    created_ts: now - 60,
+                    status: ArticleStatus::Live,
+                    ..Default::default()
+                },
+                ArticleRow {
+                    page_id: 2,
+                    title: "Redirect".into(),
+                    creator: "Alpha".into(),
+                    created_ts: now - 120,
+                    status: ArticleStatus::Redirected,
+                    ..Default::default()
+                },
+                ArticleRow {
+                    page_id: 3,
+                    title: "Deleted".into(),
+                    creator: "Beta".into(),
+                    created_ts: now - 180,
+                    status: ArticleStatus::Deleted,
+                    ..Default::default()
+                },
+                ArticleRow {
+                    page_id: 4,
+                    title: "Live Beta".into(),
+                    creator: "Beta".into(),
+                    created_ts: now - 240,
+                    status: ArticleStatus::Live,
+                    ..Default::default()
+                },
+            ],
+            ..Snapshot::default()
+        })
+        .unwrap();
+
+    let (status, value) = get_json(state.clone(), "/api/monitor?status=redirected").await;
+    assert_eq!(status, StatusCode::OK);
+    let rows = value["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["name"], "Alpha");
+    assert_eq!(rows[0]["articles_total"], 1);
+    assert_eq!(rows[0]["articles_1h"], 1);
+    assert_eq!(rows[0]["articles_24h"], 1);
+    assert_eq!(rows[0]["edits_72h"], 3);
+
+    let (status, value) = get_json(state.clone(), "/api/monitor?status=deleted").await;
+    assert_eq!(status, StatusCode::OK);
+    let rows = value["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["name"], "Beta");
+    assert_eq!(rows[0]["articles_total"], 1);
+
+    let (status, value) = get_json(state.clone(), "/api/monitor?status=live").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["rows"].as_array().unwrap().len(), 2);
+
+    let (status, value) = get_json(state, "/api/monitor?status=bogus").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(value["error"], "bad_request");
+}
+
+#[tokio::test]
 async fn api_series_reads_stored_events() {
     let state = test_state();
     let now = crate::time::now();

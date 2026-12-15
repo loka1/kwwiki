@@ -89,6 +89,7 @@ pub struct CompareQuery {
     b: Option<String>,
     i: Option<String>,
     m: Option<String>,
+    status: Option<String>,
 }
 
 #[derive(Deserialize)]

@@ -252,14 +252,69 @@ fn range_stats(
     }))
 }
 
-pub(super) async fn api_monitor(State(state): State<AppState>) -> Json<serde_json::Value> {
+pub(super) async fn api_monitor(
+    State(state): State<AppState>,
+    query: Result<Query<RangeQuery>, QueryRejection>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let query = query_or_bad_request(query)?;
+    let status_filter = parse_article_status(&query.status).map_err(|_| bad_request())?;
     let snapshot = state.cache.get();
-    let rows: Vec<&UserRow> = snapshot.users.iter().collect();
-    Json(serde_json::json!({
+    let rows: Vec<UserRow> = match status_filter {
+        None => snapshot.users.clone(),
+        Some(status) => {
+            let now = snapshot.window_end;
+            let today = time::midnight(now);
+            let yesterday = today - 86_400;
+            snapshot
+                .users
+                .iter()
+                .filter_map(|user| {
+                    let articles: Vec<_> = snapshot
+                        .articles
+                        .iter()
+                        .filter(|article| article.creator == user.name && article.status == status)
+                        .collect();
+                    if articles.is_empty() {
+                        return None;
+                    }
+                    let mut row = user.clone();
+                    row.articles_total = articles.len() as i64;
+                    row.articles_today = articles
+                        .iter()
+                        .filter(|article| article.created_ts >= today && article.created_ts <= now)
+                        .count() as i64;
+                    row.articles_yesterday = articles
+                        .iter()
+                        .filter(|article| {
+                            article.created_ts >= yesterday && article.created_ts < today
+                        })
+                        .count() as i64;
+                    row.articles_1h = articles
+                        .iter()
+                        .filter(|article| article.created_ts >= now - 3_600)
+                        .count() as i64;
+                    row.articles_6h = articles
+                        .iter()
+                        .filter(|article| article.created_ts >= now - 6 * 3_600)
+                        .count() as i64;
+                    row.articles_24h = articles
+                        .iter()
+                        .filter(|article| article.created_ts >= now - 86_400)
+                        .count() as i64;
+                    row.articles_7d = articles
+                        .iter()
+                        .filter(|article| article.created_ts >= now - 7 * 86_400)
+                        .count() as i64;
+                    Some(row)
+                })
+                .collect()
+        }
+    };
+    Ok(Json(serde_json::json!({
         "generated_at": snapshot.generated_at,
         "source": snapshot.source,
         "rows": rows,
-    }))
+    })))
 }
 
 /// Snapshot freshness for the shell: one cache read, no database query.

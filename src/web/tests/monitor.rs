@@ -11,5 +11,7 @@ async fn monitor_page_renders_with_tabs() {
     assert!(html.contains("منذ البداية"));
     assert!(html.contains("المتوسط المتحرك"));
     assert!(html.contains("id=\"m-search\""));
+    assert!(html.contains("id=\"m-status\""));
+    assert!(html.contains("حالة المقالات"));
     assert!(html.contains("href=\"/overview\""));
 }

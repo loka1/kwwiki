@@ -294,7 +294,11 @@ The table is a named scroll region (`role="region"`, `aria-label`, `tabindex="0"
 with a screen-reader `<caption>` and `scope="col|colgroup"` header cells.
 «الأكثر نشاطًا» and «الأقل نشاطًا» keep the top
 five by `edits_24h`; «الأكثر تغيرًا» keeps the top five by absolute
-`change_24h`. Filters compose; the footer totals and count
+`change_24h`. An article-status `<select>` (`all|live|redirected|deleted`)
+sends `/api/monitor?status=…`; the API recomputes each row's article-column
+counts (`articles_total`, today/yesterday, 1h/6h/24h/7d) from snapshot
+articles of that status and drops users with none, while edit columns stay
+all-status. Filters compose; the footer totals and count
 reflect the filtered set. The leading «تحديد» selection column and the base
 المستخدم/المجموعة columns are never toggleable; «الأعمدة» toggles
 five groups — «الوتيرة» (1), edits (5), articles (5), gaps (2) and summary (4)
@@ -517,9 +521,13 @@ Once series arrive, both sides empty shows «لا توجد بيانات كافي
 لم تُسجَّل أي تعديلات لأي من الطرفين.», while one empty side reads «لا توجد
 بيانات كافية للطرف أ («…») بعد؛ يُعرض الطرف ب وحده.» (or the mirrored ب/أ
 sentence). `m=articles|edits|bytes|net`
-selects the user metric (default `articles`, ignored for indices) and `i` accepts
-1m/5m/10m/15m/1h/2h/1d/1w/1M (default 5m). The page issues two `/api/series`
-fetches in parallel and caches each response per mode/symbol/interval/metric.
+selects the user metric (default `articles`, ignored for indices), `i` accepts
+1m/5m/10m/15m/1h/2h/1d/1w/1M (default 5m), and
+`status=all|live|redirected|deleted` filters both series fetches by article
+status. The «حالة المقالات» selector updates the canonical URL and
+picker/swap links and reloads the chart; the server-rendered participant
+summary stays snapshot-level. The page issues two `/api/series`
+fetches in parallel and caches each response per mode/symbol/interval/metric/status.
 The default view normalizes each side to percent change from its own first
 visible close; «قيمة مطلقة» switches to raw values. If either baseline is zero
 or negative the percent view is disabled, the chart stays absolute, and a note

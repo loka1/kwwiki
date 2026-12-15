@@ -56,6 +56,8 @@ async fn compare_page_renders_with_defaults() {
     assert!(html.contains("data-b=\"Beta\""));
     assert!(html.contains("data-metric=\"articles\""));
     assert!(html.contains("data-interval=\"5m\""));
+    assert!(html.contains("data-status=\"all\""));
+    assert!(html.contains("id=\"compare-status-select\""));
     assert!(!html.contains("data-insufficient=\"true\""));
     // Nav link is present on every page, and this page keeps its own tab.
     assert!(html.contains("href=\"/compare\""));
@@ -94,6 +96,12 @@ async fn compare_page_canonicalizes_unknown_sides() {
     assert!(loose.contains("data-b=\"Beta\""));
     assert!(loose.contains("data-metric=\"bytes\""));
     assert!(loose.contains("data-interval=\"1h\""));
+
+    // The article-status filter is echoed and carried by picker/swap links.
+    let (_, filtered) = get_with_state(compare_state(), "/compare?status=redirected").await;
+    assert!(filtered.contains("data-status=\"redirected\""));
+    assert!(filtered.contains("value=\"redirected\" selected"));
+    assert!(filtered.contains("&#38;status=redirected"));
 
     // Index mode defaults to the first two indices and has no user metric tabs.
     let (status, indices) = get_with_state(compare_state(), "/compare?mode=index").await;

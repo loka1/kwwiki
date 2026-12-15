@@ -137,12 +137,19 @@ fn collect_statuses(
         let Some(page_id) = wanted.get(&title_key(&page.title)).copied() else {
             continue;
         };
-        let status = if page.missing || page.pageid.filter(|id| *id > 0).is_none() {
+        let returned_id = page.pageid.filter(|id| *id > 0);
+        let status = if page.missing || returned_id.is_none() {
             ArticleStatus::Deleted
         } else if page.redirect {
+            // A redirect at the old title (typically after a move) means the
+            // created article is no longer a live article at that title.
             ArticleStatus::Redirected
-        } else {
+        } else if returned_id == Some(page_id) {
             ArticleStatus::Live
+        } else {
+            // The original page id vanished and the title was recreated as a
+            // different page: the participant's creation was deleted.
+            ArticleStatus::Deleted
         };
         out.insert(page_id, status);
     }
@@ -398,7 +405,8 @@ mod tests {
                 "query": { "pages": [
                     {"pageid": 11, "title": "ألف"},
                     {"pageid": 22, "title": "باء", "redirect": true},
-                    {"pageid": null, "title": "جيم", "missing": true}
+                    {"pageid": null, "title": "جيم", "missing": true},
+                    {"pageid": 25, "title": "راء"}
                 ] }
             }"#,
         )
@@ -408,12 +416,15 @@ mod tests {
             (12, "باء".to_string()),
             (13, "جيم".to_string()),
             (14, "دال".to_string()),
+            (15, "راء".to_string()),
         ];
         let mut out = HashMap::new();
         collect_statuses(response, &chunk, &mut out);
         assert_eq!(out.get(&11), Some(&ArticleStatus::Live));
         assert_eq!(out.get(&12), Some(&ArticleStatus::Redirected));
         assert_eq!(out.get(&13), Some(&ArticleStatus::Deleted));
+        // A title recreated under a different page id is a deleted creation.
+        assert_eq!(out.get(&15), Some(&ArticleStatus::Deleted));
         // A title the API did not echo leaves the previous status untouched.
         assert!(!out.contains_key(&14));
     }

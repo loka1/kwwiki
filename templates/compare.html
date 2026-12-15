@@ -372,12 +372,26 @@
      data-name-b="{{ selected_b }}"
      data-interval="{{ interval }}"
      data-metric="{{ metric }}"
+     data-status="{{ status }}"
      data-insufficient="{% if insufficient %}true{% else %}false{% endif %}">
 
   <div class="compare-mode filter-cluster" role="group" aria-labelledby="compare-mode-label">
     <span class="filter-cluster-label" id="compare-mode-label">النوع</span>
-    <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user">المشاركون</a>
-    <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index">المؤشرات</a>
+    <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user{% if status != "all" %}&status={{ status }}{% endif %}">المشاركون</a>
+    <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index{% if status != "all" %}&status={{ status }}{% endif %}">المؤشرات</a>
+  </div>
+
+  <div class="filter-cluster" role="group" aria-labelledby="compare-status-label">
+    <span class="filter-cluster-label" id="compare-status-label">حالة المقالات</span>
+    <label class="search-box">
+      <span>الحالة</span>
+      <select id="compare-status-select" aria-label="حالة المقالات">
+        <option value="all"{% if status == "all" %} selected{% endif %}>كل الحالات</option>
+        <option value="live"{% if status == "live" %} selected{% endif %}>قائمة</option>
+        <option value="redirected"{% if status == "redirected" %} selected{% endif %}>محوّلة</option>
+        <option value="deleted"{% if status == "deleted" %} selected{% endif %}>محذوفة</option>
+      </select>
+    </label>
   </div>
 
   <div class="compare-actions">
@@ -411,7 +425,7 @@
 
     {% if !insufficient %}
     <div class="compare-swap-wrap">
-      <a class="compare-swap" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}" title="تبديل الطرفين أ و ب مع الحفاظ على المقياس والفترة" aria-label="تبديل الطرفين أ و ب">تبديل</a>
+      <a class="compare-swap" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" title="تبديل الطرفين أ و ب مع الحفاظ على المقياس والفترة" aria-label="تبديل الطرفين أ و ب">تبديل</a>
     </div>
     {% endif %}
 
@@ -585,9 +599,12 @@
     var keyB = root.getAttribute("data-b") || "";
     var nameA = root.getAttribute("data-name-a") || keyA;
     var nameB = root.getAttribute("data-name-b") || keyB;
-    var currentInterval = root.getAttribute("data-interval") || "5m";
-    var currentMetric = mode === "index" ? keyA : (root.getAttribute("data-metric") || "articles");
-    var insufficient = root.getAttribute("data-insufficient") === "true";
+     var currentInterval = root.getAttribute("data-interval") || "5m";
+     var currentMetric = mode === "index" ? keyA : (root.getAttribute("data-metric") || "articles");
+     var STATUS_KEYS = ["all", "live", "redirected", "deleted"];
+     var currentStatus = root.getAttribute("data-status") || "all";
+     if (STATUS_KEYS.indexOf(currentStatus) === -1) currentStatus = "all";
+     var insufficient = root.getAttribute("data-insufficient") === "true";
     // An empty snapshot has no valid pair at all; that is not the same as a
     // period without points, so the wording never mentions a period.
     var noPairMessage = mode === "user"
@@ -620,9 +637,11 @@
     var scaleButtons = Array.prototype.slice.call(document.querySelectorAll("#scale-tabs .mini-tab"));
     var filters = Array.prototype.slice.call(document.querySelectorAll(".compare-filter"));
     var pickerLinks = Array.prototype.slice.call(document.querySelectorAll(".compare-list a"));
-    var compareCsv = document.getElementById("compare-csv");
-    var csvRows = [];
-    var swapLink = document.getElementById("compare-swap");
+     var compareCsv = document.getElementById("compare-csv");
+     var csvRows = [];
+     var statusSelect = document.getElementById("compare-status-select");
+     if (statusSelect) statusSelect.value = currentStatus;
+     var swapLink = document.getElementById("compare-swap");
     var copyButton = document.getElementById("compare-copy");
     var copyInput = document.getElementById("compare-copy-input");
     var copyStatus = document.getElementById("compare-copy-status");
@@ -687,9 +706,11 @@
       url.searchParams.set("a", keyA);
       url.searchParams.set("b", keyB);
       url.searchParams.set("i", currentInterval);
-      if (mode === "user") url.searchParams.set("m", currentMetric);
-      else url.searchParams.delete("m");
-      history.replaceState(null, "", url);
+       if (mode === "user") url.searchParams.set("m", currentMetric);
+       else url.searchParams.delete("m");
+       if (currentStatus !== "all") url.searchParams.set("status", currentStatus);
+       else url.searchParams.delete("status");
+       history.replaceState(null, "", url);
     }
 
     // Canonical comparison URL for a key pair: only the state that the page
@@ -697,10 +718,11 @@
     function compareUrl(nextA, nextB) {
       var url = new URL("/compare", location.origin);
       url.searchParams.set("mode", mode);
-      url.searchParams.set("a", nextA);
-      url.searchParams.set("b", nextB);
-      url.searchParams.set("i", currentInterval);
-      if (mode === "user") url.searchParams.set("m", currentMetric);
+       url.searchParams.set("a", nextA);
+       url.searchParams.set("b", nextB);
+       url.searchParams.set("i", currentInterval);
+       if (mode === "user") url.searchParams.set("m", currentMetric);
+       if (currentStatus !== "all") url.searchParams.set("status", currentStatus);
       return url;
     }
 
@@ -912,13 +934,14 @@
     }
 
     function seriesParams(symbol, metric) {
-      var params = new URLSearchParams({
-        mode: mode,
-        symbol: symbol,
-        interval: currentInterval,
-        metric: mode === "index" ? symbol : metric,
-      });
-      return params.toString();
+       var params = new URLSearchParams({
+         mode: mode,
+         symbol: symbol,
+         interval: currentInterval,
+         metric: mode === "index" ? symbol : metric,
+       });
+       if (currentStatus !== "all") params.set("status", currentStatus);
+       return params.toString();
     }
 
     function firstClose(data) {
@@ -1370,7 +1393,7 @@
     }
 
     function fetchSeries(symbol, metric) {
-      var key = [mode, symbol, currentInterval, mode === "index" ? symbol : metric].join("|");
+      var key = [mode, symbol, currentInterval, mode === "index" ? symbol : metric, currentStatus].join("|");
       if (cache.has(key)) return Promise.resolve(cache.get(key));
       var url = "/api/series?" + seriesParams(symbol, metric);
       return fetch(url, { cache: "no-store" }).then(function (response) {
@@ -1450,6 +1473,18 @@
     document.getElementById("fit-chart").addEventListener("click", function () {
       if (chart) chart.timeScale().fitContent();
     });
+    if (statusSelect) {
+      statusSelect.addEventListener("change", function () {
+        var next = statusSelect.value;
+        if (STATUS_KEYS.indexOf(next) === -1) next = "all";
+        if (next === currentStatus) return;
+        currentStatus = next;
+        cache.clear();
+        syncUrl();
+        updatePickerLinks();
+        load();
+      });
+    }
     if (compareCsv) {
       compareCsv.addEventListener("click", function () {
         if (!csvRows.length) return;
