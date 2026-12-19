@@ -614,15 +614,15 @@
   }
   /* keep chart legend/load pill below top overlay and clear side panels */
   .candle-chart .chart-legend {
-    inset-block-start: 5.4rem;
-    inset-inline-start: 16.5rem;
+    inset-block-start: 8.5rem;
+    inset-inline-start: 4.2rem;
     inset-inline-end: auto;
-    max-inline-size: min(22rem, calc(100% - 23rem));
+    max-inline-size: min(22rem, calc(100% - 8.8rem));
     z-index: 4;
   }
   .candle-chart .chart-load-pill {
-    inset-block-start: 5.4rem;
-    inset-inline-start: 16.5rem;
+    inset-block-start: 8.5rem;
+    inset-inline-start: 4.2rem;
   }
   @media (max-width: 760px) {
     .chart-rail {
@@ -651,14 +651,14 @@
       inline-size: 100%;
     }
     .candle-chart .chart-legend {
-      inset-block-start: 11.5rem;
-      inset-inline-end: 0.6rem;
-      inset-inline-start: 3.2rem;
-      max-inline-size: calc(100% - 4rem);
+      inset-block-start: 12.5rem;
+      inset-inline-end: 3.6rem;
+      inset-inline-start: 0.8rem;
+      max-inline-size: calc(100% - 4.4rem);
     }
     .candle-chart .chart-load-pill {
-      inset-block-start: 11.5rem;
-      inset-inline-start: 3.2rem;
+      inset-block-start: 12.5rem;
+      inset-inline-start: 0.8rem;
     }
   }
   @media (max-width: 720px) {
@@ -1058,6 +1058,96 @@
   .tb-panel .metric-tabs .metric-tab {
     min-inline-size: 4.5rem;
   }
+
+  /* compact side panels: descriptions on hover only */
+  .chart-side {
+    max-inline-size: 3.4rem;
+  }
+  .chart-side-panel {
+    padding: 0.2rem;
+    gap: 0.2rem;
+    max-inline-size: 3.4rem;
+    align-items: stretch;
+  }
+  .chart-side-panel .chart-select-inline {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .chart-side-panel .drawing-status,
+  .chart-side-panel .chart-status-note {
+    display: none;
+    position: absolute;
+    inset-block-end: calc(100% + 0.35rem);
+    inset-inline-start: 0;
+    z-index: 30;
+    inline-size: max-content;
+    max-inline-size: min(18rem, calc(100vw - 2rem));
+    padding: 0.4rem 0.55rem;
+    background: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-1);
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+    white-space: normal;
+  }
+  .chart-side-left .chart-side-panel .drawing-status {
+    inset-block-start: 0;
+    inset-block-end: auto;
+    inset-inline-start: calc(100% + 0.35rem);
+  }
+  .chart-side-right .chart-side-panel .chart-status-note {
+    inset-block-start: 0;
+    inset-block-end: auto;
+    inset-inline-end: calc(100% + 0.35rem);
+    inset-inline-start: auto;
+  }
+  .chart-side-panel:hover .drawing-status,
+  .chart-side-panel:focus-within .drawing-status,
+  .chart-side-panel:hover .chart-status-note,
+  .chart-side-panel:focus-within .chart-status-note {
+    display: block;
+  }
+  .chart-side-panel .chart-tool {
+    inline-size: 2rem;
+    min-inline-size: 2rem;
+    block-size: 2rem;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--fs-xs);
+  }
+  .chart-side-panel-actions {
+    position: relative;
+  }
+  .chart-side-left .chart-side-panel {
+    position: relative;
+  }
+
+  /* make compact side panels minimal */
+  .chart-side-panel {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 0;
+    min-block-size: 0;
+  }
+  .chart-side-panel-actions {
+    gap: 0.3rem;
+  }
+  .chart-side-right .chart-side-panel {
+    align-items: flex-end;
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
 {% endblock %}
@@ -1169,10 +1259,10 @@
         <span class="filter-sub-label" id="tool-interval-label" hidden>{{ t.every_word }}</span>
         <div class="interval-tabs" id="interval-tabs" role="group" aria-label="{{ t.interval_per_candle_aria }}" hidden>
           <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false" title="{{ t.every_minute }}">{{ t.interval_1m }}</button>
-          <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true" title="{{ t.every_5_minutes }}">{{ t.interval_5m }}</button>
+          <button type="button" class="interval-tab" data-interval="5m" aria-pressed="false" title="{{ t.every_5_minutes }}">{{ t.interval_5m }}</button>
           <button type="button" class="interval-tab" data-interval="10m" aria-pressed="false" title="{{ t.every_10_minutes }}">{{ t.interval_10m }}</button>
           <button type="button" class="interval-tab" data-interval="15m" aria-pressed="false" title="{{ t.every_15_minutes }}">{{ t.interval_15m }}</button>
-          <button type="button" class="interval-tab" data-interval="1h" aria-pressed="false" title="{{ t.every_hour }}">{{ t.interval_1h_full }}</button>
+          <button type="button" class="interval-tab active" data-interval="1h" aria-pressed="true" title="{{ t.every_hour }}">{{ t.interval_1h_full }}</button>
           <button type="button" class="interval-tab" data-interval="2h" aria-pressed="false" title="{{ t.every_2_hours }}">{{ t.interval_2h_full }}</button>
           <button type="button" class="interval-tab" data-interval="1d" aria-pressed="false" title="{{ t.every_day }}">{{ t.interval_1d_full }}</button>
           <button type="button" class="interval-tab" data-interval="1w" aria-pressed="false" title="{{ t.every_week }}">{{ t.interval_1w }}</button>
@@ -1196,7 +1286,7 @@
     </div>
 
     <div class="stock-summary" id="stock-summary" aria-label="{{ t.current_period_summary_aria }}">
-      <div class="summary-cards">
+      <div class="summary-cards" hidden>
         <div class="summary-card">
           <span class="summary-label">{{ t.total_edits_label }}</span>
           <strong class="summary-value" id="summary-edits">—</strong>
@@ -1232,17 +1322,17 @@
             <option value="2w">{{ t.range_2w }}</option>
             <option value="1M">{{ t.range_1m }}</option>
             <option value="3m">{{ t.range_3m }}</option>
-            <option value="all">{{ t.range_all }}</option>
+            <option value="all" selected>{{ t.range_all }}</option>
           </select>
         </label>
         <label class="chart-select">
           <span class="chart-select-label">{{ t.interval_label }}</span>
           <select id="interval-select" aria-label="{{ t.interval_per_candle_aria }}">
             <option value="1m">{{ t.interval_1m_full }}</option>
-            <option value="5m" selected>{{ t.interval_5m_full }}</option>
+            <option value="5m">{{ t.interval_5m_full }}</option>
             <option value="10m">{{ t.interval_10m_full }}</option>
             <option value="15m">{{ t.interval_15m_full }}</option>
-            <option value="1h">{{ t.interval_1h_full }}</option>
+            <option value="1h" selected>{{ t.interval_1h_full }}</option>
             <option value="2h">{{ t.interval_2h_full }}</option>
             <option value="1d">{{ t.interval_1d_full }}</option>
             <option value="1w">{{ t.range_1w }}</option>
@@ -1352,8 +1442,8 @@
         <button type="button" class="rail-btn" id="pan-newer" title="{{ t.show_newer_period_aria }}" aria-label="{{ t.show_newer_period_aria }}">▶</button>
       </div>
       <div class="chart-side-panel chart-side-panel-actions">
-        <button type="button" class="fit-button chart-tool" id="chart-snapshot" title="{{ t.snapshot_title }}">{{ t.snapshot_word }}</button>
-        <button type="button" class="fit-button chart-tool" id="line-tool" aria-pressed="false" title="{{ t.price_line_title }}">{{ t.price_line_word }}</button>
+        <button type="button" class="rail-btn" id="chart-snapshot" title="{{ t.snapshot_title }}" aria-label="{{ t.snapshot_title }}">📷</button>
+        <button type="button" class="rail-btn" id="line-tool" aria-pressed="false" title="{{ t.price_line_title }}" aria-label="{{ t.price_line_title }}">―</button>
         <span class="chart-status-note" id="article-status-note">{{ t.article_status_note }}</span>
       </div>
     </div>
@@ -1743,9 +1833,9 @@
     function hasKey(table, key) {
       return !!key && Object.prototype.hasOwnProperty.call(table, key);
     }
-    var currentInterval = hasKey(INTERVALS, requestedInterval) ? requestedInterval : "5m";
+    var currentInterval = hasKey(INTERVALS, requestedInterval) ? requestedInterval : "1h";
     // A known range never changes the interval; an unknown one is ignored.
-    var currentRange = hasKey(RANGE_SECONDS, requestedRange) ? requestedRange : "";
+    var currentRange = hasKey(RANGE_SECONDS, requestedRange) ? requestedRange : "all";
     var STATUS_KEYS = ["all", "live", "redirected", "deleted"];
     var STATUS_LABELS = { live: IS.statusLive, redirected: IS.statusRedirected, deleted: IS.statusDeleted };
     var requestedStatus = (urlParams.get("status") || "").toLowerCase();
