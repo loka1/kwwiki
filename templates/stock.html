@@ -612,16 +612,17 @@
   .chart-select-inline select {
     min-inline-size: 9rem;
   }
-  /* keep chart legend/load pill below top overlay and clear side rails */
+  /* keep chart legend/load pill below top overlay and clear side panels */
   .candle-chart .chart-legend {
-    inset-block-start: 4.8rem;
-    inset-inline-start: 3.2rem;
+    inset-block-start: 5.4rem;
+    inset-inline-start: 16.5rem;
     inset-inline-end: auto;
-    max-inline-size: min(20rem, calc(100% - 6.8rem));
+    max-inline-size: min(22rem, calc(100% - 23rem));
+    z-index: 4;
   }
   .candle-chart .chart-load-pill {
-    inset-block-start: 4.8rem;
-    inset-inline-start: 3.2rem;
+    inset-block-start: 5.4rem;
+    inset-inline-start: 16.5rem;
   }
   @media (max-width: 760px) {
     .chart-rail {
@@ -650,14 +651,14 @@
       inline-size: 100%;
     }
     .candle-chart .chart-legend {
-      inset-block-start: 10.5rem;
+      inset-block-start: 11.5rem;
       inset-inline-end: 0.6rem;
-      inset-inline-start: 0.6rem;
-      max-inline-size: none;
+      inset-inline-start: 3.2rem;
+      max-inline-size: calc(100% - 4rem);
     }
     .candle-chart .chart-load-pill {
-      inset-block-start: 10.5rem;
-      inset-inline-start: 0.6rem;
+      inset-block-start: 11.5rem;
+      inset-inline-start: 3.2rem;
     }
   }
   @media (max-width: 720px) {
@@ -943,6 +944,120 @@
       min-block-size: 2.75rem;
     }
   }
+
+  /* side panels (replace bottom bar) */
+  .chart-side {
+    position: absolute;
+    inset-block-start: 5.4rem;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    max-inline-size: min(15rem, calc(100% - 1rem));
+    pointer-events: none;
+  }
+  .chart-side > * { pointer-events: auto; }
+  .chart-side-left { inset-inline-start: 0.4rem; }
+  .chart-side-right { inset-inline-end: 0.4rem; align-items: flex-end; }
+  .chart-side .chart-rail {
+    position: static;
+    inset: auto;
+    max-inline-size: none;
+  }
+  .chart-side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.4rem;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-1);
+    backdrop-filter: blur(4px);
+  }
+  .chart-side-panel .drawing-status {
+    margin: 0;
+    font-size: var(--fs-xs);
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .chart-side-panel .chart-status-note {
+    margin: 0;
+    font-size: var(--fs-xs);
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .chart-side-panel-actions {
+    align-items: stretch;
+  }
+  .chart-side-panel-actions .fit-button {
+    justify-content: center;
+  }
+  .chart-side-panel .chart-select-inline {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .chart-side-panel .chart-select-inline select {
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+  .chart-overlay-bottom { display: none !important; }
+
+  @media (max-width: 760px) {
+    .chart-side {
+      inset-block-start: auto;
+      max-inline-size: calc(100% - 0.8rem);
+    }
+    .chart-side-left {
+      inset-block-end: 3.2rem;
+      inset-inline-start: 0.4rem;
+      inset-inline-end: 0.4rem;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .chart-side-right {
+      inset-block-start: 7.5rem;
+      inset-inline-end: 0.4rem;
+      inset-inline-start: auto;
+      align-items: flex-end;
+    }
+    .chart-side-left .chart-rail { flex-direction: row; flex-wrap: wrap; }
+    .chart-side-panel { max-inline-size: 100%; }
+  }
+
+  /* prettier popovers */
+  .tb-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    padding: 0.65rem;
+    z-index: 30;
+  }
+  .tb-popover > summary {
+    background: color-mix(in srgb, var(--surface) 96%, var(--bg));
+  }
+  .tb-popover[open] > summary {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  .tb-panel .indicator-toggles {
+    gap: 0.35rem 0.6rem;
+  }
+  .tb-panel .indicator-toggles .check {
+    padding: 0.2rem 0.35rem;
+    border-radius: var(--radius-sm);
+  }
+  .tb-panel .indicator-toggles .check:hover {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .tb-panel .metric-tabs {
+    gap: 0.35rem;
+  }
+  .tb-panel .metric-tabs .metric-tab {
+    min-inline-size: 4.5rem;
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
 {% endblock %}
@@ -1203,25 +1318,17 @@
       </div>
     </div>
 
-    <div class="chart-rail chart-rail-left" aria-label="{{ t.drawing_tools_label }}">
-      <button type="button" class="rail-btn" data-drawing-pick="none" aria-pressed="true" title="{{ t.pointer_no_draw }}">◌</button>
-      <button type="button" class="rail-btn" data-drawing-pick="priceline" aria-pressed="false" title="{{ t.horizontal_price_line }}">─</button>
-      <button type="button" class="rail-btn" data-drawing-pick="trend" aria-pressed="false" title="{{ t.trend_line }}">╱</button>
-      <button type="button" class="rail-btn" data-drawing-pick="rect" aria-pressed="false" title="{{ t.rectangle }}">▭</button>
-      <button type="button" class="rail-btn" id="magnet-toggle" aria-pressed="false" title="{{ t.magnet_title }}">🧲</button>
-      <button type="button" class="rail-btn" id="drawing-undo-btn" title="{{ t.undo_last }}">↶</button>
-      <button type="button" class="rail-btn" id="line-clear" disabled title="{{ t.clear_lines }}">✕</button>
-    </div>
-
-    <div class="chart-rail chart-rail-right" aria-label="{{ t.chart_tools_aria }}">
-      <button type="button" class="rail-btn" id="zoom-in" title="{{ t.zoom_in_aria }}" aria-label="{{ t.zoom_in_aria }}">+</button>
-      <button type="button" class="rail-btn" id="zoom-out" title="{{ t.zoom_out_aria }}" aria-label="{{ t.zoom_out_aria }}">−</button>
-      <button type="button" class="rail-btn" id="pan-older" title="{{ t.show_older_period_aria }}" aria-label="{{ t.show_older_period_aria }}">◀</button>
-      <button type="button" class="rail-btn" id="pan-newer" title="{{ t.show_newer_period_aria }}" aria-label="{{ t.show_newer_period_aria }}">▶</button>
-    </div>
-
-    <div class="chart-overlay-bottom" aria-label="{{ t.chart_tools_aria }}">
-      <div class="chart-overlay-bottom-left">
+    <div class="chart-side chart-side-left" aria-label="{{ t.drawing_tools_label }}">
+      <div class="chart-rail chart-rail-left">
+        <button type="button" class="rail-btn" data-drawing-pick="none" aria-pressed="true" title="{{ t.pointer_no_draw }}">◌</button>
+        <button type="button" class="rail-btn" data-drawing-pick="priceline" aria-pressed="false" title="{{ t.horizontal_price_line }}">─</button>
+        <button type="button" class="rail-btn" data-drawing-pick="trend" aria-pressed="false" title="{{ t.trend_line }}">╱</button>
+        <button type="button" class="rail-btn" data-drawing-pick="rect" aria-pressed="false" title="{{ t.rectangle }}">▭</button>
+        <button type="button" class="rail-btn" id="magnet-toggle" aria-pressed="false" title="{{ t.magnet_title }}">🧲</button>
+        <button type="button" class="rail-btn" id="drawing-undo-btn" title="{{ t.undo_last }}">↶</button>
+        <button type="button" class="rail-btn" id="line-clear" disabled title="{{ t.clear_lines }}">✕</button>
+      </div>
+      <div class="chart-side-panel">
         <label class="chart-select chart-select-inline">
           <span class="chart-select-label">{{ t.drawing_tool_active_aria }}</span>
           <select id="drawing-tool-select" aria-label="{{ t.drawing_tool_active_aria }}">
@@ -1235,7 +1342,16 @@
         </label>
         <span class="drawing-status" id="drawing-status" role="status" aria-live="polite">{{ t.drawing_status_hint }}</span>
       </div>
-      <div class="chart-overlay-bottom-right">
+    </div>
+
+    <div class="chart-side chart-side-right" aria-label="{{ t.chart_tools_aria }}">
+      <div class="chart-rail chart-rail-right">
+        <button type="button" class="rail-btn" id="zoom-in" title="{{ t.zoom_in_aria }}" aria-label="{{ t.zoom_in_aria }}">+</button>
+        <button type="button" class="rail-btn" id="zoom-out" title="{{ t.zoom_out_aria }}" aria-label="{{ t.zoom_out_aria }}">−</button>
+        <button type="button" class="rail-btn" id="pan-older" title="{{ t.show_older_period_aria }}" aria-label="{{ t.show_older_period_aria }}">◀</button>
+        <button type="button" class="rail-btn" id="pan-newer" title="{{ t.show_newer_period_aria }}" aria-label="{{ t.show_newer_period_aria }}">▶</button>
+      </div>
+      <div class="chart-side-panel chart-side-panel-actions">
         <button type="button" class="fit-button chart-tool" id="chart-snapshot" title="{{ t.snapshot_title }}">{{ t.snapshot_word }}</button>
         <button type="button" class="fit-button chart-tool" id="line-tool" aria-pressed="false" title="{{ t.price_line_title }}">{{ t.price_line_word }}</button>
         <span class="chart-status-note" id="article-status-note">{{ t.article_status_note }}</span>
