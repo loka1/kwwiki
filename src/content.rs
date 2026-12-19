@@ -30,32 +30,11 @@ pub struct Contest {
 /// Registered competitions, most recent first. Adding a competition here is
 /// the only supported way to list one; there is no runtime write path.
 pub fn contests(locale: crate::i18n::Locale) -> Vec<Contest> {
-    let (name, period, status) = match locale {
-        crate::i18n::Locale::Ar => (
-            "مسابقة ويكيبيديا العربية الكبرى",
-            "10 ديسمبر 2026 – 30 يناير 2027",
-            "نشطة",
-        ),
-        crate::i18n::Locale::En => (
-            "Arabic Wikipedia Grand Contest",
-            "10 December 2026 – 30 January 2027",
-            "Active",
-        ),
-        crate::i18n::Locale::Fr => (
-            "Grand concours de Wikipédia en arabe",
-            "10 décembre 2026 – 30 janvier 2027",
-            "Actif",
-        ),
-        crate::i18n::Locale::De => (
-            "Großer Wettbewerb der arabischen Wikipedia",
-            "10. Dezember 2026 – 30. Januar 2027",
-            "Aktiv",
-        ),
-    };
+    let t = crate::i18n::messages(locale);
     vec![Contest {
-        name: name.into(),
-        period: period.into(),
-        status: status.into(),
+        name: t.contest_grand_name.into(),
+        period: t.contest_grand_period.into(),
+        status: t.contest_grand_status.into(),
         href: "/overview",
     }]
 }
