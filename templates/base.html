@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="{{ lang_code }}" dir="{{ lang_dir }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="تحليل مساهمات مسابقة ويكيبيديا العربية الكبرى: المقالات والمستخدمون والمؤشرات في لوحة واحدة محدَّثة كل خمس دقائق.">
+  <meta name="description" content="{{ t.site_description }}">
   <meta name="theme-color" content="#0a0e13">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxMTE5MjMiLz48cGF0aCBkPSJNMjAgMTZoN3YxMy41TDM3LjUgMTZINDZMMzMuNSAzMS4yIDQ3IDQ4aC04LjZMMjcgMzQuNlY0OGgtN3oiIGZpbGw9IiM0ZjljZjkiLz48L3N2Zz4=">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{% block og_title %}تحليل مساهمات المسابقة{% endblock %}">
-  <meta property="og:description" content="تحليل مساهمات مسابقة ويكيبيديا العربية الكبرى: المقالات والمستخدمون والمؤشرات في لوحة واحدة محدَّثة كل خمس دقائق.">
+  <meta property="og:title" content="{% block og_title %}{{ t.site_title }}{% endblock %}">
+  <meta property="og:description" content="{{ t.site_description }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&amp;display=swap">
-  <title>{% block title %}تحليل مساهمات المسابقة{% endblock %}</title>
+  <title>{% block title %}{{ t.site_title }}{% endblock %}</title>
   <style>{{ css|safe }}</style>
   <style>
     .meta-status {
@@ -83,19 +83,40 @@
       color: var(--border-soft);
       user-select: none;
     }
+    .lang-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-inline-start: auto;
+      padding-inline-start: 0.75rem;
+      font-size: var(--fs-xs);
+    }
+    .lang-opt {
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0.1rem 0.3rem;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    .lang-opt:hover { color: var(--fg); }
+    .lang-opt.active {
+      color: var(--accent);
+      border-color: var(--border-soft);
+    }
   </style>
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
-  <a class="skip-link" href="#main-content">تخطَّ إلى المحتوى</a>
+  <a class="skip-link" href="#main-content">{{ t.skip_to_content }}</a>
 
   <div class="site-chrome">
     <header class="site-header">
-      <div class="header-inner" role="group" aria-label="شريط الإحصاءات" tabindex="0">
+      <div class="header-inner" role="group" aria-label="{{ t.stats_strip_aria }}" tabindex="0">
         <div class="header-status">
           <span class="refresh-count" id="meta-countdown" data-generated-at="{{ meta.generated_at }}" data-has-snapshot="{{ meta.has_snapshot }}">{{ meta.countdown }}</span>
         </div>
-        <section class="stats" aria-label="ملخص المسابقة">
+        <section class="stats" aria-label="{{ t.competition_summary_aria }}">
           {% for stat in content.stats %}
           <div class="stat" title="{{ stat.note }}">
             <span class="stat-label">{{ stat.label }}</span>
@@ -107,13 +128,16 @@
     </header>
 
     {% block tabs %}
-    <nav class="tabs" aria-label="أقسام الموقع">
-      <a class="tab{% if active_tab == "overview" %} active{% endif %}" href="/overview"{% if active_tab == "overview" %} aria-current="page"{% endif %}>نظرة عامة</a>
-      <a class="tab{% if active_tab == "monitor" %} active{% endif %}" href="/monitor"{% if active_tab == "monitor" %} aria-current="page"{% endif %}>مراقبة المسابقة</a>
-      <a class="tab{% if active_tab == "articles" %} active{% endif %}" href="/articles"{% if active_tab == "articles" %} aria-current="page"{% endif %}>المقالات</a>
-      <a class="tab{% if active_tab == "users" %} active{% endif %}" href="/users"{% if active_tab == "users" %} aria-current="page"{% endif %}>المستخدمون</a>
-      <a class="tab{% if active_tab == "indices" %} active{% endif %}" href="/indices"{% if active_tab == "indices" %} aria-current="page"{% endif %}>المؤشرات</a>
-      <a class="tab{% if active_tab == "compare" %} active{% endif %}" href="/compare"{% if active_tab == "compare" %} aria-current="page"{% endif %}>مقارنة</a>
+    <nav class="tabs" aria-label="{{ t.site_sections_aria }}">
+      <a class="tab{% if active_tab == "overview" %} active{% endif %}" href="/overview"{% if active_tab == "overview" %} aria-current="page"{% endif %}>{{ t.nav_overview }}</a>
+      <a class="tab{% if active_tab == "monitor" %} active{% endif %}" href="/monitor"{% if active_tab == "monitor" %} aria-current="page"{% endif %}>{{ t.nav_monitor }}</a>
+      <a class="tab{% if active_tab == "articles" %} active{% endif %}" href="/articles"{% if active_tab == "articles" %} aria-current="page"{% endif %}>{{ t.nav_articles }}</a>
+      <a class="tab{% if active_tab == "users" %} active{% endif %}" href="/users"{% if active_tab == "users" %} aria-current="page"{% endif %}>{{ t.nav_users }}</a>
+      <a class="tab{% if active_tab == "indices" %} active{% endif %}" href="/indices"{% if active_tab == "indices" %} aria-current="page"{% endif %}>{{ t.nav_indices }}</a>
+      <a class="tab{% if active_tab == "compare" %} active{% endif %}" href="/compare"{% if active_tab == "compare" %} aria-current="page"{% endif %}>{{ t.nav_compare }}</a>
+      <span class="lang-switcher" aria-label="{{ t.language_switcher_aria }}">
+        {% for l in lang_switcher %}<a class="lang-opt{% if l.active %} active{% endif %}" href="{{ l.href }}"{% if l.active %} aria-current="true"{% endif %}>{{ l.label }}</a>{% endfor %}
+      </span>
     </nav>
     {% endblock %}
   </div>
@@ -124,19 +148,30 @@
 
   <footer class="site-footer">
     <div class="meta-status" id="meta-status" role="status" aria-live="polite">
-      <span class="meta-item" id="meta-updated"{% if !meta.has_snapshot %} hidden{% endif %}>آخر تحديث: <span class="meta-time" id="meta-time" dir="ltr">{{ meta.updated_at }}</span></span>
-      <span class="meta-item" id="meta-source-item"{% if meta.source == "" %} hidden{% endif %}>المصدر: <span id="meta-source">{% if meta.source == "replica+api" %}قاعدة بيانات المسابقة وواجهة ويكيبيديا{% else %}{% if meta.source == "demo" %}بيانات تجريبية{% else %}{{ meta.source }}{% endif %}{% endif %}</span></span>
-      <span class="meta-item" id="meta-wait"{% if meta.has_snapshot %} hidden{% endif %}>بانتظار أول تحديث</span>
-      <span class="meta-chip" id="meta-chip"{% if !(meta.has_snapshot && meta.stale) %} hidden{% endif %}>بيانات قديمة</span>
+      <span class="meta-item" id="meta-updated"{% if !meta.has_snapshot %} hidden{% endif %}>{{ t.meta_last_update }}: <span class="meta-time" id="meta-time" dir="ltr">{{ meta.updated_at }}</span></span>
+      <span class="meta-item" id="meta-source-item"{% if meta.source == "" %} hidden{% endif %}>{{ t.meta_source }}: <span id="meta-source">{% if meta.source == "replica+api" %}{{ t.source_replica_api }}{% else %}{% if meta.source == "demo" %}{{ t.source_demo }}{% else %}{{ meta.source }}{% endif %}{% endif %}</span></span>
+      <span class="meta-item" id="meta-wait"{% if meta.has_snapshot %} hidden{% endif %}>{{ t.meta_waiting }}</span>
+      <span class="meta-chip" id="meta-chip"{% if !(meta.has_snapshot && meta.stale) %} hidden{% endif %}>{{ t.meta_stale }}</span>
     </div>
-    <p class="footer-credits" aria-label="اعتمادات المشروع">
-      <span><span class="credit-label">المطور:</span> <a href="https://ar.wikipedia.org/wiki/مستخدم:لوقا" target="_blank" rel="noopener noreferrer">لوقا</a></span>
-      <span><span class="credit-label">البوت:</span> <a href="https://ar.wikipedia.org/wiki/مستخدم:LokasBot" target="_blank" rel="noopener noreferrer">LokasBot</a></span>
+    <p class="footer-credits" aria-label="{{ t.footer_credits_aria }}">
+      <span><span class="credit-label">{{ t.footer_developer }}</span> <a href="https://ar.wikipedia.org/wiki/مستخدم:لوقا" target="_blank" rel="noopener noreferrer">لوقا</a></span>
+      <span><span class="credit-label">{{ t.footer_bot }}</span> <a href="https://ar.wikipedia.org/wiki/مستخدم:LokasBot" target="_blank" rel="noopener noreferrer">LokasBot</a></span>
       <span><span class="credit-label">X:</span> <a href="https://x.com/lokas7755" target="_blank" rel="noopener noreferrer" dir="ltr">@lokas7755</a></span>
     </p>
-    <p>مشروع مفتوح المصدر · <a href="https://github.com/loka1/kwwiki" target="_blank" rel="noopener noreferrer">المستودع</a> · <a href="https://github.com/loka1/kwwiki/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">الترخيص: GPL-3.0</a> · <a href="/">المسابقات</a> · <a class="footer-status" href="/status">حالة النظام</a></p>
+    <p>{{ t.footer_open_source }} · <a href="https://github.com/loka1/kwwiki" target="_blank" rel="noopener noreferrer">{{ t.footer_repository }}</a> · <a href="https://github.com/loka1/kwwiki/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">{{ t.footer_license }}: GPL-3.0</a> · <a href="/">{{ t.contests_title }}</a> · <a class="footer-status" href="/status">{{ t.footer_status }}</a></p>
   </footer>
 
+  <script>
+    window.LOCALE = "{{ lang_code }}";
+    window.DIR = "{{ lang_dir }}";
+    window.I18N_SHELL = {
+      waiting: "{{ t.countdown_waiting }}",
+      refreshing: "{{ t.countdown_refreshing }}",
+      nextPrefix: "{{ t.countdown_next_prefix }}",
+      sourceReplicaApi: "{{ t.source_replica_api }}",
+      sourceDemo: "{{ t.source_demo }}"
+    };
+  </script>
   <script>
     (function () {
       var REFRESH_SECONDS = 300;
@@ -160,8 +195,8 @@
       }
 
       function sourceLabel(key) {
-        if (key === "replica+api") return "قاعدة بيانات المسابقة وواجهة ويكيبيديا";
-        if (key === "demo") return "بيانات تجريبية";
+        if (key === "replica+api") return window.I18N_SHELL.sourceReplicaApi;
+        if (key === "demo") return window.I18N_SHELL.sourceDemo;
         return key;
       }
 
@@ -172,16 +207,16 @@
       function tick() {
         if (!countdown) return;
         if (!hasSnapshot) {
-          countdown.textContent = "بانتظار أول تحديث";
+          countdown.textContent = window.I18N_SHELL.waiting;
           return;
         }
         var left = secondsLeft();
         if (left > 0) {
           countdown.textContent =
-            "التحديث القادم بعد " + pad(Math.floor(left / 60)) + ":" + pad(left % 60);
+            window.I18N_SHELL.nextPrefix + " " + pad(Math.floor(left / 60)) + ":" + pad(left % 60);
           return;
         }
-        countdown.textContent = "جارٍ التحديث…";
+        countdown.textContent = window.I18N_SHELL.refreshing;
         if (!retryTimer) poll();
       }
 

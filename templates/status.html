@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}حالة النظام{% endblock %}
+{% block title %}{{ t.system_status_label }}{% endblock %}
 
-{% block og_title %}حالة النظام{% endblock %}
+{% block og_title %}{{ t.system_status_label }}{% endblock %}
 
 {% block head %}
 <style>
@@ -172,94 +172,119 @@
 
 {% block content %}
 <section class="status" id="status-root" data-generated-at="{{ status.generated_epoch }}" data-has-snapshot="{{ status.has_snapshot }}">
-  <a class="status-back" href="/overview">العودة إلى النظرة العامة</a>
+  <a class="status-back" href="/overview">{{ t.status_back_overview }}</a>
 
   <header class="status-head">
-    <h1>حالة النظام</h1>
+    <h1>{{ t.system_status_label }}</h1>
     <span class="status-chip {{ status.chip_class }}" id="status-chip" role="status">{{ status.chip_text }}</span>
   </header>
 
-  <p class="status-intro">نظرة سريعة للقراءة فقط عن اللقطة الحالية: عمرها، وأعدادها المسجَّلة، وإصدار المخطط، وآخر محاولة تحديث. تتحدَّث البطاقات تلقائيًا كل دقيقة من دون إعادة تحميل الصفحة.</p>
+  <p class="status-intro">{{ t.status_intro }}</p>
 
   <section class="status-group" aria-labelledby="status-group-snapshot">
-    <h2 class="status-group-title" id="status-group-snapshot">اللقطة الحالية</h2>
+    <h2 class="status-group-title" id="status-group-snapshot">{{ t.status_group_snapshot }}</h2>
     <div class="status-grid">
       <article class="status-card">
-        <h3>عمر اللقطة</h3>
+        <h3>{{ t.status_age_label }}</h3>
         <p class="status-value" id="status-age">{% if status.has_snapshot %}{{ status.age }}{% else %}—{% endif %}</p>
-        <p class="status-note">وقت اللقطة: <span dir="ltr" id="status-generated">{{ status.generated }}</span></p>
+        <p class="status-note">{{ t.status_snapshot_time }}: <span dir="ltr" id="status-generated">{{ status.generated }}</span></p>
       </article>
 
       <article class="status-card">
-        <h3>المشاركون</h3>
+        <h3>{{ t.participants }}</h3>
         <p class="status-value" id="status-participants">{{ status.participants }}</p>
-        <p class="status-note">وفق اللقطة المخزَّنة</p>
+        <p class="status-note">{{ t.status_snapshot_based }}</p>
       </article>
 
       <article class="status-card">
-        <h3>المقالات</h3>
+        <h3>{{ t.articles }}</h3>
         <p class="status-value" id="status-articles">{{ status.articles }}</p>
-        <p class="status-note">مقالات منشأة داخل نافذة المسابقة</p>
+        <p class="status-note">{{ t.status_articles_created_note }}</p>
       </article>
 
       <article class="status-card">
-        <h3>إصدار المخطط</h3>
+        <h3>{{ t.status_schema }}</h3>
         <p class="status-value small" id="status-schema" dir="ltr">{{ status.schema_version }}</p>
-        <p class="status-note">مخطط قاعدة البيانات المحلّية</p>
+        <p class="status-note">{{ t.status_schema_note }}</p>
       </article>
     </div>
   </section>
 
   <section class="status-group" aria-labelledby="status-group-pipeline">
-    <h2 class="status-group-title" id="status-group-pipeline">التحديث والفحص</h2>
+    <h2 class="status-group-title" id="status-group-pipeline">{{ t.status_group_pipeline }}</h2>
     <div class="status-grid status-grid-pipeline">
       <article class="status-card">
-        <h3>آخر محاولة تحديث</h3>
+        <h3>{{ t.status_last_refresh }}</h3>
         <span class="status-badge {{ status.refresh_status_class }}" id="status-refresh-status">{{ status.refresh_status }}</span>
-        <p class="status-note">الانتهاء: <span dir="ltr" id="status-refresh-time">{{ status.refresh_time }}</span></p>
-        <p class="status-note">المدة: <span id="status-refresh-duration">{{ status.refresh_duration }}</span></p>
+        <p class="status-note">{{ t.status_finished }}: <span dir="ltr" id="status-refresh-time">{{ status.refresh_time }}</span></p>
+        <p class="status-note">{{ t.status_duration }}: <span id="status-refresh-duration">{{ status.refresh_duration }}</span></p>
       </article>
 
       <article class="status-card">
-        <h3>أحدث تعديل مستورد</h3>
+        <h3>{{ t.status_latest_revision_label }}</h3>
         <p class="status-value small" dir="ltr" id="status-latest-revision">{{ status.latest_revision }}</p>
-        <p class="status-note">تأخر النسخة: <span id="status-replica-lag">{{ status.replica_lag }}</span></p>
+        <p class="status-note">{{ t.status_replica_lag_note }}: <span id="status-replica-lag">{{ status.replica_lag }}</span></p>
       </article>
 
       <article class="status-card">
-        <h3>مصدر البيانات</h3>
+        <h3>{{ t.status_data_source_label }}</h3>
         <p class="status-value small" id="status-source">{% if meta.source == "replica+api" %}قاعدة بيانات المسابقة وواجهة ويكيبيديا{% else %}{% if meta.source == "demo" %}بيانات تجريبية{% else %}{% if meta.source == "" %}—{% else %}{{ meta.source }}{% endif %}{% endif %}{% endif %}</p>
-        <p class="status-note">مصدر اللقطة المعروضة حاليًا</p>
+        <p class="status-note">{{ t.status_current_source_note }}</p>
       </article>
 
       <article class="status-card">
-        <h3>فحص الصحة</h3>
+        <h3>{{ t.status_health_check_label }}</h3>
         <p class="status-value small" dir="ltr"><a href="/healthz">/healthz</a></p>
-        <p class="status-note">استجابة نصية قصيرة من الخادم نفسه</p>
+        <p class="status-note">{{ t.status_health_note }}</p>
       </article>
 
       <article class="status-card">
-        <h3>آخر نسخة احتياطية</h3>
+        <h3>{{ t.status_last_backup_label }}</h3>
         <span class="status-badge {{ status.backup_state_class }}" id="status-backup-state">{{ status.backup_state_text }}</span>
         <p class="status-value small" dir="auto" id="status-backup-at">{{ status.last_backup_at }}</p>
-        <p class="status-note">الحجم: <span id="status-backup-size">{{ status.last_backup_size }}</span></p>
+        <p class="status-note">{{ t.status_size_label }}: <span id="status-backup-size">{{ status.last_backup_size }}</span></p>
       </article>
     </div>
   </section>
 
   <div class="status-footer">
-    <span class="status-countdown" id="status-countdown">التحديث التلقائي بعد 01:00</span>
-    <span class="status-check">آخر فحص للصفحة: <span dir="ltr" id="status-check-time">الآن</span></span>
-    <span class="status-error" id="status-poll-error" hidden>تعذّر تحديث الحالة، وستُعاد المحاولة تلقائيًا.</span>
+    <span class="status-countdown" id="status-countdown">{{ t.status_auto_refresh_in }} 01:00</span>
+    <span class="status-check">{{ t.status_last_page_check }}: <span dir="ltr" id="status-check-time">{{ t.status_now }}</span></span>
+    <span class="status-error" id="status-poll-error" hidden>{{ t.status_poll_error }}</span>
     <ul class="status-links">
-      <li><a href="/overview">نظرة عامة</a></li>
-      <li><a href="/api/status">واجهة JSON</a></li>
+      <li><a href="/overview">{{ t.nav_overview }}</a></li>
+      <li><a href="/api/status">{{ t.status_json_api }}</a></li>
     </ul>
   </div>
 </section>
 {% endblock %}
 
 {% block scripts %}
+<script>
+  window.I18N_STATUS = {
+    locale: "{{ lang_code }}",
+    autoRefreshIn: "{{ t.status_auto_refresh_in }}",
+    now: "{{ t.status_now }}",
+    waiting: "{{ t.meta_waiting }}",
+    stale: "{{ t.status_chip_stale }}",
+    fresh: "{{ t.status_chip_fresh }}",
+    noBackup: "{{ t.no_backup_yet }}",
+    backupFresh: "{{ t.backup_fresh }}",
+    backupNeeds: "{{ t.backup_needs }}",
+    never: "{{ t.never }}",
+    noRefreshRecord: "{{ t.no_refresh_record }}",
+    refreshOk: "{{ t.refresh_status_ok }}",
+    refreshError: "{{ t.refresh_status_error }}",
+    sourceReplicaApi: "{{ t.source_replica_api }}",
+    sourceDemo: "{{ t.source_demo }}",
+    sizeBytes: "{{ t.size_bytes }}",
+    sizeKib: "{{ t.size_kib }}",
+    sizeMib: "{{ t.size_mib }}",
+    sizeGib: "{{ t.size_gib }}",
+    replicaSynced: "{{ t.replica_synced }}",
+    replicaBehind: "{{ t.replica_behind }}"
+  };
+</script>
 <script>
   (function () {
     var root = document.getElementById("status-root");
@@ -281,21 +306,54 @@
       return (value < 10 ? "0" : "") + value;
     }
 
-    function arabicCount(n, one, two, few, many) {
-      if (n === 1) return one;
-      if (n === 2) return two;
-      if (n >= 3 && n <= 10) return n + " " + few;
-      return n + " " + many;
+    var I18N = window.I18N_STATUS || { locale: "ar" };
+    var FORMS = {
+      ar: {
+        second: { one: "ثانية واحدة", two: "ثانيتان", few: "ثوانٍ", many: "ثانية" },
+        minute: { one: "دقيقة واحدة", two: "دقيقتان", few: "دقائق", many: "دقيقة" },
+        hour:   { one: "ساعة واحدة",  two: "ساعتان",  few: "ساعات",  many: "ساعة" },
+        day:    { one: "يوم واحد",    two: "يومان",    few: "أيام",    many: "يومًا" }
+      },
+      en: {
+        second: { one: "second", two: "seconds", few: "seconds", many: "seconds" },
+        minute: { one: "minute", two: "minutes", few: "minutes", many: "minutes" },
+        hour:   { one: "hour",   two: "hours",   few: "hours",   many: "hours" },
+        day:    { one: "day",    two: "days",    few: "days",    many: "days" }
+      },
+      fr: {
+        second: { one: "seconde", two: "secondes", few: "secondes", many: "secondes" },
+        minute: { one: "minute",  two: "minutes",  few: "minutes",  many: "minutes" },
+        hour:   { one: "heure",   two: "heures",   few: "heures",   many: "heures" },
+        day:    { one: "jour",    two: "jours",    few: "jours",    many: "jours" }
+      },
+      de: {
+        second: { one: "Sekunde", two: "Sekunden", few: "Sekunden", many: "Sekunden" },
+        minute: { one: "Minute",  two: "Minuten",  few: "Minuten",  many: "Minuten" },
+        hour:   { one: "Stunde",  two: "Stunden",  few: "Stunden",  many: "Stunden" },
+        day:    { one: "Tag",     two: "Tage",     few: "Tage",     many: "Tage" }
+      }
+    };
+    function formsFor(kind) {
+      return (FORMS[I18N.locale] || FORMS.ar)[kind];
+    }
+    function countUnit(n, forms) {
+      if (I18N.locale === "ar") {
+        if (n === 1) return forms.one;
+        if (n === 2) return forms.two;
+        if (n >= 3 && n <= 10) return n + " " + forms.few;
+        return n + " " + forms.many;
+      }
+      return n + " " + (n === 1 ? forms.one : forms.many);
     }
 
     function humanSeconds(seconds) {
       var s = Math.max(0, Math.floor(seconds));
-      if (s < 60) return arabicCount(s, "ثانية واحدة", "ثانيتان", "ثوانٍ", "ثانية");
+      if (s < 60) return countUnit(s, formsFor("second"));
       var m = Math.floor(s / 60);
-      if (m < 60) return arabicCount(m, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+      if (m < 60) return countUnit(m, formsFor("minute"));
       var h = Math.floor(m / 60);
-      if (h < 24) return arabicCount(h, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
-      return arabicCount(Math.floor(h / 24), "يوم واحد", "يومان", "أيام", "يومًا");
+      if (h < 24) return countUnit(h, formsFor("hour"));
+      return countUnit(Math.floor(h / 24), formsFor("day"));
     }
 
     function iso(ts) {
@@ -313,39 +371,25 @@
 
     function humanSize(bytes) {
       var b = Math.max(0, Math.floor(Number(bytes) || 0));
-      if (b < 1024) return grouped(b) + " بايت";
+      if (b < 1024) return grouped(b) + " " + (I18N.sizeBytes || "B");
       var kib = b / 1024;
-      if (kib < 1024) return sizeText(kib) + " ك.ب";
+      if (kib < 1024) return sizeText(kib) + " " + (I18N.sizeKib || "KiB");
       var mib = kib / 1024;
-      if (mib < 1024) return sizeText(mib) + " م.ب";
-      return sizeText(mib / 1024) + " ج.ب";
+      if (mib < 1024) return sizeText(mib) + " " + (I18N.sizeMib || "MiB");
+      return sizeText(mib / 1024) + " " + (I18N.sizeGib || "GiB");
     }
 
     function refreshLabel(status) {
-      if (status === "ok") return "ناجح";
-      if (status === "error") return "فاشل";
+      if (status === "ok") return I18N.refreshOk || "ok";
+      if (status === "error") return I18N.refreshError || "error";
       return String(status);
     }
 
     function lagLabel(seconds) {
       if (seconds === null || seconds === undefined) return "—";
       var s = Math.max(0, Math.floor(Number(seconds) || 0));
-      if (s <= 120) return "متزامن";
-      if (s < 3600) {
-        return "متأخر " + arabicCount(Math.floor(s / 60), "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
-      }
-      if (s < 86400) {
-        var hours = Math.floor(s / 3600);
-        var minutes = Math.floor((s % 3600) / 60);
-        var parts = arabicCount(hours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
-        if (minutes > 0) parts += " و" + arabicCount(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
-        return "متأخر " + parts;
-      }
-      var days = Math.floor(s / 86400);
-      var restHours = Math.floor((s % 86400) / 3600);
-      var dayText = arabicCount(days, "يوم واحد", "يومان", "أيام", "يومًا");
-      if (restHours > 0) dayText += " و" + arabicCount(restHours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
-      return "متأخر " + dayText;
+      if (s <= 120) return (I18N.replicaSynced || "synced") + " (" + humanSeconds(s) + ")";
+      return (I18N.replicaBehind || "behind") + " " + humanSeconds(s);
     }
 
     function setText(id, text) {
@@ -370,13 +414,13 @@
       if (!chip) return;
       var age = ageNow();
       if (age === null) {
-        chip.textContent = "بانتظار أول تحديث";
+        chip.textContent = I18N.waiting || "waiting";
         chip.className = "status-chip wait";
       } else if (age >= STALE_S) {
-        chip.textContent = "بيانات قديمة";
+        chip.textContent = I18N.stale || "stale";
         chip.className = "status-chip stale";
       } else {
-        chip.textContent = "بيانات حديثة";
+        chip.textContent = I18N.fresh || "fresh";
         chip.className = "status-chip fresh";
       }
     }
@@ -390,11 +434,15 @@
     function renderBackupState(backupAt, serverStale) {
       var el = byId("status-backup-state");
       if (!el) return;
+      if (backupAt === null) {
+        el.textContent = I18N.noBackup || "—";
+        el.className = "status-badge none";
+        return;
+      }
       var stale =
-        backupAt === null ||
         serverStale === true ||
         Math.max(0, Math.floor(Date.now() / 1000) - backupAt) > BACKUP_STALE_S;
-      el.textContent = stale ? "تحتاج نسخة" : "حديثة";
+      el.textContent = stale ? (I18N.backupNeeds || "stale") : (I18N.backupFresh || "fresh");
       el.className = "status-badge " + (stale ? "error" : "ok");
     }
 
@@ -404,8 +452,8 @@
       setText(
         "status-countdown",
         left > 0
-          ? "التحديث التلقائي بعد " + pad(Math.floor(left / 60)) + ":" + pad(left % 60)
-          : "جارٍ التحديث…"
+          ? (I18N.autoRefreshIn || "Auto refresh in") + " " + pad(Math.floor(left / 60)) + ":" + pad(left % 60)
+          : (window.I18N_SHELL ? window.I18N_SHELL.refreshing : "…")
       );
     }
 
@@ -424,13 +472,13 @@
       setText("status-schema", data.schema_version === null || data.schema_version === undefined ? "—" : String(data.schema_version));
 
       var backupAt = data.last_backup_at === null || data.last_backup_at === undefined ? null : Number(data.last_backup_at);
-      setText("status-backup-at", backupAt === null ? "لا توجد نسخة بعد" : iso(backupAt));
+      setText("status-backup-at", backupAt === null ? (I18N.never || "—") : iso(backupAt));
       var backupSize = data.last_backup_size === null || data.last_backup_size === undefined ? null : Number(data.last_backup_size);
       setText("status-backup-size", backupSize === null ? "—" : humanSize(backupSize));
       renderBackupState(backupAt, data.backup_stale);
 
       var run = data.refresh;
-      setText("status-refresh-status", run ? refreshLabel(run.status) : "لا يوجد سجل تحديث");
+      setText("status-refresh-status", run ? refreshLabel(run.status) : (I18N.noRefreshRecord || "—"));
       var badge = byId("status-refresh-status");
       if (badge) {
         badge.className = "status-badge " + (!run ? "none" : run.status === "ok" ? "ok" : "error");

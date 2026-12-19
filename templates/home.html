@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}نظرة عامة — تحليل مساهمات المسابقة{% endblock %}
+{% block title %}{{ t.overview_title }}{% endblock %}
 
-{% block og_title %}نظرة عامة — تحليل مساهمات المسابقة{% endblock %}
+{% block og_title %}{{ t.overview_title }}{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/apexcharts@4.7.0/dist/apexcharts.css" integrity="sha384-GF1s8jF32zLD57ceFeeUbNlkqBeskIzefks9OiUhn+m5GiKoRcZwv97Mdfhv30dy" crossorigin="anonymous">
@@ -544,7 +544,7 @@
 {% if content.updated_at != "" %}
 <p class="note">تُحدَّث الأرقام كل خمس دقائق من قاعدة بيانات المسابقة وواجهة ويكيبيديا. الأقسام الثقيلة تُحمَّل عند ظهورها.</p>
 {% else %}
-<p class="note">لا توجد بيانات بعد. تُحدَّث الأرقام تلقائيًا كل خمس دقائق من مصادر المسابقة.</p>
+<p class="note">{{ t.no_data }}</p>
 {% endif %}
 
 <section class="panel progress-panel" id="sec-progress" aria-label="تقدم المسابقة" aria-busy="true">
@@ -570,7 +570,7 @@
     <div class="progress-track is-loading" id="progress-bar" role="progressbar" aria-label="نسبة ما انقضى من المسابقة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <span class="progress-fill" id="progress-fill"></span>
     </div>
-    <p class="progress-dates" id="progress-dates">جارٍ تحميل البيانات…</p>
+    <p class="progress-dates" id="progress-dates">{{ t.loading }}</p>
   </div>
 </section>
 
@@ -579,8 +579,8 @@
     <h2>خريطة الحرارة</h2>
     <div class="heatmap-controls">
       <label class="filter-search">
-        <span class="filter-label">بحث</span>
-        <input type="search" id="f-search" placeholder="اسم المستخدم" autocomplete="off" spellcheck="false" aria-label="بحث باسم المستخدم">
+        <span class="filter-label">{{ t.search_label }}</span>
+        <input type="search" id="f-search" placeholder="{{ t.th_user }}" autocomplete="off" spellcheck="false" aria-label="{{ t.search_label }}">
       </label>
 
       <details class="filter" id="f-users">
@@ -599,7 +599,7 @@
           <details class="subfilter" id="f-groups" hidden>
             <summary>المجموعات <span class="filter-value" id="v-groups">—</span></summary>
             <div class="filter-menu" id="group-menu">
-              <p class="filter-hint">جارٍ تحميل المجموعات…</p>
+              <p class="filter-hint">{{ t.loading }}</p>
             </div>
           </details>
           <details class="subfilter" id="f-edits">
@@ -681,7 +681,7 @@
     <div class="load-placeholder">
       <span class="skeleton"></span>
       <span class="skeleton skeleton-short"></span>
-      <span class="load-note">جارٍ تحميل البيانات…</span>
+      <span class="load-note">{{ t.loading }}</span>
     </div>
   </div>
   <p class="heatmap-note" id="heatmap-note">بيانات اليوم: مساحة البطاقة بحسب المقياس المختار، واللون بحسب التغير (أخضر ارتفاع، أحمر انخفاض) أو الحجم النسبي (تدرج أزرق).</p>
@@ -698,7 +698,7 @@
       <ul class="pulse-list" id="pulse-list">
         <li class="load-placeholder">
           <span class="skeleton skeleton-short"></span>
-          <span class="load-note">جارٍ تحميل البيانات…</span>
+          <span class="load-note">{{ t.loading }}</span>
         </li>
       </ul>
     </div>
@@ -715,7 +715,7 @@
             </tr>
           </thead>
           <tbody id="pulse-data-body">
-            <tr><td colspan="3" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+            <tr><td colspan="3" class="chart-data-empty">{{ t.loading }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -746,7 +746,7 @@
       <div id="participation-chart" class="panel-chart" role="img" tabindex="0" aria-label="مشاركة المستخدمين: جارٍ تحميل البيانات">
         <div class="load-placeholder">
           <span class="skeleton"></span>
-          <span class="load-note">جارٍ تحميل البيانات…</span>
+          <span class="load-note">{{ t.loading }}</span>
         </div>
       </div>
       <div class="participation-trend">
@@ -754,7 +754,7 @@
         <div id="participation-trend-chart" role="img" tabindex="0" aria-label="اتجاه آخر 7 أيام: جارٍ تحميل البيانات" aria-describedby="participation-indicators-desc">
           <div class="load-placeholder">
             <span class="skeleton skeleton-short"></span>
-            <span class="load-note">جارٍ تحميل البيانات…</span>
+            <span class="load-note">{{ t.loading }}</span>
           </div>
         </div>
       </div>
@@ -770,7 +770,7 @@
               </tr>
             </thead>
             <tbody id="participation-data-body">
-              <tr><td colspan="2" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+              <tr><td colspan="2" class="chart-data-empty">{{ t.loading }}</td></tr>
             </tbody>
           </table>
         </div>
@@ -801,7 +801,7 @@
           </tr>
         </thead>
         <tbody id="top-daily-body">
-          <tr><td colspan="3" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+          <tr><td colspan="3" class="chart-data-empty">{{ t.loading }}</td></tr>
         </tbody>
       </table>
     </div>
@@ -837,7 +837,7 @@
           <tr>
             <td colspan="4" class="empty-cell">
               <span class="skeleton skeleton-short"></span>
-              <span class="load-note">جارٍ تحميل البيانات…</span>
+              <span class="load-note">{{ t.loading }}</span>
             </td>
           </tr>
         </tbody>
@@ -852,7 +852,7 @@
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="review-list">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
     <p class="panel-note review-note">مرتبة حسب أقل عدد مراجع معروفة، ثم أصغر حجم. إشارة للمراجعة البشرية فقط وليست حكمًا آليًا.</p>
   </section>
@@ -875,7 +875,7 @@
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="streak-list">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
     <p class="panel-note">السلسلة الحالية تنتهي بآخر يوم في البيانات، وتظهر السلاسل الممتدة ليومين فأكثر.</p>
   </section>
@@ -890,7 +890,7 @@
       <div class="load-placeholder quality-load">
         <span class="skeleton"></span>
         <span class="skeleton skeleton-short"></span>
-        <span class="load-note">جارٍ تحميل البيانات…</span>
+        <span class="load-note">{{ t.loading }}</span>
       </div>
     </div>
   </section>
@@ -913,7 +913,7 @@
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ul class="rank-list" id="arrivals-list">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ul>
   </section>
 
@@ -926,7 +926,7 @@
       </div>
     </div>
     <ol class="rank-list" id="review-flag-list">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
     <p class="panel-note">مقالات بعدد مراجع أو تصنيفات معروف يساوي صفرًا. الرابط يفتح القائمة مرتبة تصاعديًا.</p>
   </section>
@@ -942,7 +942,7 @@
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="best-list">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
     <p class="panel-note best-note">بحسب عدد المراجع المعروفة، ثم الحجم.</p>
   </section>
@@ -954,7 +954,7 @@
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ul class="rank-list new-list" id="new-users">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ul>
   </section>
 
@@ -968,7 +968,7 @@
       <div class="load-placeholder">
         <span class="skeleton"></span>
         <span class="skeleton skeleton-short"></span>
-        <span class="load-note">جارٍ تحميل البيانات…</span>
+        <span class="load-note">{{ t.loading }}</span>
       </div>
     </div>
   </section>
@@ -989,7 +989,7 @@
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="rank-creators">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
   </section>
 
@@ -1000,7 +1000,7 @@
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="rank-editors">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
   </section>
 
@@ -1011,7 +1011,7 @@
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="rank-active">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
   </section>
 
@@ -1022,7 +1022,7 @@
     </div>
     <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
     <ol class="rank-list" id="rank-bytes">
-      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">جارٍ تحميل البيانات…</span></li>
+      <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
   </section>
 </div>
@@ -1040,7 +1040,7 @@
       <div class="load-placeholder">
         <span class="skeleton"></span>
         <span class="skeleton skeleton-short"></span>
-        <span class="load-note">جارٍ تحميل البيانات…</span>
+        <span class="load-note">{{ t.loading }}</span>
       </div>
     </div>
   </section>
@@ -1054,7 +1054,7 @@
     <div class="quality-grid" id="quality-grid">
       <div class="load-placeholder quality-load">
         <span class="skeleton skeleton-short"></span>
-        <span class="load-note">جارٍ تحميل البيانات…</span>
+        <span class="load-note">{{ t.loading }}</span>
       </div>
     </div>
   </section>
@@ -1075,7 +1075,7 @@
       <div class="load-placeholder">
         <span class="skeleton"></span>
         <span class="skeleton skeleton-short"></span>
-        <span class="load-note">جارٍ تحميل البيانات…</span>
+        <span class="load-note">{{ t.loading }}</span>
       </div>
     </div>
   </div>
@@ -1094,7 +1094,7 @@
         </thead>
         <tbody id="activity-data-body">
           <tr>
-            <td colspan="4" class="chart-data-empty">جارٍ تحميل البيانات…</td>
+            <td colspan="4" class="chart-data-empty">{{ t.loading }}</td>
           </tr>
         </tbody>
       </table>
@@ -1123,7 +1123,7 @@
         <tr>
           <td colspan="5" class="empty-cell">
             <span class="skeleton skeleton-short"></span>
-            <span class="load-note">جارٍ تحميل البيانات…</span>
+            <span class="load-note">{{ t.loading }}</span>
           </td>
         </tr>
       </tbody>
@@ -1157,6 +1157,9 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/apexcharts@4.7.0/dist/apexcharts.min.js" integrity="sha384-Hf0cGsweCbozkRP14s5KIue6STJYKaoipB/i1gTdbX+umKD59qA/Szk42FPMuKtB" crossorigin="anonymous"></script>
 <script>
+  window.LOCALE = "{{ lang_code }}";
+  window.DIR = "{{ lang_dir }}";
+
   (function () {
     var users = [];
     var groups = [];

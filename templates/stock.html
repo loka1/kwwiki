@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}{% if active_tab == "indices" %}المؤشرات{% else %}المستخدمون{% endif %} — تحليل مساهمات المسابقة{% endblock %}
+{% block title %}{% if active_tab == "indices" %}{{ t.stock_indices_title }}{% else %}{{ t.stock_users_title }}{% endif %}{% endblock %}
 
-{% block og_title %}{% if active_tab == "indices" %}المؤشرات{% else %}المستخدمون{% endif %} — تحليل مساهمات المسابقة{% endblock %}
+{% block og_title %}{% if active_tab == "indices" %}{{ t.stock_indices_title }}{% else %}{{ t.stock_users_title }}{% endif %}{% endblock %}
 
 {% block head %}
 <style>
@@ -610,8 +610,8 @@
 
 <div class="stock-view-switch filter-cluster" role="group" aria-labelledby="stock-view-switch-label">
   <span class="filter-cluster-label" id="stock-view-switch-label">طريقة العرض</span>
-  <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/users"{% if mode == "user" %} aria-current="page"{% endif %}>المستخدمون</a>
-  <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/indices"{% if mode == "index" %} aria-current="page"{% endif %}>المؤشرات</a>
+  <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/users"{% if mode == "user" %} aria-current="page"{% endif %}>{{ t.nav_users }}</a>
+  <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/indices"{% if mode == "index" %} aria-current="page"{% endif %}>{{ t.nav_indices }}</a>
 </div>
 
 <div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}" data-start="{{ competition_start }}" data-empty="{% if mode == "user" && items.is_empty() %}true{% else %}false{% endif %}">
@@ -644,13 +644,13 @@
       {% if items.is_empty() %}
       <p class="stock-empty panel-note" role="status">لا يوجد مستخدمون في هذه اللقطة بعد.</p>
       {% endif %}
-      <p class="stock-filter-empty panel-note" id="stock-filter-empty" role="status" hidden>لا توجد نتائج مطابقة.</p>
+      <p class="stock-filter-empty panel-note" id="stock-filter-empty" role="status" hidden>{{ t.no_results }}</p>
     </div>
   </aside>
 
   <section class="stock-main">
     <div class="stock-head">
-      <h2 id="stock-symbol">{% if !selected.is_empty() %}{{ selected }}{% else %}{% if mode == "user" %}لا يوجد مستخدمون بعد{% else %}لا توجد بيانات بعد{% endif %}{% endif %}</h2>
+      <h2 id="stock-symbol">{% if !selected.is_empty() %}{{ selected }}{% else %}{% if mode == "user" %}{{ t.no_data }}{% else %}{{ t.no_data }}{% endif %}{% endif %}</h2>
       <div class="stock-head-actions">
         <a class="fit-button compare-link" id="compare-link" href="/compare?mode={{ mode }}&a={{ selected_key|urlencode }}" title="{% if mode == "user" %}قارن هذا المستخدم بمستخدم آخر{% else %}قارن هذا المؤشر بمؤشر آخر{% endif %}"{% if selected_key.is_empty() %} hidden{% endif %}>قارن</a>
         <button type="button" id="download-csv" class="fit-button csv-button" disabled title="تنزيل الشموع المحمّلة كملف CSV">تنزيل CSV</button>
@@ -729,7 +729,7 @@
     <p class="drawing-status" id="drawing-status" role="status" aria-live="polite">أدوات الرسم: «خط سعر أفقي» بنقرة واحدة، و«خط اتجاه» أو «مستطيل» بنقرتين. اضغط Esc للإلغاء.</p>
 
     {% if mode == "user" && items.is_empty() %}
-    <p class="panel-note" id="stock-empty">لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.</p>
+    <p class="panel-note" id="stock-empty">{{ t.no_data }}</p>
     {% endif %}
 
     {% if mode == "user" %}
@@ -758,7 +758,7 @@
     <div class="chart-controls" aria-label="عناصر التحكم في الرسم">
       <section class="filter-cluster" aria-labelledby="tool-range-label">
         <span class="filter-cluster-label" id="tool-range-label">الفترة</span>
-        <div class="mini-tabs" id="range-tabs" role="group" aria-label="اختر الفترة" hidden>
+        <div class="mini-tabs" id="range-tabs" role="group" aria-label="{{ t.range_label }}" hidden>
           <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
           <button type="button" class="mini-tab range-tab" data-range="6h" aria-pressed="false">6 ساعات</button>
           <button type="button" class="mini-tab range-tab" data-range="12h" aria-pressed="false">12 ساعة</button>
@@ -825,7 +825,7 @@
           <button type="button" class="fit-button chart-tool" id="chart-fullscreen" aria-pressed="false" title="عرض الرسم على كامل الشاشة">ملء الشاشة</button>
           <button type="button" class="fit-button chart-tool" id="chart-snapshot" title="تنزيل صورة الرسم">صورة</button>
           <button type="button" class="fit-button chart-tool" id="line-tool" aria-pressed="false" title="خط سعر أفقي: اضغط على الرسم لإضافة خط">خط سعر</button>
-          <button type="button" class="fit-button chart-tool" id="line-clear" disabled title="لا توجد خطوط لمسحها">مسح الخطوط</button>
+          <button type="button" class="fit-button chart-tool" id="line-clear" disabled title="{{ t.reset }}">مسح الخطوط</button>
         </div>
       </section>
       <details class="filter-cluster advanced" id="advanced-indicators" open>
@@ -862,12 +862,12 @@
           <strong class="summary-value" id="summary-avg">—</strong>
         </div>
       </div>
-      <p class="summary-caption" id="summary-caption" role="status" aria-live="polite">جارٍ تحميل الملخص…</p>
+      <p class="summary-caption" id="summary-caption" role="status" aria-live="polite">{{ t.loading }}</p>
     </div>
 
     <div id="candle-chart" class="candle-chart" role="img" aria-label="مخطط شموع للبيانات المحمّلة"
       tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight + - Home Control+z" aria-describedby="chart-keys-hint">
-      <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
+      <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>{{ t.loading }}</span>
       <div class="chart-legend" id="chart-legend">
         <p class="legend-hint" id="legend-hint">حرّك المؤشر على الشموع</p>
         <div class="legend-body" id="legend-body" hidden>
@@ -914,12 +914,12 @@
             </tr>
           </thead>
           <tbody id="chart-data-body">
-            <tr><td colspan="7" class="chart-data-empty">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</td></tr>
+            <tr><td colspan="7" class="chart-data-empty">{% if mode == "user" && items.is_empty() %}{{ t.no_data }}{% else %}{{ t.loading }}{% endif %}</td></tr>
           </tbody>
         </table>
       </div>
     </details>
-    <p class="chart-status {% if mode == "user" && items.is_empty() %}is-empty{% else %}is-loading{% endif %}" id="chart-status" role="status" aria-live="polite">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</p>
+    <p class="chart-status {% if mode == "user" && items.is_empty() %}is-empty{% else %}is-loading{% endif %}" id="chart-status" role="status" aria-live="polite">{% if mode == "user" && items.is_empty() %}{{ t.no_data }}{% else %}{{ t.loading }}{% endif %}</p>
 
     {% if mode == "user" %}
     <section class="panel recent-panel" aria-label="أحدث مقالات المستخدم">
@@ -1011,13 +1011,16 @@
 
 {% block scripts %}
 <script>
+  window.LOCALE = "{{ lang_code }}";
+  window.DIR = "{{ lang_dir }}";
+
   (function () {
     var root = document.querySelector(".stock-layout");
     var mode = root.getAttribute("data-mode");
     var links = Array.prototype.slice.call(document.querySelectorAll(".stock-link"));
     var noSymbols = links.length === 0;
     var EMPTY_MESSAGE = mode === "user"
-      ? "لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث."
+      ? "{{ t.no_data }}"
       : "لا توجد بيانات كافية لهذه المؤشرات بعد.";
     function emptyDataMessage() {
       if (noSymbols) return EMPTY_MESSAGE;
@@ -2203,7 +2206,7 @@
       lineClearButton.textContent = count ? "مسح الخطوط (" + count + ")" : "مسح الخطوط";
       lineClearButton.title = count
         ? "امسح " + count + (count === 1 ? " خط سعر" : " من خطوط السعر")
-        : "لا توجد خطوط لمسحها";
+        : "{{ t.reset }}";
     }
     function setLineMode(on) {
       lineModeOn = !!on;
@@ -3282,7 +3285,7 @@
         return;
       }
       setLoading(true);
-      setStatus("جارٍ تحميل البيانات…", "loading");
+      setStatus("{{ t.loading }}", "loading");
       setSummaryCaption("جارٍ تحديث الملخص…");
       var loadingName = seriesName();
       dataTableMessage(

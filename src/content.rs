@@ -19,25 +19,45 @@ pub struct IndexCard {
     pub spark: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Contest {
-    pub name: &'static str,
-    pub period: &'static str,
-    pub status: &'static str,
+    pub name: String,
+    pub period: String,
+    pub status: String,
     pub href: &'static str,
 }
 
 /// Registered competitions, most recent first. Adding a competition here is
 /// the only supported way to list one; there is no runtime write path.
-const CONTESTS: &[Contest] = &[Contest {
-    name: "مسابقة ويكيبيديا العربية الكبرى",
-    period: "10 ديسمبر 2026 – 30 يناير 2027",
-    status: "نشطة",
-    href: "/overview",
-}];
-
-pub fn contests() -> &'static [Contest] {
-    CONTESTS
+pub fn contests(locale: crate::i18n::Locale) -> Vec<Contest> {
+    let (name, period, status) = match locale {
+        crate::i18n::Locale::Ar => (
+            "مسابقة ويكيبيديا العربية الكبرى",
+            "10 ديسمبر 2026 – 30 يناير 2027",
+            "نشطة",
+        ),
+        crate::i18n::Locale::En => (
+            "Arabic Wikipedia Grand Contest",
+            "10 December 2026 – 30 January 2027",
+            "Active",
+        ),
+        crate::i18n::Locale::Fr => (
+            "Grand concours de Wikipédia en arabe",
+            "10 décembre 2026 – 30 janvier 2027",
+            "Actif",
+        ),
+        crate::i18n::Locale::De => (
+            "Großer Wettbewerb der arabischen Wikipedia",
+            "10. Dezember 2026 – 30. Januar 2027",
+            "Aktiv",
+        ),
+    };
+    vec![Contest {
+        name: name.into(),
+        period: period.into(),
+        status: status.into(),
+        href: "/overview",
+    }]
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -77,13 +97,15 @@ mod tests {
 
     #[test]
     fn contests_are_well_formed() {
-        let contests = contests();
-        assert!(!contests.is_empty());
-        for contest in contests {
-            assert!(!contest.name.is_empty());
-            assert!(!contest.period.is_empty());
-            assert!(!contest.status.is_empty());
-            assert!(contest.href.starts_with('/'));
+        for locale in crate::i18n::Locale::all() {
+            let contests = contests(locale);
+            assert!(!contests.is_empty());
+            for contest in contests {
+                assert!(!contest.name.is_empty());
+                assert!(!contest.period.is_empty());
+                assert!(!contest.status.is_empty());
+                assert!(contest.href.starts_with('/'));
+            }
         }
     }
 }

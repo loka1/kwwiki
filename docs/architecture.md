@@ -71,9 +71,10 @@ middleware that stamps `Cache-Control: no-cache` on every response except
 `304` for the seven snapshot pages (`/`, `/overview`, `/monitor`, `/articles`,
 `/users`, `/indices`, `/compare`). The validator hashes a build fingerprint (FNV-1a over `src/`, `templates/`,
 `static/app.css`, `data/home.json`, `Cargo.toml`, `Cargo.lock` and `build.rs`),
-the snapshot generation time, its stale bit and the full URI, so it is identical across
-replicas of one commit while a deploy or a different query never reuses a stale
-page. `/articles` with a rolling `range` is excluded because its rows follow
+the snapshot generation time, its stale bit, the resolved UI locale, and the full URI, so it is identical across
+replicas of one commit while a deploy, a different query, or a different locale never reuses a stale
+page. Localized page responses emit `Vary: cookie`; a valid explicit `?lang=` also sets the `lang` cookie (`Path=/; Max-Age=31536000; SameSite=Lax`).
+`/articles` with a rolling `range` is excluded because its rows follow
 wall-clock time; `/status` and `/api/*` keep `no-cache` without an ETag. HTML and JSON bodies measure roughly 80% smaller on the wire;
 the headers apply to the snapshot pages and all `/api/*` endpoints.
 

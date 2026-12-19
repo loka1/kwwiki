@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::db::Db;
+use crate::i18n::{self, Locale, Messages};
 use crate::model::Snapshot;
 use crate::time;
 
@@ -58,6 +59,7 @@ pub struct PageQuery {
     sort: Option<String>,
     dir: Option<String>,
     per_page: Option<String>,
+    lang: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -74,12 +76,14 @@ pub struct RangeQuery {
     view: Option<String>,
     /// Participant name for `view=user-articles`.
     u: Option<String>,
+    lang: Option<String>,
 }
 
 #[derive(Deserialize)]
 pub struct SymbolQuery {
     u: Option<String>,
     status: Option<String>,
+    lang: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -90,6 +94,7 @@ pub struct CompareQuery {
     i: Option<String>,
     m: Option<String>,
     status: Option<String>,
+    lang: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -285,9 +290,52 @@ fn has_rolling_articles_range(uri: &Uri) -> bool {
     })
 }
 
+fn query_lang(uri: &Uri) -> Option<String> {
+    let query = uri.query()?;
+    for pair in query.split('&') {
+        let mut it = pair.splitn(2, '=');
+        let key = it.next().unwrap_or("");
+        let value = it.next().unwrap_or("");
+        if key == "lang" {
+            return Some(value.replace('+', " "));
+        }
+    }
+    None
+}
+
+pub fn resolve_request_locale(
+    query_lang: Option<&str>,
+    headers: &axum::http::HeaderMap,
+) -> (Locale, bool) {
+    let cookie = headers.get(header::COOKIE).and_then(|v| v.to_str().ok());
+    let locale = i18n::resolve_locale(query_lang, cookie);
+    let set_cookie = query_lang.and_then(Locale::from_code).is_some();
+    (locale, set_cookie)
+}
+
+pub fn attach_lang_cookie(response: &mut Response, locale: Locale, set_cookie: bool) {
+    // Always vary cookie on localized pages so caches don't mix locales.
+    if !response.headers().contains_key(header::VARY) {
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("cookie"));
+    }
+    if !set_cookie {
+        return;
+    }
+    let value = format!(
+        "lang={}; Path=/; Max-Age=31536000; SameSite=Lax",
+        locale.code()
+    );
+    if let Ok(v) = HeaderValue::from_str(&value) {
+        response.headers_mut().insert(header::SET_COOKIE, v);
+    }
+}
+
 /// Answer `If-None-Match` for snapshot pages before rendering them. The ETag
-/// covers the build fingerprint, snapshot generation/staleness and full URI, so
-/// query-shaped pages (e.g. `/articles?q=…`) never share a validator.
+/// covers the build fingerprint, snapshot generation/staleness, full URI and
+/// resolved locale, so query-shaped pages (e.g. `/articles?q=…`) and
+/// cookie-selected locales never share a validator.
 pub async fn page_etag(State(state): State<AppState>, request: Request, next: Next) -> Response {
     if request.method() != Method::GET && request.method() != Method::HEAD {
         return next.run(request).await;
@@ -303,10 +351,16 @@ pub async fn page_etag(State(state): State<AppState>, request: Request, next: Ne
         return next.run(request).await;
     }
     let snapshot = state.cache.get();
+    let cookie = request
+        .headers()
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok());
+    let locale = i18n::resolve_locale(query_lang(request.uri()).as_deref(), cookie);
     let mut hasher = DefaultHasher::new();
     env!("KW_BUILD_FINGERPRINT").hash(&mut hasher);
     snapshot.generated_at.hash(&mut hasher);
     snapshot_stale(&snapshot).hash(&mut hasher);
+    locale.code().hash(&mut hasher);
     request
         .uri()
         .path_and_query()
@@ -319,17 +373,24 @@ pub async fn page_etag(State(state): State<AppState>, request: Request, next: Ne
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value.split(',').any(|tag| tag.trim() == etag))
     {
-        return (
+        let mut response = (
             StatusCode::NOT_MODIFIED,
             [(header::ETAG, HeaderValue::from_str(&etag).unwrap())],
         )
             .into_response();
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("cookie"));
+        return response;
     }
     let mut response = next.run(request).await;
     if response.status().is_success() {
         if let Ok(value) = HeaderValue::from_str(&etag) {
             response.headers_mut().insert(header::ETAG, value);
         }
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("cookie"));
     }
     response
 }
@@ -339,9 +400,16 @@ pub fn snapshot_stale(snapshot: &Snapshot) -> bool {
     !snapshot.is_live() || time::now().saturating_sub(snapshot.generated_at) > STALE_AFTER_S
 }
 
-fn meta_status(snapshot: &Snapshot) -> MetaStatus {
+fn meta_status(snapshot: &Snapshot, t: &Messages) -> MetaStatus {
     let live = snapshot.is_live();
     let remaining = (snapshot.generated_at + REFRESH_INTERVAL_S - time::now()).max(0);
+    let source = if !live {
+        String::new()
+    } else if snapshot.source == "demo" {
+        t.source_demo.to_string()
+    } else {
+        t.source_replica_api.to_string()
+    };
     MetaStatus {
         has_snapshot: live,
         generated_at: snapshot.generated_at,
@@ -350,22 +418,19 @@ fn meta_status(snapshot: &Snapshot) -> MetaStatus {
         } else {
             String::new()
         },
-        source: if live {
-            snapshot.source.clone()
-        } else {
-            String::new()
-        },
+        source,
         stale: snapshot_stale(snapshot),
         countdown: if !live {
-            "بانتظار أول تحديث".into()
+            t.countdown_waiting.into()
         } else if remaining > 0 {
             format!(
-                "التحديث القادم بعد {:02}:{:02}",
+                "{} {:02}:{:02}",
+                t.countdown_next_prefix,
                 remaining / 60,
                 remaining % 60
             )
         } else {
-            "جارٍ التحديث…".into()
+            t.countdown_refreshing.into()
         },
     }
 }
@@ -425,6 +490,7 @@ pub fn router(state: AppState) -> Router {
     #[cfg(debug_assertions)]
     let router = router.route("/__dev/version", get(meta::dev_version));
     router
+        .layer(middleware::from_fn_with_state(state.clone(), page_etag))
         .layer(middleware::from_fn(security_headers))
         .with_state(state)
 }
