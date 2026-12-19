@@ -54,6 +54,8 @@ pub struct OverviewTemplate {
     pub lang_dir: &'static str,
     pub lang_switcher: [LangOption; 4],
     pub t: &'static Messages,
+    pub months_json: &'static str,
+    pub count_forms_json: &'static str,
 }
 
 #[derive(Template, WebTemplate)]
@@ -361,6 +363,8 @@ pub(super) async fn overview(
         lang_dir: locale.dir(),
         lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
         t,
+        months_json: i18n::home_months_json(locale),
+        count_forms_json: i18n::home_count_forms_json(locale),
     }
     .into_response();
     attach_lang_cookie(&mut response, locale, set_cookie);

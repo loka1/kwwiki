@@ -1,4 +1,6 @@
-use super::support::{get_full, get_html, get_with_state, live_state, state_with_articles, test_state};
+use super::support::{
+    get_full, get_html, get_with_state, live_state, state_with_articles, test_state,
+};
 use crate::model::Snapshot;
 use axum::http::{header, StatusCode};
 

@@ -1,112 +1,28 @@
 {
   "stats": [
-    {
-      "label": "المستخدمون المشاركون",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "المقالات المنشأة",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "التعديلات",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "مقالات اليوم",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "أكثر المشاركين تعديلًا",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "أكثر المشاركين إنشاءً",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "أقل المشاركين نشاطًا",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "المتبقي على الانتهاء",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    }
+    {"label": "Participants", "value": "—", "note": "Waiting for first update"},
+    {"label": "Articles created", "value": "—", "note": "Waiting for first update"},
+    {"label": "Edits", "value": "—", "note": "Waiting for first update"},
+    {"label": "Articles today", "value": "—", "note": "Waiting for first update"},
+    {"label": "Top editor", "value": "—", "note": "Waiting for first update"},
+    {"label": "Top creator", "value": "—", "note": "Waiting for first update"},
+    {"label": "Least active", "value": "—", "note": "Waiting for first update"},
+    {"label": "Time remaining", "value": "—", "note": "Waiting for first update"}
   ],
-  "today_title": "ملخص اليوم",
+  "today_title": "Today's summary",
   "indices": [
-    {
-      "name": "مقالات أُنشئت اليوم",
-      "value": "—",
-      "change": "—",
-      "dir": "flat",
-      "spark": "0,14 100,14"
-    },
-    {
-      "name": "تعديلات اليوم",
-      "value": "—",
-      "change": "—",
-      "dir": "flat",
-      "spark": "0,14 100,14"
-    },
-    {
-      "name": "تعديلات اليوم على المقالات القائمة",
-      "value": "—",
-      "change": "—",
-      "dir": "flat",
-      "spark": "0,14 100,14"
-    },
-    {
-      "name": "مستخدمون نشطون اليوم",
-      "value": "—",
-      "change": "—",
-      "dir": "flat",
-      "spark": "0,14 100,14"
-    }
+    {"name": "Articles created today", "value": "—", "change": "—", "dir": "flat", "spark": "0,14 100,14"},
+    {"name": "Edits today", "value": "—", "change": "—", "dir": "flat", "spark": "0,14 100,14"},
+    {"name": "Edits to existing articles today", "value": "—", "change": "—", "dir": "flat", "spark": "0,14 100,14"},
+    {"name": "Active users today", "value": "—", "change": "—", "dir": "flat", "spark": "0,14 100,14"}
   ],
   "today_stats": [
-    {
-      "label": "المستخدمون النشطون اليوم",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "المقالات المنشأة اليوم",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "التعديلات اليوم",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "أكثر المشاركين تعديلًا اليوم",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "أكثر المشاركين إنشاءً اليوم",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "أقل المشاركين نشاطًا اليوم",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    },
-    {
-      "label": "المتبقي على الانتهاء",
-      "value": "—",
-      "note": "بانتظار أول تحديث"
-    }
+    {"label": "Active users today", "value": "—", "note": "Waiting for first update"},
+    {"label": "Articles created today", "value": "—", "note": "Waiting for first update"},
+    {"label": "Edits today", "value": "—", "note": "Waiting for first update"},
+    {"label": "Top editor today", "value": "—", "note": "Waiting for first update"},
+    {"label": "Top creator today", "value": "—", "note": "Waiting for first update"},
+    {"label": "Least active today", "value": "—", "note": "Waiting for first update"},
+    {"label": "Time remaining", "value": "—", "note": "Waiting for first update"}
   ]
 }

@@ -94,6 +94,40 @@ pub struct LangOption {
     pub href: String,
 }
 
+pub fn home_months_json(locale: Locale) -> &'static str {
+    match locale {
+        Locale::Ar => {
+            r#"["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"]"#
+        }
+        Locale::Fr => {
+            r#"["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."]"#
+        }
+        Locale::De => {
+            r#"["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sep.","Okt.","Nov.","Dez."]"#
+        }
+        Locale::En => {
+            r#"["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]"#
+        }
+    }
+}
+
+pub fn home_count_forms_json(locale: Locale) -> &'static str {
+    match locale {
+        Locale::Ar => {
+            r#"{"edits":["تعديل واحد","تعديلان","تعديلات","تعديلًا"],"articles":["مقالة واحدة","مقالتان","مقالات","مقالة"],"newArticles":["مقالة جديدة واحدة","مقالتان جديدتان","مقالات جديدة","مقالة جديدة"],"editors":["محرر واحد","محرران","محررين","محررًا"],"contributors":["مساهم واحد","مساهمان","مساهمين","مساهمًا"],"hours":["ساعة واحدة","ساعتان","ساعات","ساعة"],"rows":["صف واحد","صفان","صفوف","صفًا"],"days":["يوم واحد","يومان","أيام","يومًا"]}"#
+        }
+        Locale::Fr => {
+            r#"{"edits":["1 modification","2 modifications","modifications","modifications"],"articles":["1 article","2 articles","articles","articles"],"newArticles":["1 nouvel article","2 nouveaux articles","nouveaux articles","nouveaux articles"],"editors":["1 éditeur","2 éditeurs","éditeurs","éditeurs"],"contributors":["1 contributeur","2 contributeurs","contributeurs","contributeurs"],"hours":["1 heure","2 heures","heures","heures"],"rows":["1 ligne","2 lignes","lignes","lignes"],"days":["1 jour","2 jours","jours","jours"]}"#
+        }
+        Locale::De => {
+            r#"{"edits":["1 Bearbeitung","2 Bearbeitungen","Bearbeitungen","Bearbeitungen"],"articles":["1 Artikel","2 Artikel","Artikel","Artikel"],"newArticles":["1 neuer Artikel","2 neue Artikel","neue Artikel","neue Artikel"],"editors":["1 Bearbeiter","2 Bearbeiter","Bearbeiter","Bearbeiter"],"contributors":["1 Mitwirkender","2 Mitwirkende","Mitwirkende","Mitwirkende"],"hours":["1 Stunde","2 Stunden","Stunden","Stunden"],"rows":["1 Zeile","2 Zeilen","Zeilen","Zeilen"],"days":["1 Tag","2 Tage","Tage","Tage"]}"#
+        }
+        Locale::En => {
+            r#"{"edits":["1 edit","2 edits","edits","edits"],"articles":["1 article","2 articles","articles","articles"],"newArticles":["1 new article","2 new articles","new articles","new articles"],"editors":["1 editor","2 editors","editors","editors"],"contributors":["1 contributor","2 contributors","contributors","contributors"],"hours":["1 hour","2 hours","hours","hours"],"rows":["1 row","2 rows","rows","rows"],"days":["1 day","2 days","days","days"]}"#
+        }
+    }
+}
+
 pub fn lang_options(active: Locale, path: &str, query: Option<&str>) -> [LangOption; 4] {
     let mut base_pairs: Vec<(String, String)> = Vec::new();
     if let Some(q) = query {
