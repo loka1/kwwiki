@@ -612,16 +612,16 @@
   .chart-select-inline select {
     min-inline-size: 9rem;
   }
-  /* keep chart legend/load pill below top overlay and clear side panels */
+  /* keep chart legend/load pill clear of side panel */
   .candle-chart .chart-legend {
-    inset-block-start: 8.5rem;
+    inset-block-start: 0.8rem;
     inset-inline-start: 4.2rem;
     inset-inline-end: auto;
     max-inline-size: min(22rem, calc(100% - 8.8rem));
     z-index: 4;
   }
   .candle-chart .chart-load-pill {
-    inset-block-start: 8.5rem;
+    inset-block-start: 0.8rem;
     inset-inline-start: 4.2rem;
   }
   @media (max-width: 760px) {
@@ -651,14 +651,14 @@
       inline-size: 100%;
     }
     .candle-chart .chart-legend {
-      inset-block-start: 12.5rem;
-      inset-inline-end: 3.6rem;
-      inset-inline-start: 0.8rem;
-      max-inline-size: calc(100% - 4.4rem);
+      inset-block-start: 0.8rem;
+      inset-inline-end: 0.8rem;
+      inset-inline-start: 4.2rem;
+      max-inline-size: calc(100% - 5rem);
     }
     .candle-chart .chart-load-pill {
-      inset-block-start: 12.5rem;
-      inset-inline-start: 0.8rem;
+      inset-block-start: 0.8rem;
+      inset-inline-start: 4.2rem;
     }
   }
   @media (max-width: 720px) {
@@ -948,7 +948,7 @@
   /* side panels (replace bottom bar) */
   .chart-side {
     position: absolute;
-    inset-block-start: 5.4rem;
+    inset-block-start: 0.6rem;
     z-index: 6;
     display: flex;
     flex-direction: column;
@@ -1110,10 +1110,10 @@
     inset-inline-end: calc(100% + 0.35rem);
     inset-inline-start: auto;
   }
-  .chart-side-panel:hover .drawing-status,
-  .chart-side-panel:focus-within .drawing-status,
-  .chart-side-panel:hover .chart-status-note,
-  .chart-side-panel:focus-within .chart-status-note {
+  .chart-side:hover .drawing-status,
+  .chart-side:focus-within .drawing-status,
+  .chart-side:hover .chart-status-note,
+  .chart-side:focus-within .chart-status-note {
     display: block;
   }
   .chart-side-panel .chart-tool {
@@ -1147,6 +1147,25 @@
   }
   .chart-side-right .chart-side-panel {
     align-items: flex-end;
+  }
+
+  .chart-topbar {
+    position: static;
+    inset: auto;
+    margin-block: 0.5rem 0.6rem;
+  }
+  .rail-sep {
+    display: block;
+    inline-size: 1.4rem;
+    block-size: 1px;
+    background: var(--border-soft);
+    margin-block: 0.1rem;
+  }
+
+  .chart-side-left .chart-side-panel .chart-status-note {
+    inset-block-start: 2.8rem;
+    inset-block-end: auto;
+    inset-inline-start: calc(100% + 0.35rem);
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
@@ -1305,8 +1324,7 @@
 
 
 
-    <div class="chart-frame stock-chart-frame">
-    <div class="chart-toolbar chart-overlay-top" id="chart-toolbar" aria-label="{{ t.chart_controls_aria }}">
+    <div class="chart-toolbar chart-topbar" id="chart-toolbar" aria-label="{{ t.chart_controls_aria }}">
       <div class="chart-selects" id="chart-selects" role="group" aria-label="{{ t.chart_choices_aria }}">
         <label class="chart-select">
           <span class="chart-select-label">{{ t.period }}</span>
@@ -1399,16 +1417,13 @@
           </div>
         </details>
 
-        <div class="chart-toolbar-actions">
-          <button type="button" id="fit-chart" class="fit-button" title="{{ t.fit_title }}">{{ t.fit_button }}</button>
-          <button type="button" id="chart-fullscreen" class="fit-button" aria-pressed="false" title="{{ t.fullscreen_title }}">{{ t.fullscreen_word }}</button>
-        </div>
 
         <span class="tool-current" id="range-summary" aria-live="polite">{{ t.all_data }}</span>
       </div>
     </div>
 
-    <div class="chart-side chart-side-left" aria-label="{{ t.drawing_tools_label }}">
+    <div class="chart-frame stock-chart-frame">
+    <div class="chart-side chart-side-left" aria-label="{{ t.chart_tools_aria }}">
       <div class="chart-rail chart-rail-left">
         <button type="button" class="rail-btn" data-drawing-pick="none" aria-pressed="true" title="{{ t.pointer_no_draw }}">◌</button>
         <button type="button" class="rail-btn" data-drawing-pick="priceline" aria-pressed="false" title="{{ t.horizontal_price_line }}">─</button>
@@ -1417,6 +1432,16 @@
         <button type="button" class="rail-btn" id="magnet-toggle" aria-pressed="false" title="{{ t.magnet_title }}">🧲</button>
         <button type="button" class="rail-btn" id="drawing-undo-btn" title="{{ t.undo_last }}">↶</button>
         <button type="button" class="rail-btn" id="line-clear" disabled title="{{ t.clear_lines }}">✕</button>
+        <span class="rail-sep" aria-hidden="true"></span>
+        <button type="button" class="rail-btn" id="zoom-in" title="{{ t.zoom_in_aria }}" aria-label="{{ t.zoom_in_aria }}">+</button>
+        <button type="button" class="rail-btn" id="zoom-out" title="{{ t.zoom_out_aria }}" aria-label="{{ t.zoom_out_aria }}">−</button>
+        <button type="button" class="rail-btn" id="pan-older" title="{{ t.show_older_period_aria }}" aria-label="{{ t.show_older_period_aria }}">◀</button>
+        <button type="button" class="rail-btn" id="pan-newer" title="{{ t.show_newer_period_aria }}" aria-label="{{ t.show_newer_period_aria }}">▶</button>
+        <span class="rail-sep" aria-hidden="true"></span>
+        <button type="button" class="rail-btn" id="fit-chart" title="{{ t.fit_title }}" aria-label="{{ t.fit_title }}">⤢</button>
+        <button type="button" class="rail-btn" id="chart-fullscreen" aria-pressed="false" title="{{ t.fullscreen_title }}" aria-label="{{ t.fullscreen_title }}">⛶</button>
+        <button type="button" class="rail-btn" id="chart-snapshot" title="{{ t.snapshot_title }}" aria-label="{{ t.snapshot_title }}">📷</button>
+        <button type="button" class="rail-btn" id="line-tool" aria-pressed="false" title="{{ t.price_line_title }}" aria-label="{{ t.price_line_title }}">―</button>
       </div>
       <div class="chart-side-panel">
         <label class="chart-select chart-select-inline">
@@ -1431,19 +1456,6 @@
           </select>
         </label>
         <span class="drawing-status" id="drawing-status" role="status" aria-live="polite">{{ t.drawing_status_hint }}</span>
-      </div>
-    </div>
-
-    <div class="chart-side chart-side-right" aria-label="{{ t.chart_tools_aria }}">
-      <div class="chart-rail chart-rail-right">
-        <button type="button" class="rail-btn" id="zoom-in" title="{{ t.zoom_in_aria }}" aria-label="{{ t.zoom_in_aria }}">+</button>
-        <button type="button" class="rail-btn" id="zoom-out" title="{{ t.zoom_out_aria }}" aria-label="{{ t.zoom_out_aria }}">−</button>
-        <button type="button" class="rail-btn" id="pan-older" title="{{ t.show_older_period_aria }}" aria-label="{{ t.show_older_period_aria }}">◀</button>
-        <button type="button" class="rail-btn" id="pan-newer" title="{{ t.show_newer_period_aria }}" aria-label="{{ t.show_newer_period_aria }}">▶</button>
-      </div>
-      <div class="chart-side-panel chart-side-panel-actions">
-        <button type="button" class="rail-btn" id="chart-snapshot" title="{{ t.snapshot_title }}" aria-label="{{ t.snapshot_title }}">📷</button>
-        <button type="button" class="rail-btn" id="line-tool" aria-pressed="false" title="{{ t.price_line_title }}" aria-label="{{ t.price_line_title }}">―</button>
         <span class="chart-status-note" id="article-status-note">{{ t.article_status_note }}</span>
       </div>
     </div>
