@@ -1,7 +1,7 @@
 use super::super::AppState;
-use super::support::{get_with_state, test_state, test_user};
+use super::support::{get_full, get_with_state, live_state, test_state, test_user};
 use crate::model::Snapshot;
-use axum::http::StatusCode;
+use axum::http::{header, StatusCode};
 
 /// Two accepted participants with distinct totals, gaps, last edits and
 /// article refs (Beta's name lowercased in its article to exercise the
@@ -111,4 +111,17 @@ async fn compare_page_canonicalizes_unknown_sides() {
     assert!(indices.contains("data-b=\"edits\""));
     assert!(indices.contains(">إنشاء المقالات</a>"));
     assert!(!indices.contains("id=\"metric-tabs\""));
+}
+
+#[tokio::test]
+async fn compare_page_renders_english_locale() {
+    let (status, headers, body) = get_full(live_state(), "/compare?lang=en").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=en"));
+    assert!(body.contains(r#"<html lang="en" dir="ltr">"#));
+    assert!(body.contains("Compare"));
 }

@@ -353,9 +353,9 @@
   {% if range_some %}<input type="hidden" name="range" value="{{ range_key }}">{% endif %}
 </form>
 
-<div class="monitor-controls articles-controls articles-toolbar" role="search" aria-label="تصفية المقالات">
-  <form class="filter-cluster articles-range" method="get" action="/articles" aria-label="اختيار الفترة الزمنية">
-    <span class="filter-cluster-label">الفترة</span>
+<div class="monitor-controls articles-controls articles-toolbar" role="search" aria-label="{{ t.filter_articles_aria }}">
+  <form class="filter-cluster articles-range" method="get" action="/articles" aria-label="{{ t.choose_time_range_aria }}">
+    <span class="filter-cluster-label">{{ t.period }}</span>
     {% if q != "" %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
     {% if creator != "" %}<input type="hidden" name="creator" value="{{ creator }}">{% endif %}
     {% if min_bytes != "" %}<input type="hidden" name="min_bytes" value="{{ min_bytes }}">{% endif %}
@@ -369,35 +369,35 @@
     {% if dir_active %}<input type="hidden" name="dir" value="{{ dir }}">{% endif %}
     {% if per_page != 100 %}<input type="hidden" name="per_page" value="{{ per_page }}">{% endif %}
     {% if status != "all" %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-    <button type="submit" name="range" value="1h" class="range-option{% if range_1h %} is-active{% endif %}"{% if range_1h %} aria-current="true"{% endif %}>آخر ساعة</button>
-    <button type="submit" name="range" value="6h" class="range-option{% if range_6h %} is-active{% endif %}"{% if range_6h %} aria-current="true"{% endif %}>آخر 6 ساعات</button>
-    <button type="submit" name="range" value="12h" class="range-option{% if range_12h %} is-active{% endif %}"{% if range_12h %} aria-current="true"{% endif %}>آخر 12 ساعة</button>
-    <button type="submit" name="range" value="1d" class="range-option{% if range_1d %} is-active{% endif %}"{% if range_1d %} aria-current="true"{% endif %}>اليوم</button>
-    <button type="submit" name="range" value="2d" class="range-option{% if range_2d %} is-active{% endif %}"{% if range_2d %} aria-current="true"{% endif %}>يومان</button>
-    <button type="submit" name="range" value="3d" class="range-option{% if range_3d %} is-active{% endif %}"{% if range_3d %} aria-current="true"{% endif %}>3 أيام</button>
-    <button type="submit" name="range" value="yesterday" class="range-option{% if range_yesterday %} is-active{% endif %}"{% if range_yesterday %} aria-current="true"{% endif %}>أمس</button>
-    <button type="submit" name="range" value="1w" class="range-option{% if range_1w %} is-active{% endif %}"{% if range_1w %} aria-current="true"{% endif %}>أسبوع</button>
-    <button type="submit" name="range" value="2w" class="range-option{% if range_2w %} is-active{% endif %}"{% if range_2w %} aria-current="true"{% endif %}>أسبوعان</button>
-    <button type="submit" name="range" value="1m" class="range-option{% if range_1m %} is-active{% endif %}"{% if range_1m %} aria-current="true"{% endif %}>شهر</button>
-    <button type="submit" name="range" value="3m" class="range-option{% if range_3m %} is-active{% endif %}"{% if range_3m %} aria-current="true"{% endif %}>3 أشهر</button>
-    <button type="submit" name="range" value="all" class="range-option{% if !range_some %} is-active{% endif %}"{% if !range_some %} aria-current="true"{% endif %}>الكل</button>
+    <button type="submit" name="range" value="1h" class="range-option{% if range_1h %} is-active{% endif %}"{% if range_1h %} aria-current="true"{% endif %}>{{ t.range_1h }}</button>
+    <button type="submit" name="range" value="6h" class="range-option{% if range_6h %} is-active{% endif %}"{% if range_6h %} aria-current="true"{% endif %}>{{ t.range_6h }}</button>
+    <button type="submit" name="range" value="12h" class="range-option{% if range_12h %} is-active{% endif %}"{% if range_12h %} aria-current="true"{% endif %}>{{ t.range_12h }}</button>
+    <button type="submit" name="range" value="1d" class="range-option{% if range_1d %} is-active{% endif %}"{% if range_1d %} aria-current="true"{% endif %}>{{ t.range_today }}</button>
+    <button type="submit" name="range" value="2d" class="range-option{% if range_2d %} is-active{% endif %}"{% if range_2d %} aria-current="true"{% endif %}>{{ t.range_2d }}</button>
+    <button type="submit" name="range" value="3d" class="range-option{% if range_3d %} is-active{% endif %}"{% if range_3d %} aria-current="true"{% endif %}>{{ t.range_3d }}</button>
+    <button type="submit" name="range" value="yesterday" class="range-option{% if range_yesterday %} is-active{% endif %}"{% if range_yesterday %} aria-current="true"{% endif %}>{{ t.range_yesterday }}</button>
+    <button type="submit" name="range" value="1w" class="range-option{% if range_1w %} is-active{% endif %}"{% if range_1w %} aria-current="true"{% endif %}>{{ t.range_1w }}</button>
+    <button type="submit" name="range" value="2w" class="range-option{% if range_2w %} is-active{% endif %}"{% if range_2w %} aria-current="true"{% endif %}>{{ t.range_2w }}</button>
+    <button type="submit" name="range" value="1m" class="range-option{% if range_1m %} is-active{% endif %}"{% if range_1m %} aria-current="true"{% endif %}>{{ t.range_1m }}</button>
+    <button type="submit" name="range" value="3m" class="range-option{% if range_3m %} is-active{% endif %}"{% if range_3m %} aria-current="true"{% endif %}>{{ t.range_3m }}</button>
+    <button type="submit" name="range" value="all" class="range-option{% if !range_some %} is-active{% endif %}"{% if !range_some %} aria-current="true"{% endif %}>{{ t.range_all }}</button>
   </form>
 
   <div class="filter-cluster">
     <label class="search-box">
-      <span>بحث</span>
+      <span>{{ t.search_label }}</span>
       <input type="search" name="q" value="{{ q }}" placeholder="{{ t.search_placeholder_articles }}" form="articles-filter-form">
     </label>
   </div>
 
   <div class="filter-cluster">
     <label class="search-box">
-      <span>حالة المقالة</span>
+      <span>{{ t.status_article }}</span>
       <select name="status" form="articles-filter-form">
-        <option value="all"{% if status == "all" %} selected{% endif %}>كل الحالات</option>
-        <option value="live"{% if status == "live" %} selected{% endif %}>قائمة</option>
-        <option value="redirected"{% if status == "redirected" %} selected{% endif %}>محوّلة</option>
-        <option value="deleted"{% if status == "deleted" %} selected{% endif %}>محذوفة</option>
+        <option value="all"{% if status == "all" %} selected{% endif %}>{{ t.all_statuses }}</option>
+        <option value="live"{% if status == "live" %} selected{% endif %}>{{ t.status_live }}</option>
+        <option value="redirected"{% if status == "redirected" %} selected{% endif %}>{{ t.status_redirected }}</option>
+        <option value="deleted"{% if status == "deleted" %} selected{% endif %}>{{ t.status_deleted }}</option>
       </select>
     </label>
   </div>
@@ -405,27 +405,27 @@
   <div class="filter-cluster" role="group" aria-labelledby="articles-sort-label">
     <span class="filter-cluster-label" id="articles-sort-label">{{ t.sort_by }}</span>
     <label class="search-box">
-      <span>حسب</span>
+      <span>{{ t.sort_by_short }}</span>
       <select name="sort" form="articles-filter-form">
-        <option value="created"{% if sort == "created" %} selected{% endif %}>تاريخ الإنشاء</option>
-        <option value="title"{% if sort == "title" %} selected{% endif %}>العنوان</option>
-        <option value="bytes"{% if sort == "bytes" %} selected{% endif %}>الحجم</option>
-        <option value="edits"{% if sort == "edits" %} selected{% endif %}>التعديلات</option>
-        <option value="refs"{% if sort == "refs" %} selected{% endif %}>المراجع</option>
-        <option value="langlinks"{% if sort == "langlinks" %} selected{% endif %}>ويكيات أخرى</option>
-        <option value="images"{% if sort == "images" %} selected{% endif %}>الصور</option>
-        <option value="categories"{% if sort == "categories" %} selected{% endif %}>التصنيفات</option>
+        <option value="created"{% if sort == "created" %} selected{% endif %}>{{ t.th_created }}</option>
+        <option value="title"{% if sort == "title" %} selected{% endif %}>{{ t.th_article }}</option>
+        <option value="bytes"{% if sort == "bytes" %} selected{% endif %}>{{ t.th_bytes }}</option>
+        <option value="edits"{% if sort == "edits" %} selected{% endif %}>{{ t.th_edits }}</option>
+        <option value="refs"{% if sort == "refs" %} selected{% endif %}>{{ t.th_refs }}</option>
+        <option value="langlinks"{% if sort == "langlinks" %} selected{% endif %}>{{ t.wikilinks_other }}</option>
+        <option value="images"{% if sort == "images" %} selected{% endif %}>{{ t.images_label }}</option>
+        <option value="categories"{% if sort == "categories" %} selected{% endif %}>{{ t.categories_label }}</option>
       </select>
     </label>
     <label class="search-box">
       <span>{{ t.direction }}</span>
       <select name="dir" form="articles-filter-form">
-        <option value="desc"{% if dir == "desc" %} selected{% endif %}>تنازلي</option>
-        <option value="asc"{% if dir == "asc" %} selected{% endif %}>تصاعدي</option>
+        <option value="desc"{% if dir == "desc" %} selected{% endif %}>{{ t.dir_desc }}</option>
+        <option value="asc"{% if dir == "asc" %} selected{% endif %}>{{ t.dir_asc }}</option>
       </select>
     </label>
     <label class="search-box">
-      <span>لكل صفحة</span>
+      <span>{{ t.rows_per_page }}</span>
       <select name="per_page" form="articles-filter-form">
         <option value="25"{% if per_page == 25 %} selected{% endif %}>25</option>
         <option value="50"{% if per_page == 50 %} selected{% endif %}>50</option>
@@ -437,8 +437,8 @@
 
   <details class="filter articles-advanced" id="articles-advanced"{% if advanced_count > 0 %} open{% endif %}>
     <summary>
-      <span class="filter-label">فلاتر متقدمة</span>
-      <span class="filter-value filter-count{% if advanced_count > 0 %} active{% endif %}" id="advanced-count" title="عدد الفلاتر المتقدمة النشطة">{{ advanced_count }}</span>
+      <span class="filter-label">{{ t.advanced_filters }}</span>
+      <span class="filter-value filter-count{% if advanced_count > 0 %} active{% endif %}" id="advanced-count" title="{{ t.active_filters_count_title }}">{{ advanced_count }}</span>
     </summary>
     <div class="filter-menu advanced">
       <label class="search-box">
@@ -446,47 +446,47 @@
         <input type="text" name="creator" value="{{ creator }}" form="articles-filter-form">
       </label>
       <label class="search-box">
-        <span>أدنى حجم</span>
+        <span>{{ t.min_size_short }}</span>
         <input type="number" name="min_bytes" min="1" inputmode="numeric" value="{{ min_bytes }}" form="articles-filter-form">
       </label>
       <label class="search-box">
-        <span>أدنى مراجع</span>
+        <span>{{ t.min_refs_short }}</span>
         <input type="number" name="min_refs" min="1" inputmode="numeric" value="{{ min_refs }}" form="articles-filter-form">
       </label>
       <label class="search-box">
-        <span>أدنى صور</span>
+        <span>{{ t.min_images_short }}</span>
         <input type="number" name="min_images" min="1" inputmode="numeric" value="{{ min_images }}" form="articles-filter-form">
       </label>
       <label class="search-box">
-        <span>أدنى تصنيفات</span>
+        <span>{{ t.min_categories_short }}</span>
         <input type="number" name="min_categories" min="1" inputmode="numeric" value="{{ min_categories }}" form="articles-filter-form">
       </label>
       <div class="check-group">
-        <label class="check" title="صفحات لها نسخ بلغات أخرى">
-          <input type="checkbox" name="has_langlinks" value="1"{% if has_langlinks %} checked{% endif %} form="articles-filter-form"> ويكي أخرى
+        <label class="check" title="{{ t.has_other_wiki }}">
+          <input type="checkbox" name="has_langlinks" value="1"{% if has_langlinks %} checked{% endif %} form="articles-filter-form"> {{ t.has_other_wiki }}
         </label>
-        <label class="check" title="صفحات تحتوي على معلومات">
-          <input type="checkbox" name="has_infobox" value="1"{% if has_infobox %} checked{% endif %} form="articles-filter-form"> معلومات
+        <label class="check" title="{{ t.has_infobox }}">
+          <input type="checkbox" name="has_infobox" value="1"{% if has_infobox %} checked{% endif %} form="articles-filter-form"> {{ t.has_infobox }}
         </label>
-        <label class="check" title="صفحات تحتوي على مراجع">
-          <input type="checkbox" name="has_refs" value="1"{% if has_refs %} checked{% endif %} form="articles-filter-form"> مراجع
+        <label class="check" title="{{ t.has_refs }}">
+          <input type="checkbox" name="has_refs" value="1"{% if has_refs %} checked{% endif %} form="articles-filter-form"> {{ t.has_refs }}
         </label>
       </div>
     </div>
   </details>
 
   <span class="filter-actions">
-    <span class="filter-count{% if active_count > 0 %} active{% endif %}" id="articles-filter-count">{% if active_count > 0 %}الفلاتر النشطة: {{ active_count }}{% else %}لا فلاتر نشطة{% endif %}</span>
+    <span class="filter-count{% if active_count > 0 %} active{% endif %}" id="articles-filter-count">{% if active_count > 0 %}{{ t.active_filters }}: {{ active_count }}{% else %}{{ t.no_active_filters }}{% endif %}</span>
     <button type="submit" class="filter-action" form="articles-filter-form">{{ t.apply_filters }}</button>
-    {% if !query.is_empty() %}<a class="filter-action" href="/articles">إعادة ضبط</a>{% endif %}
+    {% if !query.is_empty() %}<a class="filter-action" href="/articles">{{ t.reset_word }}</a>{% endif %}
   </span>
 </div>
 
 {% if !query.is_empty() %}
-<div class="filter-chips" role="group" aria-label="التصفية النشطة">
+<div class="filter-chips" role="group" aria-label="{{ t.active_filtering_aria }}">
   {% if range_some %}
-  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية الفترة">
-    <span class="chip-label">الفترة</span><span class="chip-value">{% if range_1h %}آخر ساعة{% else if range_6h %}آخر 6 ساعات{% else if range_12h %}12 ساعة{% else if range_1d %}اليوم{% else if range_2d %}يومان{% else if range_3d %}3 أيام{% else if range_yesterday %}أمس{% else if range_1w %}أسبوع{% else if range_2w %}أسبوعان{% else if range_1m %}شهر{% else if range_3m %}3 أشهر{% else %}الكل{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.period }}">
+    <span class="chip-label">{{ t.period }}</span><span class="chip-value">{% if range_1h %}{{ t.range_1h }}{% else if range_6h %}{{ t.range_6h }}{% else if range_12h %}{{ t.range_12h_short }}{% else if range_1d %}{{ t.range_today }}{% else if range_2d %}{{ t.range_2d }}{% else if range_3d %}{{ t.range_3d }}{% else if range_yesterday %}{{ t.range_yesterday }}{% else if range_1w %}{{ t.range_1w }}{% else if range_2w %}{{ t.range_2w }}{% else if range_1m %}{{ t.range_1m }}{% else if range_3m %}{{ t.range_3m }}{% else %}{{ t.range_all }}{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if q != "" %}
@@ -495,48 +495,48 @@
   </a>
   {% endif %}
   {% if creator != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية المنشئ">
-    <span class="chip-label">المنشئ</span><span class="chip-value">{{ creator }}</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.creator_label }}">
+    <span class="chip-label">{{ t.creator_label }}</span><span class="chip-value">{{ creator }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if min_bytes != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية أدنى حجم">
-    <span class="chip-label">أدنى حجم</span><span class="chip-value">{{ min_bytes }}</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.min_size_short }}">
+    <span class="chip-label">{{ t.min_size_short }}</span><span class="chip-value">{{ min_bytes }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if min_refs != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية أدنى مراجع">
-    <span class="chip-label">أدنى مراجع</span><span class="chip-value">{{ min_refs }}</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.min_refs_short }}">
+    <span class="chip-label">{{ t.min_refs_short }}</span><span class="chip-value">{{ min_refs }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if has_langlinks %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية ويكي أخرى">
-    <span class="chip-label">ويكي أخرى</span><span class="chip-value">مفعّل</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.has_other_wiki }}">
+    <span class="chip-label">{{ t.has_other_wiki }}</span><span class="chip-value">{{ t.enabled_word }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if has_infobox %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية معلومات">
-    <span class="chip-label">معلومات</span><span class="chip-value">مفعّل</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.has_infobox }}">
+    <span class="chip-label">{{ t.has_infobox }}</span><span class="chip-value">{{ t.enabled_word }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if min_images != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية أدنى صور">
-    <span class="chip-label">أدنى صور</span><span class="chip-value">{{ min_images }}</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.min_images_short }}">
+    <span class="chip-label">{{ t.min_images_short }}</span><span class="chip-value">{{ min_images }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if min_categories != "" %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية أدنى تصنيفات">
-    <span class="chip-label">أدنى تصنيفات</span><span class="chip-value">{{ min_categories }}</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.min_categories_short }}">
+    <span class="chip-label">{{ t.min_categories_short }}</span><span class="chip-value">{{ min_categories }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if has_refs %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية مراجع">
-    <span class="chip-label">مراجع</span><span class="chip-value">مفعّل</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.has_refs }}">
+    <span class="chip-label">{{ t.has_refs }}</span><span class="chip-value">{{ t.enabled_word }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if sort != "created" %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية الترتيب">
-    <span class="chip-label">الترتيب</span><span class="chip-value">{% if sort == "title" %}العنوان{% else if sort == "bytes" %}الحجم{% else if sort == "edits" %}التعديلات{% else if sort == "refs" %}المراجع{% else if sort == "langlinks" %}ويكيات أخرى{% else if sort == "images" %}الصور{% else if sort == "categories" %}التصنيفات{% else %}تاريخ الإنشاء{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.sort_label }}">
+    <span class="chip-label">{{ t.sort_label }}</span><span class="chip-value">{% if sort == "title" %}{{ t.th_article }}{% else if sort == "bytes" %}{{ t.th_bytes }}{% else if sort == "edits" %}{{ t.th_edits }}{% else if sort == "refs" %}{{ t.th_refs }}{% else if sort == "langlinks" %}{{ t.wikilinks_other }}{% else if sort == "images" %}{{ t.images_label }}{% else if sort == "categories" %}{{ t.categories_label }}{% else %}{{ t.th_created }}{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}
@@ -545,68 +545,68 @@
   </a>
   {% endif %}
   {% if per_page != 100 %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="إزالة تصفية عدد الصفوف">
-    <span class="chip-label">لكل صفحة</span><span class="chip-value">{{ per_page }}</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" aria-label="{{ t.rows_per_page }}">
+    <span class="chip-label">{{ t.rows_per_page }}</span><span class="chip-value">{{ per_page }}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
   {% if status != "all" %}
-  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="إزالة تصفية الحالة">
-    <span class="chip-label">الحالة</span><span class="chip-value">{% if status == "live" %}قائمة{% else if status == "redirected" %}محوّلة{% else if status == "deleted" %}محذوفة{% else %}{{ status }}{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
+  <a class="filter-chip" href="/articles?page=1{% if range_some %}&range={{ range_key }}{% endif %}{% if q != "" %}&q={{ q|urlencode }}{% endif %}{% if creator != "" %}&creator={{ creator|urlencode }}{% endif %}{% if min_bytes != "" %}&min_bytes={{ min_bytes }}{% endif %}{% if min_refs != "" %}&min_refs={{ min_refs }}{% endif %}{% if has_langlinks %}&has_langlinks=1{% endif %}{% if has_infobox %}&has_infobox=1{% endif %}{% if min_images != "" %}&min_images={{ min_images }}{% endif %}{% if min_categories != "" %}&min_categories={{ min_categories }}{% endif %}{% if has_refs %}&has_refs=1{% endif %}{% if sort != "created" %}&sort={{ sort }}{% endif %}{% if (sort == "title" && dir == "desc") || (sort != "title" && dir == "asc") %}&dir={{ dir }}{% endif %}{% if per_page != 100 %}&per_page={{ per_page }}{% endif %}" aria-label="{{ t.status_word }}">
+    <span class="chip-label">{{ t.status_word }}</span><span class="chip-value">{% if status == "live" %}{{ t.status_live }}{% else if status == "redirected" %}{{ t.status_redirected }}{% else if status == "deleted" %}{{ t.status_deleted }}{% else %}{{ status }}{% endif %}</span><span class="chip-x" aria-hidden="true">×</span>
   </a>
   {% endif %}
-  <button type="button" class="chip-action" id="copy-filter" data-url="/articles?page={{ page }}{{ query }}">نسخ رابط التصفية</button>
-  <a class="chip-action filter-chip-clear" href="/articles">مسح الكل</a>
-  <input type="text" id="copy-filter-url" class="copy-fallback" readonly hidden aria-label="رابط التصفية">
+  <button type="button" class="chip-action" id="copy-filter" data-url="/articles?page={{ page }}{{ query }}">{{ t.copy_filter_link }}</button>
+  <a class="chip-action filter-chip-clear" href="/articles">{{ t.clear_all }}</a>
+  <input type="text" id="copy-filter-url" class="copy-fallback" readonly hidden aria-label="{{ t.filter_link_aria }}">
   <span class="chip-status" id="copy-filter-status" role="status" aria-live="polite"></span>
 </div>
 {% endif %}
 
 <div class="articles-actions">
   <details class="filter articles-saved" id="articles-saved">
-    <summary><span class="filter-label">التصفيات المحفوظة</span> <span class="filter-value" id="saved-badge">0</span></summary>
+    <summary><span class="filter-label">{{ t.saved_filters }}</span> <span class="filter-value" id="saved-badge">0</span></summary>
     <div class="filter-menu">
       <div class="saved-save">
-        <input type="text" id="saved-name" maxlength="40" placeholder="اسم التصفية" aria-label="اسم التصفية المحفوظة" autocomplete="off">
-        <button type="button" class="mini-tab" id="saved-save">حفظ التصفية</button>
+        <input type="text" id="saved-name" maxlength="40" placeholder="{{ t.saved_filter_name }}" aria-label="{{ t.saved_filter_name_aria }}" autocomplete="off">
+        <button type="button" class="mini-tab" id="saved-save">{{ t.save_filter }}</button>
       </div>
       <ul class="saved-list" id="saved-list"></ul>
-      <p class="saved-empty" id="saved-empty">لا توجد تصفيات محفوظة بعد.</p>
+      <p class="saved-empty" id="saved-empty">{{ t.no_saved_filters }}</p>
       <p class="saved-error" id="saved-error" role="alert" hidden></p>
       <span class="saved-status" id="saved-status" role="status" aria-live="polite"></span>
     </div>
   </details>
   <a class="export-link" href="/articles.csv{{ csv_query|safe }}" download>{{ t.export_csv }}</a>
-  <span class="export-note">يشمل كل الصفوف المطابقة حتى {{ csv_limit }} صفًا، بترميز UTF-8.</span>
+  <span class="export-note">{{ t.csv_limit_note_prefix }}{{ csv_limit }}{{ t.csv_limit_note_suffix }}</span>
 </div>
 
-<section class="articles-summary" aria-label="ملخص النتائج المصفّاة">
-  <div class="summary-item"><span class="summary-label">عدد المقالات</span><strong class="summary-value">{{ summary.articles }}</strong></div>
-  <div class="summary-item"><span class="summary-label">مجموع البايتات</span><strong class="summary-value">{{ summary.bytes }}</strong></div>
-  <div class="summary-item"><span class="summary-label">متوسط المراجع</span><strong class="summary-value">{{ summary.avg_refs }}</strong></div>
-  <div class="summary-item"><span class="summary-label">متوسط الفاصل بين المقالات</span><strong class="summary-value">{{ summary.avg_gap }}</strong></div>
+<section class="articles-summary" aria-label="{{ t.filtered_results_summary }}">
+  <div class="summary-item"><span class="summary-label">{{ t.articles_count_label }}</span><strong class="summary-value">{{ summary.articles }}</strong></div>
+  <div class="summary-item"><span class="summary-label">{{ t.bytes_total_label }}</span><strong class="summary-value">{{ summary.bytes }}</strong></div>
+  <div class="summary-item"><span class="summary-label">{{ t.avg_refs_label }}</span><strong class="summary-value">{{ summary.avg_refs }}</strong></div>
+  <div class="summary-item"><span class="summary-label">{{ t.avg_gap_label }}</span><strong class="summary-value">{{ summary.avg_gap }}</strong></div>
 </section>
 
 {% if !rows.is_empty() %}
-<p class="scroll-hint articles-hint">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
+<p class="scroll-hint articles-hint">{{ t.scroll_hint }}</p>
 {% endif %}
 
-<div class="table-wrap articles-table-wrap" role="region" aria-label="جدول المقالات" tabindex="0">
+<div class="table-wrap articles-table-wrap" role="region" aria-label="{{ t.articles_table_aria }}" tabindex="0">
   <table class="articles-table">
     <caption class="sr-only">{{ t.articles_heading }}</caption>
     <thead>
       <tr>
         <th scope="col" class="num">#</th>
-        <th scope="col">العنوان</th>
+        <th scope="col">{{ t.title_col }}</th>
         <th scope="col">{{ t.th_status }}</th>
         <th scope="col">{{ t.th_creator }}</th>
-        <th scope="col">التاريخ</th>
-        <th scope="col" class="num">ويكيات أخرى</th>
-        <th scope="col" class="num">صور</th>
-        <th scope="col" class="num">تصنيفات</th>
-        <th scope="col">معلومات</th>
+        <th scope="col">{{ t.date_col }}</th>
+        <th scope="col" class="num">{{ t.other_wikis_col }}</th>
+        <th scope="col" class="num">{{ t.images_col }}</th>
+        <th scope="col" class="num">{{ t.categories_col }}</th>
+        <th scope="col">{{ t.infobox_col }}</th>
         <th scope="col">{{ t.th_prev_gap }}</th>
-        <th scope="col" class="num">الحجم</th>
-        <th scope="col" class="num">التعديلات</th>
+        <th scope="col" class="num">{{ t.size_col }}</th>
+        <th scope="col" class="num">{{ t.edits_col }}</th>
         <th scope="col" class="num">{{ t.th_refs }}</th>
       </tr>
     </thead>
@@ -615,10 +615,10 @@
       <tr>
         <td class="empty-cell" colspan="13">
           <div class="articles-empty">
-            <p class="articles-empty-title">{% if no_results %}لا نتائج مطابقة للتصفية{% else %}لا مقالات بعد{% endif %}</p>
+            <p class="articles-empty-title">{% if no_results %}{{ t.no_matching_articles }}{% else %}{{ t.no_articles_yet }}{% endif %}</p>
             <p class="articles-empty-hint">{% if no_results %}{{ t.no_results_hint }}{% else %}{{ t.no_data }}{% endif %}</p>
             {% if !query.is_empty() %}
-            <a class="filter-action" href="/articles">إعادة ضبط الفلاتر</a>
+            <a class="filter-action" href="/articles">{{ t.reset_filters }}</a>
             {% endif %}
           </div>
         </td>
@@ -648,12 +648,12 @@
 
 {% if total > 0 %}
 {% if total_pages > 1 %}
-<nav class="pagination" aria-label="ترقيم الصفحات">
+<nav class="pagination" aria-label="{{ t.pagination_aria }}">
   {% if page > 1 %}
-  <a href="/articles?page=1{{ query|safe }}">الأولى</a>
+  <a href="/articles?page=1{{ query|safe }}">{{ t.first_page }}</a>
   <a href="/articles?page={{ page - 1 }}{{ query|safe }}" rel="prev">{{ t.previous_page }}</a>
   {% else %}
-  <span class="disabled">الأولى</span>
+  <span class="disabled">{{ t.first_page }}</span>
   <span class="disabled">{{ t.previous_page }}</span>
   {% endif %}
 
@@ -669,17 +669,17 @@
 
   {% if page < total_pages %}
   <a href="/articles?page={{ page + 1 }}{{ query|safe }}" rel="next">{{ t.next_page }}</a>
-  <a href="/articles?page={{ total_pages }}{{ query|safe }}">الأخيرة</a>
+  <a href="/articles?page={{ total_pages }}{{ query|safe }}">{{ t.last_page }}</a>
   {% else %}
   <span class="disabled">{{ t.next_page }}</span>
-  <span class="disabled">الأخيرة</span>
+  <span class="disabled">{{ t.last_page }}</span>
   {% endif %}
 </nav>
 {% endif %}
 
 <div class="pager-meta">
-  <p class="pagination-info">عرض {{ start_index }}–{{ end_index }} من {{ total_label }}</p>
-  <p class="pagination-info">الصفحة {{ page }} من {{ total_pages }}</p>
+  <p class="pagination-info">{{ t.showing_word }} {{ start_index }}–{{ end_index }} {{ t.of_total_word }} {{ total_label }}</p>
+  <p class="pagination-info">{{ t.page_word }} {{ page }} {{ t.of_word }} {{ total_pages }}</p>
   <form class="pager-jump" method="get" action="/articles">
     {% if range_some %}<input type="hidden" name="range" value="{{ range_key }}">{% endif %}
     <input type="hidden" name="q" value="{{ q }}">
@@ -695,63 +695,80 @@
     <input type="hidden" name="dir" value="{{ dir }}">
     <input type="hidden" name="per_page" value="{{ per_page }}">
     {% if status != "all" %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-    <label class="sr-only" for="page-jump">رقم الصفحة</label>
+    <label class="sr-only" for="page-jump">{{ t.page_number_label }}</label>
     <input id="page-jump" type="number" name="page" min="1" max="{{ total_pages }}" value="{{ page }}" inputmode="numeric" required>
-    <button type="submit">انتقال</button>
+    <button type="submit">{{ t.go_word }}</button>
   </form>
 </div>
 {% endif %}
 
 {% if content.updated_at != "" %}
-<p class="note">تُحدَّث القائمة من قاعدة بيانات المسابقة كل خمس دقائق. تشير «—» إلى قيمة لم تُجمَع بعد في هذه اللقطة.</p>
+<p class="note">{{ t.articles_updated_note }}</p>
 {% else %}
 <p class="note">{{ t.no_data }}</p>
 {% endif %}
 
 <section class="panel faq-panel" id="articles-faq" aria-labelledby="articles-faq-title">
-  <div class="panel-head">
-    <h2 id="articles-faq-title">الأسئلة الشائعة</h2>
-  </div>
-  <div class="faq-grid">
+  <div class="card articles-faq-card">
+    <h2 id="articles-faq-title">{{ t.faq_title }}</h2>
+    <div class="articles-faq-list">
     <details class="faq-item">
-      <summary>ما هذه الصفحة؟</summary>
-      <p>تعرض هذه الصفحة المقالات التي أنشأها المشاركون داخل فترة المسابقة، مع تاريخ الإنشاء والمنشئ وحجم المقالة وبياناتها الوصفية. تُعرض 100 مقالة في الصفحة افتراضيًا (ويمكن اختيار 25 أو 50 أو 100 أو 200)، وتنقلك أزرار «السابقة» و«التالية» أو أرقام الصفحات أسفل الجدول بين بقية النتائج.</p>
+      <summary>{{ t.faq_q1 }}</summary>
+      <p>{{ t.faq_a1 }}</p>
     </details>
     <details class="faq-item">
-      <summary>ما معنى «ويكيات أخرى»؟</summary>
-      <p>هو عدد النسخ من المقالة في لغات أخرى من ويكيبيديا، أي عدد وصلات اللغات (langlinks) المسجّلة للصفحة. الرقم الأكبر من صفر يعني أن للمقالة نسخًا بلغات أخرى، و«—» تعني أن العدد لم يُجمع بعد.</p>
+      <summary>{{ t.faq_q2 }}</summary>
+      <p>{{ t.faq_a2 }}</p>
     </details>
     <details class="faq-item">
-      <summary>ما المقصود بـ«صور/تصنيفات/مراجع/الحجم»؟</summary>
-      <p>«صور» و«تصنيفات» و«مراجع» أعداد: عدد ملفات الصور، والتصنيفات، والمراجع (الاستشهادات) في نص المقالة. أما «الحجم» فهو حجم المقالة بالبايت عند إنشائها. كل هذه القيم مأخوذة من نص الصفحة وقت جمع البيانات.</p>
+      <summary>{{ t.faq_q3 }}</summary>
+      <p>{{ t.faq_a3 }}</p>
     </details>
     <details class="faq-item">
-      <summary>ما هو «الفاصل عن المقالة السابقة»؟</summary>
-      <p>هو الفاصل الزمني بين إنشاء هذه المقالة وإنشاء المقالة السابقة لنفس المنشئ داخل المسابقة؛ يساعدك على تمييز الوتيرة السريعة من المتقطعة. إذا كانت هذه أول مقالة للمنشئ فلا توجد مقالة سابقة، ويظهر بدلًا من الفاصل «أول مقالة».</p>
+      <summary>{{ t.faq_q4 }}</summary>
+      <p>{{ t.faq_a4 }}</p>
     </details>
     <details class="faq-item">
-      <summary>كيف أفلتر حسب الفترة أو الفلاتر المتقدمة؟</summary>
-      <p>استخدم شريط «الفترة» أعلى الجدول لاختيار نافذة مثل آخر ساعة أو اليوم أو الأسبوع أو الشهر أو «الكل». أما «فلاتر متقدمة» فتفتح حقول المنشئ والحد الأدنى للحجم والمراجع والصور والتصنيفات ومربعات «ويكي أخرى» و«معلومات» و«مراجع»، ثم اضغط «تطبيق». يحفظ «التصفيات المحفوظة» تركيبة الفلاتر في متصفحك لتعود إليها لاحقًا، وروابط «إعادة ضبط» تعيدك إلى القائمة الكاملة.</p>
+      <summary>{{ t.faq_q5 }}</summary>
+      <p>{{ t.faq_a5 }}</p>
     </details>
     <details class="faq-item">
-      <summary>كيف أصدّر النتائج؟</summary>
-      <p>اضغط «تصدير CSV» بجانب الفلاتر لتنزيل كل الصفوف المطابقة للتصفية الحالية، لا الصفحة المعروضة فقط، حتى 10,000 صف وبترميز UTF-8. إذا تجاوزت النتائج هذا الحد فسيشمل الملف أول 10,000 صف؛ ضيّق الفترة أو الفلاتر للحصول على الباقي.</p>
+      <summary>{{ t.faq_q6 }}</summary>
+      <p>{{ t.faq_a6 }}</p>
     </details>
     <details class="faq-item">
-      <summary>لماذا قد تكون بعض الحقول «—»؟</summary>
-      <p>لأن بعض الحقول تُجمع من صفحة المقالة بعد إنشائها؛ إذا لم تُفحص الصفحة بعد أو كانت اللقطة أقدم من الحقل نفسه ظهر «—» بدل الرقم. «—» لا تعني صفرًا، بل تعني أن القيمة غير معروفة في هذه اللقطة.</p>
+      <summary>{{ t.faq_q7 }}</summary>
+      <p>{{ t.faq_a7 }}</p>
     </details>
     <details class="faq-item">
-      <summary>من أين تأتي البيانات ومتى تتحدث؟</summary>
-      <p>تُبنى اللقطة من نسخة قاعدة بيانات الويكي المكرّرة (replica) وواجهة برمجة الوسائط (API)، وتُخزَّن محليًا وتظهر كل خمس دقائق تقريبًا؛ إعادة تحميل الصفحة تجلب أحدث لقطة مخزنة لا تعديلات حية. راجع <a href="/status">صفحة الحالة</a> لمعرفة وقت آخر تحديث.</p>
+      <summary>{{ t.faq_q8 }}</summary>
+      <p>{{ t.faq_a8 }}</p>
     </details>
+    </div>
   </div>
 </section>
 
+<script>
+  window.LOCALE = "{{ lang_code }}";
+  window.DIR = "{{ lang_dir }}";
+  window.I18N_ARTICLES = {
+    copiedLink: "{{ t.copied_link }}",
+    copyLinkManual: "{{ t.copy_link_manual }}",
+    saveFailedBrowser: "{{ t.save_failed_browser }}",
+    applySavedFilter: "{{ t.apply_saved_filter }}",
+    activeFilterCountTitle: "{{ t.active_filter_count_title }}",
+    deleteFilter: "{{ t.delete_filter }}",
+    deleteFilterName: "{{ t.delete_filter_name }}",
+    filterDefaultName: "{{ t.filter_default_name }}",
+    filterSavedMsg: "{{ t.filter_saved_msg }}",
+    filterDeletedMsg: "{{ t.filter_deleted_msg }}"
+  };
+</script>
 {% if !query.is_empty() %}
 <script>
   window.LOCALE = "{{ lang_code }}";
   window.DIR = "{{ lang_dir }}";
+  var I18N_A = window.I18N_ARTICLES || {};
 
   (function () {
     var button = document.getElementById("copy-filter");
@@ -777,7 +794,7 @@
       } catch (error) {
         copied = false;
       }
-      setStatus(copied ? " · نُسخ الرابط" : " · انسخ الرابط يدويًا");
+      setStatus(copied ? (I18N_A.copiedLink || " · Link copied") : (I18N_A.copyLinkManual || " · Copy manually"));
     }
 
     button.addEventListener("click", function () {
@@ -786,7 +803,7 @@
       var url = new URL(rel, window.location.origin).href;
       if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
         navigator.clipboard.writeText(url).then(function () {
-          setStatus(" · نُسخ الرابط");
+          setStatus(I18N_A.copiedLink || " · Link copied");
         }, function () {
           fallbackCopy(url);
         });
@@ -864,7 +881,7 @@
         localStorage.setItem(storageKey, JSON.stringify({ version: 1, filters: saved }));
         setError("");
       } catch (errorWrite) {
-        setError("تعذّر الحفظ في هذا المتصفح.");
+        setError((window.I18N_ARTICLES || {}).saveFailedBrowser || "Could not save in this browser.");
       }
     }
 
@@ -912,7 +929,7 @@
         var link = document.createElement("a");
         link.className = "saved-apply";
         link.href = applyHref(item.filters);
-        link.title = "تطبيق التصفية المحفوظة";
+        link.title = (window.I18N_ARTICLES || {}).applySavedFilter || "Apply saved filter";
 
         var name = document.createElement("span");
         name.className = "saved-name";
@@ -921,7 +938,7 @@
         var count = document.createElement("span");
         count.className = "saved-count";
         count.textContent = String(activeCount(item.filters));
-        count.title = "عدد عوامل التصفية النشطة";
+        count.title = (window.I18N_ARTICLES || {}).activeFilterCountTitle || "Number of active filters";
 
         link.appendChild(name);
         link.appendChild(count);
@@ -930,8 +947,9 @@
         remove.type = "button";
         remove.className = "saved-del";
         remove.setAttribute("data-delete", item.id);
-        remove.title = "حذف التصفية";
-        remove.setAttribute("aria-label", "حذف التصفية " + item.name);
+        var _ia = window.I18N_ARTICLES || {};
+        remove.title = _ia.deleteFilter || "Delete filter";
+        remove.setAttribute("aria-label", (_ia.deleteFilterName || "Delete filter ") + item.name);
         remove.textContent = "×";
 
         row.appendChild(link);
@@ -944,7 +962,7 @@
 
     function saveCurrent() {
       var name = nameInput.value.trim();
-      if (!name) name = "تصفية " + (saved.length + 1);
+      if (!name) name = ((window.I18N_ARTICLES || {}).filterDefaultName || "Filter ") + (saved.length + 1);
       if (name.length > 40) name = name.slice(0, 40);
       var filters = currentFilters();
       var existing = null;
@@ -957,7 +975,7 @@
       persist();
       render();
       nameInput.value = "";
-      setStatus(" · حُفظت التصفية");
+      setStatus((window.I18N_ARTICLES || {}).filterSavedMsg || " · Filter saved");
     }
 
     saveButton.addEventListener("click", saveCurrent);
@@ -979,7 +997,7 @@
       saved = saved.filter(function (item) { return item.id !== id; });
       persist();
       render();
-      setStatus(" · حُذفت التصفية");
+      setStatus((window.I18N_ARTICLES || {}).filterDeletedMsg || " · Filter deleted");
     });
 
     document.addEventListener("keydown", function (event) {

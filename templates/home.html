@@ -477,34 +477,34 @@
 {% endblock %}
 
 {% block content %}
-<h1 class="sr-only">تحليل مساهمات مسابقة ويكيبيديا العربية الكبرى</h1>
-<p class="page-intro">نظرة سريعة: ملخص اليوم، ثم تقدم المسابقة وخريطة الحرارة، وبعدها المقارنات والتصنيفات والرسوم الزمنية وأحدث المقالات — اختر المدة من الشريط التالي لتحديث كل الأرقام معًا.</p>
-<div class="range-bar" role="group" aria-label="المدة الزمنية">
-  <label class="range-label" for="range-select">المدة</label>
+<h1 class="sr-only">{{ t.site_title }}</h1>
+<p class="page-intro">{{ t.overview_intro_long }}</p>
+<div class="range-bar" role="group" aria-label="{{ t.time_range_aria }}">
+  <label class="range-label" for="range-select">{{ t.duration }}</label>
   <select class="range-select" id="range-select">
-    <option value="" selected>اليوم (افتراضي)</option>
-    <option value="1h">آخر ساعة</option>
-    <option value="6h">6 ساعات</option>
-    <option value="12h">12 ساعة</option>
-    <option value="1d">آخر 24 ساعة</option>
-    <option value="2d">يومان</option>
-    <option value="3d">3 أيام</option>
-    <option value="yesterday">أمس</option>
-    <option value="1w">أسبوع</option>
-    <option value="2w">أسبوعان</option>
-    <option value="1m">شهر</option>
-    <option value="3m">3 أشهر</option>
-    <option value="all">الكل</option>
+    <option value="" selected>{{ t.range_today_default }}</option>
+    <option value="1h">{{ t.range_1h }}</option>
+    <option value="6h">{{ t.range_6h_short }}</option>
+    <option value="12h">{{ t.range_12h_short }}</option>
+    <option value="1d">{{ t.range_24h }}</option>
+    <option value="2d">{{ t.range_2d }}</option>
+    <option value="3d">{{ t.range_3d }}</option>
+    <option value="yesterday">{{ t.range_yesterday }}</option>
+    <option value="1w">{{ t.range_1w }}</option>
+    <option value="2w">{{ t.range_2w }}</option>
+    <option value="1m">{{ t.range_1m }}</option>
+    <option value="3m">{{ t.range_3m }}</option>
+    <option value="all">{{ t.range_all }}</option>
   </select>
-  <label class="range-label" for="overview-status">حالة المقالات</label>
-  <select class="range-select" id="overview-status" aria-label="حالة المقالات">
-    <option value="all"{% if status == "all" %} selected{% endif %}>كل الحالات</option>
-    <option value="live"{% if status == "live" %} selected{% endif %}>قائمة</option>
-    <option value="redirected"{% if status == "redirected" %} selected{% endif %}>محوّلة</option>
-    <option value="deleted"{% if status == "deleted" %} selected{% endif %}>محذوفة</option>
+  <label class="range-label" for="overview-status">{{ t.status_articles }}</label>
+  <select class="range-select" id="overview-status" aria-label="{{ t.status_articles }}">
+    <option value="all"{% if status == "all" %} selected{% endif %}>{{ t.all_statuses }}</option>
+    <option value="live"{% if status == "live" %} selected{% endif %}>{{ t.status_live }}</option>
+    <option value="redirected"{% if status == "redirected" %} selected{% endif %}>{{ t.status_redirected }}</option>
+    <option value="deleted"{% if status == "deleted" %} selected{% endif %}>{{ t.status_deleted }}</option>
   </select>
-  <span class="range-status" id="range-status" role="status" aria-live="polite">يعرض بيانات اليوم الافتراضية.</span>
-  <span class="range-status" id="status-status" role="status" aria-live="polite">يُطبَّق فلتر الحالة على أقسام المقالات (القوائم والجودة والمراجعة والسلاسل والمقالات) فقط.</span>
+  <span class="range-status" id="range-status" role="status" aria-live="polite">{{ t.overview_default_status }}</span>
+  <span class="range-status" id="status-status" role="status" aria-live="polite">{{ t.overview_status_filter_note }}</span>
 </div>
 <div class="top-row" id="sec-overview">
   <section class="today" aria-label="{{ content.today_title }}">
@@ -518,11 +518,11 @@
       </article>
       {% endfor %}
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.today_only_note }}</p>
   </section>
 
-  <section class="indices" aria-label="المؤشرات">
-    <h2 class="today-title">المؤشرات</h2>
+  <section class="indices" aria-label="{{ t.indicators_aria }}">
+    <h2 class="today-title">{{ t.indicators_aria }}</h2>
     <div class="index-cards" id="indices-cards">
       {% for index in content.indices %}
       <article class="index-card">
@@ -531,7 +531,7 @@
           <strong class="index-value">{{ index.value }}</strong>
           <span class="index-change {{ index.dir }}" dir="ltr">{{ index.change }}</span>
         </div>
-        <span class="stat-label">مقارنة بالأمس</span>
+        <span class="stat-label">{{ t.compared_to_yesterday }}</span>
         <svg class="spark {{ index.dir }}" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
           <polyline points="{{ index.spark }}" fill="none" stroke="currentColor" stroke-width="1.5"/>
         </svg>
@@ -542,41 +542,41 @@
 </div>
 
 {% if content.updated_at != "" %}
-<p class="note">تُحدَّث الأرقام كل خمس دقائق من قاعدة بيانات المسابقة وواجهة ويكيبيديا. الأقسام الثقيلة تُحمَّل عند ظهورها.</p>
+<p class="note">{{ t.overview_update_note }}</p>
 {% else %}
 <p class="note">{{ t.no_data }}</p>
 {% endif %}
 
-<section class="panel progress-panel" id="sec-progress" aria-label="تقدم المسابقة" aria-busy="true">
+<section class="panel progress-panel" id="sec-progress" aria-label="{{ t.competition_progress_aria }}" aria-busy="true">
   <div class="panel-head">
-    <h2>تقدم المسابقة</h2>
-    <span class="panel-note">من بداية النافذة حتى آخر تحديث للبيانات</span>
+    <h2>{{ t.competition_progress }}</h2>
+    <span class="panel-note">{{ t.progress_note }}</span>
   </div>
   <div class="progress is-loading" id="progress-block">
     <div class="progress-figures">
       <div class="progress-figure">
-        <span class="stat-label">اليوم</span>
+        <span class="stat-label">{{ t.range_today }}</span>
         <strong class="progress-value" id="progress-day">—</strong>
       </div>
       <div class="progress-figure">
-        <span class="stat-label">المنقضي</span>
+        <span class="stat-label">{{ t.elapsed_word }}</span>
         <strong class="progress-value" id="progress-elapsed">—</strong>
       </div>
       <div class="progress-figure">
-        <span class="stat-label">المتبقي</span>
+        <span class="stat-label">{{ t.remaining_word }}</span>
         <strong class="progress-value" id="progress-left">—</strong>
       </div>
     </div>
-    <div class="progress-track is-loading" id="progress-bar" role="progressbar" aria-label="نسبة ما انقضى من المسابقة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="progress-track is-loading" id="progress-bar" role="progressbar" aria-label="{{ t.progress_bar_aria }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <span class="progress-fill" id="progress-fill"></span>
     </div>
     <p class="progress-dates" id="progress-dates">{{ t.loading }}</p>
   </div>
 </section>
 
-<section class="heatmap" id="sec-heatmap" aria-label="خريطة الحرارة">
+<section class="heatmap" id="sec-heatmap" aria-label="{{ t.heatmap_aria }}">
   <div class="heatmap-head">
-    <h2>خريطة الحرارة</h2>
+    <h2>{{ t.heatmap_title }}</h2>
     <div class="heatmap-controls">
       <label class="filter-search">
         <span class="filter-label">{{ t.search_label }}</span>
@@ -585,30 +585,30 @@
 
       <details class="filter" id="f-users">
         <summary>
-          <span class="filter-label">المستخدمون</span>
-          <span class="filter-value" id="v-users">الكل</span>
+          <span class="filter-label">{{ t.users_label }}</span>
+          <span class="filter-value" id="v-users">{{ t.range_all }}</span>
           <span class="filter-badge" id="c-users" hidden></span>
         </summary>
         <div class="filter-menu" data-single>
-          <p class="filter-caption">نطاق العرض</p>
-          <label class="check"><input type="radio" name="scope" value="all" checked> كل المستخدمين</label>
-          <label class="check"><input type="radio" name="scope" value="rules"> حسب القواعد</label>
-          <label class="check"><input type="radio" name="scope" value="changed"> الأكثر تغيرًا</label>
-          <label class="check"><input type="radio" name="scope" value="top"> الأكثر نشاطًا</label>
-          <label class="check"><input type="radio" name="scope" value="low"> الأقل نشاطًا</label>
+          <p class="filter-caption">{{ t.scope_label }}</p>
+          <label class="check"><input type="radio" name="scope" value="all" checked> {{ t.all_users }}</label>
+          <label class="check"><input type="radio" name="scope" value="rules"> {{ t.by_rules_label }}</label>
+          <label class="check"><input type="radio" name="scope" value="changed"> {{ t.most_changed_label }}</label>
+          <label class="check"><input type="radio" name="scope" value="top"> {{ t.most_active_label }}</label>
+          <label class="check"><input type="radio" name="scope" value="low"> {{ t.least_active_label }}</label>
           <details class="subfilter" id="f-groups" hidden>
-            <summary>المجموعات <span class="filter-value" id="v-groups">—</span></summary>
+            <summary>{{ t.groups_word }} <span class="filter-value" id="v-groups">{{ t.groups_value_none }}</span></summary>
             <div class="filter-menu" id="group-menu">
               <p class="filter-hint">{{ t.loading }}</p>
             </div>
           </details>
           <details class="subfilter" id="f-edits">
-            <summary><span class="filter-label" id="f-edits-label">حد التعديلات اليوم</span> <span class="filter-value" id="v-edits">بدون</span> <span class="filter-badge" id="c-edits" hidden></span></summary>
+            <summary><span class="filter-label" id="f-edits-label">{{ t.min_edits_today_label }}</span> <span class="filter-value" id="v-edits">{{ t.none_word }}</span> <span class="filter-badge" id="c-edits" hidden></span></summary>
             <div class="filter-menu">
-              <label class="filter-field">الحد الأدنى
+              <label class="filter-field">{{ t.min_label }}
                 <input type="number" id="f-minedits" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
               </label>
-              <p class="filter-hint" id="edits-hint">يُطبَّق على عدد تعديلات اليوم لكل مستخدم.</p>
+              <p class="filter-hint" id="edits-hint">{{ t.min_edits_today_hint }}</p>
             </div>
           </details>
         </div>
@@ -616,40 +616,40 @@
 
       <details class="filter" id="f-size">
         <summary>
-          <span class="filter-label">حجم المقالة</span>
-          <span class="filter-value" id="v-size">الكل</span>
+          <span class="filter-label">{{ t.article_size_label }}</span>
+          <span class="filter-value" id="v-size">{{ t.range_all }}</span>
           <span class="filter-badge" id="c-size" hidden></span>
         </summary>
         <div class="filter-menu">
-          <p class="filter-hint">حسب الوسيط: النصف الأكبر أو الأصغر</p>
-          <label class="check"><input type="checkbox" name="size" value="big"> كبير</label>
-          <label class="check"><input type="checkbox" name="size" value="small"> صغير</label>
+          <p class="filter-hint">{{ t.article_size_hint }}</p>
+          <label class="check"><input type="checkbox" name="size" value="big"> {{ t.big_label }}</label>
+          <label class="check"><input type="checkbox" name="size" value="small"> {{ t.small_label }}</label>
         </div>
       </details>
 
       <details class="filter" id="f-metric">
         <summary>
-          <span class="filter-label">المقياس والتغير</span>
-          <span class="filter-value" id="v-metric">عدد المقالات</span>
+          <span class="filter-label">{{ t.metric_and_change }}</span>
+          <span class="filter-value" id="v-metric">{{ t.article_count_label }}</span>
           <span class="filter-badge" id="c-metric" hidden></span>
         </summary>
         <div class="filter-menu" data-single>
-          <p class="filter-caption">مساحة البطاقة</p>
-          <label class="check"><input type="radio" name="metric" value="edits"> عدد التعديلات</label>
-          <label class="check"><input type="radio" name="metric" value="bytes"> حجم الإضافات</label>
-          <label class="check"><input type="radio" name="metric" value="net"> صافي البايتات</label>
-          <label class="check"><input type="radio" name="metric" value="articles" checked> عدد المقالات</label>
+          <p class="filter-caption">{{ t.card_area }}</p>
+          <label class="check"><input type="radio" name="metric" value="edits"> {{ t.edit_count }}</label>
+          <label class="check"><input type="radio" name="metric" value="bytes"> {{ t.bytes_added_label }}</label>
+          <label class="check"><input type="radio" name="metric" value="net"> {{ t.net_bytes_label }}</label>
+          <label class="check"><input type="radio" name="metric" value="articles" checked> {{ t.article_count_label }}</label>
           <details class="subfilter" id="f-change">
-            <summary><span class="filter-label">حد التغير</span> <span class="filter-value" id="v-change">الكل</span> <span class="filter-badge" id="c-change" hidden></span></summary>
+            <summary><span class="filter-label">{{ t.change_limit }}</span> <span class="filter-value" id="v-change">{{ t.range_all }}</span> <span class="filter-badge" id="c-change" hidden></span></summary>
             <div class="filter-menu" data-single>
-              <p class="filter-caption">الاتجاه مقارنة بالأمس</p>
-              <label class="check"><input type="radio" name="change" value="all" checked> الكل</label>
-              <label class="check"><input type="radio" name="change" value="up"> المرتفعون فقط</label>
-              <label class="check"><input type="radio" name="change" value="down"> المنخفضون فقط</label>
-              <label class="filter-field">العتبة %
+              <p class="filter-caption">{{ t.direction_vs_yesterday }}</p>
+              <label class="check"><input type="radio" name="change" value="all" checked> {{ t.range_all }}</label>
+              <label class="check"><input type="radio" name="change" value="up"> {{ t.risers_only }}</label>
+              <label class="check"><input type="radio" name="change" value="down"> {{ t.fallers_only }}</label>
+              <label class="filter-field">{{ t.threshold_pct }}
                 <input type="number" id="f-threshold" min="0" step="1" inputmode="numeric" value="0" class="filter-number">
               </label>
-              <p class="filter-hint">مثال: «المنخفضون» بعتبة 20 يعني انخفاضًا أكبر من 20%.</p>
+              <p class="filter-hint">{{ t.threshold_hint }}</p>
             </div>
           </details>
         </div>
@@ -657,44 +657,44 @@
 
       <details class="filter" id="f-color">
         <summary>
-          <span class="filter-label">اللون</span>
-          <span class="filter-value" id="v-color">حسب التغير</span>
+          <span class="filter-label">{{ t.color_label }}</span>
+          <span class="filter-value" id="v-color">{{ t.by_change }}</span>
           <span class="filter-badge" id="c-color" hidden></span>
         </summary>
         <div class="filter-menu" data-single>
-          <p class="filter-caption">مفتاح ألوان البطاقات</p>
-          <label class="check"><input type="radio" name="color" value="change" checked> حسب التغير</label>
-          <label class="check"><input type="radio" name="color" value="size"> حجم نسبي</label>
+          <p class="filter-caption">{{ t.card_colors_key }}</p>
+          <label class="check"><input type="radio" name="color" value="change" checked> {{ t.by_change }}</label>
+          <label class="check"><input type="radio" name="color" value="size"> {{ t.relative_size }}</label>
         </div>
       </details>
 
       <div class="filter-bar">
-        <span class="filter-count" id="filter-count">لا فلاتر نشطة</span>
+        <span class="filter-count" id="filter-count">{{ t.no_active_filters_short }}</span>
         <div class="filter-actions">
-          <button type="button" class="filter-action" id="filter-close" disabled>إغلاق</button>
-          <button type="button" class="filter-action" id="filter-clear" disabled>مسح</button>
+          <button type="button" class="filter-action" id="filter-close" disabled>{{ t.close_word_btn }}</button>
+          <button type="button" class="filter-action" id="filter-clear" disabled>{{ t.clear_word_btn }}</button>
         </div>
       </div>
     </div>
   </div>
-  <div id="heatmap" class="heatmap-chart" role="group" aria-label="خريطة الحرارة: جارٍ تحميل البيانات" aria-busy="true">
+  <div id="heatmap" class="heatmap-chart" role="group" aria-label="{{ t.heatmap_loading_aria }}" aria-busy="true">
     <div class="load-placeholder">
       <span class="skeleton"></span>
       <span class="skeleton skeleton-short"></span>
       <span class="load-note">{{ t.loading }}</span>
     </div>
   </div>
-  <p class="heatmap-note" id="heatmap-note">بيانات اليوم: مساحة البطاقة بحسب المقياس المختار، واللون بحسب التغير (أخضر ارتفاع، أحمر انخفاض) أو الحجم النسبي (تدرج أزرق).</p>
+  <p class="heatmap-note" id="heatmap-note">{{ t.heatmap_note }}</p>
 </section>
 
 <div class="dual-row" id="sec-pulse">
-  <section class="panel" aria-label="نبض المجموعات" aria-busy="true">
+  <section class="panel" aria-label="{{ t.groups_pulse_aria }}" aria-busy="true">
     <div class="panel-head">
-      <h2>نبض المجموعات</h2>
-      <span class="panel-note">التغير مقارنة بالأمس</span>
+      <h2>{{ t.groups_pulse }}</h2>
+      <span class="panel-note">{{ t.change_vs_yesterday }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
-    <div id="pulse-summary" role="group" tabindex="0" aria-label="نبض المجموعات: جارٍ تحميل البيانات">
+    <p class="range-today-note" data-range-today hidden>{{ t.today_only_note }}</p>
+    <div id="pulse-summary" role="group" tabindex="0" aria-label="{{ t.groups_pulse_loading }}">
       <ul class="pulse-list" id="pulse-list">
         <li class="load-placeholder">
           <span class="skeleton skeleton-short"></span>
@@ -703,15 +703,15 @@
       </ul>
     </div>
     <details class="chart-data" id="pulse-data">
-      <summary>عرض البيانات كجدول <span class="chart-data-count" id="pulse-data-count"></span></summary>
-      <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول نبض المجموعات">
+      <summary>{{ t.show_data_table }} <span class="chart-data-count" id="pulse-data-count"></span></summary>
+      <div class="chart-data-scroll" tabindex="0" role="region" aria-label="{{ t.groups_pulse_table_aria }}">
         <table class="chart-data-table">
-          <caption class="chart-data-caption" id="pulse-data-caption">نبض المجموعات — جارٍ تحميل البيانات.</caption>
+          <caption class="chart-data-caption" id="pulse-data-caption">{{ t.groups_pulse_loading_caption }}</caption>
           <thead>
             <tr>
-              <th scope="col">المجموعة</th>
-              <th scope="col" class="num">الأعضاء</th>
-              <th scope="col" class="num">التغير</th>
+              <th scope="col">{{ t.group_col }}</th>
+              <th scope="col" class="num">{{ t.members_col }}</th>
+              <th scope="col" class="num">{{ t.change_col }}</th>
             </tr>
           </thead>
           <tbody id="pulse-data-body">
@@ -722,36 +722,36 @@
     </details>
   </section>
 
-  <section class="panel" aria-label="مشاركة المستخدمين" aria-busy="true">
+  <section class="panel" aria-label="{{ t.user_participation }}" aria-busy="true">
     <div class="panel-head">
-      <h2>مشاركة المستخدمين</h2>
-      <div class="mini-tabs" role="tablist" aria-label="مقياس المشاركة">
-        <button type="button" class="mini-tab active" data-mode="articles" role="tab" aria-selected="true" aria-controls="participation-panel" tabindex="0">مقالات منشأة</button>
-        <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false" aria-controls="participation-panel" tabindex="-1">عدد التعديلات</button>
+      <h2>{{ t.user_participation }}</h2>
+      <div class="mini-tabs" role="tablist" aria-label="{{ t.participation_metric_aria }}">
+        <button type="button" class="mini-tab active" data-mode="articles" role="tab" aria-selected="true" aria-controls="participation-panel" tabindex="0">{{ t.articles_created_metric }}</button>
+        <button type="button" class="mini-tab" data-mode="edits" role="tab" aria-selected="false" aria-controls="participation-panel" tabindex="-1">{{ t.edit_count }}</button>
       </div>
     </div>
-    <div id="participation-panel" role="tabpanel" aria-label="مشاركة المستخدمين">
-      <div class="participation-indicators" id="participation-indicators" role="group" aria-label="مؤشرات مشاركة المستخدمين" hidden>
-        <span class="indicator-label">المؤشرات</span>
+    <div id="participation-panel" role="tabpanel" aria-label="{{ t.user_participation }}">
+      <div class="participation-indicators" id="participation-indicators" role="group" aria-label="{{ t.participation_indicators_aria }}" hidden>
+        <span class="indicator-label">{{ t.indicators_word }}</span>
         <button type="button" class="ind-chip" id="ind-toggle-sma" aria-pressed="true">
           <span class="ind-swatch" aria-hidden="true"></span>
-          <span id="ind-sma-text">متوسط متحرك 7</span>
+          <span id="ind-sma-text">{{ t.sma7 }}</span>
         </button>
         <button type="button" class="ind-chip" id="ind-toggle-bb" aria-pressed="false">
           <span class="ind-swatch ind-swatch-bb" aria-hidden="true"></span>
-          <span>بولينجر 20±2σ</span>
+          <span>{{ t.bollinger_20 }}</span>
         </button>
       </div>
-      <p class="sr-only" id="participation-indicators-desc">لا مؤشرات معروضة.</p>
-      <div id="participation-chart" class="panel-chart" role="img" tabindex="0" aria-label="مشاركة المستخدمين: جارٍ تحميل البيانات">
+      <p class="sr-only" id="participation-indicators-desc">{{ t.no_indicators_shown }}</p>
+      <div id="participation-chart" class="panel-chart" role="img" tabindex="0" aria-label="{{ t.participation_loading }}">
         <div class="load-placeholder">
           <span class="skeleton"></span>
           <span class="load-note">{{ t.loading }}</span>
         </div>
       </div>
       <div class="participation-trend">
-        <p class="participation-trend-title">اتجاه آخر 7 أيام — <span class="participation-trend-metric" id="participation-trend-metric">المقالات</span></p>
-        <div id="participation-trend-chart" role="img" tabindex="0" aria-label="اتجاه آخر 7 أيام: جارٍ تحميل البيانات" aria-describedby="participation-indicators-desc">
+        <p class="participation-trend-title">{{ t.trend_last_7_days }} — <span class="participation-trend-metric" id="participation-trend-metric">{{ t.articles_word }}</span></p>
+        <div id="participation-trend-chart" role="img" tabindex="0" aria-label="{{ t.trend_last_7_days_loading }}" aria-describedby="participation-indicators-desc">
           <div class="load-placeholder">
             <span class="skeleton skeleton-short"></span>
             <span class="load-note">{{ t.loading }}</span>
@@ -759,14 +759,14 @@
         </div>
       </div>
       <details class="chart-data" id="participation-data">
-        <summary>عرض البيانات كجدول <span class="chart-data-count" id="participation-data-count"></span></summary>
-        <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول مشاركة المستخدمين">
+        <summary>{{ t.show_data_table }} <span class="chart-data-count" id="participation-data-count"></span></summary>
+        <div class="chart-data-scroll" tabindex="0" role="region" aria-label="{{ t.participation_table_aria }}">
           <table class="chart-data-table">
-            <caption class="chart-data-caption" id="participation-data-caption">مشاركة المستخدمين — جارٍ تحميل البيانات.</caption>
+            <caption class="chart-data-caption" id="participation-data-caption">{{ t.participation_loading_caption }}</caption>
             <thead>
               <tr>
-                <th scope="col">المستخدم</th>
-                <th scope="col" class="num" id="participation-data-head">عدد المقالات</th>
+                <th scope="col">{{ t.user_word }}</th>
+                <th scope="col" class="num" id="participation-data-head">{{ t.articles_count }}</th>
               </tr>
             </thead>
             <tbody id="participation-data-body">
@@ -779,25 +779,25 @@
   </section>
 </div>
 
-<section class="panel" id="sec-top" aria-label="أفضل المشاركين" aria-busy="true">
+<section class="panel" id="sec-top" aria-label="{{ t.top_participants }}" aria-busy="true">
   <div class="panel-head">
-    <h2>أفضل المشاركين</h2>
-    <span class="panel-note">أعلى محرر وأعلى منشئ مقالات في كل يوم من آخر سبعة أيام (UTC).</span>
+    <h2>{{ t.top_participants }}</h2>
+    <span class="panel-note">{{ t.top_daily_note }}</span>
   </div>
-<p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+<p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
   <div class="top-daily">
     <div class="top-list-head">
-      <span class="top-list-title" id="top-daily-title">أفضل كل يوم — آخر 7 أيام</span>
-      <span class="top-list-note">الأحدث أولًا؛ الشرطة تعني يومًا بلا نشاط.</span>
+      <span class="top-list-title" id="top-daily-title">{{ t.top_daily_title }}</span>
+      <span class="top-list-note">{{ t.top_daily_hint }}</span>
     </div>
-    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول أفضل المشاركين يوميًا">
+    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="{{ t.top_daily_table_aria }}">
       <table class="chart-data-table top-daily-table">
-        <caption class="chart-data-caption" id="top-daily-caption">أفضل كل يوم — جارٍ تحميل البيانات.</caption>
+        <caption class="chart-data-caption" id="top-daily-caption">{{ t.top_daily_loading_caption }}</caption>
         <thead>
           <tr>
-            <th scope="col">اليوم</th>
-            <th scope="col">أعلى محرر</th>
-            <th scope="col">أعلى منشئ مقالات</th>
+            <th scope="col">{{ t.day_col }}</th>
+            <th scope="col">{{ t.top_editor }}</th>
+            <th scope="col">{{ t.top_creator }}</th>
           </tr>
         </thead>
         <tbody id="top-daily-body">
@@ -806,31 +806,31 @@
       </table>
     </div>
   </div>
-  <noscript><p class="panel-note">تحتاج لوحة أفضل كل يوم إلى JavaScript؛ تُحدَّث البيانات تلقائيًا كل خمس دقائق.</p></noscript>
+  <noscript><p class="panel-note">{{ t.top_daily_noscript }}</p></noscript>
 </section>
 
 <details class="fold" id="sec-compare" open>
   <summary>
-    <span class="fold-title">اليوم مقابل الأمس والمراجعة</span>
+    <span class="fold-title">{{ t.fold_compare_review }}</span>
     <span class="fold-count" data-count="#compare-body">—</span>
-    <span class="fold-hint">جدول المقارنة اليومية وقائمة المقالات التي تحتاج اهتمامًا</span>
+    <span class="fold-hint">{{ t.fold_compare_review_hint }}</span>
   </summary>
   <div class="fold-body">
 <div class="help-row">
-  <section class="panel" aria-label="خلاصة اليوم مقابل الأمس" aria-busy="true">
+  <section class="panel" aria-label="{{ t.today_vs_yesterday }}" aria-busy="true">
     <div class="panel-head">
-      <h2>خلاصة اليوم مقابل الأمس</h2>
-      <span class="panel-note" id="compare-note">التغير بالنسبة المئوية</span>
+      <h2>{{ t.today_vs_yesterday }}</h2>
+      <span class="panel-note" id="compare-note">{{ t.change_percent }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم يعرض بيانات اليوم فقط</p>
-    <div class="table-wrap compare-wrap" tabindex="0" role="region" aria-label="جدول خلاصة اليوم مقابل الأمس">
+    <p class="range-today-note" data-range-today hidden>{{ t.today_only_note }}</p>
+    <div class="table-wrap compare-wrap" tabindex="0" role="region" aria-label="{{ t.today_vs_yesterday_table_aria }}">
       <table class="compare-table">
         <thead>
           <tr>
-            <th scope="col">المؤشر</th>
-            <th scope="col" class="num">اليوم</th>
-            <th scope="col" class="num">الأمس</th>
-            <th scope="col" class="num">التغير</th>
+            <th scope="col">{{ t.indicator_col }}</th>
+            <th scope="col" class="num">{{ t.today_col }}</th>
+            <th scope="col" class="num">{{ t.yesterday_col }}</th>
+            <th scope="col" class="num">{{ t.change_col }}</th>
           </tr>
         </thead>
         <tbody id="compare-body">
@@ -845,16 +845,16 @@
     </div>
   </section>
 
-  <section class="panel" aria-label="مقالات تحتاج اهتمامًا" aria-busy="true">
+  <section class="panel" aria-label="{{ t.needs_attention }}" aria-busy="true">
     <div class="panel-head">
-      <h2>تحتاج اهتمامًا</h2>
-      <a class="panel-link" href="/articles">كل المقالات</a>
+      <h2>{{ t.needs_attention }}</h2>
+      <a class="panel-link" href="/articles">{{ t.all_articles }}</a>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <ol class="rank-list" id="review-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
-    <p class="panel-note review-note">مرتبة حسب أقل عدد مراجع معروفة، ثم أصغر حجم. إشارة للمراجعة البشرية فقط وليست حكمًا آليًا.</p>
+    <p class="panel-note review-note">{{ t.needs_attention_note }}</p>
   </section>
 </div>
   </div>
@@ -862,30 +862,30 @@
 
 <details class="fold" id="sec-streaks" open>
   <summary>
-    <span class="fold-title">سلاسل النشاط والأرقام القياسية</span>
+    <span class="fold-title">{{ t.fold_streaks_records }}</span>
     <span class="fold-count" data-count="#streak-list">—</span>
-    <span class="fold-hint">أطول السلاسل الحالية وأعلى القيم المسجلة</span>
+    <span class="fold-hint">{{ t.fold_streaks_records_hint }}</span>
   </summary>
   <div class="fold-body">
 <div class="feature-row" id="feature-streaks-row">
-  <section class="panel" aria-label="سلاسل النشاط" aria-busy="true">
+  <section class="panel" aria-label="{{ t.activity_streaks }}" aria-busy="true">
     <div class="panel-head">
-      <h2>سلاسل النشاط</h2>
-      <span class="panel-note">أيام متتالية فيها إنشاء مقال واحد على الأقل</span>
+      <h2>{{ t.activity_streaks }}</h2>
+      <span class="panel-note">{{ t.streaks_note }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <ol class="rank-list" id="streak-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
-    <p class="panel-note">السلسلة الحالية تنتهي بآخر يوم في البيانات، وتظهر السلاسل الممتدة ليومين فأكثر.</p>
+    <p class="panel-note">{{ t.streaks_detail }}</p>
   </section>
 
-  <section class="panel" aria-label="أرقام قياسية خلال المسابقة" aria-busy="true">
+  <section class="panel" aria-label="{{ t.records_title }}" aria-busy="true">
     <div class="panel-head">
-      <h2>أرقام قياسية خلال المسابقة</h2>
-      <span class="panel-note">أعلى قيمة مسجلة خلال فترة المسابقة</span>
+      <h2>{{ t.records_title }}</h2>
+      <span class="panel-note">{{ t.records_note }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <div class="quality-grid record-grid" id="records-grid">
       <div class="load-placeholder quality-load">
         <span class="skeleton"></span>
@@ -900,70 +900,70 @@
 
 <details class="fold" id="sec-arrivals" open>
   <summary>
-    <span class="fold-title">الوافدون الجدد والمراجعات</span>
+    <span class="fold-title">{{ t.fold_arrivals_reviews }}</span>
     <span class="fold-count" data-count="#arrivals-list">—</span>
-    <span class="fold-hint">أول مساهمة لكل وافد، ومقالات بلا مراجع أو تصنيفات</span>
+    <span class="fold-hint">{{ t.fold_arrivals_reviews_hint }}</span>
   </summary>
   <div class="fold-body">
 <div class="feature-row" id="feature-arrivals-row">
-  <section class="panel" aria-label="وافدون جدد" aria-busy="true">
+  <section class="panel" aria-label="{{ t.new_arrivals }}" aria-busy="true">
     <div class="panel-head">
-      <h2>وافدون جدد</h2>
-      <span class="panel-note" id="arrivals-note">أول مساهمة لهم في آخر يوم بيانات</span>
+      <h2>{{ t.new_arrivals }}</h2>
+      <span class="panel-note" id="arrivals-note">{{ t.arrivals_note }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <ul class="rank-list" id="arrivals-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ul>
   </section>
 
-  <section class="panel" aria-label="مقالات تحتاج مراجعة" aria-busy="true">
+  <section class="panel" aria-label="{{ t.articles_need_review }}" aria-busy="true">
     <div class="panel-head">
-      <h2>مقالات تحتاج مراجعة</h2>
+      <h2>{{ t.articles_need_review }}</h2>
       <div class="panel-links">
-        <a class="panel-link" href="/articles?sort=refs&amp;dir=asc">بلا مراجع</a>
-        <a class="panel-link" href="/articles?sort=categories&amp;dir=asc">بلا تصنيفات</a>
+        <a class="panel-link" href="/articles?sort=refs&amp;dir=asc">{{ t.no_refs_link }}</a>
+        <a class="panel-link" href="/articles?sort=categories&amp;dir=asc">{{ t.no_cats_link }}</a>
       </div>
     </div>
     <ol class="rank-list" id="review-flag-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
-    <p class="panel-note">مقالات بعدد مراجع أو تصنيفات معروف يساوي صفرًا. الرابط يفتح القائمة مرتبة تصاعديًا.</p>
+    <p class="panel-note">{{ t.review_note }}</p>
   </section>
 </div>
   </div>
 </details>
 
 <div class="triple-row">
-  <section class="panel best-panel" aria-label="أفضل المقالات" aria-busy="true">
+  <section class="panel best-panel" aria-label="{{ t.best_articles }}" aria-busy="true">
     <div class="panel-head">
-      <h2>أفضل المقالات</h2>
-      <a class="panel-link" href="/articles">كل المقالات</a>
+      <h2>{{ t.best_articles }}</h2>
+      <a class="panel-link" href="/articles">{{ t.all_articles }}</a>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <ol class="rank-list" id="best-list">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
-    <p class="panel-note best-note">بحسب عدد المراجع المعروفة، ثم الحجم.</p>
+    <p class="panel-note best-note">{{ t.best_articles_note }}</p>
   </section>
 
-  <section class="panel new-panel" aria-label="المشاركون الجدد" aria-busy="true">
+  <section class="panel new-panel" aria-label="{{ t.new_participants }}" aria-busy="true">
     <div class="panel-head">
-      <h2>المشاركون الجدد</h2>
-      <span class="panel-note">حسب حالة الانضمام أو غياب المساهمات</span>
+      <h2>{{ t.new_participants }}</h2>
+      <span class="panel-note">{{ t.new_participants_note }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <ul class="rank-list new-list" id="new-users">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ul>
   </section>
 
-  <section class="panel groups-panel" aria-label="توزيع المجموعات" aria-busy="true">
+  <section class="panel groups-panel" aria-label="{{ t.groups_distribution }}" aria-busy="true">
     <div class="panel-head">
-      <h2>توزيع المجموعات</h2>
-      <span class="panel-note">عدد الأعضاء في كل مجموعة</span>
+      <h2>{{ t.groups_distribution }}</h2>
+      <span class="panel-note">{{ t.groups_distribution_note }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <div id="groups-chart" class="groups-chart">
       <div class="load-placeholder">
         <span class="skeleton"></span>
@@ -976,51 +976,51 @@
 
 <details class="fold" id="sec-rankings" open>
   <summary>
-    <span class="fold-title">لوحات التصنيف</span>
+    <span class="fold-title">{{ t.fold_leaderboards }}</span>
     <span class="fold-count" data-count="#rank-creators">—</span>
-    <span class="fold-hint">المنشئون والمحررون والأكثر نشاطًا والأكثر إضافة للبايتات</span>
+    <span class="fold-hint">{{ t.fold_leaderboards_hint }}</span>
   </summary>
   <div class="fold-body">
 <div class="triple-row">
-  <section class="panel" aria-label="أكثر المنشئين للمقالات" aria-busy="true">
+  <section class="panel" aria-label="{{ t.top_creators }}" aria-busy="true">
     <div class="panel-head">
-      <h2>أكثر المنشئين للمقالات</h2>
-      <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
+      <h2>{{ t.top_creators }}</h2>
+      <span class="panel-note">{{ t.leaderboard_note_creators }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <ol class="rank-list" id="rank-creators">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
   </section>
 
-  <section class="panel" aria-label="أكثر المحررين تعديلًا" aria-busy="true">
+  <section class="panel" aria-label="{{ t.top_editors }}" aria-busy="true">
     <div class="panel-head">
-      <h2>أكثر المحررين تعديلًا</h2>
-      <span class="panel-note">الفاصل، اليوم، الحصة، التغير</span>
+      <h2>{{ t.top_editors }}</h2>
+      <span class="panel-note">{{ t.leaderboard_note_creators }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <ol class="rank-list" id="rank-editors">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
   </section>
 
-  <section class="panel" aria-label="الأكثر نشاطًا اليوم" aria-busy="true">
+  <section class="panel" aria-label="{{ t.most_active_today }}" aria-busy="true">
     <div class="panel-head">
-      <h2>الأكثر نشاطًا اليوم</h2>
-      <span class="panel-note">الفاصل، الحصة، التغير</span>
+      <h2>{{ t.most_active_today }}</h2>
+      <span class="panel-note">{{ t.leaderboard_note_active }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <ol class="rank-list" id="rank-active">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
   </section>
 
-  <section class="panel" aria-label="الأكثر إضافة للبايتات" aria-busy="true">
+  <section class="panel" aria-label="{{ t.top_byte_adders }}" aria-busy="true">
     <div class="panel-head">
-      <h2>الأكثر إضافة للبايتات</h2>
-      <span class="panel-note">البايتات المضافة، اليوم، الحصة</span>
+      <h2>{{ t.top_byte_adders }}</h2>
+      <span class="panel-note">{{ t.leaderboard_note_bytes }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <ol class="rank-list" id="rank-bytes">
       <li class="load-placeholder"><span class="skeleton"></span><span class="load-note">{{ t.loading }}</span></li>
     </ol>
@@ -1030,12 +1030,12 @@
 </details>
 
 <div class="dual-row" id="sec-charts">
-  <section class="panel" aria-label="نشاط المسابقة اليومي" aria-busy="true">
+  <section class="panel" aria-label="{{ t.daily_activity }}" aria-busy="true">
     <div class="panel-head">
-      <h2>نشاط المسابقة اليومي</h2>
-      <span class="panel-note">التعديلات والمقالات حسب اليوم (UTC)</span>
+      <h2>{{ t.daily_activity }}</h2>
+      <span class="panel-note">{{ t.daily_activity_note }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <div id="daily-chart" class="panel-chart">
       <div class="load-placeholder">
         <span class="skeleton"></span>
@@ -1045,12 +1045,12 @@
     </div>
   </section>
 
-  <section class="panel" aria-label="جودة المقالات" aria-busy="true">
+  <section class="panel" aria-label="{{ t.article_quality }}" aria-busy="true">
     <div class="panel-head">
-      <h2>جودة المقالات</h2>
-      <span class="panel-note">من بيانات المراجع المخزنة</span>
+      <h2>{{ t.article_quality }}</h2>
+      <span class="panel-note">{{ t.article_quality_note }}</span>
     </div>
-    <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+    <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
     <div class="quality-grid" id="quality-grid">
       <div class="load-placeholder quality-load">
         <span class="skeleton skeleton-short"></span>
@@ -1060,18 +1060,18 @@
   </section>
 </div>
 
-<section class="panel" aria-label="نشاط الساعة" aria-busy="true">
+<section class="panel" aria-label="{{ t.hourly_activity }}" aria-busy="true">
   <div class="panel-head">
-    <h2>نشاط الساعة</h2>
-    <span class="panel-note">التعديلات والمقالات لكل ساعة — آخر 48 ساعة (UTC)</span>
+    <h2>{{ t.hourly_activity }}</h2>
+    <span class="panel-note">{{ t.hourly_activity_note }}</span>
   </div>
-  <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
+  <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
   <p class="activity-legend" aria-hidden="true">
-    <span class="legend-edits">تعديلات</span>
-    <span class="legend-articles">مقالات</span>
+    <span class="legend-edits">{{ t.edits_word }}</span>
+    <span class="legend-articles">{{ t.articles_word }}</span>
   </p>
   <div class="activity-scroll">
-    <div id="activity-chart" class="panel-chart" role="group" tabindex="0" aria-label="نشاط الساعة: جارٍ تحميل البيانات" aria-busy="true">
+    <div id="activity-chart" class="panel-chart" role="group" tabindex="0" aria-label="{{ t.hourly_activity_loading }}" aria-busy="true">
       <div class="load-placeholder">
         <span class="skeleton"></span>
         <span class="skeleton skeleton-short"></span>
@@ -1080,16 +1080,16 @@
     </div>
   </div>
   <details class="chart-data" id="activity-data">
-    <summary>عرض البيانات كجدول <span class="chart-data-count" id="activity-data-count"></span></summary>
-    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول نشاط الساعة">
+    <summary>{{ t.show_data_table }} <span class="chart-data-count" id="activity-data-count"></span></summary>
+    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="{{ t.hourly_activity_table_aria }}">
       <table class="chart-data-table">
-        <caption class="chart-data-caption" id="activity-data-caption">نشاط الساعة — جارٍ تحميل البيانات.</caption>
+        <caption class="chart-data-caption" id="activity-data-caption">{{ t.hourly_activity_loading_caption }}</caption>
         <thead>
           <tr>
-            <th scope="col">الساعة UTC</th>
-            <th scope="col" class="num">تعديلات</th>
-            <th scope="col" class="num">مقالات</th>
-            <th scope="col" class="num">محررون</th>
+            <th scope="col">{{ t.hour_utc }}</th>
+            <th scope="col" class="num">{{ t.edits_word }}</th>
+            <th scope="col" class="num">{{ t.articles_word }}</th>
+            <th scope="col" class="num">{{ t.editors_word }}</th>
           </tr>
         </thead>
         <tbody id="activity-data-body">
@@ -1102,21 +1102,21 @@
   </details>
 </section>
 
-<section class="panel recent-panel" id="sec-recent" aria-label="أحدث المقالات المنشأة" aria-busy="true">
+<section class="panel recent-panel" id="sec-recent" aria-label="{{ t.recent_articles }}" aria-busy="true">
   <div class="panel-head">
-    <h2>أحدث المقالات المنشأة <span class="head-count" data-count="#recent-body">—</span></h2>
-    <a class="panel-link" href="/articles">كل المقالات</a>
+    <h2>{{ t.recent_articles }} <span class="head-count" data-count="#recent-body">—</span></h2>
+    <a class="panel-link" href="/articles">{{ t.all_articles }}</a>
   </div>
-  <p class="range-today-note" data-range-today hidden>هذا القسم لا يتغير مع المدة المختارة</p>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="جدول أحدث المقالات المنشأة">
+  <p class="range-today-note" data-range-today hidden>{{ t.range_today_note }}</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{{ t.recent_articles_table_aria }}">
     <table class="articles-table recent-table">
       <thead>
         <tr>
-          <th>العنوان</th>
-          <th>المنشئ</th>
-          <th>التاريخ</th>
-          <th class="num">الحجم</th>
-          <th class="num">المراجع</th>
+          <th>{{ t.th_article }}</th>
+          <th>{{ t.th_creator }}</th>
+          <th>{{ t.th_created }}</th>
+          <th class="num">{{ t.size_label }}</th>
+          <th class="num">{{ t.th_refs }}</th>
         </tr>
       </thead>
       <tbody id="recent-body">
@@ -1131,24 +1131,24 @@
   </div>
 </section>
 
-<section class="quick-links" aria-label="أقسام الموقع">
-  <h2 class="today-title">أقسام الموقع</h2>
+<section class="quick-links" aria-label="{{ t.site_sections }}">
+  <h2 class="today-title">{{ t.site_sections }}</h2>
   <div class="quick-grid">
     <a class="quick-card" href="/monitor">
-      <strong>مراقبة المسابقة</strong>
-      <span>جدول النشاط عبر النوافذ الزمنية والفلاتر</span>
+      <strong>{{ t.nav_monitor }}</strong>
+      <span>{{ t.monitor_quick_desc }}</span>
     </a>
     <a class="quick-card" href="/articles">
-      <strong>المقالات</strong>
-      <span>قائمة المقالات مع ترقيم الصفحات</span>
+      <strong>{{ t.nav_articles }}</strong>
+      <span>{{ t.articles_quick_desc }}</span>
     </a>
     <a class="quick-card" href="/users">
-      <strong>المستخدمون</strong>
-      <span>شموع يابانية ومؤشرات لكل مستخدم</span>
+      <strong>{{ t.nav_users }}</strong>
+      <span>{{ t.users_quick_desc }}</span>
     </a>
     <a class="quick-card" href="/indices">
-      <strong>المؤشرات</strong>
-      <span>حركة إنشاء المقالات والتعديلات</span>
+      <strong>{{ t.nav_indices }}</strong>
+      <span>{{ t.indices_quick_desc }}</span>
     </a>
   </div>
 </section>
@@ -1160,6 +1160,214 @@
   window.LOCALE = "{{ lang_code }}";
   window.DIR = "{{ lang_dir }}";
 
+  var IH = {
+    range1h: "{{ t.range_1h }}", range6h: "{{ t.range_6h }}", range12h: "{{ t.range_12h }}", range1d: "{{ t.range_1d }}",
+    range2d: "{{ t.range_2d }}", range3d: "{{ t.range_3d }}", yesterday: "{{ t.yesterday }}", range1w: "{{ t.range_7d }}",
+    range2w: "{{ t.range_2w }}", range1m: "{{ t.range_30d }}", range3m: "{{ t.range_3m }}", all: "{{ t.all_word }}",
+    statusAll: "{{ t.status_all }}", statusLive: "{{ t.status_live_word }}", statusRedirected: "{{ t.status_redirected_word }}", statusDeleted: "{{ t.status_deleted_word }}",
+    noRefs: "{{ t.no_references }}",
+    oneDay: "{{ t.one_day }}", twoDays: "{{ t.two_days }}", days35: "{{ t.days_3_5 }}", daysMany: "{{ t.days_many }}",
+    oneRef: "{{ t.one_ref }}", twoRefs: "{{ t.two_refs }}", refs35: "{{ t.refs_3_5 }}", refsMany: "{{ t.refs_many }}",
+    groupAccepted: "{{ t.group_accepted }}", groupNew: "{{ t.group_new }}", groupAdmin: "{{ t.group_admin }}", groupReviewer: "{{ t.group_reviewer }}",
+    noActiveFilters: "{{ t.no_active_filters }}", oneActiveFilter: "{{ t.one_active_filter }}", twoActiveFilters: "{{ t.two_active_filters }}", activeFilters35: "{{ t.active_filters_3_5 }}", activeFiltersMany: "{{ t.active_filters_many }}",
+    noItems: "{{ t.no_items }}", itemsCount: "{{ t.items_count }}",
+    loadError: "{{ t.load_data_error_generic }}",
+    groupsLoadError: "{{ t.groups_load_error }}",
+    trend7d: "{{ t.trend_last_7_days }}",
+    today: "{{ t.today }}",
+    statusLabel: "{{ t.status_label }}",
+    statusAppliedToArticles: "{{ t.status_applied_to_articles }}",
+    noArticlesThisStatus: "{{ t.no_articles_this_status }}",
+    fromWord: "{{ t.from_word }}",
+    toWord: "{{ t.to_word2 }}",
+    rangeEditsLimit: "{{ t.range_edits_limit }}",
+    todayEditsLimit: "{{ t.today_edits_limit }}",
+    rangeEditsHint: "{{ t.range_edits_hint }}",
+    todayEditsHint: "{{ t.today_edits_hint }}",
+    loadingRangeData: "{{ t.loading_range_data }}",
+    loadingRangeDataFor: "{{ t.loading_range_data_for }}",
+    heatmapLoading: "{{ t.heatmap_loading }}",
+    participationLoading: "{{ t.participation_loading }}",
+    participationLoadingCaption: "{{ t.participation_loading_caption }}",
+    showAllRows: "{{ t.show_all_rows }}",
+    collapseRows: "{{ t.collapse_rows }}",
+    showMore: "{{ t.show_more }}",
+    showLess: "{{ t.show_less }}",
+    loading: "{{ t.loading_word }}",
+    noData: "{{ t.no_data }}",
+    copyLink: "{{ t.copy_filter_link }}",
+    copiedLink: "{{ t.copied_link }}",
+    copyLinkManual: "{{ t.copy_link_manual }}",
+    rangeDataLoadError: "{{ t.range_data_load_error }}",
+    indicatorsWord2: "{{ t.indicators_word2 }}",
+    heatmapAria: "{{ t.heatmap_aria }}",
+    participationAria: "{{ t.participation_aria }}",
+    comparisonLabel: "{{ t.comparison_label }}",
+    createdArticlesLabel: "{{ t.created_articles_label }}",
+    bytesAddedSize: "{{ t.bytes_added_size }}",
+    netBytesLabel2: "{{ t.net_bytes_label2 }}",
+    byteUnit: "{{ t.byte_unit }}",
+    rangeDataNotePrefix: "{{ t.range_data_note_prefix }}",
+    rangeColorNote: "{{ t.range_color_note }}",
+    showsTodayDefault: "{{ t.shows_today_default }}",
+    noMatchingFilters: "{{ t.no_matching_filters }}",
+    noDataInRange: "{{ t.no_data_in_range }}",
+    oneUser: "{{ t.one_user }}",
+    twoUsers: "{{ t.two_users }}",
+    users310: "{{ t.users_3_10 }}",
+    usersMany: "{{ t.users_many }}",
+    oneGroup: "{{ t.one_group }}",
+    twoGroups: "{{ t.two_groups }}",
+    groups310: "{{ t.groups_3_10 }}",
+    groupsMany: "{{ t.groups_many }}",
+    rangeSuffix: "{{ t.range_suffix }}",
+    changeVsYesterdaySuffix: "{{ t.change_vs_yesterday_suffix }}",
+    vsYesterdayWord: "{{ t.vs_yesterday_word }}",
+    groupSuffix: "{{ t.group_suffix }}",
+    noDataYetShort: "{{ t.no_data_yet_short }}",
+    metricLabel: "{{ t.metric_label }}",
+    coloringLabel: "{{ t.coloring_label }}",
+    relativeSizeWord: "{{ t.relative_size_word }}",
+    byChangeWord: "{{ t.by_change_word }}",
+    topValue: "{{ t.top_value }}",
+    bottomValue: "{{ t.bottom_value }}",
+    darkestCard: "{{ t.darkest_card }}",
+    lightestCard: "{{ t.lightest_card }}",
+    changeRangeFrom: "{{ t.change_range_from }}",
+    toWord4: "{{ t.to_word4 }}",
+    scopeRules: "{{ t.scope_rules }}",
+    scopeChanged: "{{ t.scope_changed }}",
+    scopeTop: "{{ t.scope_top }}",
+    scopeLow: "{{ t.scope_low }}",
+    metricEditsCount: "{{ t.metric_edits_count }}",
+    metricBytesSize: "{{ t.metric_bytes_size }}",
+    metricNetBytes: "{{ t.metric_net_bytes }}",
+    metricArticlesCount: "{{ t.metric_articles_count }}",
+    noGroupsLabel: "{{ t.no_groups_label }}",
+    bigWord: "{{ t.big_word }}",
+    smallWord: "{{ t.small_word }}",
+    noneWord: "{{ t.none_word }}",
+    unavailableWord: "{{ t.unavailable_word }}",
+    risersWord: "{{ t.risers_word }}",
+    fallersWord: "{{ t.fallers_word }}",
+    noGroupsAvailable: "{{ t.no_groups_available }}",
+    groupsPulseWord: "{{ t.groups_pulse_word }}",
+    biggestGroup: "{{ t.biggest_group }}",
+    changeComparedYesterday: "{{ t.change_compared_yesterday }}",
+    secondShort: "{{ t.second_short }}",
+    oneMember: "{{ t.one_member }}",
+    twoMembers: "{{ t.two_members }}",
+    members310: "{{ t.members_3_10 }}",
+    membersMany: "{{ t.members_many }}",
+    gapLabel: "{{ t.gap_label }}",
+    todayLabel2: "{{ t.today_label2 }}",
+    shareLabel: "{{ t.share_label }}",
+    upWord: "{{ t.up_word }}",
+    downWord: "{{ t.down_word }}",
+    minShort: "{{ t.min_short }}",
+    hourShort: "{{ t.hour_short_unit }}",
+    detailsBelow: "{{ t.details_below }}",
+    nowWord: "{{ t.now_word2 }}",
+    noArticlesYet: "{{ t.no_articles_yet }}",
+    articlesWithRefs: "{{ t.articles_with_refs }}",
+    avgRefs: "{{ t.avg_refs }}",
+    avgSize: "{{ t.avg_size }}",
+    untilWord: "{{ t.until_word }}",
+    vsWord: "{{ t.vs_word2 }}",
+    activeContributors: "{{ t.active_contributors }}",
+    noArticlesWithRefsYet: "{{ t.no_articles_with_refs_yet }}",
+    creatorLabel: "{{ t.creator_label }}",
+    sizeLabel2: "{{ t.size_label2 }}",
+    onDate: "{{ t.on_date }}",
+    noContribs: "{{ t.no_contribs }}",
+    groupLabel: "{{ t.group_label }}",
+    noNewParticipants: "{{ t.no_new_participants }}",
+    joinedLabel: "{{ t.joined_label }}",
+    editsLabel2: "{{ t.edits_label2 }}",
+    noGroupsYet: "{{ t.no_groups_yet }}",
+    membersLabel: "{{ t.members_label }}",
+    noArticlesCreatedYet: "{{ t.no_articles_created_yet }}",
+    noStreaksYet: "{{ t.no_streaks_yet }}",
+    lastCreation: "{{ t.last_creation }}",
+    mostArticlesDay: "{{ t.most_articles_day }}",
+    mostEditsDay: "{{ t.most_edits_day }}",
+    mostActiveContributors: "{{ t.most_active_contributors }}",
+    bestHour: "{{ t.best_hour }}",
+    editWord: "{{ t.edit_word2 }}",
+    dailyAverage: "{{ t.daily_average }}",
+    articlePerDay: "{{ t.article_per_day }}",
+    activeDays: "{{ t.active_days }}",
+    peakHourLabel: "{{ t.peak_hour_label }}",
+    notEnoughDataYet: "{{ t.not_enough_data_yet }}",
+    avgLabel: "{{ t.avg_label }}",
+    editsPerArticle: "{{ t.edits_per_article }}",
+    articlesLabel2: "{{ t.articles_label2 }}",
+    editorsLabel2: "{{ t.editors_label2 }}",
+    noItemsInList: "{{ t.no_items_in_list }}",
+    openInPage: "{{ t.open_in_page }}",
+    selectAtLeastOne: "{{ t.select_at_least_one }}",
+    compareMaxTwo: "{{ t.compare_max_two }}",
+    compareArticles: "{{ t.compare_articles }}",
+    compareSelectedArticles: "{{ t.compare_selected_articles }}",
+    compareUsersLabel: "{{ t.compare_users_label }}",
+    compareSelectedUsers: "{{ t.compare_selected_users }}",
+    openCompareArticlesPage: "{{ t.open_compare_articles_page }}",
+    openCompareUsersPage: "{{ t.open_compare_users_page }}",
+    chartLibErrorShort: "{{ t.chart_lib_error_short }}",
+    heatmapChartLoadError: "{{ t.heatmap_chart_load_error }}",
+    noDataInRangeDot: "{{ t.no_data_in_range_dot }}",
+    noDataYetDot: "{{ t.no_data_yet_dot }}",
+    duringWord: "{{ t.during_word }}",
+    perUserDesc: "{{ t.per_user_desc }}",
+    highestWord: "{{ t.highest_word }}",
+    rangeColon: "{{ t.range_colon }}",
+    fromCountOf: "{{ t.from_count_of }}",
+    editsShortLabel: "{{ t.edits_short_label }}",
+    articlesShortLabel: "{{ t.articles_short_label }}",
+    trend7dLoadError: "{{ t.trend_7d_load_error }}",
+    noDailyDataYet: "{{ t.no_daily_data_yet }}",
+    trend7dNoDaily: "{{ t.trend_7d_no_daily }}",
+    smaLabel: "{{ t.sma_label }}",
+    bollingerBand: "{{ t.bollinger_band }}",
+    trendPrefix: "{{ t.trend_prefix }}",
+    inLastDays: "{{ t.in_last_days }}",
+    daysWord2: "{{ t.days_word2 }}",
+    totalSuffix: "{{ t.total_suffix }}",
+    onWord: "{{ t.on_word }}",
+    smaSimple: "{{ t.sma_simple }}",
+    periodWord: "{{ t.period_word }}",
+    bollinger20Label: "{{ t.bollinger_20_label }}",
+    selectedIndicators: "{{ t.selected_indicators }}",
+    noSelectedIndicators: "{{ t.no_selected_indicators }}",
+    showsWhenEnoughPoints: "{{ t.shows_when_enough_points }}",
+    editsAxis: "{{ t.edits_axis }}",
+    articlesAxis: "{{ t.articles_axis }}",
+    noActivity48h: "{{ t.no_activity_48h }}",
+    hourlyActivityAria: "{{ t.hourly_activity_aria }}",
+    hourlyUntil: "{{ t.hourly_until }}",
+    latestFirst: "{{ t.latest_first }}",
+    lastHoursPrefix: "{{ t.last_hours_prefix }}",
+    highestHour: "{{ t.highest_hour }}",
+    currentHour: "{{ t.current_hour }}",
+    mostContributorsDay: "{{ t.most_contributors_day }}",
+    mostBytesDay: "{{ t.most_bytes_day }}",
+    longestArticle: "{{ t.longest_article }}",
+    mostRefs: "{{ t.most_refs }}",
+    oneArrival: "{{ t.one_arrival }}",
+    twoArrivals: "{{ t.two_arrivals }}",
+    arrivals310: "{{ t.arrivals_3_10 }}",
+    arrivalsMany: "{{ t.arrivals_many }}",
+    inWord: "{{ t.in_word }}",
+    firstContributionLastDay: "{{ t.first_contribution_last_day }}",
+    noNewArrivals: "{{ t.no_new_arrivals }}",
+    firstContribution: "{{ t.first_contribution }}",
+    noRefsNoCats: "{{ t.no_refs_no_cats }}",
+    noRefsOnly: "{{ t.no_refs_only }}",
+    noCatsOnly: "{{ t.no_cats_only }}",
+    noArticlesMissingRefsCats: "{{ t.no_articles_missing_refs_cats }}",
+    topDailyTitle2: "{{ t.top_daily_title2 }}"
+  };
+  window.I18N_HOME = IH;
   (function () {
     var users = [];
     var groups = [];
@@ -1206,12 +1414,12 @@
     var indicesDefaultHTML = "";
     var RANGE_KEYS = ["1h", "6h", "12h", "1d", "2d", "3d", "yesterday", "1w", "2w", "1m", "3m", "all"];
     var RANGE_NAMES = {
-      "1h": "آخر ساعة", "6h": "6 ساعات", "12h": "12 ساعة", "1d": "آخر 24 ساعة",
-      "2d": "يومان", "3d": "3 أيام", yesterday: "أمس", "1w": "أسبوع",
-      "2w": "أسبوعان", "1m": "شهر", "3m": "3 أشهر", all: "الكل",
+      "1h": IH.range1h, "6h": IH.range6h, "12h": IH.range12h, "1d": IH.range1d,
+      "2d": IH.range2d, "3d": IH.range3d, yesterday: IH.yesterday, "1w": IH.range1w,
+      "2w": IH.range2w, "1m": IH.range1m, "3m": IH.range3m, all: IH.all,
     };
     var STATUS_KEYS = ["all", "live", "redirected", "deleted"];
-    var STATUS_LABELS = { all: "كل الحالات", live: "قائمة", redirected: "محوّلة", deleted: "محذوفة" };
+    var STATUS_LABELS = { all: IH.statusAll, live: IH.statusLive, redirected: IH.statusRedirected, deleted: IH.statusDeleted };
 
     function checkedValues(name) {
       return Array.prototype.map.call(
@@ -1226,10 +1434,13 @@
     function fmt(value) {
       return Number(value || 0).toLocaleString("en-US");
     }
-    var AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    var MONTHS = window.LOCALE === "ar" ? ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+      : window.LOCALE === "fr" ? ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+      : window.LOCALE === "de" ? ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."]
+      : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     function dateText(seconds) {
       var date = new Date(seconds * 1000);
-      return date.getUTCDate() + " " + AR_MONTHS[date.getUTCMonth()] + " " + date.getUTCFullYear();
+      return date.getUTCDate() + " " + MONTHS[date.getUTCMonth()] + " " + date.getUTCFullYear();
     }
     function dateFromIso(text) {
       var date = new Date(text || "");
@@ -1237,19 +1448,19 @@
       return dateText(date.getTime() / 1000);
     }
     function daysText(count) {
-      if (count === 1) return "يوم واحد";
-      if (count === 2) return "يومان";
-      if (count >= 3 && count <= 10) return count + " أيام";
-      return count + " يومًا";
+      if (count === 1) return IH.oneDay;
+      if (count === 2) return IH.twoDays;
+      if (count >= 3 && count <= 10) return count + " " + IH.days35;
+      return count + " " + IH.daysMany;
     }
     function refsText(count) {
-      if (!count) return "بلا مراجع";
-      if (count === 1) return "مرجع واحد";
-      if (count === 2) return "مرجعان";
-      if (count <= 10) return count + " مراجع";
-      return count + " مرجعًا";
+      if (!count) return IH.noRefs;
+      if (count === 1) return IH.oneRef;
+      if (count === 2) return IH.twoRefs;
+      if (count <= 10) return count + " " + IH.refs35;
+      return count + " " + IH.refsMany;
     }
-    var AR_COUNT_FORMS = {
+    var AR_COUNT_FORMS = window.LOCALE === "ar" ? {
       edits: ["تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"],
       articles: ["مقالة واحدة", "مقالتان", "مقالات", "مقالة"],
       newArticles: ["مقالة جديدة واحدة", "مقالتان جديدتان", "مقالات جديدة", "مقالة جديدة"],
@@ -1257,9 +1468,36 @@
       contributors: ["مساهم واحد", "مساهمان", "مساهمين", "مساهمًا"],
       hours: ["ساعة واحدة", "ساعتان", "ساعات", "ساعة"],
       rows: ["صف واحد", "صفان", "صفوف", "صفًا"],
+      days: ["يوم واحد", "يومان", "أيام", "يومًا"],
+    } : window.LOCALE === "fr" ? {
+      edits: ["1 modification", "2 modifications", "modifications", "modifications"],
+      articles: ["1 article", "2 articles", "articles", "articles"],
+      newArticles: ["1 nouvel article", "2 nouveaux articles", "nouveaux articles", "nouveaux articles"],
+      editors: ["1 éditeur", "2 éditeurs", "éditeurs", "éditeurs"],
+      contributors: ["1 contributeur", "2 contributeurs", "contributeurs", "contributeurs"],
+      hours: ["1 heure", "2 heures", "heures", "heures"],
+      rows: ["1 ligne", "2 lignes", "lignes", "lignes"],
+      days: ["1 jour", "2 jours", "jours", "jours"],
+    } : window.LOCALE === "de" ? {
+      edits: ["1 Bearbeitung", "2 Bearbeitungen", "Bearbeitungen", "Bearbeitungen"],
+      articles: ["1 Artikel", "2 Artikel", "Artikel", "Artikel"],
+      newArticles: ["1 neuer Artikel", "2 neue Artikel", "neue Artikel", "neue Artikel"],
+      editors: ["1 Bearbeiter", "2 Bearbeiter", "Bearbeiter", "Bearbeiter"],
+      contributors: ["1 Mitwirkender", "2 Mitwirkende", "Mitwirkende", "Mitwirkende"],
+      hours: ["1 Stunde", "2 Stunden", "Stunden", "Stunden"],
+      rows: ["1 Zeile", "2 Zeilen", "Zeilen", "Zeilen"],
+      days: ["1 Tag", "2 Tage", "Tage", "Tage"],
+    } : {
+      edits: ["1 edit", "2 edits", "edits", "edits"],
+      articles: ["1 article", "2 articles", "articles", "articles"],
+      newArticles: ["1 new article", "2 new articles", "new articles", "new articles"],
+      editors: ["1 editor", "2 editors", "editors", "editors"],
+      contributors: ["1 contributor", "2 contributors", "contributors", "contributors"],
+      hours: ["1 hour", "2 hours", "hours", "hours"],
+      rows: ["1 row", "2 rows", "rows", "rows"],
+      days: ["1 day", "2 days", "days", "days"],
     };
-    // Arabic counted noun: 1 «تعديل واحد», 2 «تعديلان», 3–10 «3 تعديلات»,
-    // 11 and above «11 تعديلًا». The first two forms are full phrases; the
+    // Counted noun: locale-aware forms; Arabic uses dual/plural agreement.
     // last two follow the number.
     function arCount(count, forms) {
       var value = Number(count) || 0;
@@ -1276,7 +1514,7 @@
       return Number(user[metric + suffix] || 0);
     }
     function groupName(key) {
-      return { accepted: "مقبول", new: "جديد", admin: "إداريون", reviewer: "مراجعون" }[key] || key;
+      return { accepted: IH.groupAccepted, new: IH.groupNew, admin: IH.groupAdmin, reviewer: IH.groupReviewer }[key] || key;
     }
     function showMessage(selector, text) {
       var el = document.querySelector(selector);
@@ -1312,11 +1550,11 @@
       return count;
     }
     function activeCountText(count) {
-      if (!count) return "لا فلاتر نشطة";
-      if (count === 1) return "فلتر واحد نشط";
-      if (count === 2) return "فلتران نشطان";
-      if (count <= 10) return count + " فلاتر نشطة";
-      return count + " فلترًا نشطًا";
+      if (!count) return IH.noActiveFilters;
+      if (count === 1) return IH.oneActiveFilter;
+      if (count === 2) return IH.twoActiveFilters;
+      if (count <= 10) return count + " " + IH.activeFilters35;
+      return count + " " + IH.activeFiltersMany;
     }
     function ltr(text) {
       return "\u2066" + text + "\u2069";
@@ -1367,11 +1605,11 @@
         var count = countListItems(document.querySelector(selector));
         if (!count) {
           badge.textContent = "—";
-          badge.setAttribute("aria-label", "لا عناصر");
+          badge.setAttribute("aria-label", IH.noItems);
           return;
         }
         badge.textContent = fmt(count);
-        badge.setAttribute("aria-label", fmt(count) + " عنصرًا");
+        badge.setAttribute("aria-label", fmt(count) + " " + IH.itemsCount);
       });
     }
     function markReady() {
@@ -1385,7 +1623,7 @@
       updateCountBadges();
     }
     function showLoadError() {
-      var message = "تعذّر تحميل البيانات. أعد تحميل الصفحة للمحاولة من جديد.";
+      var message = IH.loadError;
       [
         "#pulse-list", "#rank-creators", "#rank-editors", "#rank-active",
         "#rank-bytes", "#review-list", "#best-list", "#new-users",
@@ -1414,13 +1652,13 @@
       var trendEl = document.getElementById("participation-trend-chart");
       if (trendEl) {
         trendEl.textContent = message;
-        trendEl.setAttribute("aria-label", "اتجاه آخر 7 أيام — " + message);
+        trendEl.setAttribute("aria-label", IH.trend7d + " — " + message);
       }
       var topDailyBody = document.getElementById("top-daily-body");
       if (topDailyBody) topDailyBody.innerHTML = "<tr><td colspan=\"3\" class=\"chart-data-empty\">" + message + "</td></tr>";
       var groupMenu = document.getElementById("group-menu");
       if (groupMenu) {
-        groupMenu.innerHTML = "<p class=\"filter-hint\">تعذّر تحميل المجموعات.</p>";
+        groupMenu.innerHTML = "<p class=\"filter-hint\">" + IH.groupsLoadError + "</p>";
       }
       var compare = document.getElementById("compare-body");
       if (compare) {
@@ -1692,7 +1930,7 @@
       return rangeKey !== "";
     }
     function rangeName(key) {
-      return RANGE_NAMES[key] || "اليوم";
+      return RANGE_NAMES[key] || IH.today;
     }
     function currentRangeStats() {
       return rangeActive() ? rangeCache[rangeKey] || null : null;
@@ -1745,8 +1983,7 @@
       if (statusCounts && statusCounts[statusFilter] != null) {
         countText = " (" + fmt(statusCounts[statusFilter]) + ")";
       }
-      el.textContent = "الحالة: " + label + countText +
-        " — يُطبَّق على أقسام المقالات (القوائم والجودة والمراجعة والسلاسل والمقالات) فقط.";
+      el.textContent = IH.statusLabel + ": " + label + countText + " — " + IH.statusAppliedToArticles;
     }
     function articleStatusBadge(status) {
       var key = status === "redirected" || status === "deleted" ? status : "live";
@@ -1756,7 +1993,7 @@
       return span;
     }
     function articleEmptyText(defaultText) {
-      return statusFilter !== "all" && !articles.length ? "لا مقالات بهذه الحالة." : defaultText;
+      return statusFilter !== "all" && !articles.length ? IH.noArticlesThisStatus : defaultText;
     }
     function persistRange(key) {
       if (!window.history || !history.replaceState) return;
@@ -1772,8 +2009,8 @@
       }
     }
     function rangeWindowText(since, until) {
-      return "من " + dateText(since) + " " + clockText(since) +
-        " إلى " + dateText(until) + " " + clockText(until);
+      return IH.fromWord + " " + dateText(since) + " " + clockText(since) +
+        IH.toWord + dateText(until) + " " + clockText(until);
     }
     function activeMode() {
       var tab = document.querySelector(".mini-tab.active");
@@ -1807,12 +2044,12 @@
     }
     function setFilterHints(ranged) {
       var label = document.getElementById("f-edits-label");
-      if (label) label.textContent = ranged ? "حد التعديلات في النطاق" : "حد التعديلات اليوم";
+      if (label) label.textContent = ranged ? IH.rangeEditsLimit : IH.todayEditsLimit;
       var hint = document.getElementById("edits-hint");
       if (hint) {
         hint.textContent = ranged
-          ? "يُطبَّق على عدد التعديلات داخل النطاق المختار لكل مستخدم."
-          : "يُطبَّق على عدد تعديلات اليوم لكل مستخدم.";
+          ? IH.rangeEditsHint
+          : IH.todayEditsHint;
       }
     }
     function forceChoice(name, value) {
@@ -1863,10 +2100,10 @@
     function rangeLoadingMarkup() {
       return '<div class="load-placeholder">' +
         '<span class="skeleton"></span><span class="skeleton skeleton-short"></span>' +
-        '<span class="load-note">جارٍ تحميل بيانات النطاق…</span></div>';
+        '<span class="load-note">' + IH.loadingRangeData + '</span></div>';
     }
     function showRangeLoading() {
-      setRangeStatus("جارٍ تحميل بيانات " + rangeName(rangeKey) + "…", "loading");
+      setRangeStatus(IH.loadingRangeDataFor + " " + rangeName(rangeKey) + "…", "loading");
       var cards = document.getElementById("indices-cards");
       if (cards) {
         cards.innerHTML = "";
@@ -1874,7 +2111,7 @@
           var card = document.createElement("article");
           card.className = "index-card is-loading";
           card.innerHTML = '<span class="skeleton skeleton-short"></span>' +
-            '<span class="load-note">جارٍ تحميل بيانات النطاق…</span>';
+            '<span class="load-note">' + IH.loadingRangeData + '</span>';
           cards.appendChild(card);
         }
         setBusy(cards.closest("section"), true);
@@ -1884,30 +2121,30 @@
         discardHeatmap();
         heat.innerHTML = rangeLoadingMarkup();
         heat.setAttribute("aria-busy", "true");
-        heat.setAttribute("aria-label", "خريطة الحرارة — جارٍ تحميل بيانات النطاق");
+        heat.setAttribute("aria-label", IH.heatmapLoading);
       }
       var part = document.getElementById("participation-chart");
       if (part) {
         discardParticipation();
         part.innerHTML = rangeLoadingMarkup();
         part.setAttribute("aria-busy", "true");
-        part.setAttribute("aria-label", "مشاركة المستخدمين — جارٍ تحميل بيانات النطاق");
+        part.setAttribute("aria-label", IH.participationLoading);
       }
       var body = document.getElementById("participation-data-body");
       if (body) {
-        body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">جارٍ تحميل بيانات النطاق…</td></tr>';
+        body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">' + IH.loadingRangeData + '</td></tr>';
       }
       var caption = document.getElementById("participation-data-caption");
-      if (caption) caption.textContent = "مشاركة المستخدمين — جارٍ تحميل بيانات النطاق.";
+      if (caption) caption.textContent = IH.participationLoadingCaption;
       var count = document.getElementById("participation-data-count");
       if (count) count.textContent = "";
     }
     function showRangeError() {
-      var message = "تعذّر تحميل بيانات النطاق. اختر مدة أخرى للمحاولة.";
+      var message = IH.rangeDataLoadError;
       setRangeStatus(message, "error");
       var cards = document.getElementById("indices-cards");
       if (cards) {
-        cards.innerHTML = '<article class="index-card"><span class="index-name">المؤشرات</span>' +
+        cards.innerHTML = '<article class="index-card"><span class="index-name">' + IH.indicatorsWord2 + '</span>' +
           '<strong class="index-value">—</strong><span class="stat-label">' + message + '</span></article>';
         setBusy(cards.closest("section"), false);
       }
@@ -1916,32 +2153,32 @@
         discardHeatmap();
         heat.textContent = message;
         heat.setAttribute("aria-busy", "false");
-        heat.setAttribute("aria-label", "خريطة الحرارة — " + message);
+        heat.setAttribute("aria-label", IH.heatmapAria + " — " + message);
       }
       var part = document.getElementById("participation-chart");
       if (part) {
         discardParticipation();
         part.textContent = message;
         part.setAttribute("aria-busy", "false");
-        part.setAttribute("aria-label", "مشاركة المستخدمين — " + message);
+        part.setAttribute("aria-label", IH.participationAria + " — " + message);
       }
       var body = document.getElementById("participation-data-body");
       if (body) {
         body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">' + message + '</td></tr>';
       }
       var caption = document.getElementById("participation-data-caption");
-      if (caption) caption.textContent = "مشاركة المستخدمين — " + message;
+      if (caption) caption.textContent = IH.participationAria + " — " + message;
     }
     function renderRangeIndices(stats) {
       var cards = document.getElementById("indices-cards");
       if (!cards) return;
       var totals = stats.totals || {};
-      var note = "مقارنة: " + rangeName(rangeKey);
+      var note = IH.comparisonLabel + rangeName(rangeKey);
       var entries = [
-        ["التعديلات", fmt(totals.edits)],
-        ["المقالات المنشأة", fmt(totals.articles)],
-        ["حجم الإضافات", fmt(totals.bytes) + " بايت"],
-        ["صافي البايتات", (Number(totals.net) > 0 ? "+" : "") + fmt(totals.net) + " بايت"],
+        [IH.metricEditsCount, fmt(totals.edits)],
+        [IH.createdArticlesLabel, fmt(totals.articles)],
+        [IH.bytesAddedSize, fmt(totals.bytes) + " " + IH.byteUnit],
+        [IH.netBytesLabel2, (Number(totals.net) > 0 ? "+" : "") + fmt(totals.net) + " " + IH.byteUnit],
       ];
       cards.innerHTML = "";
       entries.forEach(function (entry) {
@@ -1976,8 +2213,7 @@
       renderParticipation(activeMode());
       var note = document.getElementById("heatmap-note");
       if (note) {
-        note.textContent = "بيانات " + rangeName(rangeKey) +
-          ": مساحة البطاقة بحسب المقياس المختار، واللون بحسب الحجم النسبي (التغير غير متاح لهذا النطاق).";
+        note.textContent = IH.rangeDataNotePrefix + rangeName(rangeKey) + IH.rangeColorNote;
       }
       setRangeStatus(rangeName(rangeKey) + " — " + rangeWindowText(stats.since, stats.until), "");
       syncSummaries();
@@ -1994,7 +2230,7 @@
       setBusy("#heatmap", false);
       renderParticipation(activeMode());
       setBusy("#participation-chart", false);
-      setRangeStatus("يعرض بيانات اليوم الافتراضية.", "");
+      setRangeStatus(IH.showsTodayDefault, "");
     }
     function fetchRange(key) {
       var seq = loadSeq;
@@ -2029,7 +2265,7 @@
       applyRangeControlState(rangeActive());
       syncSummaries();
       if (!rangeActive()) {
-        setRangeStatus("يعرض بيانات اليوم الافتراضية.", "");
+        setRangeStatus(IH.showsTodayDefault, "");
         if (loaded) restoreTodayView();
         else loadData();
         return;
@@ -2169,8 +2405,8 @@
       if (!list.length) {
         return [{
           name: activeFilterCount()
-            ? "لا نتائج مطابقة للفلاتر"
-            : (ranged ? "لا بيانات في هذا النطاق" : "لا بيانات"),
+            ? IH.noMatchingFilters
+            : (ranged ? IH.noDataInRange : IH.noData),
           total: 1,
           pct: 0,
           empty: true,
@@ -2180,7 +2416,7 @@
     }
 
     function valueText(metric, value) {
-      if (metric === "bytes" || metric === "net") return fmt(value) + " بايت";
+      if (metric === "bytes" || metric === "net") return fmt(value) + " " + IH.byteUnit;
       if (metric === "articles") return arCount(value, AR_COUNT_FORMS.articles);
       return arCount(value, AR_COUNT_FORMS.edits);
     }
@@ -2193,17 +2429,17 @@
 
     function usersText(count) {
       var value = Number(count) || 0;
-      if (value === 1) return "مستخدم واحد";
-      if (value === 2) return "مستخدمان";
-      if (value <= 10) return fmt(value) + " مستخدمين";
-      return fmt(value) + " مستخدمًا";
+      if (value === 1) return IH.oneUser;
+      if (value === 2) return IH.twoUsers;
+      if (value <= 10) return fmt(value) + " " + IH.users310;
+      return fmt(value) + " " + IH.usersMany;
     }
     function groupsText(count) {
       var value = Number(count) || 0;
-      if (value === 1) return "مجموعة واحدة";
-      if (value === 2) return "مجموعتان";
-      if (value <= 10) return fmt(value) + " مجموعات";
-      return fmt(value) + " مجموعة";
+      if (value === 1) return IH.oneGroup;
+      if (value === 2) return IH.twoGroups;
+      if (value <= 10) return fmt(value) + " " + IH.groups310;
+      return fmt(value) + " " + IH.groupsMany;
     }
     function signedPct(value) {
       var number = Number(value) || 0;
@@ -2215,47 +2451,47 @@
       if (tile.empty) return tile.name;
       var label = tile.name + " — " + valueText(metric, tile.total);
       if (rangeActive()) {
-        label += " — النطاق: " + rangeName(rangeKey);
+        label += IH.rangeSuffix + rangeName(rangeKey);
       } else {
-        label += " — التغير " + signedPct(tile.pct) + " مقارنة بالأمس";
+        label += IH.changeVsYesterdaySuffix + signedPct(tile.pct) + IH.vsYesterdayWord;
       }
-      if (tile.group) label += " — المجموعة: " + groupName(tile.group);
+      if (tile.group) label += IH.groupSuffix + groupName(tile.group);
       return label;
     }
 
     function heatSummary(tiles, metric, colorMode) {
       var real = tiles.filter(function (tile) { return !tile.empty; });
       if (!real.length) {
-        return "خريطة الحرارة — " + (tiles.length ? tiles[0].name : "لا بيانات بعد.");
+        return IH.heatmapAria + " — " + (tiles.length ? tiles[0].name : IH.noDataYetShort);
       }
       var byTotal = real.slice().sort(function (a, b) { return b.total - a.total; });
       var top = byTotal[0];
       var low = byTotal[byTotal.length - 1];
-      var text = "خريطة الحرارة — " + usersText(real.length) +
-        " · المقياس: " + (metricNames[metric] || metric) +
-        " · التلوين: " + (colorMode === "size" ? "حجم نسبي" : "حسب التغير");
+      var text = IH.heatmapAria + " — " + usersText(real.length) +
+        " · " + IH.metricLabel + (metricNames[metric] || metric) +
+        " · " + IH.coloringLabel + (colorMode === "size" ? IH.relativeSizeWord : IH.byChangeWord);
       if (colorMode === "size") {
-        text += " · أفتح قيمة: " + top.name + " (" + valueText(metric, top.total) + ")" +
-          " · أغمق قيمة: " + low.name + " (" + valueText(metric, low.total) + ")";
+        text += " · " + IH.topValue + top.name + " (" + valueText(metric, top.total) + ")" +
+          " · " + IH.bottomValue + low.name + " (" + valueText(metric, low.total) + ")";
       } else {
         var byPercent = real.slice().sort(function (a, b) {
           return (Number(a.pct) || 0) - (Number(b.pct) || 0);
         });
         var worst = byPercent[0];
         var best = byPercent[byPercent.length - 1];
-        text += " · أغمق بطاقة: " + worst.name + " (" + signedPct(worst.pct) + ")" +
-          " · أفتح بطاقة: " + best.name + " (" + signedPct(best.pct) + ")" +
-          " · نطاق التغير من " + signedPct(worst.pct) + " إلى " + signedPct(best.pct);
+        text += " · " + IH.darkestCard + worst.name + " (" + signedPct(worst.pct) + ")" +
+          " · " + IH.lightestCard + best.name + " (" + signedPct(best.pct) + ")" +
+          " · " + IH.changeRangeFrom + signedPct(worst.pct) + IH.toWord4 + signedPct(best.pct);
       }
       return text;
     }
 
     var scopeNames = {
-      all: "الكل", rules: "حسب القواعد", changed: "الأكثر تغيرًا",
-      top: "الأكثر نشاطًا", low: "الأقل نشاطًا",
+      all: IH.all, rules: IH.scopeRules, changed: IH.scopeChanged,
+      top: IH.scopeTop, low: IH.scopeLow,
     };
     var metricNames = {
-      edits: "عدد التعديلات", bytes: "حجم الإضافات", net: "صافي البايتات", articles: "عدد المقالات",
+      edits: IH.metricEditsCount, bytes: IH.metricBytesSize, net: IH.metricNetBytes, articles: IH.metricArticlesCount,
     };
 
     // A compact count on each trigger so a closed panel still says how many of
@@ -2277,27 +2513,27 @@
       var change = changeFilter();
       var metric = oneValue("metric", "articles");
       var color = oneValue("color", "change");
-      document.getElementById("v-users").textContent = scopeNames[scope] || "الكل";
-      var groupLabel = "الكل";
+      document.getElementById("v-users").textContent = scopeNames[scope] || IH.all;
+      var groupLabel = IH.all;
       if (!loaded) groupLabel = "—";
-      else if (!groupsAvailable()) groupLabel = "لا مجموعات";
+      else if (!groupsAvailable()) groupLabel = IH.noGroupsLabel;
       else if (selectedGroups.length) groupLabel = groupsText(selectedGroups.length);
       document.getElementById("v-groups").textContent = groupLabel;
       document.getElementById("v-size").textContent = sizes.length === 1
-        ? (sizes[0] === "big" ? "كبير" : "صغير") : "الكل";
+        ? (sizes[0] === "big" ? IH.bigWord : IH.smallWord) : IH.all;
       document.getElementById("v-metric").textContent =
-        metricNames[metric] || "عدد المقالات";
+        metricNames[metric] || IH.metricArticlesCount;
       document.getElementById("v-color").textContent =
-        rangeActive() || color === "size" ? "حجم نسبي" : "حسب التغير";
+        rangeActive() || color === "size" ? IH.relativeSizeWord : IH.byChangeWord;
       document.getElementById("v-edits").textContent =
-        minEdits > 0 ? ltr("≥ " + fmt(minEdits)) : "بدون";
+        minEdits > 0 ? ltr("≥ " + fmt(minEdits)) : IH.noneWord;
       document.getElementById("v-change").textContent = rangeActive()
-        ? "غير متاح"
+        ? IH.unavailableWord
         : change.mode === "up"
-          ? (change.threshold > 0 ? ltr("ارتفاع ≥ " + change.threshold + "%") : "المرتفعون")
+          ? (change.threshold > 0 ? ltr(IH.upWord + " ≥ " + change.threshold + "%") : IH.risersWord)
           : change.mode === "down"
-            ? (change.threshold > 0 ? ltr("انخفاض > " + change.threshold + "%") : "المنخفضون")
-            : "الكل";
+            ? (change.threshold > 0 ? ltr(IH.downWord + " > " + change.threshold + "%") : IH.fallersWord)
+            : IH.all;
       var usersActive = (scope !== "all" ? 1 : 0) +
         (scope === "rules" ? selectedGroups.length : 0);
       var colorActive = !rangeActive() && color !== "change";
@@ -2333,7 +2569,7 @@
       if (!groupsAvailable()) {
         var empty = document.createElement("p");
         empty.className = "filter-hint";
-        empty.textContent = "لا مجموعات متاحة في هذه البيانات.";
+        empty.textContent = IH.noGroupsAvailable;
         menu.appendChild(empty);
         return;
       }
@@ -2370,17 +2606,17 @@
         row.appendChild(value);
         list.appendChild(row);
       });
-      if (!groups.length) list.textContent = "لا بيانات بعد.";
+      if (!groups.length) list.textContent = IH.noDataYetShort;
 
       var body = document.getElementById("pulse-data-body");
       var countEl = document.getElementById("pulse-data-count");
       var caption = document.getElementById("pulse-data-caption");
       var summary = document.getElementById("pulse-summary");
       if (!groups.length) {
-        if (caption) caption.textContent = "نبض المجموعات — لا بيانات بعد.";
+        if (caption) caption.textContent = IH.groupsPulseWord + " — " + IH.noDataYetShort;
         if (countEl) countEl.textContent = "";
-        if (body) body.innerHTML = '<tr><td colspan="3" class="chart-data-empty">لا بيانات بعد.</td></tr>';
-        if (summary) summary.setAttribute("aria-label", "نبض المجموعات — لا بيانات بعد.");
+        if (body) body.innerHTML = '<tr><td colspan="3" class="chart-data-empty">' + IH.noDataYetShort + '</td></tr>';
+        if (summary) summary.setAttribute("aria-label", IH.groupsPulseWord + " — " + IH.noDataYetShort);
         return;
       }
       var biggest = groups.slice().sort(function (a, b) {
@@ -2388,15 +2624,15 @@
       })[0];
       var pcts = groups.map(function (group) { return Number(group.pct) || 0; });
       if (caption) {
-        caption.textContent = "نبض المجموعات — " + groupsText(groups.length) + "، التغير مقارنة بالأمس.";
+        caption.textContent = IH.groupsPulseWord + " — " + groupsText(groups.length) + IH.changeComparedYesterday;
       }
       if (countEl) countEl.textContent = "(" + groups.length + ")";
       if (summary) {
         summary.setAttribute("aria-label",
-          "نبض المجموعات — " + groupsText(groups.length) +
-          " · أكبر مجموعة: " + biggest.name + " (" + memberText(biggest.members) + ")" +
-          " · نطاق التغير من " + signedPct(Math.min.apply(null, pcts)) +
-          " إلى " + signedPct(Math.max.apply(null, pcts)));
+          IH.groupsPulseWord + " — " + groupsText(groups.length) +
+          " · " + IH.biggestGroup + biggest.name + " (" + memberText(biggest.members) + ")" +
+          " · " + IH.changeRangeFrom + signedPct(Math.min.apply(null, pcts)) +
+          IH.toWord4 + signedPct(Math.max.apply(null, pcts)));
       }
       if (body) {
         body.innerHTML = "";
@@ -2425,17 +2661,17 @@
       if (seconds == null || !isFinite(seconds)) return "—";
       var value = Math.round(Number(seconds));
       if (value <= 0) return "—";
-      if (value < 60) return value + " ث";
+      if (value < 60) return value + " " + IH.secondShort;
       var minutes = Math.round(value / 60);
-      if (minutes < 60) return minutes + " د";
-      return Math.floor(minutes / 60) + " س " + (minutes % 60) + " د";
+      if (minutes < 60) return minutes + " " + IH.minShort;
+      return Math.floor(minutes / 60) + " " + IH.hourShort + " " + (minutes % 60) + " " + IH.minShort;
     }
     function memberText(count) {
       var value = Number(count) || 0;
-      if (value === 1) return "عضو واحد";
-      if (value === 2) return "عضوان";
-      if (value <= 10) return fmt(value) + " أعضاء";
-      return fmt(value) + " عضوًا";
+      if (value === 1) return IH.oneMember;
+      if (value === 2) return IH.twoMembers;
+      if (value <= 10) return fmt(value) + " " + IH.members310;
+      return fmt(value) + " " + IH.membersMany;
     }
     function changeInfo(today, yesterday) {
       var value = pct(today, yesterday);
@@ -2488,7 +2724,7 @@
           today = row.editsToday;
           interval = gapText(row.gap);
         } else if (kind === "bytes") {
-          count = fmt(row.bytes) + " بايت";
+          count = fmt(row.bytes) + " " + IH.byteUnit;
           today = row.bytesToday;
           interval = "—";
         } else {
@@ -2526,9 +2762,9 @@
         var meta = document.createElement("div");
         meta.className = "rank-meta";
         var parts = [];
-        if (kind !== "bytes") parts.push("الفاصل: " + interval);
-        if (kind !== "active") parts.push("اليوم: " + fmt(today) + (kind === "bytes" ? " بايت" : ""));
-        parts.push("الحصة: " + share + "%");
+        if (kind !== "bytes") parts.push(IH.gapLabel + interval);
+        if (kind !== "active") parts.push(IH.todayLabel2 + fmt(today) + (kind === "bytes" ? " " + IH.byteUnit : ""));
+        parts.push(IH.shareLabel + share + "%");
         parts.forEach(function (text) {
           var span = document.createElement("span");
           span.textContent = text;
@@ -2543,7 +2779,7 @@
         item.appendChild(meta);
         list.appendChild(item);
       });
-      if (!users.length) list.textContent = "لا بيانات بعد.";
+      if (!users.length) list.textContent = IH.noDataYetShort;
     }
 
     function paintHeatmap() {
@@ -2553,16 +2789,16 @@
       if (rangeActive() && !ranged) return;
       if (typeof ApexCharts === "undefined") {
         discardHeatmap();
-        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
-        target.setAttribute("aria-label", "خريطة الحرارة — تعذّر تحميل مكتبة الرسم البياني.");
+        target.textContent = IH.chartLibErrorShort;
+        target.setAttribute("aria-label", IH.heatmapChartLoadError);
         return;
       }
       var sourceCount = ranged ? ranged.users.length : users.length;
       if (!sourceCount) {
-        var emptyText = ranged ? "لا بيانات في هذا النطاق." : "لا بيانات بعد.";
+        var emptyText = ranged ? IH.noDataInRangeDot : IH.noDataYetDot;
         discardHeatmap();
         target.textContent = emptyText;
-        target.setAttribute("aria-label", "خريطة الحرارة — " + emptyText);
+        target.setAttribute("aria-label", IH.heatmapAria + " — " + emptyText);
         return;
       }
       var metric = oneValue("metric", "articles");
@@ -2616,19 +2852,19 @@
       var head = document.getElementById("participation-data-head");
       var ranged = currentRangeStats();
       var totalUsers = ranged ? ranged.users.length : users.length;
-      var scopeSuffix = ranged ? " خلال " + rangeName(rangeKey) : "";
-      var emptyText = ranged ? "لا بيانات في هذا النطاق." : "لا بيانات بعد.";
-      var metricLabel = mode === "edits" ? "عدد التعديلات" : "عدد المقالات";
+      var scopeSuffix = ranged ? IH.duringWord + rangeName(rangeKey) : "";
+      var emptyText = ranged ? IH.noDataInRangeDot : IH.noDataYetDot;
+      var metricLabel = mode === "edits" ? IH.metricEditsCount : IH.metricArticlesCount;
       if (head) head.textContent = metricLabel;
       if (!rows.length) {
-        if (caption) caption.textContent = "مشاركة المستخدمين — " + emptyText;
+        if (caption) caption.textContent = IH.participationAria + " — " + emptyText;
         if (countEl) countEl.textContent = "";
         if (body) body.innerHTML = '<tr><td colspan="2" class="chart-data-empty">' + emptyText + "</td></tr>";
-        target.setAttribute("aria-label", "مشاركة المستخدمين — " + metricLabel + ": " + emptyText);
+        target.setAttribute("aria-label", IH.participationAria + " — " + metricLabel + ": " + emptyText);
         return;
       }
       if (caption) {
-        caption.textContent = "مشاركة المستخدمين — " + metricLabel + " لكل مستخدم، تنازليًا" +
+        caption.textContent = IH.participationAria + " — " + metricLabel + IH.perUserDesc +
           scopeSuffix + " (" + arCount(rows.length, AR_COUNT_FORMS.rows) + ").";
       }
       if (countEl) countEl.textContent = "(" + rows.length + ")";
@@ -2650,10 +2886,10 @@
       var top = rows[0];
       var low = rows[rows.length - 1];
       target.setAttribute("aria-label",
-        "مشاركة المستخدمين — " + metricLabel + scopeSuffix +
-        " · الأعلى: " + top.name + " (" + valueText(mode, top.value) + ")" +
-        " · النطاق: " + fmt(low.value) + "–" + fmt(top.value) +
-        " · " + arCount(rows.length, AR_COUNT_FORMS.rows) + " من " + usersText(totalUsers));
+        IH.participationAria + " — " + metricLabel + scopeSuffix +
+        " · " + IH.highestWord + top.name + " (" + valueText(mode, top.value) + ")" +
+        " · " + IH.rangeColon + fmt(low.value) + "–" + fmt(top.value) +
+        " · " + arCount(rows.length, AR_COUNT_FORMS.rows) + IH.fromCountOf + usersText(totalUsers));
     }
 
     function renderParticipation(mode) {
@@ -2677,12 +2913,12 @@
       renderParticipationTable(mode, rows, target);
       if (typeof ApexCharts === "undefined") {
         discardParticipation();
-        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+        target.textContent = IH.chartLibErrorShort;
         return;
       }
       if (!source.length) {
         discardParticipation();
-        target.textContent = ranged ? "لا بيانات في هذا النطاق." : "لا بيانات بعد.";
+        target.textContent = ranged ? IH.noDataInRangeDot : IH.noDataYetDot;
         return;
       }
       var options = {
@@ -2693,7 +2929,7 @@
           events: { mounted: schedulePartIndicators, updated: schedulePartIndicators },
         },
         series: [{
-          name: mode === "edits" ? "تعديلات" : "مقالات",
+          name: mode === "edits" ? IH.editsShortLabel : IH.articlesShortLabel,
           data: rows.map(function (row) { return row.value; }),
         }],
         plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "60%" } },
@@ -2724,7 +2960,7 @@
     function renderParticipationTrend(mode) {
       var target = document.getElementById("participation-trend-chart");
       var metric = document.getElementById("participation-trend-metric");
-      var label = mode === "edits" ? "التعديلات" : "المقالات";
+      var label = mode === "edits" ? IH.editsShortLabel : IH.articlesShortLabel;
       if (metric) metric.textContent = label;
       if (!target) return;
       if (partTrendChart) {
@@ -2734,14 +2970,14 @@
       target.textContent = "";
       target.setAttribute("aria-busy", "false");
       if (!chartsReady) {
-        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
-        target.setAttribute("aria-label", "اتجاه آخر 7 أيام — تعذّر تحميل مكتبة الرسم البياني.");
+        target.textContent = IH.chartLibErrorShort;
+        target.setAttribute("aria-label", IH.trend7dLoadError);
         return;
       }
       var days = daily.slice(-7);
       if (!days.length) {
-        target.textContent = "لا بيانات يومية بعد.";
-        target.setAttribute("aria-label", "اتجاه آخر 7 أيام — لا بيانات يومية بعد.");
+        target.textContent = IH.noDailyDataYet;
+        target.setAttribute("aria-label", IH.trend7dNoDaily);
         return;
       }
       var values = days.map(function (day) { return Number(day[mode] || 0); });
@@ -2753,7 +2989,7 @@
       if (partIndicators.sma && values.length >= 2) {
         var smaPeriod = Math.min(partIndicators.period, values.length);
         series.push({
-          name: "متوسط متحرك " + smaPeriod,
+          name: IH.smaLabel + smaPeriod,
           type: "line",
           data: movingAverageSeries(values, smaPeriod),
         });
@@ -2767,7 +3003,7 @@
         var bands = bollingerSeries(values, bbPeriod, IND_BB_MULT);
         if (bands) {
           series.push({
-            name: "نطاق ±2σ",
+            name: IH.bollingerBand,
             type: "rangeArea",
             data: bands.lower.map(function (low, index) {
               return [low, bands.upper[index]];
@@ -2783,8 +3019,8 @@
       var peak = Math.max.apply(null, values);
       var peakDay = days[values.indexOf(peak)].day;
       target.setAttribute("aria-label",
-        "اتجاه " + label + " في آخر " + days.length + " أيام: " +
-        fmt(total) + " إجمالًا، والأعلى " + fmt(peak) + " في " + peakDay + ".");
+        IH.trendPrefix + label + IH.inLastDays + days.length + IH.daysWord2 +
+        fmt(total) + IH.totalSuffix + fmt(peak) + IH.onWord + peakDay + ".");
       var options = {
         chart: {
           type: "line", height: 210, width: "100%", background: "transparent",
@@ -2846,21 +3082,21 @@
       var desc = document.getElementById("participation-indicators-desc");
       if (smaToggle) smaToggle.setAttribute("aria-pressed", partIndicators.sma ? "true" : "false");
       if (bbToggle) bbToggle.setAttribute("aria-pressed", partIndicators.bb ? "true" : "false");
-      if (smaText) smaText.textContent = "متوسط متحرك " + partIndicators.period;
+      if (smaText) smaText.textContent = IH.smaLabel + partIndicators.period;
       if (periodSelect) periodSelect.value = String(partIndicators.period);
       if (desc) {
         var parts = [];
         var waiting = false;
         if (partIndicators.sma) {
-          parts.push("متوسط متحرك بسيط " + partIndicators.period + " فترة");
+          parts.push(IH.smaSimple + partIndicators.period + IH.periodWord);
           if (partRows.length < partIndicators.period) waiting = true;
         }
         if (partIndicators.bb) {
-          parts.push("نطاقات بولينجر 20 فترة (±2σ)");
+          parts.push(IH.bollinger20Label);
           if (partRows.length < IND_BB_PERIOD) waiting = true;
         }
-        var text = parts.length ? "المؤشرات المختارة: " + parts.join("، ") + "." : "لا مؤشرات مختارة.";
-        desc.textContent = waiting ? text + " تظهر عند توفر نقاط كافية." : text;
+        var text = parts.length ? IH.selectedIndicators + parts.join(", ") + "." : IH.noSelectedIndicators;
+        desc.textContent = waiting ? text + IH.showsWhenEnoughPoints : text;
       }
     }
 
@@ -3053,8 +3289,8 @@
     function renderDaily() {
       var target = document.getElementById("daily-chart");
       if (!target) return;
-      if (!chartsReady) { target.textContent = "تعذّر تحميل مكتبة الرسم البياني."; return; }
-      if (!daily.length) { target.textContent = "لا بيانات يومية بعد."; return; }
+      if (!chartsReady) { target.textContent = IH.chartLibErrorShort; return; }
+      if (!daily.length) { target.textContent = IH.noDailyDataYet; return; }
       var days = daily.slice(-14);
       var options = {
         chart: {
@@ -3063,8 +3299,8 @@
           toolbar: { show: false }, animations: { enabled: false },
         },
         series: [
-          { name: "التعديلات", data: days.map(function (d) { return d.edits; }) },
-          { name: "المقالات", data: days.map(function (d) { return d.articles; }) },
+          { name: IH.editsShortLabel, data: days.map(function (d) { return d.edits; }) },
+          { name: IH.articlesShortLabel, data: days.map(function (d) { return d.articles; }) },
         ],
         stroke: { curve: "smooth", width: 2 },
         colors: ["#58a6ff", "#2ecc71"],
@@ -3074,8 +3310,8 @@
           labels: { style: { fontSize: "10px" } },
         },
         yaxis: [
-          { title: { text: "تعديلات", style: { fontSize: "10px" } }, labels: { style: { fontSize: "10px" } } },
-          { opposite: true, title: { text: "مقالات", style: { fontSize: "10px" } }, labels: { style: { fontSize: "10px" } } },
+          { title: { text: IH.editsAxis, style: { fontSize: "10px" } }, labels: { style: { fontSize: "10px" } } },
+          { opposite: true, title: { text: IH.articlesAxis, style: { fontSize: "10px" } }, labels: { style: { fontSize: "10px" } } },
         ],
         grid: { borderColor: "#30363d" },
         legend: { labels: { colors: "#9aa7b4" } },
@@ -3124,10 +3360,10 @@
       });
 
       if (!rows.length || totalEdits === 0) {
-        var empty = "لا نشاط مسجل في آخر 48 ساعة.";
+        var empty = IH.noActivity48h;
         target.textContent = empty;
-        target.setAttribute("aria-label", "نشاط الساعة — " + empty);
-        if (caption) caption.textContent = "نشاط الساعة — لا بيانات بعد.";
+        target.setAttribute("aria-label", IH.hourlyActivityAria + " — " + empty);
+        if (caption) caption.textContent = IH.hourlyActivityAria + " — " + IH.noDataYetShort;
         if (countEl) countEl.textContent = "";
         if (body) {
           body.innerHTML = '<tr><td colspan="4" class="chart-data-empty">' + empty + "</td></tr>";
@@ -3156,23 +3392,23 @@
       }
       var last = rows[rows.length - 1];
       if (caption) {
-        caption.textContent = "نشاط الساعة — " + arCount(rows.length, AR_COUNT_FORMS.hours) + " حتى " +
-          hourLabel(last.t) + " (UTC)، الأحدث أولًا.";
+        caption.textContent = IH.hourlyActivityAria + " — " + arCount(rows.length, AR_COUNT_FORMS.hours) + IH.hourlyUntil +
+          hourLabel(last.t) + IH.latestFirst;
       }
       if (countEl) countEl.textContent = "(" + rows.length + ")";
       target.setAttribute("aria-label",
-        "نشاط الساعة — آخر " + arCount(rows.length, AR_COUNT_FORMS.hours) + ": " +
-        arCount(totalEdits, AR_COUNT_FORMS.edits) + " و" +
+        IH.hourlyActivityAria + " — " + IH.lastHoursPrefix + arCount(rows.length, AR_COUNT_FORMS.hours) + ": " +
+        arCount(totalEdits, AR_COUNT_FORMS.edits) + " / " +
         arCount(totalArticles, AR_COUNT_FORMS.newArticles) +
-        " · أعلى ساعة: " + hourLabel(peak.t) + " (" +
+        " · " + IH.highestHour + hourLabel(peak.t) + " (" +
         arCount(peak.edits, AR_COUNT_FORMS.edits) + ")" +
-        " · الساعة الحالية: " + arCount(last.edits, AR_COUNT_FORMS.edits) + "، " +
-        arCount(last.articles, AR_COUNT_FORMS.articles) + "، " +
+        " · " + IH.currentHour + arCount(last.edits, AR_COUNT_FORMS.edits) + ", " +
+        arCount(last.articles, AR_COUNT_FORMS.articles) + ", " +
         arCount(last.editors, AR_COUNT_FORMS.editors) +
-        " · التفاصيل في جدول البيانات أدناه.");
+        " · " + IH.detailsBelow);
 
       if (!chartsReady) {
-        target.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+        target.textContent = IH.chartLibErrorShort;
         return;
       }
       var categories = rows.map(function (row) { return hourLabel(row.t); });
@@ -3183,8 +3419,8 @@
           toolbar: { show: false }, animations: { enabled: false },
         },
         series: [
-          { name: "تعديلات", data: rows.map(function (row) { return Number(row.edits || 0); }) },
-          { name: "مقالات", data: rows.map(function (row) { return Number(row.articles || 0); }) },
+          { name: IH.editsShortLabel, data: rows.map(function (row) { return Number(row.edits || 0); }) },
+          { name: IH.articlesShortLabel, data: rows.map(function (row) { return Number(row.articles || 0); }) },
         ],
         plotOptions: { bar: { columnWidth: "90%", borderRadius: 1 } },
         colors: ["#58a6ff", "#2ecc71"],
@@ -3219,7 +3455,7 @@
             borderColor: "#f0b429",
             strokeDashArray: 3,
             label: {
-              text: "الآن",
+              text: IH.nowWord,
               orientation: "horizontal",
               textAnchor: "end",
               offsetX: -6,
@@ -3243,7 +3479,7 @@
       if (!body) return;
       body.innerHTML = "";
       if (!articles.length) {
-        body.innerHTML = "<tr><td colspan=\"5\" class=\"empty-cell\">" + articleEmptyText("لا مقالات بعد.") + "</td></tr>";
+        body.innerHTML = "<tr><td colspan=\"5\" class=\"empty-cell\">" + articleEmptyText(IH.noArticlesYet) + "</td></tr>";
         return;
       }
       articles.slice().sort(function (a, b) { return b.created_ts - a.created_ts; })
@@ -3282,10 +3518,10 @@
         ? Math.round(articles.reduce(function (sum, a) { return sum + a.bytes; }, 0) / articles.length)
         : 0;
       var cards = [
-        ["المقالات", fmt(articles.length)],
-        ["مقالات بمراجع معروفة", fmt(withRefs.length)],
-        ["متوسط المراجع", avgRefs ? avgRefs.toFixed(1) : "—"],
-        ["متوسط الحجم", fmt(avgBytes) + " بايت"],
+        [IH.articlesShortLabel, fmt(articles.length)],
+        [IH.articlesWithRefs, fmt(withRefs.length)],
+        [IH.avgRefs, avgRefs ? avgRefs.toFixed(1) : "—"],
+        [IH.avgSize, fmt(avgBytes) + " " + IH.byteUnit],
       ];
       cards.forEach(function (card) {
         var box = document.createElement("div");
@@ -3312,7 +3548,7 @@
         dayEl.textContent = "—";
         elapsedEl.textContent = "—";
         leftEl.textContent = "—";
-        datesEl.textContent = "لا بيانات بعد.";
+        datesEl.textContent = IH.noDataYetShort;
         return;
       }
       var span = COMPETITION_END - start;
@@ -3327,7 +3563,7 @@
       document.getElementById("progress-fill").style.inlineSize = elapsed + "%";
       var bar = document.getElementById("progress-bar");
       if (bar) bar.setAttribute("aria-valuenow", String(elapsed));
-      datesEl.textContent = "من " + dateText(start) + " حتى " + dateText(COMPETITION_END) + " (UTC).";
+      datesEl.textContent = IH.fromWord + " " + dateText(start) + " " + IH.untilWord + " " + dateText(COMPETITION_END) + " (UTC).";
     }
 
     function renderCompare() {
@@ -3340,18 +3576,18 @@
       var today = rows[0];
       var yesterday = rows[1] || null;
       if (!today) {
-        body.innerHTML = "<tr><td colspan=\"4\" class=\"empty-cell\">لا بيانات يومية بعد.</td></tr>";
+        body.innerHTML = "<tr><td colspan=\"4\" class=\"empty-cell\">" + IH.noDailyDataYet + "</td></tr>";
         return;
       }
       var note = document.getElementById("compare-note");
       if (note) {
-        note.textContent = today.day + (yesterday ? " مقابل " + yesterday.day : "") + " (UTC)";
+        note.textContent = today.day + (yesterday ? " " + IH.vsWord + " " + yesterday.day : "") + " (UTC)";
       }
       [
-        ["التعديلات", "edits"],
-        ["المقالات المنشأة", "articles"],
-        ["المساهمون النشطون", "editors"],
-        ["البايتات المضافة", "bytes"],
+        [IH.metricEditsCount, "edits"],
+        [IH.createdArticlesLabel, "articles"],
+        [IH.activeContributors, "editors"],
+        [IH.bytesAddedSize, "bytes"],
       ].forEach(function (metric) {
         var current = Number(today[metric[1]] || 0);
         var previous = yesterday ? Number(yesterday[metric[1]] || 0) : null;
@@ -3392,7 +3628,7 @@
         .sort(function (a, b) { return a.refs - b.refs || a.bytes - b.bytes; })
         .slice(0, 8);
       if (!rows.length) {
-        list.innerHTML = "<li class=\"rank-item muted\">" + articleEmptyText("لا مقالات بمراجع معروفة بعد.") + "</li>";
+        list.innerHTML = "<li class=\"rank-item muted\">" + articleEmptyText(IH.noArticlesWithRefsYet) + "</li>";
         return;
       }
       rows.forEach(function (article, index) {
@@ -3420,9 +3656,9 @@
         meta.className = "rank-meta";
         var created = article.created_ts ? dateText(article.created_ts) : article.created;
         [
-          "المنشئ: " + article.creator,
-          "الحجم: " + fmt(article.bytes) + " بايت",
-          "بتاريخ " + created,
+          IH.creatorLabel + ": " + article.creator,
+          IH.sizeLabel2 + ": " + fmt(article.bytes) + " " + IH.byteUnit,
+          IH.onDate + " " + created,
         ].forEach(function (text) {
           var span = document.createElement("span");
           span.textContent = text;
@@ -3443,7 +3679,7 @@
         .sort(function (a, b) { return b.refs - a.refs || b.bytes - a.bytes; })
         .slice(0, 6);
       if (!rows.length) {
-        list.innerHTML = "<li class=\"rank-item muted\">لا مقالات بمراجع معروفة بعد.</li>";
+        list.innerHTML = "<li class=\"rank-item muted\">" + IH.noArticlesWithRefsYet + "</li>";
         return;
       }
       rows.forEach(function (article, index) {
@@ -3468,7 +3704,7 @@
         top.appendChild(count);
         var meta = document.createElement("div");
         meta.className = "rank-meta";
-        ["المنشئ: " + article.creator, "الحجم: " + fmt(article.bytes) + " بايت"].forEach(function (text) {
+        [IH.creatorLabel + ": " + article.creator, IH.sizeLabel2 + ": " + fmt(article.bytes) + " " + IH.byteUnit].forEach(function (text) {
           var span = document.createElement("span");
           span.textContent = text;
           meta.appendChild(span);
@@ -3493,7 +3729,7 @@
         })
         .slice(0, 8);
       if (!rows.length) {
-        list.innerHTML = "<li class=\"rank-item muted\">لا مشاركين جدد أو دون مساهمات بعد.</li>";
+        list.innerHTML = "<li class=\"rank-item muted\">" + IH.noNewParticipants + "</li>";
         return;
       }
       rows.forEach(function (user) {
@@ -3503,22 +3739,22 @@
         top.className = "rank-top";
         var link = document.createElement("a");
         link.className = "rank-name";
-        link.href = "https://ar.wikipedia.org/wiki/" + encodeURIComponent("مستخدم:" + user.name);
+        link.href = "https://ar.wikipedia.org/wiki/" + encodeURIComponent("{{ t.wiki_user_namespace }}:" + user.name);
         link.target = "_blank";
         link.rel = "noopener";
         link.textContent = user.name;
         var badge = document.createElement("span");
         var isNew = user.status === "جديد";
         badge.className = "new-status " + (isNew ? "new" : "idle");
-        badge.textContent = isNew ? "جديد" : "دون مساهمات";
+        badge.textContent = isNew ? IH.groupNew : IH.noContribs;
         top.appendChild(link);
         top.appendChild(badge);
         var meta = document.createElement("div");
         meta.className = "rank-meta";
         var facts = [];
-        if (user.group) facts.push("المجموعة: " + groupName(user.group));
-        if (user.registered) facts.push("انضم: " + dateFromIso(user.registered));
-        facts.push("التعديلات: " + fmt(user.edits_total));
+        if (user.group) facts.push(IH.groupLabel + ": " + groupName(user.group));
+        if (user.registered) facts.push(IH.joinedLabel + ": " + dateFromIso(user.registered));
+        facts.push(IH.editsLabel2 + ": " + fmt(user.edits_total));
         facts.forEach(function (text) {
           var span = document.createElement("span");
           span.textContent = text;
@@ -3534,7 +3770,7 @@
       var target = document.getElementById("groups-chart");
       if (!target) return;
       target.innerHTML = "";
-      if (!groups.length) { target.textContent = "لا مجموعات بعد."; return; }
+      if (!groups.length) { target.textContent = IH.noGroupsYet; return; }
       var withMembers = groups.filter(function (group) { return Number(group.members) > 0; });
       var data = withMembers.length ? withMembers : groups;
       var max = data.reduce(function (top, group) { return Math.max(top, Number(group.members) || 0); }, 0);
@@ -3573,7 +3809,7 @@
           toolbar: { show: false }, animations: { enabled: false },
         },
         series: [{
-          name: "الأعضاء",
+          name: IH.membersLabel,
           data: data.map(function (group) { return Number(group.members) || 0; }),
         }],
         plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "55%" } },
@@ -3656,7 +3892,7 @@
       if (!list) return;
       list.innerHTML = "";
       if (!articles.length) {
-        list.innerHTML = "<li class=\"rank-item muted\">لا مقالات منشأة بعد.</li>";
+        list.innerHTML = "<li class=\"rank-item muted\">" + IH.noArticlesCreatedYet + "</li>";
         return;
       }
       var todaySeconds = daySeconds(snapshotDay());
@@ -3682,7 +3918,7 @@
         return b.days - a.days || a.name.localeCompare(b.name);
       });
       if (!rows.length) {
-        list.innerHTML = "<li class=\"rank-item muted\">لا سلاسل تمتد ليومين حتى الآن.</li>";
+        list.innerHTML = "<li class=\"rank-item muted\">" + IH.noStreaksYet + "</li>";
         return;
       }
       rows.slice(0, 8).forEach(function (row, index) {
@@ -3700,7 +3936,7 @@
         top.appendChild(userNamedLink(row.name));
         top.appendChild(streak);
         item.appendChild(top);
-        item.appendChild(metaRow(["آخر إنشاء: " + dateText(row.last)]));
+        item.appendChild(metaRow([IH.lastCreation + ": " + dateText(row.last)]));
         list.appendChild(item);
       });
     }
@@ -3731,40 +3967,40 @@
       var cards = [];
       if (peakArticles) {
         cards.push({
-          label: "أكثر المقالات في يوم",
+          label: IH.mostArticlesDay,
           value: arCount(peakArticles.articles, AR_COUNT_FORMS.articles),
-          sub: dayText(peakArticles.day) + (today ? " · اليوم " + fmt(today.articles) : ""),
+          sub: dayText(peakArticles.day) + (today ? " · " + IH.today + " " + fmt(today.articles) : ""),
         });
       }
       if (peakEdits) {
         cards.push({
-          label: "أكثر التعديلات في يوم",
+          label: IH.mostEditsDay,
           value: arCount(peakEdits.edits, AR_COUNT_FORMS.edits),
-          sub: dayText(peakEdits.day) + (today ? " · اليوم " + fmt(today.edits) : ""),
+          sub: dayText(peakEdits.day) + (today ? " · " + IH.today + " " + fmt(today.edits) : ""),
         });
       }
       if (peakEditors) {
         cards.push({
-          label: "أكثر المساهمين في يوم",
+          label: IH.mostContributorsDay,
           value: arCount(peakEditors.editors, AR_COUNT_FORMS.contributors),
-          sub: dayText(peakEditors.day) + (today ? " · اليوم " + fmt(today.editors) : ""),
+          sub: dayText(peakEditors.day) + (today ? " · " + IH.today + " " + fmt(today.editors) : ""),
         });
       }
       if (peakBytes) {
         cards.push({
-          label: "أكثر البايتات في يوم",
-          value: fmt(peakBytes.bytes) + " بايت",
-          sub: dayText(peakBytes.day) + (today ? " · اليوم " + fmt(today.bytes) : ""),
+          label: IH.mostBytesDay,
+          value: fmt(peakBytes.bytes) + " " + IH.byteUnit,
+          sub: dayText(peakBytes.day) + (today ? " · " + IH.today + " " + fmt(today.bytes) : ""),
         });
       }
       if (longest) {
-        cards.push({ label: "أطول مقال", value: fmt(longest.bytes) + " بايت", link: longest.title });
+        cards.push({ label: IH.longestArticle, value: fmt(longest.bytes) + " " + IH.byteUnit, link: longest.title });
       }
       if (topRefs) {
-        cards.push({ label: "أعلى عدد مراجع", value: refsText(topRefs.refs), link: topRefs.title });
+        cards.push({ label: IH.mostRefs, value: refsText(topRefs.refs), link: topRefs.title });
       }
       if (!cards.length) {
-        grid.innerHTML = "<p class=\"load-note quality-load\">لا بيانات بعد.</p>";
+        grid.innerHTML = "<p class=\"load-note quality-load\">" + IH.noDataYetShort + "</p>";
         return;
       }
       cards.forEach(function (card) {
@@ -3799,11 +4035,11 @@
       var note = document.getElementById("arrivals-note");
       if (note) {
         var count = rows.length;
-        var arrivals = count === 1 ? "وافد واحد" : count === 2 ? "وافدان" : count <= 10 ? fmt(count) + " وافدين" : fmt(count) + " وافدًا";
-        note.textContent = count ? arrivals + " في " + dayText(today) : "أول مساهمة لهم في آخر يوم بيانات";
+        var arrivals = count === 1 ? IH.oneArrival : count === 2 ? IH.twoArrivals : count <= 10 ? fmt(count) + " " + IH.arrivals310 : fmt(count) + " " + IH.arrivalsMany;
+        note.textContent = count ? arrivals + " " + IH.inWord + " " + dayText(today) : IH.firstContributionLastDay;
       }
       if (!rows.length) {
-        list.innerHTML = "<li class=\"rank-item muted\">لا وافدين جدد في آخر يوم بيانات.</li>";
+        list.innerHTML = "<li class=\"rank-item muted\">" + IH.noNewArrivals + "</li>";
         return;
       }
       rows.slice(0, 8).forEach(function (user) {
@@ -3817,8 +4053,8 @@
         time.textContent = clockText(user.first_ts);
         top.appendChild(userNamedLink(user.name));
         top.appendChild(time);
-        var facts = ["أول مساهمة " + dateText(user.first_ts), "التعديلات: " + fmt(user.edits_total)];
-        if (user.group) facts.push("المجموعة: " + groupName(user.group));
+        var facts = [IH.firstContribution + " " + dateText(user.first_ts), IH.editsLabel2 + ": " + fmt(user.edits_total)];
+        if (user.group) facts.push(IH.groupLabel + ": " + groupName(user.group));
         item.appendChild(top);
         item.appendChild(metaRow(facts));
         list.appendChild(item);
@@ -3828,8 +4064,8 @@
     function reviewFlagText(article) {
       var noRefs = article.refs === 0;
       var noCategories = article.categories === 0;
-      if (noRefs && noCategories) return "بلا مراجع وتصنيفات";
-      return noRefs ? "بلا مراجع" : "بلا تصنيفات";
+      if (noRefs && noCategories) return IH.noRefsNoCats;
+      return noRefs ? IH.noRefsOnly : IH.noCatsOnly;
     }
 
     function renderReviewFlags() {
@@ -3840,7 +4076,7 @@
         .filter(function (article) { return article.refs === 0 || article.categories === 0; })
         .sort(function (a, b) { return (b.created_ts || 0) - (a.created_ts || 0); });
       if (!rows.length) {
-        list.innerHTML = "<li class=\"rank-item muted\">" + articleEmptyText("لا مقالات بلا مراجع أو تصنيفات معروفة.") + "</li>";
+        list.innerHTML = "<li class=\"rank-item muted\">" + articleEmptyText(IH.noArticlesMissingRefsCats) + "</li>";
         return;
       }
       rows.slice(0, 8).forEach(function (article, index) {
@@ -3861,9 +4097,9 @@
         var created = article.created_ts ? dateText(article.created_ts) : article.created;
         item.appendChild(top);
         item.appendChild(metaRow([
-          "المنشئ: " + article.creator,
-          "بتاريخ " + created,
-          "الحجم: " + fmt(article.bytes) + " بايت",
+          IH.creatorLabel + ": " + article.creator,
+          IH.onDate + " " + created,
+          IH.sizeLabel2 + ": " + fmt(article.bytes) + " " + IH.byteUnit,
         ]));
         list.appendChild(item);
       });
@@ -3897,8 +4133,8 @@
       body.innerHTML = "";
       var days = dailyTop.slice(0, 7);
       if (!days.length) {
-        body.innerHTML = '<tr><td colspan="3" class="chart-data-empty">لا بيانات يومية بعد.</td></tr>';
-        if (caption) caption.textContent = "أفضل كل يوم — لا بيانات يومية بعد.";
+        body.innerHTML = '<tr><td colspan="3" class="chart-data-empty">' + IH.noDailyDataYet + '</td></tr>';
+        if (caption) caption.textContent = IH.topDailyTitle2 + " — " + IH.noDailyDataYet;
         return;
       }
       days.forEach(function (day) {
@@ -3912,9 +4148,8 @@
         body.appendChild(tr);
       });
       if (caption) {
-        caption.textContent = "أفضل كل يوم — آخر " +
-          arCount(days.length, ["يوم واحد", "يومان", "أيام", "يومًا"]) +
-          " (UTC)، الأحدث أولًا.";
+        caption.textContent = IH.topDailyTitle2 + " — " + IH.lastHoursPrefix + arCount(days.length, AR_COUNT_FORMS.days) +
+          IH.latestFirst;
       }
     }
 
@@ -4189,7 +4424,7 @@
     updateStatusSummary();
     wirePartIndicatorControls();
     setRangeStatus(
-      rangeActive() ? "جارٍ تحميل بيانات " + rangeName(rangeKey) + "…" : "يعرض بيانات اليوم الافتراضية.",
+      rangeActive() ? IH.loadingRangeDataFor + " " + rangeName(rangeKey) + "…" : IH.showsTodayDefault,
       rangeActive() ? "loading" : "",
     );
     syncSummaries();

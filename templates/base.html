@@ -154,8 +154,8 @@
       <span class="meta-chip" id="meta-chip"{% if !(meta.has_snapshot && meta.stale) %} hidden{% endif %}>{{ t.meta_stale }}</span>
     </div>
     <p class="footer-credits" aria-label="{{ t.footer_credits_aria }}">
-      <span><span class="credit-label">{{ t.footer_developer }}</span> <a href="https://ar.wikipedia.org/wiki/مستخدم:لوقا" target="_blank" rel="noopener noreferrer">لوقا</a></span>
-      <span><span class="credit-label">{{ t.footer_bot }}</span> <a href="https://ar.wikipedia.org/wiki/مستخدم:LokasBot" target="_blank" rel="noopener noreferrer">LokasBot</a></span>
+      <span><span class="credit-label">{{ t.footer_developer }}</span> <a href="https://ar.wikipedia.org/wiki/{{ t.wiki_user_namespace }}:{{ t.footer_author_name }}" target="_blank" rel="noopener noreferrer">{{ t.footer_author_name }}</a></span>
+      <span><span class="credit-label">{{ t.footer_bot }}</span> <a href="https://ar.wikipedia.org/wiki/{{ t.wiki_user_namespace }}:LokasBot" target="_blank" rel="noopener noreferrer">LokasBot</a></span>
       <span><span class="credit-label">X:</span> <a href="https://x.com/lokas7755" target="_blank" rel="noopener noreferrer" dir="ltr">@lokas7755</a></span>
     </p>
     <p>{{ t.footer_open_source }} · <a href="https://github.com/loka1/kwwiki" target="_blank" rel="noopener noreferrer">{{ t.footer_repository }}</a> · <a href="https://github.com/loka1/kwwiki/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">{{ t.footer_license }}: GPL-3.0</a> · <a href="/">{{ t.contests_title }}</a> · <a class="footer-status" href="/status">{{ t.footer_status }}</a></p>
@@ -169,7 +169,9 @@
       refreshing: "{{ t.countdown_refreshing }}",
       nextPrefix: "{{ t.countdown_next_prefix }}",
       sourceReplicaApi: "{{ t.source_replica_api }}",
-      sourceDemo: "{{ t.source_demo }}"
+      sourceDemo: "{{ t.source_demo }}",
+      close: "{{ t.close_word }}",
+      closeFilter: "{{ t.close_filter_aria }}"
     };
   </script>
   <script>
@@ -340,7 +342,7 @@
 
       // A bottom sheet can otherwise only be dismissed by tapping the page
       // behind it or pressing Escape, neither of which is discoverable on a
-      // phone. Every panel open at ≤700px gets one sticky «إغلاق» row as its
+      // phone. Every panel open at ≤700px gets one sticky close row as its
       // first child; the row is removed on close so the authored markup never
       // keeps it.
       function filterName(details) {
@@ -368,7 +370,8 @@
           if (!item.classList.contains("filter-bar")) return true;
           if (
             item.querySelector(".filter-close, #filter-close") ||
-            item.textContent.indexOf("إغلاق") !== -1
+            item.textContent.indexOf((window.I18N_SHELL && I18N_SHELL.close) || "Close") !== -1 ||
+            item.textContent.indexOf("Close") !== -1
           ) {
             return true;
           }
@@ -407,9 +410,11 @@
         var button = document.createElement("button");
         button.type = "button";
         button.className = "filter-close filter-action";
-        button.textContent = "إغلاق";
+        var _i18n = window.I18N_SHELL || {};
+        button.textContent = _i18n.close || "Close";
         var name = filterName(details);
-        button.setAttribute("aria-label", name ? "إغلاق فلتر: " + name : "إغلاق الفلتر");
+        var closeLabel = _i18n.closeFilter || "Close filter";
+        button.setAttribute("aria-label", name ? (closeLabel + ": " + name) : closeLabel);
         button.addEventListener("click", function (event) {
           event.preventDefault();
           event.stopPropagation();

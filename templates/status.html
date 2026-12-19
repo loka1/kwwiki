@@ -228,7 +228,7 @@
 
       <article class="status-card">
         <h3>{{ t.status_data_source_label }}</h3>
-        <p class="status-value small" id="status-source">{% if meta.source == "replica+api" %}قاعدة بيانات المسابقة وواجهة ويكيبيديا{% else %}{% if meta.source == "demo" %}بيانات تجريبية{% else %}{% if meta.source == "" %}—{% else %}{{ meta.source }}{% endif %}{% endif %}{% endif %}</p>
+        <p class="status-value small" id="status-source">{% if meta.source == "" %}—{% else %}{{ meta.source }}{% endif %}</p>
         <p class="status-note">{{ t.status_current_source_note }}</p>
       </article>
 
@@ -307,32 +307,7 @@
     }
 
     var I18N = window.I18N_STATUS || { locale: "ar" };
-    var FORMS = {
-      ar: {
-        second: { one: "ثانية واحدة", two: "ثانيتان", few: "ثوانٍ", many: "ثانية" },
-        minute: { one: "دقيقة واحدة", two: "دقيقتان", few: "دقائق", many: "دقيقة" },
-        hour:   { one: "ساعة واحدة",  two: "ساعتان",  few: "ساعات",  many: "ساعة" },
-        day:    { one: "يوم واحد",    two: "يومان",    few: "أيام",    many: "يومًا" }
-      },
-      en: {
-        second: { one: "second", two: "seconds", few: "seconds", many: "seconds" },
-        minute: { one: "minute", two: "minutes", few: "minutes", many: "minutes" },
-        hour:   { one: "hour",   two: "hours",   few: "hours",   many: "hours" },
-        day:    { one: "day",    two: "days",    few: "days",    many: "days" }
-      },
-      fr: {
-        second: { one: "seconde", two: "secondes", few: "secondes", many: "secondes" },
-        minute: { one: "minute",  two: "minutes",  few: "minutes",  many: "minutes" },
-        hour:   { one: "heure",   two: "heures",   few: "heures",   many: "heures" },
-        day:    { one: "jour",    two: "jours",    few: "jours",    many: "jours" }
-      },
-      de: {
-        second: { one: "Sekunde", two: "Sekunden", few: "Sekunden", many: "Sekunden" },
-        minute: { one: "Minute",  two: "Minuten",  few: "Minuten",  many: "Minuten" },
-        hour:   { one: "Stunde",  two: "Stunden",  few: "Stunden",  many: "Stunden" },
-        day:    { one: "Tag",     two: "Tage",     few: "Tage",     many: "Tage" }
-      }
-    };
+    var FORMS = window.I18N_FORMS;
     function formsFor(kind) {
       return (FORMS[I18N.locale] || FORMS.ar)[kind];
     }

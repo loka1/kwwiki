@@ -243,12 +243,58 @@ pub struct CompareTemplate {
     pub t: &'static Messages,
 }
 
-pub(super) fn page_content(snapshot: &Snapshot) -> HomeContent {
+pub(super) fn page_content(
+    snapshot: &Snapshot,
+    t: &i18n::Messages,
+    locale: i18n::Locale,
+) -> HomeContent {
     if snapshot.is_live() {
-        return snapshot.home_content();
+        return snapshot.home_content(t, locale);
     }
     // Without a snapshot, keep the editable labels but never show demo numbers.
     let mut content = content::home();
+    // Localize labels from the JSON skeleton.
+    let stat_labels = [
+        t.stat_participants,
+        t.stat_articles,
+        t.stat_edits,
+        t.stat_articles_today,
+        t.stat_top_editor,
+        t.stat_top_creator,
+        t.stat_least_active,
+        t.stat_remaining,
+    ];
+    for (i, label) in stat_labels.into_iter().enumerate() {
+        if let Some(stat) = content.stats.get_mut(i) {
+            stat.label = label.into();
+        }
+    }
+    content.today_title = t.today_summary_title.into();
+    let today_labels = [
+        t.stat_active_today,
+        t.stat_articles_created_today,
+        t.stat_edits_today,
+        t.stat_top_editor_today,
+        t.stat_top_creator_today,
+        t.stat_least_active_today,
+        t.stat_remaining,
+    ];
+    for (i, label) in today_labels.into_iter().enumerate() {
+        if let Some(stat) = content.today_stats.get_mut(i) {
+            stat.label = label.into();
+        }
+    }
+    let index_names = [
+        t.index_articles_today,
+        t.index_edits_today,
+        t.index_existing_edits_today,
+        t.index_active_users_today,
+    ];
+    for (i, name) in index_names.into_iter().enumerate() {
+        if let Some(index) = content.indices.get_mut(i) {
+            index.name = name.into();
+        }
+    }
     content.updated_at.clear();
     content.source.clear();
     for stat in content
@@ -257,7 +303,7 @@ pub(super) fn page_content(snapshot: &Snapshot) -> HomeContent {
         .chain(content.today_stats.iter_mut())
     {
         stat.value = "—".into();
-        stat.note = "بانتظار أول تحديث".into();
+        stat.note = t.waiting_first_update.into();
     }
     for index in content.indices.iter_mut() {
         index.value = "—".into();
@@ -280,7 +326,7 @@ pub(super) async fn home(
     let mut response = HomeTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
+        content: page_content(&snapshot, t, locale),
         meta: meta_status(&snapshot, t),
         active_tab: "",
         contests: content::contests(locale),
@@ -307,7 +353,7 @@ pub(super) async fn overview(
     let mut response = OverviewTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
+        content: page_content(&snapshot, t, locale),
         meta: meta_status(&snapshot, t),
         active_tab: "overview",
         status: status_filter_key(status),
@@ -333,7 +379,7 @@ pub(super) async fn monitor(
     let mut response = MonitorTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
+        content: page_content(&snapshot, t, locale),
         meta: meta_status(&snapshot, t),
         active_tab: "monitor",
         lang_code: locale.code(),
@@ -648,7 +694,7 @@ pub(super) async fn compare_page(
     let template = CompareTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
+        content: page_content(&snapshot, t, locale),
         meta: meta_status(&snapshot, t),
         active_tab: "compare",
         mode,
@@ -977,7 +1023,7 @@ pub(super) async fn article_list(
     let mut response = ArticlesTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
+        content: page_content(&snapshot, t, locale),
         meta: meta_status(&snapshot, t),
         active_tab: "articles",
         rows,
@@ -1085,7 +1131,7 @@ pub(super) async fn users_page(
     let mut response = StockTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
+        content: page_content(&snapshot, t, locale),
         meta: meta_status(&snapshot, t),
         active_tab: "users",
         heading: t.users_heading.into(),
@@ -1271,7 +1317,7 @@ pub(super) async fn indices_page(
     let mut response = StockTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
+        content: page_content(&snapshot, t, locale),
         meta: meta_status(&snapshot, t),
         active_tab: "indices",
         heading: t.indices_heading.into(),

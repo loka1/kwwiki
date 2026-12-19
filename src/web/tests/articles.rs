@@ -1,7 +1,7 @@
 use super::super::format::humanize_gap;
 use super::super::{AppState, CSV_MAX_ROWS};
 use super::support::{
-    article_row, get_full, get_html, get_with_state, position, quality_articles_state,
+    article_row, get_full, get_html, get_with_state, live_state, position, quality_articles_state,
     seeded_articles_state, state_with_articles, test_state, test_user,
 };
 use crate::articles;
@@ -746,4 +746,17 @@ async fn articles_range_filters_creations_and_csv_matches() {
     assert!(html.contains("href=\"/articles.csv?range=1d&sort=bytes\" download"));
     let (_, plain) = get_with_state(state, "/articles?range=all").await;
     assert!(plain.contains("href=\"/articles.csv\" download"));
+}
+
+#[tokio::test]
+async fn articles_page_renders_english_locale() {
+    let (status, headers, body) = get_full(live_state(), "/articles?lang=en").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=en"));
+    assert!(body.contains(r#"<html lang="en" dir="ltr">"#));
+    assert!(body.contains("Articles"));
 }

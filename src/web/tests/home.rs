@@ -1,6 +1,6 @@
-use super::support::{get_html, get_with_state, live_state, state_with_articles, test_state};
+use super::support::{get_full, get_html, get_with_state, live_state, state_with_articles, test_state};
 use crate::model::Snapshot;
-use axum::http::StatusCode;
+use axum::http::{header, StatusCode};
 
 #[tokio::test]
 async fn home_renders_content_and_tabs() {
@@ -134,4 +134,30 @@ async fn contests_index_lists_competitions_and_a_disabled_add_button() {
     assert!(html.contains("id=\"activity-chart\""));
     assert!(!html.contains("class=\"contests\""));
     assert!(html.contains("class=\"tab active\" href=\"/overview\" aria-current=\"page\""));
+}
+
+#[tokio::test]
+async fn contests_page_renders_english_locale() {
+    let (status, headers, body) = get_full(live_state(), "/?lang=en").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=en"));
+    assert!(body.contains(r#"<html lang="en" dir="ltr">"#));
+    assert!(body.contains("Contests"));
+}
+
+#[tokio::test]
+async fn overview_page_renders_english_locale() {
+    let (status, headers, body) = get_full(live_state(), "/overview?lang=en").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=en"));
+    assert!(body.contains(r#"<html lang="en" dir="ltr">"#));
+    assert!(body.contains("Overview"));
 }

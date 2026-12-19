@@ -515,3 +515,16 @@ async fn page_etag_varies_by_locale() {
         .expect("en etag");
     assert_ne!(etag_ar, etag_en);
 }
+
+#[tokio::test]
+async fn not_found_page_renders_english_locale() {
+    let (status, headers, body) = get_full(live_state(), "/no-such-page?lang=en").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=en"));
+    assert!(body.contains(r#"<html lang="en" dir="ltr">"#));
+    assert!(body.contains("Page not found"));
+}

@@ -617,7 +617,7 @@ pub(super) async fn not_found(
     let template = NotFoundTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
+        content: page_content(&snapshot, t, locale),
         meta: meta_status(&snapshot, t),
         active_tab: "",
         path: display_path(path),
@@ -676,7 +676,7 @@ pub(super) async fn status_page(
     let template = StatusTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
+        content: page_content(&snapshot, t, locale),
         meta: meta_status(&snapshot, t),
         active_tab: "",
         status: StatusView::new(&status, t),
@@ -915,7 +915,7 @@ mod status_backup_tests {
         StatusTemplate {
             css: "",
             live_reload: false,
-            content: page_content(&snapshot),
+            content: page_content(&snapshot, t, locale),
             meta: meta_status(&snapshot, t),
             active_tab: "",
             status: StatusView::new(&data, t),
