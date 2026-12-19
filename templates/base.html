@@ -83,26 +83,90 @@
       color: var(--border-soft);
       user-select: none;
     }
+    .header-bar {
+      display: flex;
+      align-items: center;
+      min-inline-size: 0;
+    }
+    .header-bar .header-inner {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
     .lang-switcher {
+      position: relative;
+      flex: 0 0 auto;
+      font-size: var(--fs-xs);
+      margin-inline-end: 1rem;
+    }
+    .lang-trigger {
+      list-style: none;
       display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
-      margin-inline-start: auto;
-      padding-inline-start: 0.75rem;
-      font-size: var(--fs-xs);
+      justify-content: center;
+      gap: 0.2rem;
+      min-block-size: 2.25rem;
+      min-inline-size: 2.25rem;
+      padding: 0.15rem 0.4rem;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--fg);
+      cursor: pointer;
+      line-height: 1;
+      user-select: none;
+    }
+    .lang-trigger::-webkit-details-marker { display: none; }
+    .lang-trigger::marker { content: ""; }
+    .lang-trigger:hover { border-color: var(--accent); }
+    .lang-trigger:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .lang-switcher[open] .lang-trigger {
+      border-color: var(--accent);
+    }
+    .lang-flag {
+      font-size: 1.05rem;
+      line-height: 1;
+    }
+    .lang-caret {
+      color: var(--muted);
+      font-size: 0.6rem;
+      line-height: 1;
+    }
+    .lang-menu {
+      position: absolute;
+      inset-block-start: calc(100% + 0.35rem);
+      inset-inline-end: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-inline-size: 10.5rem;
+      padding: 0.3rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-1);
     }
     .lang-opt {
-      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.5rem;
+      border-radius: var(--radius-sm);
+      color: var(--fg);
       text-decoration: none;
-      padding: 0.1rem 0.3rem;
-      border: 1px solid transparent;
-      border-radius: 3px;
+      font-size: var(--fs-sm);
       white-space: nowrap;
     }
-    .lang-opt:hover { color: var(--fg); }
+    .lang-opt:hover {
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
     .lang-opt.active {
       color: var(--accent);
-      border-color: var(--border-soft);
+      font-weight: 600;
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
     }
   </style>
   {% block head %}{% endblock %}
@@ -112,6 +176,7 @@
 
   <div class="site-chrome">
     <header class="site-header">
+      <div class="header-bar">
       <div class="header-inner" role="group" aria-label="{{ t.stats_strip_aria }}" tabindex="0">
         <div class="header-status">
           <span class="refresh-count" id="meta-countdown" data-generated-at="{{ meta.generated_at }}" data-has-snapshot="{{ meta.has_snapshot }}">{{ meta.countdown }}</span>
@@ -125,6 +190,21 @@
           {% endfor %}
         </section>
       </div>
+      <details class="lang-switcher" aria-label="{{ t.language_switcher_aria }}">
+        <summary class="lang-trigger" aria-label="{{ t.language_switcher_aria }}">
+          <span class="lang-flag" aria-hidden="true">{% for l in lang_switcher %}{% if l.active %}{{ l.flag }}{% endif %}{% endfor %}</span>
+          <span class="lang-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="lang-menu" role="group" aria-label="{{ t.language_switcher_aria }}">
+          {% for l in lang_switcher %}
+          <a class="lang-opt{% if l.active %} active{% endif %}" href="{{ l.href }}" lang="{{ l.code }}"{% if l.active %} aria-current="true"{% endif %}>
+            <span class="lang-flag" aria-hidden="true">{{ l.flag }}</span>
+            <span>{{ l.label }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </details>
+      </div>
     </header>
 
     {% block tabs %}
@@ -135,9 +215,6 @@
       <a class="tab{% if active_tab == "users" %} active{% endif %}" href="/users"{% if active_tab == "users" %} aria-current="page"{% endif %}>{{ t.nav_users }}</a>
       <a class="tab{% if active_tab == "indices" %} active{% endif %}" href="/indices"{% if active_tab == "indices" %} aria-current="page"{% endif %}>{{ t.nav_indices }}</a>
       <a class="tab{% if active_tab == "compare" %} active{% endif %}" href="/compare"{% if active_tab == "compare" %} aria-current="page"{% endif %}>{{ t.nav_compare }}</a>
-      <span class="lang-switcher" aria-label="{{ t.language_switcher_aria }}">
-        {% for l in lang_switcher %}<a class="lang-opt{% if l.active %} active{% endif %}" href="{{ l.href }}"{% if l.active %} aria-current="true"{% endif %}>{{ l.label }}</a>{% endfor %}
-      </span>
     </nav>
     {% endblock %}
   </div>
@@ -504,6 +581,23 @@
       var logo = container.querySelector("#tv-attr-logo");
       if (logo && logo.parentElement !== overlay) overlay.appendChild(logo);
     };
+  </script>
+
+  <script>
+    (function () {
+      var switcher = document.querySelector(".lang-switcher");
+      if (!switcher) return;
+      var trigger = switcher.querySelector(".lang-trigger");
+      document.addEventListener("click", function (event) {
+        if (switcher.open && !switcher.contains(event.target)) switcher.open = false;
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && switcher.open) {
+          switcher.open = false;
+          if (trigger) trigger.focus();
+        }
+      });
+    })();
   </script>
 
   {% block scripts %}{% endblock %}

@@ -57,6 +57,15 @@ impl Locale {
             Self::De => "Deutsch",
         }
     }
+
+    pub const fn flag(self) -> &'static str {
+        match self {
+            Self::Ar => "🇸🇦",
+            Self::En => "🇬🇧",
+            Self::Fr => "🇫🇷",
+            Self::De => "🇩🇪",
+        }
+    }
 }
 
 /// Resolve the request locale: `?lang=` wins, then the `lang` cookie, then
@@ -90,6 +99,7 @@ pub fn resolve_locale(query_lang: Option<&str>, cookie_header: Option<&str>) -> 
 pub struct LangOption {
     pub code: &'static str,
     pub label: &'static str,
+    pub flag: &'static str,
     pub active: bool,
     pub href: String,
 }
@@ -160,6 +170,7 @@ pub fn lang_options(active: Locale, path: &str, query: Option<&str>) -> [LangOpt
         LangOption {
             code: locale.code(),
             label: locale.native_name(),
+            flag: locale.flag(),
             active: locale == active,
             href,
         }

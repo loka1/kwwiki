@@ -1180,7 +1180,7 @@ about 67 s of 503 responses; after `replicas: 2`, a forced rebuild showed about
   update the matching assertion in the same commit. Do not delete or weaken a
   test to make a markup edit pass.
 - axum 0.8 + Askama 0.16 (`WebTemplate` from `askama_web`).
-- Arabic-only UI (`lang="ar"`, `dir="rtl"`), no language switch.
+- Multi-language UI (`ar/en/fr/de`; default `ar` RTL, others LTR) with a header flag language switcher and `?lang=`/`lang` cookie resolution.
 - Server-rendered HTML; JavaScript is inline per page and progressive. No asset
   route: templates, CSS and the checked-in JSON are embedded with `include_str!`.
   With the module split, `static/app.css` is included as

@@ -643,7 +643,7 @@ The Google Fonts stylesheet and its woff2 files have no hash to refresh.
 
 ## Rules
 
-- **Multi-language UI (ar/en/fr/de).** Default is Arabic (`ar`, RTL). `?lang=ar|en|fr|de` selects the locale (also persisted in a `lang` cookie, `Path=/; Max-Age=31536000; SameSite=Lax`); invalid values fall back to `ar`. No path prefixes. `en`/`fr`/`de` render LTR. Cairo remains the only font. Machine keys and API/query parameter names remain stable.
+- **Multi-language UI (ar/en/fr/de).** Default is Arabic (`ar`, RTL). `?lang=ar|en|fr|de` selects the locale (also persisted in a `lang` cookie, `Path=/; Max-Age=31536000; SameSite=Lax`); invalid values fall back to `ar`. No path prefixes. `en`/`fr`/`de` render LTR. Cairo remains the only font. Machine keys and API/query parameter names remain stable. The shared header carries a flag-icon language dropdown (`.lang-switcher` / `.lang-trigger` / `.lang-menu`) on every page, including `/` and all subpages.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors outside `:root`; spacing and type come from
   the authored scale (4px step, six sizes) rather than ad-hoc values.

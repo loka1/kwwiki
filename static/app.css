@@ -1639,8 +1639,24 @@ select:disabled {
 
 /* ---------- contests index ---------- */
 
-.contests-page .site-chrome {
-  display: none;
+@media screen {
+  .contests-page .site-chrome {
+    display: block;
+    position: static;
+    background: transparent;
+    border-block-end: 0;
+  }
+  .contests-page .site-chrome .header-inner,
+  .contests-page .site-chrome .tabs {
+    display: none;
+  }
+  .contests-page .header-bar {
+    justify-content: flex-end;
+    padding: 0.5rem 1rem 0;
+  }
+  .contests-page .lang-switcher {
+    margin-inline-end: 0;
+  }
 }
 
 .contests {
