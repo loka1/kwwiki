@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}الصفحة غير موجودة{% endblock %}
+{% block title %}{{ t.not_found_title }}{% endblock %}
 
-{% block og_title %}الصفحة غير موجودة{% endblock %}
+{% block og_title %}{{ t.not_found_title }}{% endblock %}
 
 {% block head %}
 <style>
@@ -81,16 +81,16 @@
 {% block content %}
 <section class="nf">
   <p class="nf-code" aria-hidden="true">404</p>
-  <h1>الصفحة غير موجودة</h1>
-  <p>لا توجد صفحة تطابق المسار <code class="nf-path" dir="ltr">{{ path }}</code>.</p>
-  <p>قد يكون الرابط قديمًا أو مكتوبًا بشكل غير صحيح. يمكنك العودة إلى أحد أقسام الموقع:</p>
-  <ul class="nf-links">
-    <li><a href="/">الرئيسية</a></li>
-    <li><a href="/monitor">المراقبة</a></li>
-    <li><a href="/articles">المقالات</a></li>
-    <li><a href="/users">المستخدمون</a></li>
-    <li><a href="/indices">المؤشرات</a></li>
-    <li><a href="/compare">المقارنة</a></li>
+  <h1>{{ t.not_found_heading }}</h1>
+  <p>{{ t.not_found_body }}</p>
+  <p><span class="muted">{{ t.not_found_path_label }}:</span> <code class="nf-path" dir="ltr">{{ path }}</code></p>
+  <ul class="nf-links" aria-label="{{ t.not_found_links_aria }}">
+    <li><a href="/overview">{{ t.nav_overview }}</a></li>
+    <li><a href="/monitor">{{ t.nav_monitor }}</a></li>
+    <li><a href="/articles">{{ t.nav_articles }}</a></li>
+    <li><a href="/users">{{ t.nav_users }}</a></li>
+    <li><a href="/indices">{{ t.nav_indices }}</a></li>
+    <li><a href="/compare">{{ t.nav_compare }}</a></li>
   </ul>
 </section>
 {% endblock %}

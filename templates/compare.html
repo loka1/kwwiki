@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}مقارنة — تحليل مساهمات المسابقة{% endblock %}
+{% block title %}{{ t.compare_title }}{% endblock %}
 
-{% block og_title %}مقارنة — تحليل مساهمات المسابقة{% endblock %}
+{% block og_title %}{{ t.compare_title }}{% endblock %}
 
 {% block head %}
 <style>
@@ -346,21 +346,21 @@
 {% endblock %}
 
 {% block content %}
-<h1>مقارنة</h1>
+<h1>{{ t.compare_heading }}</h1>
 <p class="lead">
   {% if mode == "user" %}
-  قارن مشاركين على الرسم نفسه: النسبة تُحسب من أول نقطة ظاهرة، ويمكن التبديل إلى القيم المطلقة.
+  {{ t.compare_lead }}
   {% else %}
-  قارن مؤشرين على الرسم نفسه: النسبة تُحسب من أول نقطة ظاهرة، ويمكن التبديل إلى القيم المطلقة.
+  {{ t.compare_lead }}
   {% endif %}
 </p>
 
 <div class="load-bar" id="load-bar" aria-hidden="true" hidden></div>
 {% if insufficient %}
 <div class="compare-empty" role="note">
-  <p class="compare-empty-title">لا توجد بيانات كافية للمقارنة بعد</p>
-  <p class="compare-empty-text">{% if mode == "user" %}لا يوجد مشاركون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.{% else %}لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.{% endif %}</p>
-  <p class="compare-empty-text">أعد تحميل الصفحة بعد اكتمال أول تحديث، أو تابع <a href="/monitor">مراقبة المسابقة</a> و<a href="/status">حالة النظام</a> ريثما تكتمل أول لقطة.</p>
+  <p class="compare-empty-title">{{ t.no_data }}</p>
+  <p class="compare-empty-text">{{ t.no_data }}</p>
+  <p class="compare-empty-text"><a href="/monitor">{{ t.nav_monitor }}</a> · <a href="/status">{{ t.system_status_label }}</a></p>
 </div>
 {% endif %}
 
@@ -376,42 +376,42 @@
      data-insufficient="{% if insufficient %}true{% else %}false{% endif %}">
 
   <div class="compare-mode filter-cluster" role="group" aria-labelledby="compare-mode-label">
-    <span class="filter-cluster-label" id="compare-mode-label">النوع</span>
-    <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user{% if status != "all" %}&status={{ status }}{% endif %}">المشاركون</a>
-    <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index{% if status != "all" %}&status={{ status }}{% endif %}">المؤشرات</a>
+    <span class="filter-cluster-label" id="compare-mode-label">{{ t.type_word }}</span>
+    <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user{% if status != "all" %}&status={{ status }}{% endif %}">{{ t.nav_users }}</a>
+    <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index{% if status != "all" %}&status={{ status }}{% endif %}">{{ t.nav_indices }}</a>
   </div>
 
   <div class="filter-cluster" role="group" aria-labelledby="compare-status-label">
-    <span class="filter-cluster-label" id="compare-status-label">حالة المقالات</span>
+    <span class="filter-cluster-label" id="compare-status-label">{{ t.status_articles }}</span>
     <label class="search-box">
-      <span>الحالة</span>
-      <select id="compare-status-select" aria-label="حالة المقالات">
-        <option value="all"{% if status == "all" %} selected{% endif %}>كل الحالات</option>
-        <option value="live"{% if status == "live" %} selected{% endif %}>قائمة</option>
-        <option value="redirected"{% if status == "redirected" %} selected{% endif %}>محوّلة</option>
-        <option value="deleted"{% if status == "deleted" %} selected{% endif %}>محذوفة</option>
+      <span>{{ t.status_word }}</span>
+      <select id="compare-status-select" aria-label="{{ t.status_articles }}">
+        <option value="all"{% if status == "all" %} selected{% endif %}>{{ t.all_statuses }}</option>
+        <option value="live"{% if status == "live" %} selected{% endif %}>{{ t.status_live }}</option>
+        <option value="redirected"{% if status == "redirected" %} selected{% endif %}>{{ t.status_redirected }}</option>
+        <option value="deleted"{% if status == "deleted" %} selected{% endif %}>{{ t.status_deleted }}</option>
       </select>
     </label>
   </div>
 
   <div class="compare-actions">
     {% if !insufficient %}
-    <button type="button" class="fit-button" id="compare-copy" hidden>نسخ رابط المقارنة</button>
-    <input type="text" id="compare-copy-input" class="compare-copy-input" readonly hidden aria-label="رابط المقارنة">
+    <button type="button" class="fit-button" id="compare-copy" hidden>{{ t.copy_link }}</button>
+    <input type="text" id="compare-copy-input" class="compare-copy-input" readonly hidden aria-label="{{ t.copy_link }}">
     <span class="compare-copy-status" id="compare-copy-status" role="status" aria-live="polite"></span>
     {% endif %}
   </div>
 
   <div class="compare-pickers{% if insufficient %} compare-pickers-empty{% endif %}">
-    <section class="compare-picker" aria-label="الطرف الأول">
+    <section class="compare-picker" aria-label="{{ t.side_first }}">
       <header class="compare-picker-head">
-        <span class="compare-side filter-label"><i class="swatch" aria-hidden="true"></i>الطرف أ</span>
+        <span class="compare-side filter-label"><i class="swatch" aria-hidden="true"></i>{{ t.side_a }}</span>
         <strong class="filter-value" title="{{ selected_a }}" data-picker-name="a">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</strong>
       </header>
-      {% if selected_a.is_empty() %}<p class="compare-slot-empty">لم يُحدَّد هذا الطرف بعد.</p>{% endif %}
+      {% if selected_a.is_empty() %}<p class="compare-slot-empty">{{ t.not_selected_yet }}</p>{% endif %}
       <label class="search-box">
-        <span>بحث</span>
-        <input type="search" class="compare-filter" data-side="a" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف أ">
+        <span>{{ t.search_label }}</span>
+        <input type="search" class="compare-filter" data-side="a" placeholder="{{ t.search_label }}" aria-label="{{ t.search_label }}">
       </label>
       <ul class="compare-list" data-side="a">
         {% for item in items %}
@@ -419,25 +419,25 @@
           <a class="stock-link{% if item.active_a %} active{% endif %}" data-key="{{ item.key }}" data-side="a"{% if item.active_a %} aria-current="true"{% endif %} href="{{ item.href_a }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
-        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">لا توجد خيارات متاحة بعد.</li>{% endif %}
+        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">{{ t.no_data }}</li>{% endif %}
       </ul>
     </section>
 
     {% if !insufficient %}
     <div class="compare-swap-wrap">
-      <a class="compare-swap" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" title="تبديل الطرفين أ و ب مع الحفاظ على المقياس والفترة" aria-label="تبديل الطرفين أ و ب">تبديل</a>
+      <a class="compare-swap" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" title="{{ t.compare_swap }}" aria-label="{{ t.compare_swap }}">{{ t.compare_swap }}</a>
     </div>
     {% endif %}
 
-    <section class="compare-picker" aria-label="الطرف الثاني">
+    <section class="compare-picker" aria-label="{{ t.side_second }}">
       <header class="compare-picker-head">
-        <span class="compare-side filter-label"><i class="swatch swatch-c2" aria-hidden="true"></i>الطرف ب</span>
+        <span class="compare-side filter-label"><i class="swatch swatch-c2" aria-hidden="true"></i>{{ t.side_b }}</span>
         <strong class="filter-value" title="{{ selected_b }}" data-picker-name="b">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</strong>
       </header>
-      {% if selected_b.is_empty() %}<p class="compare-slot-empty">لم يُحدَّد هذا الطرف بعد.</p>{% endif %}
+      {% if selected_b.is_empty() %}<p class="compare-slot-empty">{{ t.not_selected_yet }}</p>{% endif %}
       <label class="search-box">
-        <span>بحث</span>
-        <input type="search" class="compare-filter" data-side="b" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف ب">
+        <span>{{ t.search_label }}</span>
+        <input type="search" class="compare-filter" data-side="b" placeholder="{{ t.search_label }}" aria-label="{{ t.search_label }}">
       </label>
       <ul class="compare-list" data-side="b">
         {% for item in items %}
@@ -445,13 +445,13 @@
           <a class="stock-link{% if item.active_b %} active{% endif %}" data-key="{{ item.key }}" data-side="b"{% if item.active_b %} aria-current="true"{% endif %} href="{{ item.href_b }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
-        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">لا توجد خيارات متاحة بعد.</li>{% endif %}
+        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">{{ t.no_data }}</li>{% endif %}
       </ul>
     </section>
   </div>
 
   {% if !insufficient %}
-  <p class="compare-guidance">اختيار عنصر جديد من القائمة يستبدل الطرف الحالي، وزر «تبديل» يعكس الطرفين مع الحفاظ على الفترة والمقياس.</p>
+  <p class="compare-guidance">{{ t.compare_note }}</p>
   {% endif %}
 
   <div class="compare-names">
@@ -459,10 +459,10 @@
     <span><i class="swatch swatch-c2" aria-hidden="true"></i><strong data-picker-name="b">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</strong></span>
   </div>
 
-  <div class="compare-chart" id="compare-chart" role="img" aria-label="{% if insufficient %}مخطط مقارنة — لا بيانات صالحة للمقارنة بعد{% else %}مخطط مقارنة بين {{ selected_a }} و{{ selected_b }}{% endif %}">
-    <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
+  <div class="compare-chart" id="compare-chart" role="img" aria-label="{% if insufficient %}{{ t.chart_compare_no_data_aria }}{% else %}{{ t.chart_compare_aria }}: {{ selected_a }} / {{ selected_b }}{% endif %}">
+    <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>{{ t.loading }}</span>
     <div class="chart-legend compare-legend" id="compare-legend">
-      <p class="legend-hint" id="legend-hint">حرّك المؤشر على الرسم</p>
+      <p class="legend-hint" id="legend-hint">{{ t.loading }}</p>
       <div class="legend-body" id="legend-body" hidden>
         <div class="legend-line">
           <span class="legend-time" id="legend-time" dir="ltr">—</span>
@@ -472,83 +472,83 @@
           <span class="legend-cell"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="legend-key" id="legend-key-b">{{ selected_b }}</span><span class="legend-val" id="legend-val-b" dir="ltr">—</span></span>
         </div>
         <div class="legend-line legend-delta">
-          <span class="legend-cell"><span class="legend-key">الفرق (ب − أ)</span><span class="legend-val" id="legend-delta" dir="ltr">—</span></span>
+          <span class="legend-cell"><span class="legend-key">{{ t.compare_delta }}</span><span class="legend-val" id="legend-delta" dir="ltr">—</span></span>
         </div>
       </div>
     </div>
   </div>
   <details class="chart-data" id="compare-data">
-    <summary>عرض البيانات كجدول <span class="chart-data-count" id="compare-data-count"></span></summary>
-    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول بيانات المقارنة">
+    <summary>{{ t.compare_metric }} <span class="chart-data-count" id="compare-data-count"></span></summary>
+    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="{{ t.compare_metric }}">
       <table class="chart-data-table">
-        <caption class="chart-data-caption" id="compare-data-caption">بيانات المقارنة المحمّلة بتوقيت UTC.</caption>
+        <caption class="chart-data-caption" id="compare-data-caption">{{ t.compare_note }}</caption>
         <thead>
           <tr>
-            <th scope="col">الوقت (UTC)</th>
-            <th scope="col" class="num" id="compare-data-head-a">الطرف أ</th>
-            <th scope="col" class="num" id="compare-data-head-b">الطرف ب</th>
-            <th scope="col" class="num">الفرق (ب − أ)</th>
+            <th scope="col">UTC</th>
+            <th scope="col" class="num" id="compare-data-head-a">{{ t.side_a }}</th>
+            <th scope="col" class="num" id="compare-data-head-b">{{ t.side_b }}</th>
+            <th scope="col" class="num">{{ t.compare_delta }}</th>
           </tr>
         </thead>
         <tbody id="compare-data-body">
-          <tr><td colspan="4" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+          <tr><td colspan="4" class="chart-data-empty">{{ t.loading }}</td></tr>
         </tbody>
       </table>
     </div>
   </details>
-  <p class="chart-status" id="compare-status">جارٍ تحميل البيانات…</p>
+  <p class="chart-status" id="compare-status">{{ t.loading }}</p>
 
-  <div class="compare-controls" aria-label="عناصر التحكم في المقارنة">
+  <div class="compare-controls" aria-label="{{ t.comparison_controls_aria }}">
     {% if mode == "user" %}
     <div class="filter-cluster" role="group" aria-labelledby="compare-metric-label">
-      <span class="filter-cluster-label" id="compare-metric-label">المقياس</span>
-      <div class="metric-tabs" id="metric-tabs" role="group" aria-label="المقياس">
-        <button type="button" class="metric-tab{% if metric == "articles" %} active{% endif %}" data-metric="articles" aria-pressed="{% if metric == "articles" %}true{% else %}false{% endif %}">المقالات</button>
-        <button type="button" class="metric-tab{% if metric == "edits" %} active{% endif %}" data-metric="edits" aria-pressed="{% if metric == "edits" %}true{% else %}false{% endif %}">التعديلات</button>
-        <button type="button" class="metric-tab{% if metric == "bytes" %} active{% endif %}" data-metric="bytes" aria-pressed="{% if metric == "bytes" %}true{% else %}false{% endif %}">البايتات المضافة</button>
-        <button type="button" class="metric-tab{% if metric == "net" %} active{% endif %}" data-metric="net" aria-pressed="{% if metric == "net" %}true{% else %}false{% endif %}">صافي البايتات</button>
+      <span class="filter-cluster-label" id="compare-metric-label">{{ t.metric_label }}</span>
+      <div class="metric-tabs" id="metric-tabs" role="group" aria-label="{{ t.metric_label }}">
+        <button type="button" class="metric-tab{% if metric == "articles" %} active{% endif %}" data-metric="articles" aria-pressed="{% if metric == "articles" %}true{% else %}false{% endif %}">{{ t.articles }}</button>
+        <button type="button" class="metric-tab{% if metric == "edits" %} active{% endif %}" data-metric="edits" aria-pressed="{% if metric == "edits" %}true{% else %}false{% endif %}">{{ t.th_edits }}</button>
+        <button type="button" class="metric-tab{% if metric == "bytes" %} active{% endif %}" data-metric="bytes" aria-pressed="{% if metric == "bytes" %}true{% else %}false{% endif %}">{{ t.bytes_added_metric }}</button>
+        <button type="button" class="metric-tab{% if metric == "net" %} active{% endif %}" data-metric="net" aria-pressed="{% if metric == "net" %}true{% else %}false{% endif %}">{{ t.net_bytes_metric }}</button>
       </div>
     </div>
     {% endif %}
     <div class="filter-cluster" role="group" aria-labelledby="compare-interval-label">
-      <span class="filter-cluster-label" id="compare-interval-label">الفترة</span>
-      <div class="interval-tabs" id="interval-tabs" role="group" aria-label="الفترة">
-        <button type="button" class="interval-tab{% if interval == "1m" %} active{% endif %}" data-interval="1m" aria-pressed="{% if interval == "1m" %}true{% else %}false{% endif %}">1د</button>
-        <button type="button" class="interval-tab{% if interval == "5m" %} active{% endif %}" data-interval="5m" aria-pressed="{% if interval == "5m" %}true{% else %}false{% endif %}">5د</button>
-        <button type="button" class="interval-tab{% if interval == "10m" %} active{% endif %}" data-interval="10m" aria-pressed="{% if interval == "10m" %}true{% else %}false{% endif %}">10د</button>
-        <button type="button" class="interval-tab{% if interval == "15m" %} active{% endif %}" data-interval="15m" aria-pressed="{% if interval == "15m" %}true{% else %}false{% endif %}">15د</button>
-        <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h" aria-pressed="{% if interval == "1h" %}true{% else %}false{% endif %}">ساعة واحدة</button>
-        <button type="button" class="interval-tab{% if interval == "2h" %} active{% endif %}" data-interval="2h" aria-pressed="{% if interval == "2h" %}true{% else %}false{% endif %}">ساعتان</button>
-        <button type="button" class="interval-tab{% if interval == "1d" %} active{% endif %}" data-interval="1d" aria-pressed="{% if interval == "1d" %}true{% else %}false{% endif %}">يوم</button>
-        <button type="button" class="interval-tab{% if interval == "1w" %} active{% endif %}" data-interval="1w" aria-pressed="{% if interval == "1w" %}true{% else %}false{% endif %}">أسبوع</button>
-        <button type="button" class="interval-tab{% if interval == "1M" %} active{% endif %}" data-interval="1M" aria-pressed="{% if interval == "1M" %}true{% else %}false{% endif %}">شهر</button>
+      <span class="filter-cluster-label" id="compare-interval-label">{{ t.period }}</span>
+      <div class="interval-tabs" id="interval-tabs" role="group" aria-label="{{ t.period }}">
+        <button type="button" class="interval-tab{% if interval == "1m" %} active{% endif %}" data-interval="1m" aria-pressed="{% if interval == "1m" %}true{% else %}false{% endif %}">{{ t.interval_1m }}</button>
+        <button type="button" class="interval-tab{% if interval == "5m" %} active{% endif %}" data-interval="5m" aria-pressed="{% if interval == "5m" %}true{% else %}false{% endif %}">{{ t.interval_5m }}</button>
+        <button type="button" class="interval-tab{% if interval == "10m" %} active{% endif %}" data-interval="10m" aria-pressed="{% if interval == "10m" %}true{% else %}false{% endif %}">{{ t.interval_10m }}</button>
+        <button type="button" class="interval-tab{% if interval == "15m" %} active{% endif %}" data-interval="15m" aria-pressed="{% if interval == "15m" %}true{% else %}false{% endif %}">{{ t.interval_15m }}</button>
+        <button type="button" class="interval-tab{% if interval == "1h" %} active{% endif %}" data-interval="1h" aria-pressed="{% if interval == "1h" %}true{% else %}false{% endif %}">{{ t.interval_1h }}</button>
+        <button type="button" class="interval-tab{% if interval == "2h" %} active{% endif %}" data-interval="2h" aria-pressed="{% if interval == "2h" %}true{% else %}false{% endif %}">{{ t.interval_2h }}</button>
+        <button type="button" class="interval-tab{% if interval == "1d" %} active{% endif %}" data-interval="1d" aria-pressed="{% if interval == "1d" %}true{% else %}false{% endif %}">{{ t.interval_1d }}</button>
+        <button type="button" class="interval-tab{% if interval == "1w" %} active{% endif %}" data-interval="1w" aria-pressed="{% if interval == "1w" %}true{% else %}false{% endif %}">{{ t.interval_1w }}</button>
+        <button type="button" class="interval-tab{% if interval == "1M" %} active{% endif %}" data-interval="1M" aria-pressed="{% if interval == "1M" %}true{% else %}false{% endif %}">{{ t.interval_1mo }}</button>
       </div>
     </div>
     <div class="filter-cluster" role="group" aria-labelledby="compare-scale-label">
-      <span class="filter-cluster-label" id="compare-scale-label">طريقة العرض</span>
-      <div class="mini-tabs" id="scale-tabs" role="group" aria-label="طريقة العرض">
-        <button type="button" class="mini-tab active" data-scale="relative" aria-pressed="true">نسبة مئوية</button>
-        <button type="button" class="mini-tab" data-scale="absolute" aria-pressed="false">قيمة مطلقة</button>
+      <span class="filter-cluster-label" id="compare-scale-label">{{ t.display_mode }}</span>
+      <div class="mini-tabs" id="scale-tabs" role="group" aria-label="{{ t.display_mode }}">
+        <button type="button" class="mini-tab active" data-scale="relative" aria-pressed="true">{{ t.percent_scale }}</button>
+        <button type="button" class="mini-tab" data-scale="absolute" aria-pressed="false">{{ t.absolute_scale }}</button>
       </div>
     </div>
     <div class="filter-cluster" role="group" aria-labelledby="compare-tools-label">
-      <span class="filter-cluster-label" id="compare-tools-label">أدوات</span>
-      <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
-      <button type="button" id="compare-csv" class="fit-button csv-button" disabled title="تنزيل جدول المقارنة كملف CSV">تنزيل CSV</button>
+      <span class="filter-cluster-label" id="compare-tools-label">{{ t.tools_label }}</span>
+      <button type="button" id="fit-chart" class="fit-button">{{ t.fit_button }}</button>
+      <button type="button" id="compare-csv" class="fit-button csv-button" disabled title="{{ t.export_csv }}">{{ t.export_csv }}</button>
     </div>
   </div>
   <p class="compare-note" id="compare-note" hidden></p>
 
   {% if mode == "user" %}
-  <h2>ملخص المشاركين</h2>
-  <div class="table-wrap compare-wrap" tabindex="0" role="region" aria-label="جدول ملخص المشاركين">
+  <h2>{{ t.participants_summary }}</h2>
+  <div class="table-wrap compare-wrap" tabindex="0" role="region" aria-label="{{ t.participants_summary_table_aria }}">
     <table class="compare-table">
       <thead>
         <tr>
-          <th>المؤشر</th>
+          <th>{{ t.compare_metric }}</th>
           <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</span></th>
           <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</span></th>
-          <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
+          <th class="num" title="{{ t.difference_word }}">{{ t.difference_word }}</th>
         </tr>
       </thead>
       <tbody id="participant-summary">
@@ -561,36 +561,94 @@
         </tr>
         {% endfor %}
         {% if rows.is_empty() %}
-        <tr><td colspan="4" class="empty-cell">لا يوجد مشاركان صالحان للمقارنة بعد.</td></tr>
+        <tr><td colspan="4" class="empty-cell">{{ t.no_data }}</td></tr>
         {% endif %}
       </tbody>
     </table>
   </div>
   {% endif %}
 
-  <h2>ملخص السلسلة</h2>
-  <div class="table-wrap compare-wrap" tabindex="0" role="region" aria-label="جدول ملخص السلسلة">
+  <h2>{{ t.series_summary }}</h2>
+  <div class="table-wrap compare-wrap" tabindex="0" role="region" aria-label="{{ t.series_summary_table_aria }}">
     <table class="compare-table">
       <thead>
         <tr>
-          <th>المؤشر</th>
+          <th>{{ t.compare_metric }}</th>
           <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</span></th>
           <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</span></th>
-          <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
+          <th class="num" title="{{ t.difference_word }}">{{ t.difference_word }}</th>
         </tr>
       </thead>
       <tbody id="series-summary">
-        <tr><td colspan="4" class="empty-cell">جارٍ تحميل البيانات…</td></tr>
+        <tr><td colspan="4" class="empty-cell">{{ t.loading }}</td></tr>
       </tbody>
     </table>
   </div>
 
-  <p class="stock-note">السلاسل مبنية على التعديلات المخزنة كل خمس دقائق؛ القيم تراكمية من بداية المسابقة، والنسبة تُحسب من أول نقطة ظاهرة في الفترة.</p>
+  <p class="stock-note">{{ t.compare_stock_note }}</p>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+  window.LOCALE = "{{ lang_code }}";
+  window.DIR = "{{ lang_dir }}";
+  window.I18N_COMPARE = {
+    noValidUsers: "{{ t.compare_no_valid_users }}",
+    noValidIndices: "{{ t.compare_no_valid_indices_msg }}",
+    noDataYet: "{{ t.compare_no_data_yet }}",
+    sideA: "{{ t.side_a_word }}",
+    sideB: "{{ t.side_b_word }}",
+    longerBy: "{{ t.longer_by }}",
+    shorterBy: "{{ t.shorter_by }}",
+    newerBy: "{{ t.newer_by }}",
+    olderBy: "{{ t.older_by }}",
+    firstValue: "{{ t.first_value }}",
+    currentValue: "{{ t.current_value }}",
+    changePct: "{{ t.change_pct }}",
+    pointUnit: "{{ t.point_unit }}",
+    highestValue: "{{ t.highest_value }}",
+    lowestValue: "{{ t.lowest_value }}",
+    noDataSideA: "{{ t.no_data_for_side_a }}",
+    noDataSideB: "{{ t.no_data_for_side_b }}",
+    shownAlone: "{{ t.shown_alone }}",
+    scaleRelative: "{{ t.scale_relative }}",
+    scaleAbsolute: "{{ t.scale_absolute }}",
+    loadingCompareData: "{{ t.loading_compare_data }}",
+    loadSeriesError: "{{ t.load_series_error }}",
+    loadCompareDataError: "{{ t.load_compare_data_error }}",
+    zeroStartNote: "{{ t.zero_start_note }}",
+    csvTimeUtc: "{{ t.csv_time_utc }}",
+    csvSideA: "{{ t.csv_side_a }}",
+    csvSideB: "{{ t.csv_side_b }}",
+    csvDiff: "{{ t.csv_diff }}",
+    compareChartLoadingAria: "{{ t.compare_chart_loading_aria }}",
+    compareChartErrorAria: "{{ t.compare_chart_error_aria }}",
+    compareChartNoDataAria: "{{ t.compare_chart_no_data_aria }}",
+    loadChartLibError: "{{ t.load_chart_lib_error }}",
+    vs: "{{ t.vs_word }}",
+    cumulativeValuesPerIndicator: "{{ t.cumulative_values_per_indicator }}",
+    atNearestPrevPoint: "{{ t.at_nearest_prev_point }}",
+    rowsUtc: "{{ t.rows_utc }}",
+    pointFrom: "{{ t.point_from }}",
+    toWord: "{{ t.to_word }}",
+    copiedLink: "{{ t.copied_link }}",
+    copyLinkManual: "{{ t.copy_link_manual }}",
+    articles: "{{ t.articles }}",
+    edits: "{{ t.edits_word }}",
+    bytesAdded: "{{ t.bytes_added }}",
+    netBytes: "{{ t.net_bytes }}",
+    interval1m: "{{ t.interval_1m }}",
+    interval5m: "{{ t.interval_5m }}",
+    interval10m: "{{ t.interval_10m }}",
+    interval15m: "{{ t.interval_15m }}",
+    interval1h: "{{ t.interval_1h }}",
+    interval2h: "{{ t.interval_2h }}",
+    interval1d: "{{ t.interval_1d }}",
+    interval1w: "{{ t.interval_1w }}",
+    interval1M: "{{ t.interval_1mo }}"
+  };
+
   (function () {
     var root = document.getElementById("compare-layout");
     if (!root) return;
@@ -605,12 +663,13 @@
      var currentStatus = root.getAttribute("data-status") || "all";
      if (STATUS_KEYS.indexOf(currentStatus) === -1) currentStatus = "all";
      var insufficient = root.getAttribute("data-insufficient") === "true";
+    var IC = window.I18N_COMPARE || {};
     // An empty snapshot has no valid pair at all; that is not the same as a
     // period without points, so the wording never mentions a period.
     var noPairMessage = mode === "user"
-      ? "لا يوجد مشاركون صالحون للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث."
-      : "لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.";
-    var NO_DATA_MESSAGE = "لا توجد بيانات كافية للمقارنة بعد؛ لم تُسجَّل أي تعديلات لأي من الطرفين.";
+      ? (IC.noValidUsers || "No valid participants to compare yet.")
+      : (IC.noValidIndices || "No valid indices to compare yet.");
+    var NO_DATA_MESSAGE = IC.noDataYet || "Not enough data to compare yet.";
 
     var chartBox = document.getElementById("compare-chart");
     var status = document.getElementById("compare-status");
@@ -801,10 +860,10 @@
         });
         headNameB.forEach(function (el) { el.textContent = nameB; });
       }
-      legendKeyA.textContent = nameA || "الطرف أ";
-      legendKeyB.textContent = nameB || "الطرف ب";
-      if (dataTableHeadA) dataTableHeadA.textContent = nameA ? "الطرف أ (" + nameA + ")" : "الطرف أ";
-      if (dataTableHeadB) dataTableHeadB.textContent = nameB ? "الطرف ب (" + nameB + ")" : "الطرف ب";
+      legendKeyA.textContent = nameA || IC.sideA || "Side A";
+      legendKeyB.textContent = nameB || IC.sideB || "Side B";
+      if (dataTableHeadA) dataTableHeadA.textContent = nameA ? (IC.sideA || "Side A") + " (" + nameA + ")" : (IC.sideA || "Side A");
+      if (dataTableHeadB) dataTableHeadB.textContent = nameB ? (IC.sideB || "Side B") + " (" + nameB + ")" : (IC.sideB || "Side B");
     }
 
     // The participant summary is server-rendered, so a swap flips its two
@@ -812,10 +871,10 @@
     // and the directional phrases are their own inverse, so swapping twice
     // restores the original table.
     var DELTA_FLIPS = [
-      ["أطول بـ ", "أقصر بـ "],
-      ["أقصر بـ ", "أطول بـ "],
-      ["أحدث بـ ", "أقدم بـ "],
-      ["أقدم بـ ", "أحدث بـ "],
+      [(IC.longerBy || "Longer by "), (IC.shorterBy || "Shorter by ")],
+      [(IC.shorterBy || "Shorter by "), (IC.longerBy || "Longer by ")],
+      [(IC.newerBy || "Newer by "), (IC.olderBy || "Older by ")],
+      [(IC.olderBy || "Older by "), (IC.newerBy || "Newer by ")],
     ];
     function flipDeltaText(text) {
       for (var i = 0; i < DELTA_FLIPS.length; i++) {
@@ -892,7 +951,7 @@
       // is shown and selected for a manual copy.
       function fallbackCopy() {
         if (!copyInput) {
-          setStatus(" · انسخ الرابط يدويًا");
+          setStatus(IC.copyLinkManual || " · Copy manually");
           return;
         }
         copyInput.hidden = false;
@@ -905,11 +964,11 @@
         } catch (error) {
           copied = false;
         }
-        setStatus(copied ? " · نُسخ الرابط" : " · انسخ الرابط يدويًا");
+        setStatus(copied ? (IC.copiedLink || " · Link copied") : (IC.copyLinkManual || " · Copy manually"));
       }
       if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
         navigator.clipboard.writeText(url).then(function () {
-          setStatus(" · نُسخ الرابط");
+          setStatus(IC.copiedLink || " · Link copied");
         }, fallbackCopy);
       } else {
         fallbackCopy();
@@ -1053,41 +1112,41 @@
       var rangeB = closeRange(dataB);
       var rows = [
         {
-          label: "أول قيمة",
+          label: IC.firstValue || "First value",
           a: hasA ? fmt(firstClose(dataA)) : "—",
           b: hasB ? fmt(firstClose(dataB)) : "—",
           delta: hasA && hasB ? fmtDelta(firstClose(dataB) - firstClose(dataA), "") : "—",
           raw: hasA && hasB ? firstClose(dataB) - firstClose(dataA) : null,
         },
         {
-          label: "القيمة الحالية",
+          label: IC.currentValue || "Current value",
           a: hasA ? fmt(lastClose(dataA)) : "—",
           b: hasB ? fmt(lastClose(dataB)) : "—",
           delta: hasA && hasB ? fmtDelta(lastClose(dataB) - lastClose(dataA), "") : "—",
           raw: hasA && hasB ? lastClose(dataB) - lastClose(dataA) : null,
         },
         {
-          label: "التغير %",
+          label: IC.changePct || "Change %",
           a: percentChange(dataA) === null ? "—" : fmtPercent(percentChange(dataA)),
           b: percentChange(dataB) === null ? "—" : fmtPercent(percentChange(dataB)),
           delta:
             percentChange(dataA) === null || percentChange(dataB) === null
               ? "—"
-              : fmtDelta(percentChange(dataB) - percentChange(dataA), " نقطة"),
+              : fmtDelta(percentChange(dataB) - percentChange(dataA), IC.pointUnit || " pts"),
           raw:
             percentChange(dataA) === null || percentChange(dataB) === null
               ? null
               : percentChange(dataB) - percentChange(dataA),
         },
         {
-          label: "أعلى قيمة",
+          label: IC.highestValue || "Highest value",
           a: hasA ? fmt(rangeA.high) : "—",
           b: hasB ? fmt(rangeB.high) : "—",
           delta: hasA && hasB ? fmtDelta(rangeB.high - rangeA.high, "") : "—",
           raw: hasA && hasB ? rangeB.high - rangeA.high : null,
         },
         {
-          label: "أدنى قيمة",
+          label: IC.lowestValue || "Lowest value",
           a: hasA ? fmt(rangeA.low) : "—",
           b: hasB ? fmt(rangeB.low) : "—",
           delta: hasA && hasB ? fmtDelta(rangeB.low - rangeA.low, "") : "—",
@@ -1130,7 +1189,7 @@
       } else {
         legendDelta.textContent =
           scale === "relative"
-            ? fmtDelta(valueB - valueA, " نقطة")
+            ? fmtDelta(valueB - valueA, IC.pointUnit || " pts")
             : fmtDelta(valueB - valueA, "");
       }
     }
@@ -1192,22 +1251,22 @@
       var hasA = available(dataA);
       var hasB = available(dataB);
       if (!hasA && !hasB) return NO_DATA_MESSAGE;
-      if (!hasA) return "لا توجد بيانات كافية للطرف أ («" + nameA + "») بعد؛ يُعرض الطرف ب وحده.";
-      if (!hasB) return "لا توجد بيانات كافية للطرف ب («" + nameB + "») بعد؛ يُعرض الطرف أ وحده.";
+      if (!hasA) return (IC.noDataSideA || "Not enough data for side A") + " («" + nameA + "»). " + (IC.sideB || "Side B") + ": " + (IC.shownAlone || "shown alone.");
+      if (!hasB) return (IC.noDataSideB || "Not enough data for side B") + " («" + nameB + "»). " + (IC.sideA || "Side A") + ": " + (IC.shownAlone || "shown alone.");
       return "";
     }
 
     // ---------- accessible data table (mirrors the crosshair row) ----------
     var METRIC_LABELS = {
-      articles: "المقالات", edits: "التعديلات",
-      bytes: "البايتات المضافة", net: "صافي البايتات",
+      articles: IC.articles || "Articles", edits: IC.edits || "Edits",
+      bytes: IC.bytesAdded || "Bytes added", net: IC.netBytes || "Net bytes",
     };
     var INTERVAL_LABELS = {
-      "1m": "دقيقة واحدة", "5m": "5 دقائق", "10m": "10 دقائق", "15m": "15 دقيقة",
-      "1h": "ساعة", "2h": "ساعتين", "1d": "يوم", "1w": "أسبوع", "1M": "شهر",
+      "1m": IC.interval1m || "1m", "5m": IC.interval5m || "5m", "10m": IC.interval10m || "10m", "15m": IC.interval15m || "15m",
+      "1h": IC.interval1h || "1h", "2h": IC.interval2h || "2h", "1d": IC.interval1d || "1d", "1w": IC.interval1w || "1w", "1M": IC.interval1M || "1M",
     };
     function scaleLabel() {
-      return scale === "relative" ? "نسبة مئوية من أول نقطة ظاهرة" : "قيم مطلقة";
+      return scale === "relative" ? (IC.scaleRelative || "Percentage of first visible point") : (IC.scaleAbsolute || "Absolute values");
     }
     function dataStamp(ts) {
       return new Date(ts * 1000).toISOString().slice(0, 16).replace("T", " ") + "Z";
@@ -1292,17 +1351,17 @@
       var times = Array.from(timeSet).sort(function (a, b) { return a - b; });
       if (!times.length) {
         var message = emptyMessage() || NO_DATA_MESSAGE;
-        dataTableMessage(message, "مخطط مقارنة بين " + nameA + " و" + nameB + " — " + message);
+        dataTableMessage(message, (IC.vs || "vs") + ": " + nameA + " / " + nameB + " — " + message);
         return;
       }
       var intervalLabel = INTERVAL_LABELS[currentInterval] || currentInterval;
-      var metricText = mode === "index" ? "قيم تراكمية لكل مؤشر" : (METRIC_LABELS[currentMetric] || currentMetric);
+      var metricText = mode === "index" ? (IC.cumulativeValuesPerIndicator || "Cumulative values per indicator") : (METRIC_LABELS[currentMetric] || currentMetric);
       var missing = times.length ? emptyMessage() : "";
       if (dataTableCaption) {
         dataTableCaption.textContent =
-          nameA + " مقابل " + nameB + " — " + metricText + "، " + scaleLabel() +
-          "، تبويب " + intervalLabel + "، " + times.length +
-          " صفًا بتوقيت UTC (قيمة كل طرف عند أقرب نقطة سابقة)." +
+          nameA + " " + (IC.vs || "vs") + " " + nameB + " — " + metricText + ", " + scaleLabel() +
+          ", " + intervalLabel + ", " + times.length + " " + (IC.rowsUtc || "rows (UTC)") +
+          " (" + (IC.atNearestPrevPoint || "each side at nearest previous point") + ")." +
           (missing ? " " + missing : "");
       }
       if (dataTableCount) dataTableCount.textContent = "(" + times.length + ")";
@@ -1319,7 +1378,7 @@
         if (delta === null) {
           dataCell(row, "—", "");
         } else {
-          dataCell(row, fmtDelta(delta, relative ? " نقطة" : ""), deltaClassClass(delta));
+          dataCell(row, fmtDelta(delta, relative ? (IC.pointUnit || " pts") : ""), deltaClassClass(delta));
         }
         csvRows.push([
           dataStamp(time),
@@ -1332,8 +1391,7 @@
       if (compareCsv) compareCsv.disabled = csvRows.length === 0;
       chartBox.setAttribute(
         "aria-label",
-        "مخطط مقارنة بين " + nameA + " و" + nameB + " — " + scaleLabel() + "، " + times.length +
-          " نقطة من " + dataStamp(times[0]) + " إلى " + dataStamp(times[times.length - 1]) + " (UTC)" +
+        nameA + " " + (IC.vs || "vs") + " " + nameB + " — " + scaleLabel() + ", " + times.length + " " + (IC.pointFrom || "points from") + " " + dataStamp(times[0]) + " " + (IC.toWord || "to") + " " + dataStamp(times[times.length - 1]) + " (UTC)" +
           (missing ? " — " + missing : "")
       );
     }
@@ -1347,7 +1405,7 @@
       if (!relativePossible) {
         if (scale === "relative") scale = "absolute";
         note.hidden = false;
-        note.textContent = "يبدأ أحد الطرفين من صفر، لذا تُعرض القيم المطلقة بدلًا من النسبة المئوية.";
+        note.textContent = IC.zeroStartNote || "One side starts at zero, so absolute values are shown.";
       } else {
         note.hidden = true;
         note.textContent = "";
@@ -1411,10 +1469,10 @@
       requestPending = true;
       setLoading(true);
       status.hidden = false;
-      status.textContent = "جارٍ تحميل البيانات…";
+      status.textContent = "{{ t.loading }}";
       dataTableMessage(
-        "جارٍ تحميل بيانات المقارنة…",
-        "مخطط مقارنة بين " + nameA + " و" + nameB + "، جارٍ التحميل"
+        IC.loadingCompareData || "Loading comparison data…",
+        (IC.compareChartLoadingAria || "Comparison chart loading") + ": " + nameA + " / " + nameB
       );
       Promise.all([fetchSeries(keyA, currentMetric), fetchSeries(keyB, currentMetric)])
         .then(function (responses) {
@@ -1430,11 +1488,11 @@
           requestPending = false;
           setLoading(false);
           status.hidden = false;
-          status.textContent = "تعذّر تحميل السلاسل. أعد المحاولة بعد التحديث التالي.";
+          status.textContent = IC.loadSeriesError || "Could not load series.";
           if (legend) legend.hidden = true;
           dataTableMessage(
-            "تعذّر تحميل بيانات المقارنة.",
-            "تعذّر تحميل مخطط مقارنة بين " + nameA + " و" + nameB
+            IC.loadCompareDataError || "Could not load comparison data.",
+            (IC.compareChartErrorAria || "Could not load comparison chart") + ": " + nameA + " / " + nameB
           );
         });
     }
@@ -1488,7 +1546,7 @@
     if (compareCsv) {
       compareCsv.addEventListener("click", function () {
         if (!csvRows.length) return;
-        var header = ["الوقت UTC", "الطرف أ", "الطرف ب", "الفرق"];
+        var header = [IC.csvTimeUtc || "Time (UTC)", IC.csvSideA || "Side A", IC.csvSideB || "Side B", IC.csvDiff || "Difference"];
         downloadCsv(
           "kwwiki-compare-" + filePart(nameA, "a") + "-" + filePart(nameB, "b") +
             "-" + filePart(currentMetric, "metric") + "-" + filePart(scale, "scale") +
@@ -1527,7 +1585,7 @@
         pickerLinks.forEach(function (link) {
           if (link.getAttribute("data-side") !== side) return;
           // Index rows carry English keys (`articles`), while the visible
-          // label is Arabic; both must match so typing «مقالات» finds a row.
+          // label is localized; match against the option label/value.
           var key = (link.getAttribute("data-key") || "").toLowerCase();
           var name = (link.textContent || "").toLowerCase();
           var match = key.indexOf(query) !== -1 || name.indexOf(query) !== -1;
@@ -1541,7 +1599,7 @@
       if (legend) legend.hidden = true;
       dataTableMessage(
         noPairMessage,
-        "مخطط مقارنة — لا بيانات صالحة للمقارنة بعد"
+        IC.compareChartNoDataAria || "Comparison chart — no valid data yet"
       );
       if (summaryBody) {
         summaryBody.innerHTML = "";
@@ -1565,7 +1623,7 @@
 
     ensureChart();
     if (!chart) {
-      status.textContent = "تعذّر تحميل مكتبة الرسم البياني؛ يبقى جدول ملخص السلسلة متاحًا.";
+      status.textContent = IC.loadChartLibError || "Could not load chart library; the summary table remains available.";
     }
     syncUrl();
     updatePickerLinks();

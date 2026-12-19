@@ -1,18 +1,35 @@
 use crate::content::{self, HomeContent, Stat};
+use crate::i18n::{self, Locale, Messages};
 use crate::time;
-use crate::time::arabic_count;
 
 use super::snapshot::{DailyRow, Snapshot, UserRow};
 use super::{pct, COMPETITION_END};
 
 impl Snapshot {
-    pub fn home_content(&self) -> HomeContent {
+    pub fn home_content(&self, t: &Messages, locale: Locale) -> HomeContent {
         let mut content = content::home();
         if self.users.is_empty() {
+            // Localize labels even for the empty snapshot placeholder.
+            localize_home_labels(&mut content, t);
+            for stat in content
+                .stats
+                .iter_mut()
+                .chain(content.today_stats.iter_mut())
+            {
+                stat.value = "—".into();
+                stat.note = t.waiting_first_update.into();
+            }
+            for index in content.indices.iter_mut() {
+                index.value = "—".into();
+                index.change = "—".into();
+                index.dir = "flat".into();
+                index.spark = "0,14 100,14".into();
+            }
             return content;
         }
         content.updated_at = time::format_iso(self.generated_at);
         content.source = self.source.clone();
+        localize_home_labels(&mut content, t);
 
         let total_edits: i64 = self.users.iter().map(|u| u.edits_total).sum();
         let total_articles: i64 = self.users.iter().map(|u| u.articles_total).sum();
@@ -41,73 +58,68 @@ impl Snapshot {
             }
         };
 
+        let accepted_forms = t.accepted_forms;
+        let new_participant_forms = t.new_participant_forms;
+        let participant_forms = t.participant_forms;
+        let day_forms = t.day_forms;
+
         set_stat(
             &mut content.stats,
             0,
             time::format_num(self.participants_total as i64),
             format!(
                 "{} + {}",
-                arabic_count(
-                    self.accepted_total as i64,
-                    "مقبول واحد",
-                    "مقبولان",
-                    "مقبولين",
-                    "مقبولًا"
-                ),
-                arabic_count(
-                    self.new_total as i64,
-                    "مشارك جديد",
-                    "مشاركان جديدان",
-                    "مشاركين جدد",
-                    "مشاركًا جديدًا"
-                )
+                i18n::count(locale, self.accepted_total as i64, accepted_forms),
+                i18n::count(locale, self.new_total as i64, new_participant_forms)
             ),
         );
         set_stat(
             &mut content.stats,
             1,
             time::format_num(total_articles),
-            "خلال فترة المسابقة".into(),
+            t.during_competition.into(),
         );
         set_stat(
             &mut content.stats,
             2,
             time::format_num(total_edits),
-            "مجموع تعديلات المشاركين".into(),
+            t.participants_edits_total.into(),
         );
         set_stat(
             &mut content.stats,
             3,
             time::format_num(today_articles),
-            "منذ بداية اليوم (UTC)".into(),
+            t.since_today_utc.into(),
         );
         set_stat(
             &mut content.stats,
             4,
             name_or(top_editor),
             top_editor
-                .map(|u| arabic_count(u.edits_total, "تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"))
-                .unwrap_or_else(|| "لا تعديلات".into()),
+                .map(|u| i18n::count(locale, u.edits_total, t.edit_forms))
+                .unwrap_or_else(|| t.no_edits.into()),
         );
         set_stat(
             &mut content.stats,
             5,
             name_or(top_creator),
             top_creator
-                .map(|u| arabic_count(u.articles_total, "مقالة واحدة", "مقالتان", "مقالات", "مقالة"))
-                .unwrap_or_else(|| "لا مقالات".into()),
+                .map(|u| i18n::count(locale, u.articles_total, t.article_forms))
+                .unwrap_or_else(|| t.no_articles_label.into()),
         );
         set_stat(
             &mut content.stats,
             6,
             name_or(least),
-            least.map(least_note).unwrap_or_else(|| "لا مشاركين".into()),
+            least
+                .map(|u| least_note(u, t, locale))
+                .unwrap_or_else(|| t.no_participants.into()),
         );
         set_stat(
             &mut content.stats,
             7,
-            arabic_count(remaining_days, "يوم واحد", "يومان", "أيام", "يومًا"),
-            "حتى 30 يناير 2027".into(),
+            i18n::count(locale, remaining_days, day_forms),
+            t.until_end_date.into(),
         );
 
         set_stat(
@@ -115,57 +127,52 @@ impl Snapshot {
             0,
             time::format_num(active_today as i64),
             format!(
-                "من أصل {}",
-                arabic_count(
-                    self.participants_total as i64,
-                    "مشارك واحد",
-                    "مشاركان",
-                    "مشاركين",
-                    "مشاركًا"
-                )
+                "{} {}",
+                t.of_total_prefix,
+                i18n::count(locale, self.participants_total as i64, participant_forms)
             ),
         );
         set_stat(
             &mut content.today_stats,
             1,
             time::format_num(today_articles),
-            "منذ بداية اليوم (UTC)".into(),
+            t.since_today_utc.into(),
         );
         set_stat(
             &mut content.today_stats,
             2,
             time::format_num(today_edits),
-            "منذ بداية اليوم (UTC)".into(),
+            t.since_today_utc.into(),
         );
         set_stat(
             &mut content.today_stats,
             3,
             name_or(top_editor_today),
             top_editor_today
-                .map(|u| arabic_count(u.edits_today, "تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"))
-                .unwrap_or_else(|| "لا تعديلات".into()),
+                .map(|u| i18n::count(locale, u.edits_today, t.edit_forms))
+                .unwrap_or_else(|| t.no_edits.into()),
         );
         set_stat(
             &mut content.today_stats,
             4,
             name_or(top_creator_today),
             top_creator_today
-                .map(|u| arabic_count(u.articles_today, "مقالة واحدة", "مقالتان", "مقالات", "مقالة"))
-                .unwrap_or_else(|| "لا مقالات".into()),
+                .map(|u| i18n::count(locale, u.articles_today, t.article_forms))
+                .unwrap_or_else(|| t.no_articles_label.into()),
         );
         set_stat(
             &mut content.today_stats,
             5,
             name_or(least_today),
             least_today
-                .map(|u| arabic_count(u.edits_today, "تعديل واحد", "تعديلان", "تعديلات", "تعديلًا"))
-                .unwrap_or_else(|| "لا نشاط اليوم".into()),
+                .map(|u| i18n::count(locale, u.edits_today, t.edit_forms))
+                .unwrap_or_else(|| t.no_edits_today_label.into()),
         );
         set_stat(
             &mut content.today_stats,
             6,
-            arabic_count(remaining_days, "يوم واحد", "يومان", "أيام", "يومًا"),
-            "حتى 30 يناير 2027".into(),
+            i18n::count(locale, remaining_days, day_forms),
+            t.until_end_date.into(),
         );
 
         let edits_change = pct(today_edits, yesterday_edits);
@@ -215,15 +222,59 @@ impl Snapshot {
     }
 }
 
+fn localize_home_labels(content: &mut HomeContent, t: &Messages) {
+    let stat_labels = [
+        t.stat_participants,
+        t.stat_articles,
+        t.stat_edits,
+        t.stat_articles_today,
+        t.stat_top_editor,
+        t.stat_top_creator,
+        t.stat_least_active,
+        t.stat_remaining,
+    ];
+    for (i, label) in stat_labels.into_iter().enumerate() {
+        if let Some(stat) = content.stats.get_mut(i) {
+            stat.label = label.into();
+        }
+    }
+    content.today_title = t.today_summary_title.into();
+    let today_labels = [
+        t.stat_active_today,
+        t.stat_articles_created_today,
+        t.stat_edits_today,
+        t.stat_top_editor_today,
+        t.stat_top_creator_today,
+        t.stat_least_active_today,
+        t.stat_remaining,
+    ];
+    for (i, label) in today_labels.into_iter().enumerate() {
+        if let Some(stat) = content.today_stats.get_mut(i) {
+            stat.label = label.into();
+        }
+    }
+    let index_names = [
+        t.index_articles_today,
+        t.index_edits_today,
+        t.index_existing_edits_today,
+        t.index_active_users_today,
+    ];
+    for (i, name) in index_names.into_iter().enumerate() {
+        if let Some(index) = content.indices.get_mut(i) {
+            index.name = name.into();
+        }
+    }
+}
+
 fn name_or(row: Option<&UserRow>) -> String {
     row.map(|u| u.name.clone()).unwrap_or_else(|| "—".into())
 }
 
-fn least_note(row: &UserRow) -> String {
+fn least_note(row: &UserRow, t: &Messages, locale: Locale) -> String {
     if row.edits_total == 0 {
-        "لا تعديلات".into()
+        t.no_edits.into()
     } else {
-        arabic_count(row.edits_total, "تعديل واحد", "تعديلان", "تعديلات", "تعديلًا")
+        i18n::count(locale, row.edits_total, t.edit_forms)
     }
 }
 
@@ -262,7 +313,7 @@ fn spark_values(daily: &[DailyRow], pick: impl Fn(&DailyRow) -> i64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::time::arabic_count;
 
     #[test]
     fn arabic_count_uses_number_agreement() {

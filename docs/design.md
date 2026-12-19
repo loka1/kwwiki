@@ -178,7 +178,7 @@ pages while blocking the three machine surfaces (`Disallow: /api/`,
 documents only.
 
 Each URL is absolute against the fixed `SITE_ORIGIN`, carries no query string
-and no `?lang=` (the Arabic-only rule means no alternate-language URL exists),
+and no locale path prefixes exist (locale is selected via `?lang=` and the `lang` cookie); the sitemap lists the canonical paths only.
 and repeats the snapshot `generated_at` as `<lastmod>`. Without a live snapshot
 the tag is omitted rather than invented, so the sitemap never advertises a
 freshness the site does not have. There is no `changefreq` or `priority`: the
@@ -311,7 +311,7 @@ moves with every refresh.
 | `.skip-link` | first focusable «تخطَّ إلى المحتوى» link, fixed above the chrome, 44px tall, sliding in on focus and targeting `main#main-content` |
 | `.site-header` | top band holding the compact metrics strip; no site name |
 | `.header-status` / `.refresh-count` | header countdown cell («التحديث القادم بعد mm:ss»), tabular and separated by a hairline |
-| `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), Arabic source label (`replica+api` → «قاعدة بيانات المسابقة وواجهة ويكيبيديا», `demo` → «بيانات تجريبية», other keys verbatim) and waiting text; `aria-live="polite"` |
+| `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), localized source label (`replica+api` / `demo`, other keys verbatim) and waiting text; `aria-live="polite"` |
 | `.meta-chip` | danger-outlined «بيانات قديمة» chip, shown only when `stale` |
 | `.status` / `.status-head` / `.status-intro` / `.status-back` / `.status-chip` / `.status-group` / `.status-group-title` / `.status-grid` / `.status-grid-pipeline` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-check` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): back link, freshness chip (`.fresh`/`.stale`/`.wait`), two titled groups — «اللقطة الحالية» with an auto-fitting `minmax(11rem, 1fr)` grid and «التحديث والفحص» with an auto-fitting `minmax(11rem, 1fr)` grid that collapses to one column ≤700px — nine cards in total, tabular values, the last-run badge (`.ok`/`.error`/`.none`), the ninth card «آخر نسخة احتياطية» (UTC stamp + «1.1 م.ب» size or «لا توجد نسخة بعد», with an `.ok` «حديثة» or `.error` «تحتاج نسخة» dot badge according to the 26-hour window), the 1-second auto-refresh countdown, «آخر فحص للصفحة HH:MM:SS» in local time (updated on every render), `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails. The chip and badge each carry a colored dot via `::before`, so status is not colour-only |
 | `.header-inner` | full-width header row; stats wrap on 701–1200px and, at ≤700px, scroll horizontally with a visible 4px `--border` scrollbar, `scroll-padding-inline: 0.75rem`, an inline-end edge mask fade and `scroll-snap-type: x proximity`; the whole strip is a focusable labelled `role="group"` (`aria-label="شريط الإحصاءات"`, `tabindex="0"`) with an inset focus ring (`outline-offset: -2px`) |
@@ -643,7 +643,7 @@ The Google Fonts stylesheet and its woff2 files have no hash to refresh.
 
 ## Rules
 
-- **Arabic-only.** `<html lang="ar" dir="rtl">`; no language switch, no `?lang=` parameter, no LTR variant. The only English text is Latin project names/URLs.
+- **Multi-language UI (ar/en/fr/de).** Default is Arabic (`ar`, RTL). `?lang=ar|en|fr|de` selects the locale (also persisted in a `lang` cookie, `Path=/; Max-Age=31536000; SameSite=Lax`); invalid values fall back to `ar`. No path prefixes. `en`/`fr`/`de` render LTR. Cairo remains the only font. Machine keys and API/query parameter names remain stable.
 - **Logical properties only.** Use `margin-inline`, `padding-inline`, `border-block`, `text-align: start`. `left`/`right`/`margin-left` are bugs in RTL.
 - **Tokens, not literals.** No colors outside `:root`; spacing and type come from
   the authored scale (4px step, six sizes) rather than ad-hoc values.

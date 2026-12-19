@@ -30,6 +30,12 @@ one optional `siteinfo` request at startup when `ARWIKI_PROBE=1` is set.
 - Treat `"error"` responses as failures; do not silently drop a participant.
 - Batch `titles`/`ususers` up to 50 per request.
 
+## Web UI query parameters
+
+- `lang=ar|en|fr|de` selects the UI locale (default `ar`). Precedence: valid `?lang=` > `lang` cookie > default. Invalid values fall back to `ar` (never guess). No path prefixes.
+- Page-specific params (`range`, `q`, `status`, `sort`, `dir`, `page`, `per_page`, `creator`, `min_bytes`, `min_refs`, `min_images`, `min_categories`, `has_langlinks`, `has_infobox`, `has_refs`, `a`, `b`, `i`, `m`, `mode`) keep their existing meaning; `lang` composes with them.
+- JSON API params remain unchanged; `/api/*` error keys remain stable (`not_found`, `internal`, etc.).
+
 Competition window constants:
 
 ```text

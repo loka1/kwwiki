@@ -4,15 +4,15 @@
 
 use askama::Template;
 use askama_web::WebTemplate;
-use axum::extract::{Query, State};
-use axum::http::header;
-use axum::response::Response;
+use axum::extract::{OriginalUri, Query, State};
+use axum::http::{header, HeaderMap};
+use axum::response::{IntoResponse, Response};
 
 use crate::articles;
 use crate::content::{self, HomeContent};
+use crate::i18n::{self, LangOption, Locale, Messages};
 use crate::model::{ArticleStatus, RangeKey, Snapshot, UserRow};
 use crate::time;
-use crate::time::arabic_count;
 
 use super::format::{
     average_text, compact_gap, contains_ignore_case, count_or_dash, csv_document, csv_filename,
@@ -21,7 +21,8 @@ use super::format::{
     status_label,
 };
 use super::{
-    meta_status, AppState, CompareQuery, MetaStatus, PageQuery, SymbolQuery, CSV_MAX_ROWS,
+    attach_lang_cookie, meta_status, resolve_request_locale, AppState, CompareQuery, MetaStatus,
+    PageQuery, SymbolQuery, CSV_MAX_ROWS,
 };
 
 #[derive(Template, WebTemplate)]
@@ -32,7 +33,11 @@ pub struct HomeTemplate {
     pub content: HomeContent,
     pub meta: MetaStatus,
     pub active_tab: &'static str,
-    pub contests: &'static [content::Contest],
+    pub contests: Vec<content::Contest>,
+    pub lang_code: &'static str,
+    pub lang_dir: &'static str,
+    pub lang_switcher: [LangOption; 4],
+    pub t: &'static Messages,
 }
 
 #[derive(Template, WebTemplate)]
@@ -45,6 +50,12 @@ pub struct OverviewTemplate {
     pub active_tab: &'static str,
     /// Active article status filter key: `all`, `live`, `redirected` or `deleted`.
     pub status: &'static str,
+    pub lang_code: &'static str,
+    pub lang_dir: &'static str,
+    pub lang_switcher: [LangOption; 4],
+    pub t: &'static Messages,
+    pub months_json: &'static str,
+    pub count_forms_json: &'static str,
 }
 
 #[derive(Template, WebTemplate)]
@@ -55,6 +66,10 @@ pub struct MonitorTemplate {
     pub content: HomeContent,
     pub meta: MetaStatus,
     pub active_tab: &'static str,
+    pub lang_code: &'static str,
+    pub lang_dir: &'static str,
+    pub lang_switcher: [LangOption; 4],
+    pub t: &'static Messages,
 }
 
 pub struct RowView {
@@ -138,6 +153,10 @@ pub struct ArticlesTemplate {
     pub csv_limit: String,
     /// True when the snapshot has articles but the filters matched none.
     pub no_results: bool,
+    pub lang_code: &'static str,
+    pub lang_dir: &'static str,
+    pub lang_switcher: [LangOption; 4],
+    pub t: &'static Messages,
 }
 
 pub struct StockItem {
@@ -159,8 +178,8 @@ pub struct StockTemplate {
     pub content: HomeContent,
     pub meta: MetaStatus,
     pub active_tab: &'static str,
-    pub heading: &'static str,
-    pub lead: &'static str,
+    pub heading: String,
+    pub lead: String,
     pub mode: &'static str,
     pub items: Vec<StockItem>,
     pub selected: String,
@@ -169,6 +188,10 @@ pub struct StockTemplate {
     pub competition_start: i64,
     /// Active article status filter key.
     pub status: &'static str,
+    pub lang_code: &'static str,
+    pub lang_dir: &'static str,
+    pub lang_switcher: [LangOption; 4],
+    pub t: &'static Messages,
 }
 
 pub struct CompareItem {
@@ -184,7 +207,7 @@ pub struct CompareItem {
 }
 
 pub struct CompareRow {
-    pub label: &'static str,
+    pub label: String,
     pub a: String,
     pub b: String,
     pub delta: String,
@@ -216,14 +239,64 @@ pub struct CompareTemplate {
     pub rows: Vec<CompareRow>,
     /// True when the snapshot cannot supply two distinct sides.
     pub insufficient: bool,
+    pub lang_code: &'static str,
+    pub lang_dir: &'static str,
+    pub lang_switcher: [LangOption; 4],
+    pub t: &'static Messages,
 }
 
-pub(super) fn page_content(snapshot: &Snapshot) -> HomeContent {
+pub(super) fn page_content(
+    snapshot: &Snapshot,
+    t: &i18n::Messages,
+    locale: i18n::Locale,
+) -> HomeContent {
     if snapshot.is_live() {
-        return snapshot.home_content();
+        return snapshot.home_content(t, locale);
     }
     // Without a snapshot, keep the editable labels but never show demo numbers.
     let mut content = content::home();
+    // Localize labels from the JSON skeleton.
+    let stat_labels = [
+        t.stat_participants,
+        t.stat_articles,
+        t.stat_edits,
+        t.stat_articles_today,
+        t.stat_top_editor,
+        t.stat_top_creator,
+        t.stat_least_active,
+        t.stat_remaining,
+    ];
+    for (i, label) in stat_labels.into_iter().enumerate() {
+        if let Some(stat) = content.stats.get_mut(i) {
+            stat.label = label.into();
+        }
+    }
+    content.today_title = t.today_summary_title.into();
+    let today_labels = [
+        t.stat_active_today,
+        t.stat_articles_created_today,
+        t.stat_edits_today,
+        t.stat_top_editor_today,
+        t.stat_top_creator_today,
+        t.stat_least_active_today,
+        t.stat_remaining,
+    ];
+    for (i, label) in today_labels.into_iter().enumerate() {
+        if let Some(stat) = content.today_stats.get_mut(i) {
+            stat.label = label.into();
+        }
+    }
+    let index_names = [
+        t.index_articles_today,
+        t.index_edits_today,
+        t.index_existing_edits_today,
+        t.index_active_users_today,
+    ];
+    for (i, name) in index_names.into_iter().enumerate() {
+        if let Some(index) = content.indices.get_mut(i) {
+            index.name = name.into();
+        }
+    }
     content.updated_at.clear();
     content.source.clear();
     for stat in content
@@ -232,7 +305,7 @@ pub(super) fn page_content(snapshot: &Snapshot) -> HomeContent {
         .chain(content.today_stats.iter_mut())
     {
         stat.value = "—".into();
-        stat.note = "بانتظار أول تحديث".into();
+        stat.note = t.waiting_first_update.into();
     }
     for index in content.indices.iter_mut() {
         index.value = "—".into();
@@ -243,46 +316,87 @@ pub(super) fn page_content(snapshot: &Snapshot) -> HomeContent {
     content
 }
 
-pub(super) async fn home(State(state): State<AppState>) -> HomeTemplate {
+pub(super) async fn home(
+    State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
+    Query(query): Query<PageQuery>,
+) -> Response {
+    let (locale, set_cookie) = resolve_request_locale(query.lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
-    HomeTemplate {
+    let mut response = HomeTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
-        meta: meta_status(&snapshot),
+        content: page_content(&snapshot, t, locale),
+        meta: meta_status(&snapshot, t),
         active_tab: "",
-        contests: content::contests(),
+        contests: content::contests(locale),
+        lang_code: locale.code(),
+        lang_dir: locale.dir(),
+        lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
+        t,
     }
+    .into_response();
+    attach_lang_cookie(&mut response, locale, set_cookie);
+    response
 }
 
 pub(super) async fn overview(
     State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
     Query(query): Query<super::RangeQuery>,
-) -> OverviewTemplate {
+) -> Response {
+    let (locale, set_cookie) = resolve_request_locale(query.lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
     let status = parse_article_status(&query.status).unwrap_or(None);
-    OverviewTemplate {
+    let mut response = OverviewTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
-        meta: meta_status(&snapshot),
+        content: page_content(&snapshot, t, locale),
+        meta: meta_status(&snapshot, t),
         active_tab: "overview",
         status: status_filter_key(status),
+        lang_code: locale.code(),
+        lang_dir: locale.dir(),
+        lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
+        t,
+        months_json: i18n::home_months_json(locale),
+        count_forms_json: i18n::home_count_forms_json(locale),
     }
+    .into_response();
+    attach_lang_cookie(&mut response, locale, set_cookie);
+    response
 }
 
-pub(super) async fn monitor(State(state): State<AppState>) -> MonitorTemplate {
+pub(super) async fn monitor(
+    State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
+    Query(query): Query<PageQuery>,
+) -> Response {
+    let (locale, set_cookie) = resolve_request_locale(query.lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
-    MonitorTemplate {
+    let mut response = MonitorTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
-        meta: meta_status(&snapshot),
+        content: page_content(&snapshot, t, locale),
+        meta: meta_status(&snapshot, t),
         active_tab: "monitor",
+        lang_code: locale.code(),
+        lang_dir: locale.dir(),
+        lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
+        t,
     }
+    .into_response();
+    attach_lang_cookie(&mut response, locale, set_cookie);
+    response
 }
 
-fn count_compare_row(label: &'static str, a: i64, b: i64) -> CompareRow {
+fn count_compare_row(label: String, a: i64, b: i64) -> CompareRow {
     let delta = b - a;
     CompareRow {
         label,
@@ -294,7 +408,7 @@ fn count_compare_row(label: &'static str, a: i64, b: i64) -> CompareRow {
     }
 }
 
-fn optional_count_compare_row(label: &'static str, a: Option<i64>, b: Option<i64>) -> CompareRow {
+fn optional_count_compare_row(label: String, a: Option<i64>, b: Option<i64>) -> CompareRow {
     match (a, b) {
         (Some(a), Some(b)) => count_compare_row(label, a, b),
         _ => CompareRow {
@@ -327,18 +441,22 @@ fn refs_sum(snapshot: &Snapshot, name: &str) -> Option<i64> {
     collected.then_some(total)
 }
 
-/// Average inter-edit gap compared in words: «أطول بـ 5 دقائق».
-fn gap_compare_row(a: Option<i64>, b: Option<i64>) -> CompareRow {
+/// Average inter-edit gap compared in words.
+fn gap_compare_row(a: Option<i64>, b: Option<i64>, t: &Messages) -> CompareRow {
     let delta = match (a, b) {
-        (Some(a), Some(b)) if b > a => format!("أطول بـ {}", humanize_gap(Some(b - a))),
-        (Some(a), Some(b)) if b < a => format!("أقصر بـ {}", humanize_gap(Some(a - b))),
-        (Some(_), Some(_)) => "متطابق".into(),
+        (Some(a), Some(b)) if b > a => {
+            format!("{} {}", t.compare_longer_by, humanize_gap(Some(b - a), t))
+        }
+        (Some(a), Some(b)) if b < a => {
+            format!("{} {}", t.compare_shorter_by, humanize_gap(Some(a - b), t))
+        }
+        (Some(_), Some(_)) => t.compare_same.into(),
         _ => "—".into(),
     };
     CompareRow {
-        label: "متوسط الفاصل بين التعديلات",
-        a: compact_gap(a),
-        b: compact_gap(b),
+        label: t.compare_avg_gap_label.into(),
+        a: compact_gap(a, t),
+        b: compact_gap(b, t),
         delta,
         delta_class: "",
         wide: false,
@@ -346,35 +464,43 @@ fn gap_compare_row(a: Option<i64>, b: Option<i64>) -> CompareRow {
 }
 
 /// Last-edit row: absolute timestamps plus which side edited most recently.
-fn last_edit_compare_row(a: Option<i64>, b: Option<i64>) -> CompareRow {
+fn last_edit_compare_row(a: Option<i64>, b: Option<i64>, t: &Messages) -> CompareRow {
     let delta = match (a, b) {
-        (Some(a), Some(b)) if b > a => format!("أحدث بـ {}", humanize_gap(Some(b - a))),
-        (Some(a), Some(b)) if b < a => format!("أقدم بـ {}", humanize_gap(Some(a - b))),
-        (Some(_), Some(_)) => "متطابق".into(),
+        (Some(a), Some(b)) if b > a => {
+            format!("{} {}", t.compare_newer_by, humanize_gap(Some(b - a), t))
+        }
+        (Some(a), Some(b)) if b < a => {
+            format!("{} {}", t.compare_older_by, humanize_gap(Some(a - b), t))
+        }
+        (Some(_), Some(_)) => t.compare_same.into(),
         _ => "—".into(),
     };
     CompareRow {
-        label: "آخر تعديل",
-        a: format_last_edit(a),
-        b: format_last_edit(b),
+        label: t.compare_last_edit_label.into(),
+        a: format_last_edit(a, t),
+        b: format_last_edit(b, t),
         delta,
         delta_class: "",
         wide: true,
     }
 }
 
-fn compare_rows(snapshot: &Snapshot, a: &UserRow, b: &UserRow) -> Vec<CompareRow> {
+fn compare_rows(snapshot: &Snapshot, a: &UserRow, b: &UserRow, t: &Messages) -> Vec<CompareRow> {
     vec![
-        count_compare_row("المقالات", a.articles_total, b.articles_total),
-        count_compare_row("التعديلات", a.edits_total, b.edits_total),
-        count_compare_row("البايتات المضافة", a.bytes_total, b.bytes_total),
+        count_compare_row(
+            t.compare_articles_label.into(),
+            a.articles_total,
+            b.articles_total,
+        ),
+        count_compare_row(t.compare_edits_label.into(), a.edits_total, b.edits_total),
+        count_compare_row(t.compare_bytes_label.into(), a.bytes_total, b.bytes_total),
         optional_count_compare_row(
-            "المراجع",
+            t.compare_refs_label.into(),
             refs_sum(snapshot, &a.name),
             refs_sum(snapshot, &b.name),
         ),
-        gap_compare_row(a.avg_gap_s, b.avg_gap_s),
-        last_edit_compare_row(a.last_ts, b.last_ts),
+        gap_compare_row(a.avg_gap_s, b.avg_gap_s, t),
+        last_edit_compare_row(a.last_ts, b.last_ts, t),
     ]
 }
 /// `a`/`b` are canonical keys or unknown values normalized to server defaults.
@@ -441,8 +567,12 @@ fn user_default_keys(users: &[UserRow]) -> Vec<String> {
 
 pub(super) async fn compare_page(
     State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
     Query(query): Query<CompareQuery>,
-) -> CompareTemplate {
+) -> Response {
+    let (locale, set_cookie) = resolve_request_locale(query.lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
     let status = status_filter_key(parse_article_status(&query.status).unwrap_or(None));
     let mode = if query.mode.as_deref() == Some("index") {
@@ -459,7 +589,12 @@ pub(super) async fn compare_page(
     } else {
         INDEXES
             .iter()
-            .map(|(key, name, _)| ((*key).to_string(), (*name).to_string()))
+            .map(|(key, _name, _)| {
+                (
+                    (*key).to_string(),
+                    localized_index_name(key, locale).to_string(),
+                )
+            })
             .collect()
     };
     let defaults: Vec<String> = if mode == "user" {
@@ -553,18 +688,18 @@ pub(super) async fn compare_page(
             snapshot.users.iter().find(|user| user.name == key_a),
             snapshot.users.iter().find(|user| user.name == key_b),
         ) {
-            (Some(a), Some(b)) => compare_rows(&snapshot, a, b),
+            (Some(a), Some(b)) => compare_rows(&snapshot, a, b, t),
             _ => Vec::new(),
         }
     } else {
         Vec::new()
     };
 
-    CompareTemplate {
+    let template = CompareTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
-        meta: meta_status(&snapshot),
+        content: page_content(&snapshot, t, locale),
+        meta: meta_status(&snapshot, t),
         active_tab: "compare",
         mode,
         selected_a: name_of(&key_a),
@@ -577,7 +712,14 @@ pub(super) async fn compare_page(
         status,
         rows,
         items,
-    }
+        lang_code: locale.code(),
+        lang_dir: locale.dir(),
+        lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
+        t,
+    };
+    let mut response = template.into_response();
+    attach_lang_cookie(&mut response, locale, set_cookie);
+    response
 }
 
 /// Parsed `/articles` query and the rows it matches, in display order. The HTML
@@ -769,7 +911,7 @@ fn select_articles<'a>(snapshot: &'a Snapshot, params: &'a PageQuery) -> Article
 
 /// Totals of the filtered set. Averages cover only rows whose metadata was
 /// collected, so an empty denominator shows «—» instead of a misleading zero.
-fn articles_summary(rows: &[&crate::model::ArticleRow]) -> ArticlesSummary {
+fn articles_summary(rows: &[&crate::model::ArticleRow], t: &Messages) -> ArticlesSummary {
     let bytes: i64 = rows.iter().map(|article| article.bytes).sum();
     let (refs_sum, refs_count) = rows
         .iter()
@@ -786,21 +928,25 @@ fn articles_summary(rows: &[&crate::model::ArticleRow]) -> ArticlesSummary {
         avg_gap: if gap_count == 0 {
             "—".into()
         } else {
-            humanize_gap(Some((gap_sum as f64 / gap_count as f64).round() as i64))
+            humanize_gap(Some((gap_sum as f64 / gap_count as f64).round() as i64), t)
         },
     }
 }
 
 pub(super) async fn articles_csv(
     State(state): State<AppState>,
+    OriginalUri(_uri): OriginalUri,
+    headers: HeaderMap,
     Query(params): Query<PageQuery>,
 ) -> Response {
+    let (locale, set_cookie) = resolve_request_locale(params.lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
     let selection = select_articles(&snapshot, &params);
     let total = selection.rows.len();
-    let body = csv_document(&selection.rows[..total.min(CSV_MAX_ROWS)]);
+    let body = csv_document(&selection.rows[..total.min(CSV_MAX_ROWS)], t);
     let filename = csv_filename(time::now());
-    Response::builder()
+    let mut response = Response::builder()
         .header(header::CONTENT_TYPE, "text/csv; charset=utf-8")
         .header(
             header::CONTENT_DISPOSITION,
@@ -809,13 +955,19 @@ pub(super) async fn articles_csv(
         .header("x-truncated", if total > CSV_MAX_ROWS { "1" } else { "0" })
         .header("x-total-rows", total.to_string())
         .body(axum::body::Body::from(body))
-        .expect("CSV response headers are valid")
+        .expect("CSV response headers are valid");
+    attach_lang_cookie(&mut response, locale, set_cookie);
+    response
 }
 
 pub(super) async fn article_list(
     State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
     Query(params): Query<PageQuery>,
-) -> ArticlesTemplate {
+) -> Response {
+    let (locale, set_cookie) = resolve_request_locale(params.lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
 
     let selection = select_articles(&snapshot, &params);
@@ -854,13 +1006,13 @@ pub(super) async fn article_list(
             images: count_or_dash(article.images),
             categories: count_or_dash(article.categories),
             infobox: match article.infobox {
-                Some(true) => "نعم".into(),
-                Some(false) => "لا".into(),
+                Some(true) => t.yes.into(),
+                Some(false) => t.no.into(),
                 None => "—".into(),
             },
-            prev_gap: humanize_gap(article.prev_gap_s),
+            prev_gap: humanize_gap(article.prev_gap_s, t),
             status_key: article.status.key(),
-            status_label: status_label(article.status),
+            status_label: status_label(article.status, t),
         })
         .collect();
 
@@ -872,17 +1024,17 @@ pub(super) async fn article_list(
         format!("?{}", &query[1..])
     };
 
-    ArticlesTemplate {
+    let mut response = ArticlesTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
-        meta: meta_status(&snapshot),
+        content: page_content(&snapshot, t, locale),
+        meta: meta_status(&snapshot, t),
         active_tab: "articles",
         rows,
         page,
         total_pages,
         total,
-        total_label: arabic_count(total as i64, "مقالة واحدة", "مقالتين", "مقالات", "مقالة"),
+        total_label: crate::i18n::count(t.locale, total as i64, t.article_forms),
         start_index: if total == 0 { 0 } else { start + 1 },
         end_index: end,
         pages: (1..=total_pages)
@@ -918,16 +1070,27 @@ pub(super) async fn article_list(
         per_page,
         no_results: !snapshot.articles.is_empty() && total == 0,
         query,
-        summary: articles_summary(&selection.rows),
+        summary: articles_summary(&selection.rows, t),
         csv_query,
         csv_limit: time::format_num(CSV_MAX_ROWS as i64),
+        lang_code: locale.code(),
+        lang_dir: locale.dir(),
+        lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
+        t,
     }
+    .into_response();
+    attach_lang_cookie(&mut response, locale, set_cookie);
+    response
 }
 
 pub(super) async fn users_page(
     State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
     Query(query): Query<SymbolQuery>,
-) -> StockTemplate {
+) -> Response {
+    let (locale, set_cookie) = resolve_request_locale(query.lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
     let status = parse_article_status(&query.status).unwrap_or(None);
     let mut items: Vec<StockItem> = snapshot
@@ -966,17 +1129,17 @@ pub(super) async fn users_page(
                     .filter(|article| article.creator == user.name && article.status == status)
                     .count() as i64;
             }
-            user_stats(&user)
+            user_stats(&user, t)
         })
         .unwrap_or_default();
-    StockTemplate {
+    let mut response = StockTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
-        meta: meta_status(&snapshot),
+        content: page_content(&snapshot, t, locale),
+        meta: meta_status(&snapshot, t),
         active_tab: "users",
-        heading: "المستخدمون",
-        lead: "اختر مستخدمًا لعرض نشاطه كشموع يابانية حسب الفترة الزمنية.",
+        heading: t.users_heading.into(),
+        lead: t.users_lead.into(),
         mode: "user",
         selected: selected_item
             .map(|item| item.name.clone())
@@ -988,43 +1151,50 @@ pub(super) async fn users_page(
         stats,
         competition_start: crate::model::COMPETITION_START,
         status: status_filter_key(status),
+        lang_code: locale.code(),
+        lang_dir: locale.dir(),
+        lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
+        t,
     }
+    .into_response();
+    attach_lang_cookie(&mut response, locale, set_cookie);
+    response
 }
 
-fn user_stats(user: &UserRow) -> Vec<StockMetric> {
-    let gap = compact_gap(user.avg_gap_s);
+fn user_stats(user: &UserRow, t: &Messages) -> Vec<StockMetric> {
+    let gap = compact_gap(user.avg_gap_s, t);
     vec![
         StockMetric {
-            label: "التعديلات".into(),
+            label: t.compare_edits_label.into(),
             value: crate::time::format_num(user.edits_total),
         },
         StockMetric {
-            label: "المقالات".into(),
+            label: t.compare_articles_label.into(),
             value: crate::time::format_num(user.articles_total),
         },
         StockMetric {
-            label: "البايتات المضافة".into(),
+            label: t.compare_bytes_label.into(),
             value: crate::time::format_num(user.bytes_total),
         },
         StockMetric {
-            label: "صافي البايتات".into(),
+            label: t.compare_net_bytes_label.into(),
             value: crate::time::format_num(user.net_total),
         },
         StockMetric {
-            label: "تعديلات اليوم".into(),
+            label: t.compare_edits_today_label.into(),
             value: crate::time::format_num(user.edits_today),
         },
         StockMetric {
-            label: "متوسط الفاصل بين التعديلات".into(),
+            label: t.compare_avg_gap_label.into(),
             value: gap,
         },
         StockMetric {
-            label: "المتوسط المتحرك (7 أيام)".into(),
+            label: t.compare_moving_avg_7d_label.into(),
             value: format!("{:.1}", user.moving_7d),
         },
         StockMetric {
-            label: "آخر تعديل".into(),
-            value: format_last_edit(user.last_ts),
+            label: t.compare_last_edit_label.into(),
+            value: format_last_edit(user.last_ts, t),
         },
     ]
 }
@@ -1071,17 +1241,71 @@ const INDEXES: [(&str, &str, &str); 11] = [
     ),
 ];
 
+fn localized_index_name(key: &str, locale: Locale) -> &'static str {
+    match (locale, key) {
+        (Locale::Ar, "articles") => "إنشاء المقالات",
+        (Locale::Ar, "edits") => "التعديلات",
+        (Locale::Ar, "existing") => "تعديلات المقالات القائمة",
+        (Locale::Ar, "editors") => "مساهمو التعديلات",
+        (Locale::Ar, "bytes") => "حجم الإضافات",
+        (Locale::Ar, "net") => "صافي البايتات",
+        (Locale::Ar, "perArticle") => "تعديلات لكل مقالة",
+        (Locale::Ar, "articlesPerEditor") => "مقالات لكل مساهم",
+        (Locale::Ar, "newEditors") => "مساهمون جدد",
+        (Locale::Ar, "creationShare") => "نسبة إنشاء المقالات",
+        (Locale::Ar, "avgBytes") => "متوسط البايتات لكل تعديل",
+        (Locale::En, "articles") => "Article creation",
+        (Locale::En, "edits") => "Edits",
+        (Locale::En, "existing") => "Existing-article edits",
+        (Locale::En, "editors") => "Editors",
+        (Locale::En, "bytes") => "Bytes added",
+        (Locale::En, "net") => "Net bytes",
+        (Locale::En, "perArticle") => "Edits per article",
+        (Locale::En, "articlesPerEditor") => "Articles per editor",
+        (Locale::En, "newEditors") => "New editors",
+        (Locale::En, "creationShare") => "Article creation share",
+        (Locale::En, "avgBytes") => "Average bytes per edit",
+        (Locale::Fr, "articles") => "Création d'articles",
+        (Locale::Fr, "edits") => "Modifications",
+        (Locale::Fr, "existing") => "Modifications d'articles existants",
+        (Locale::Fr, "editors") => "Contributeurs",
+        (Locale::Fr, "bytes") => "Octets ajoutés",
+        (Locale::Fr, "net") => "Octets nets",
+        (Locale::Fr, "perArticle") => "Modifications par article",
+        (Locale::Fr, "articlesPerEditor") => "Articles par contributeur",
+        (Locale::Fr, "newEditors") => "Nouveaux contributeurs",
+        (Locale::Fr, "creationShare") => "Part de création d'articles",
+        (Locale::Fr, "avgBytes") => "Octets moyens par modification",
+        (Locale::De, "articles") => "Artikelerstellung",
+        (Locale::De, "edits") => "Bearbeitungen",
+        (Locale::De, "existing") => "Bearbeitungen bestehender Artikel",
+        (Locale::De, "editors") => "Bearbeiter",
+        (Locale::De, "bytes") => "Hinzugefügte Bytes",
+        (Locale::De, "net") => "Netto-Bytes",
+        (Locale::De, "perArticle") => "Bearbeitungen pro Artikel",
+        (Locale::De, "articlesPerEditor") => "Artikel pro Bearbeiter",
+        (Locale::De, "newEditors") => "Neue Bearbeiter",
+        (Locale::De, "creationShare") => "Anteil der Artikelerstellung",
+        (Locale::De, "avgBytes") => "Durchschnittliche Bytes pro Bearbeitung",
+        _ => "—",
+    }
+}
+
 pub(super) async fn indices_page(
     State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
     Query(query): Query<SymbolQuery>,
-) -> StockTemplate {
+) -> Response {
+    let (locale, set_cookie) = resolve_request_locale(query.lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
     let status = parse_article_status(&query.status).unwrap_or(None);
     let mut items: Vec<StockItem> = INDEXES
         .iter()
-        .map(|(key, name, _)| StockItem {
+        .map(|(key, _, _)| StockItem {
             key: (*key).into(),
-            name: (*name).into(),
+            name: localized_index_name(key, locale).into(),
             active: false,
         })
         .collect();
@@ -1094,14 +1318,14 @@ pub(super) async fn indices_page(
         items[index].active = true;
     }
     let selected_item = items.iter().find(|item| item.active);
-    StockTemplate {
+    let mut response = StockTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
-        meta: meta_status(&snapshot),
+        content: page_content(&snapshot, t, locale),
+        meta: meta_status(&snapshot, t),
         active_tab: "indices",
-        heading: "المؤشرات",
-        lead: "اختر مؤشرًا لعرض حركته كشموع يابانية حسب الفترة الزمنية.",
+        heading: t.indices_heading.into(),
+        lead: t.indices_lead.into(),
         mode: "index",
         selected: selected_item
             .map(|item| item.name.clone())
@@ -1113,5 +1337,12 @@ pub(super) async fn indices_page(
         stats: Vec::new(),
         competition_start: crate::model::COMPETITION_START,
         status: status_filter_key(status),
+        lang_code: locale.code(),
+        lang_dir: locale.dir(),
+        lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
+        t,
     }
+    .into_response();
+    attach_lang_cookie(&mut response, locale, set_cookie);
+    response
 }

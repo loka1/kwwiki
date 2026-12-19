@@ -1,7 +1,7 @@
-use super::super::format::{humanize_gap, CSV_HEADERS};
+use super::super::format::humanize_gap;
 use super::super::{AppState, CSV_MAX_ROWS};
 use super::support::{
-    article_row, get_full, get_html, get_with_state, position, quality_articles_state,
+    article_row, get_full, get_html, get_with_state, live_state, position, quality_articles_state,
     seeded_articles_state, state_with_articles, test_state, test_user,
 };
 use crate::articles;
@@ -222,7 +222,9 @@ async fn articles_quality_filters_ignore_invalid_values() {
     assert!(html.contains("name=\"min_images\" min=\"1\" inputmode=\"numeric\" value=\"\""));
     assert!(html.contains("name=\"min_categories\" min=\"1\" inputmode=\"numeric\" value=\"\""));
     assert!(!html.contains("has_langlinks=1"));
-    assert!(!html.contains("min_images="));
+    // The invalid min_images value is preserved only in the lang-switcher URL (raw query),
+    // not as an accepted filter value.
+    assert!(!html.contains("value=\"-2\""));
 }
 
 #[tokio::test]
@@ -276,14 +278,15 @@ async fn articles_quality_filters_survive_pagination() {
 
 #[test]
 fn gap_phrases_use_arabic_plurals() {
-    assert_eq!(humanize_gap(None), "أول مقالة");
-    assert_eq!(humanize_gap(Some(59)), "أقل من دقيقة");
-    assert_eq!(humanize_gap(Some(60)), "دقيقة واحدة");
-    assert_eq!(humanize_gap(Some(3 * 60)), "3 دقائق");
-    assert_eq!(humanize_gap(Some(60 * 60)), "ساعة واحدة");
-    assert_eq!(humanize_gap(Some(2 * 60 * 60)), "ساعتان");
-    assert_eq!(humanize_gap(Some(11 * 60 * 60)), "11 ساعة");
-    assert_eq!(humanize_gap(Some(24 * 60 * 60)), "يوم واحد");
+    let t = crate::i18n::messages(crate::i18n::Locale::Ar);
+    assert_eq!(humanize_gap(None, t), "أول مقالة");
+    assert_eq!(humanize_gap(Some(59), t), "أقل من دقيقة");
+    assert_eq!(humanize_gap(Some(60), t), "دقيقة واحدة");
+    assert_eq!(humanize_gap(Some(3 * 60), t), "3 دقائق");
+    assert_eq!(humanize_gap(Some(60 * 60), t), "ساعة واحدة");
+    assert_eq!(humanize_gap(Some(2 * 60 * 60), t), "ساعتان");
+    assert_eq!(humanize_gap(Some(11 * 60 * 60), t), "11 ساعة");
+    assert_eq!(humanize_gap(Some(24 * 60 * 60), t), "يوم واحد");
 }
 
 #[tokio::test]
@@ -371,7 +374,8 @@ async fn articles_per_page_controls_size_and_links() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(invalid.matches("مقالة رقم ").count(), articles::PAGE_SIZE);
     assert!(invalid.contains("الصفحة 1 من 2"));
-    assert!(!invalid.contains("per_page="));
+    // Invalid per_page is not accepted as the active control value (lang switcher may keep raw URL).
+    assert!(!invalid.contains("name=\"per_page\" value=\"150\""));
 
     let (status, text) = get_with_state(state.clone(), "/articles?per_page=abc").await;
     assert_eq!(status, StatusCode::OK);
@@ -459,7 +463,8 @@ async fn articles_csv_is_excel_ready() {
 
     let header_line = body.lines().next().unwrap();
     let header_line = header_line.strip_prefix('\u{feff}').unwrap();
-    assert_eq!(header_line, CSV_HEADERS.join(","));
+    let t = crate::i18n::messages(crate::i18n::Locale::Ar);
+    assert_eq!(header_line, t.csv_headers.join(","));
     assert!(header_line.contains("المنشئ"));
     assert!(header_line.contains("الحجم (بايت)"));
     assert!(header_line.contains("الفاصل عن المقالة السابقة (ثانية)"));
@@ -741,4 +746,41 @@ async fn articles_range_filters_creations_and_csv_matches() {
     assert!(html.contains("href=\"/articles.csv?range=1d&sort=bytes\" download"));
     let (_, plain) = get_with_state(state, "/articles?range=all").await;
     assert!(plain.contains("href=\"/articles.csv\" download"));
+}
+
+#[tokio::test]
+async fn articles_page_renders_english_locale() {
+    let (status, headers, body) = get_full(live_state(), "/articles?lang=en").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=en"));
+    assert!(body.contains(r#"<html lang="en" dir="ltr">"#));
+    assert!(body.contains("Articles"));
+}
+
+#[tokio::test]
+async fn articles_page_renders_french_locale() {
+    let (status, headers, body) = get_full(live_state(), "/articles?lang=fr").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=fr"));
+    assert!(body.contains(r#"<html lang="fr" dir="ltr">"#));
+}
+
+#[tokio::test]
+async fn articles_page_renders_german_locale() {
+    let (status, headers, body) = get_full(live_state(), "/articles?lang=de").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=de"));
+    assert!(body.contains(r#"<html lang="de" dir="ltr">"#));
 }

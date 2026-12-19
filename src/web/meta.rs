@@ -13,12 +13,12 @@ use axum::response::{IntoResponse, Json, Response};
 
 use crate::content::HomeContent;
 use crate::db::Db;
+use crate::i18n::{self, LangOption, Messages};
 use crate::model::Snapshot;
 use crate::time;
-use crate::time::arabic_count;
 
 use super::pages::page_content;
-use super::{meta_status, AppState, MetaStatus};
+use super::{attach_lang_cookie, meta_status, resolve_request_locale, AppState, MetaStatus};
 
 /// Rendered for any unmatched path or method. It reuses the site shell so a
 /// mistyped link still lands on a full page with working navigation.
@@ -32,6 +32,10 @@ pub struct NotFoundTemplate {
     pub active_tab: &'static str,
     /// Attempted request path, already percent-decoded; the template escapes it.
     pub path: String,
+    pub lang_code: &'static str,
+    pub lang_dir: &'static str,
+    pub lang_switcher: [LangOption; 4],
+    pub t: &'static Messages,
 }
 
 /// Freshness window of the status surface. Deliberately shorter than the
@@ -136,6 +140,10 @@ pub struct StatusTemplate {
     pub meta: MetaStatus,
     pub active_tab: &'static str,
     pub status: StatusView,
+    pub lang_code: &'static str,
+    pub lang_dir: &'static str,
+    pub lang_switcher: [LangOption; 4],
+    pub t: &'static Messages,
 }
 
 /// Archive names created by `src/backup.rs`: fixed-width `YYYYmmddTHHMMSSZ`
@@ -247,21 +255,19 @@ fn parse_backup_stamp(stamp: &str) -> Option<i64> {
     )
 }
 
-/// Human-readable archive size with the site's Arabic unit abbreviations:
-/// «512 بايت», «2 ك.ب», «1.1 م.ب», «1.5 ج.ب». Scaled units keep one decimal
-/// (whole values drop the `.0`) because an operator only needs the order.
-pub(super) fn human_size(bytes: u64) -> String {
+/// Human-readable archive size with localized unit abbreviations.
+pub(super) fn human_size(bytes: u64, t: &Messages) -> String {
     const KIB: f64 = 1024.0;
     let bytes_f = bytes as f64;
     if bytes_f < KIB {
-        return format!("{} بايت", crate::time::format_num(bytes as i64));
+        return format!("{} {}", crate::time::format_num(bytes as i64), t.size_bytes);
     }
     let (value, unit) = if bytes_f < KIB * KIB {
-        (bytes_f / KIB, "ك.ب")
+        (bytes_f / KIB, t.size_kib)
     } else if bytes_f < KIB * KIB * KIB {
-        (bytes_f / (KIB * KIB), "م.ب")
+        (bytes_f / (KIB * KIB), t.size_mib)
     } else {
-        (bytes_f / (KIB * KIB * KIB), "ج.ب")
+        (bytes_f / (KIB * KIB * KIB), t.size_gib)
     };
     let text = format!("{value:.1}");
     let text = text.strip_suffix(".0").unwrap_or(&text);
@@ -343,91 +349,122 @@ const REPLICA_SYNC_TOLERANCE_S: i64 = 2 * 60;
 const SECONDS_PER_HOUR: i64 = 3_600;
 const SECONDS_PER_DAY: i64 = 86_400;
 
-/// Arabic phrase for a measured lag: «متزامن» within the commit/clock-skew
-/// tolerance, then minutes, hours with minutes, or days with hours. Non-zero
-/// remainders are appended as a second counted noun; zero remainders are
-/// dropped.
-pub(super) fn replica_lag_phrase(lag_s: i64) -> String {
+/// Localized phrase for a measured lag: synced within tolerance, otherwise
+/// "behind ..." with counted minutes/hours/days.
+pub(super) fn replica_lag_phrase(lag_s: i64, t: &Messages) -> String {
     if lag_s <= REPLICA_SYNC_TOLERANCE_S {
-        return "متزامن".into();
+        return t.replica_synced.into();
     }
+    let behind = t.replica_behind;
     if lag_s < SECONDS_PER_HOUR {
-        return format!("متأخر {}", minutes_phrase(lag_s / 60));
+        return format!("{behind} {}", minutes_phrase(lag_s / 60, t));
     }
     if lag_s < SECONDS_PER_DAY {
         let hours = lag_s / SECONDS_PER_HOUR;
         let minutes = (lag_s % SECONDS_PER_HOUR) / 60;
-        let hours = hours_phrase(hours);
+        let hours = hours_phrase(hours, t);
         return match minutes {
-            0 => format!("متأخر {hours}"),
-            _ => format!("متأخر {hours} و{}", minutes_phrase(minutes)),
+            0 => format!("{behind} {hours}"),
+            _ => format!(
+                "{behind} {}",
+                join_lag_parts(hours, minutes_phrase(minutes, t), t)
+            ),
         };
     }
     let days = lag_s / SECONDS_PER_DAY;
     let hours = (lag_s % SECONDS_PER_DAY) / SECONDS_PER_HOUR;
-    let days = days_phrase(days);
+    let days = days_phrase(days, t);
     match hours {
-        0 => format!("متأخر {days}"),
-        _ => format!("متأخر {days} و{}", hours_phrase(hours)),
+        0 => format!("{behind} {days}"),
+        _ => format!(
+            "{behind} {}",
+            join_lag_parts(days, hours_phrase(hours, t), t)
+        ),
     }
 }
 
-/// «متزامن» inside the tolerance, otherwise `replica_lag_phrase`; `—` when
-/// there is no snapshot or no stored revision, so the page never implies a lag
-/// it cannot measure.
-pub(super) fn replica_lag_label(lag_s: Option<i64>) -> String {
+fn join_lag_parts(left: String, right: String, t: &Messages) -> String {
+    match t.locale {
+        crate::i18n::Locale::Ar => format!("{left} و{right}"),
+        crate::i18n::Locale::Fr => format!("{left} et {right}"),
+        _ => format!("{left} and {right}"),
+    }
+}
+
+pub(super) fn replica_lag_label(lag_s: Option<i64>, t: &Messages) -> String {
     match lag_s {
         None => "—".into(),
-        Some(lag) => replica_lag_phrase(lag),
+        Some(lag) => replica_lag_phrase(lag, t),
     }
 }
 
-fn minutes_phrase(value: i64) -> String {
-    arabic_count(value, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة")
+fn minutes_phrase(value: i64, t: &Messages) -> String {
+    crate::i18n::count(t.locale, value, t.minute_forms)
 }
 
-fn hours_phrase(value: i64) -> String {
-    arabic_count(value, "ساعة واحدة", "ساعتان", "ساعات", "ساعة")
+fn hours_phrase(value: i64, t: &Messages) -> String {
+    crate::i18n::count(t.locale, value, t.hour_forms)
 }
 
-fn days_phrase(value: i64) -> String {
-    arabic_count(value, "يوم واحد", "يومان", "أيام", "يومًا")
+fn days_phrase(value: i64, t: &Messages) -> String {
+    crate::i18n::count(t.locale, value, t.day_forms)
 }
 
-/// Arabic duration from seconds up, matching the site's counted-noun style.
-pub(super) fn human_seconds(seconds: i64) -> String {
+/// Localized duration from seconds up.
+pub(super) fn human_seconds(seconds: i64, t: &Messages) -> String {
     let seconds = seconds.max(0);
     if seconds < 60 {
-        return arabic_count(seconds, "ثانية واحدة", "ثانيتان", "ثوانٍ", "ثانية");
+        // seconds: reuse minute/hour/day style not available; show as minutes-less-than or raw seconds.
+        return match t.locale {
+            crate::i18n::Locale::Ar => match seconds {
+                0 => "0 ثانية".into(),
+                1 => "ثانية واحدة".into(),
+                2 => "ثانيتان".into(),
+                3..=10 => format!("{} ثوانٍ", crate::time::format_num(seconds)),
+                _ => format!("{} ثانية", crate::time::format_num(seconds)),
+            },
+            crate::i18n::Locale::Fr => match seconds {
+                1 => "1 seconde".into(),
+                _ => format!("{} secondes", crate::time::format_num(seconds)),
+            },
+            crate::i18n::Locale::De => match seconds {
+                1 => "1 Sekunde".into(),
+                _ => format!("{} Sekunden", crate::time::format_num(seconds)),
+            },
+            crate::i18n::Locale::En => match seconds {
+                1 => "1 second".into(),
+                _ => format!("{} seconds", crate::time::format_num(seconds)),
+            },
+        };
     }
     let minutes = seconds / 60;
     if minutes < 60 {
-        return arabic_count(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+        return crate::i18n::count(t.locale, minutes, t.minute_forms);
     }
     let hours = minutes / 60;
     if hours < 24 {
-        return arabic_count(hours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
+        return crate::i18n::count(t.locale, hours, t.hour_forms);
     }
-    arabic_count(hours / 24, "يوم واحد", "يومان", "أيام", "يومًا")
+    crate::i18n::count(t.locale, hours / 24, t.day_forms)
 }
 
-pub(super) fn refresh_label(status: &str) -> String {
+pub(super) fn refresh_label(status: &str, t: &Messages) -> String {
     match status {
-        "ok" => "ناجح".into(),
-        "error" => "فاشل".into(),
+        "ok" => t.refresh_status_ok.into(),
+        "error" => t.refresh_status_error.into(),
         other => other.to_string(),
     }
 }
 
 impl StatusView {
-    fn new(data: &StatusData) -> Self {
+    fn new(data: &StatusData, t: &Messages) -> Self {
         let refresh = data.refresh.as_ref();
         let (chip_text, chip_class) = if !data.has_snapshot {
-            ("بانتظار أول تحديث".to_string(), "wait")
+            (t.status_chip_waiting.to_string(), "wait")
         } else if data.stale {
-            ("بيانات قديمة".to_string(), "stale")
+            (t.status_chip_stale.to_string(), "stale")
         } else {
-            ("بيانات حديثة".to_string(), "fresh")
+            (t.status_chip_fresh.to_string(), "fresh")
         };
         let count = |value: usize| {
             if data.has_snapshot {
@@ -441,7 +478,10 @@ impl StatusView {
             generated_epoch: data.generated_at.unwrap_or(0),
             chip_text,
             chip_class,
-            age: data.age_s.map(human_seconds).unwrap_or_else(|| "—".into()),
+            age: data
+                .age_s
+                .map(|s| human_seconds(s, t))
+                .unwrap_or_else(|| "—".into()),
             generated: data
                 .generated_at
                 .map(time::format_iso)
@@ -450,27 +490,27 @@ impl StatusView {
                 .latest_revision_at
                 .map(time::format_iso)
                 .unwrap_or_else(|| "—".into()),
-            replica_lag: replica_lag_label(data.replica_lag_s),
+            replica_lag: replica_lag_label(data.replica_lag_s, t),
             articles: count(data.articles_total),
             participants: count(data.participants_total),
             schema_version: data.schema_version.clone().unwrap_or_else(|| "—".into()),
             last_backup_at: data
                 .last_backup_at
                 .map(time::format_iso)
-                .unwrap_or_else(|| "لا توجد نسخة بعد".into()),
+                .unwrap_or_else(|| t.no_backup_yet.into()),
             last_backup_size: data
                 .last_backup_size
-                .map(human_size)
+                .map(|bytes| human_size(bytes, t))
                 .unwrap_or_else(|| "—".into()),
             backup_state_text: if data.backup_stale {
-                "تحتاج نسخة".into()
+                t.backup_needs.into()
             } else {
-                "حديثة".into()
+                t.backup_fresh.into()
             },
             backup_state_class: if data.backup_stale { "error" } else { "ok" },
             refresh_status: refresh
-                .map(|run| refresh_label(&run.status))
-                .unwrap_or_else(|| "لا يوجد سجل تحديث".into()),
+                .map(|run| refresh_label(&run.status, t))
+                .unwrap_or_else(|| t.no_refresh_record.into()),
             refresh_status_class: refresh
                 .map(|run| if run.status == "ok" { "ok" } else { "error" })
                 .unwrap_or("none"),
@@ -480,7 +520,7 @@ impl StatusView {
                 .unwrap_or_else(|| "—".into()),
             refresh_duration: refresh
                 .and_then(|run| run.duration_s)
-                .map(human_seconds)
+                .map(|s| human_seconds(s, t))
                 .unwrap_or_else(|| "—".into()),
         }
     }
@@ -555,6 +595,7 @@ pub(super) async fn not_found(
     State(state): State<AppState>,
     OriginalUri(uri): OriginalUri,
     method: Method,
+    headers: axum::http::HeaderMap,
 ) -> Response {
     let head = method == Method::HEAD;
     let path = uri.path();
@@ -569,16 +610,24 @@ pub(super) async fn not_found(
         }
         return response;
     }
+    let lang = super::query_lang(&uri);
+    let (locale, set_cookie) = resolve_request_locale(lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
     let template = NotFoundTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
-        meta: meta_status(&snapshot),
+        content: page_content(&snapshot, t, locale),
+        meta: meta_status(&snapshot, t),
         active_tab: "",
         path: display_path(path),
+        lang_code: locale.code(),
+        lang_dir: locale.dir(),
+        lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
+        t,
     };
     let mut response = (StatusCode::NOT_FOUND, template).into_response();
+    attach_lang_cookie(&mut response, locale, set_cookie);
     if head {
         *response.body_mut() = axum::body::Body::empty();
     }
@@ -607,7 +656,14 @@ pub(super) fn display_path(raw: &str) -> String {
     String::from_utf8_lossy(&decoded).into_owned()
 }
 
-pub(super) async fn status_page(State(state): State<AppState>) -> StatusTemplate {
+pub(super) async fn status_page(
+    State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    headers: axum::http::HeaderMap,
+    axum::extract::Query(query): axum::extract::Query<super::PageQuery>,
+) -> Response {
+    let (locale, set_cookie) = resolve_request_locale(query.lang.as_deref(), &headers);
+    let t = i18n::messages(locale);
     let snapshot = state.cache.get();
     let task_state = state.clone();
     let task_snapshot = snapshot.clone();
@@ -617,14 +673,21 @@ pub(super) async fn status_page(State(state): State<AppState>) -> StatusTemplate
             tracing::error!(%error, "status task failed");
             status_data(&state, &snapshot)
         });
-    StatusTemplate {
+    let template = StatusTemplate {
         css: include_str!("../../static/app.css"),
         live_reload: cfg!(debug_assertions),
-        content: page_content(&snapshot),
-        meta: meta_status(&snapshot),
+        content: page_content(&snapshot, t, locale),
+        meta: meta_status(&snapshot, t),
         active_tab: "",
-        status: StatusView::new(&status),
-    }
+        status: StatusView::new(&status, t),
+        lang_code: locale.code(),
+        lang_dir: locale.dir(),
+        lang_switcher: i18n::lang_options(locale, uri.path(), uri.query()),
+        t,
+    };
+    let mut response = template.into_response();
+    attach_lang_cookie(&mut response, locale, set_cookie);
+    response
 }
 
 /// Process start time in milliseconds. It changes on every restart, which is
@@ -654,37 +717,38 @@ mod status_lag_tests {
 
     #[test]
     fn replica_lag_phrase_switches_units_at_exact_boundaries() {
-        assert_eq!(replica_lag_label(None), "—");
-        assert_eq!(replica_lag_label(Some(0)), "متزامن");
-        assert_eq!(replica_lag_label(Some(120)), "متزامن");
-        assert_eq!(replica_lag_label(Some(121)), "متأخر دقيقتان");
-        assert_eq!(replica_lag_label(Some(59 * 60)), "متأخر 59 دقيقة");
-        assert_eq!(replica_lag_label(Some(59 * 60 + 59)), "متأخر 59 دقيقة");
+        let t = crate::i18n::messages(crate::i18n::Locale::Ar);
+        assert_eq!(replica_lag_label(None, t), "—");
+        assert_eq!(replica_lag_label(Some(0), t), "متزامن");
+        assert_eq!(replica_lag_label(Some(120), t), "متزامن");
+        assert_eq!(replica_lag_label(Some(121), t), "متأخر دقيقتان");
+        assert_eq!(replica_lag_label(Some(59 * 60), t), "متأخر 59 دقيقة");
+        assert_eq!(replica_lag_label(Some(59 * 60 + 59), t), "متأخر 59 دقيقة");
         // 60 minutes: hours tier with a zero-minute remainder dropped.
-        assert_eq!(replica_lag_label(Some(60 * 60)), "متأخر ساعة واحدة");
+        assert_eq!(replica_lag_label(Some(60 * 60), t), "متأخر ساعة واحدة");
         assert_eq!(
-            replica_lag_label(Some(60 * 60 + 60)),
+            replica_lag_label(Some(60 * 60 + 60), t),
             "متأخر ساعة واحدة ودقيقة واحدة"
         );
-        assert_eq!(replica_lag_label(Some(2 * 60 * 60)), "متأخر ساعتان");
-        assert_eq!(replica_lag_label(Some(23 * 3600)), "متأخر 23 ساعة");
+        assert_eq!(replica_lag_label(Some(2 * 60 * 60), t), "متأخر ساعتان");
+        assert_eq!(replica_lag_label(Some(23 * 3600), t), "متأخر 23 ساعة");
         assert_eq!(
-            replica_lag_label(Some(23 * 3600 + 59 * 60)),
+            replica_lag_label(Some(23 * 3600 + 59 * 60), t),
             "متأخر 23 ساعة و59 دقيقة"
         );
         // 24 hours: days tier with a zero-hour remainder dropped.
-        assert_eq!(replica_lag_label(Some(24 * 3600)), "متأخر يوم واحد");
+        assert_eq!(replica_lag_label(Some(24 * 3600), t), "متأخر يوم واحد");
         assert_eq!(
-            replica_lag_label(Some(24 * 3600 + 3600)),
+            replica_lag_label(Some(24 * 3600 + 3600), t),
             "متأخر يوم واحد وساعة واحدة"
         );
-        assert_eq!(replica_lag_label(Some(3 * 86400)), "متأخر 3 أيام");
-        assert_eq!(replica_lag_label(Some(2 * 86400)), "متأخر يومان");
+        assert_eq!(replica_lag_label(Some(3 * 86400), t), "متأخر 3 أيام");
+        assert_eq!(replica_lag_label(Some(2 * 86400), t), "متأخر يومان");
         assert_eq!(
-            replica_lag_label(Some(2 * 86400 + 2 * 3600)),
+            replica_lag_label(Some(2 * 86400 + 2 * 3600), t),
             "متأخر يومان وساعتان"
         );
-        assert_eq!(replica_lag_label(Some(11 * 86400)), "متأخر 11 يومًا");
+        assert_eq!(replica_lag_label(Some(11 * 86400), t), "متأخر 11 يومًا");
     }
 
     fn state() -> AppState {
@@ -846,13 +910,19 @@ mod status_backup_tests {
     fn render_status(state: &AppState, backup_dir: &Path) -> String {
         let snapshot = state.cache.get();
         let data = status_data_in(state, &snapshot, backup_dir);
+        let locale = crate::i18n::Locale::Ar;
+        let t = crate::i18n::messages(locale);
         StatusTemplate {
             css: "",
             live_reload: false,
-            content: page_content(&snapshot),
-            meta: meta_status(&snapshot),
+            content: page_content(&snapshot, t, locale),
+            meta: meta_status(&snapshot, t),
             active_tab: "",
-            status: StatusView::new(&data),
+            status: StatusView::new(&data, t),
+            lang_code: locale.code(),
+            lang_dir: locale.dir(),
+            lang_switcher: crate::i18n::lang_options(locale, "/status", None),
+            t,
         }
         .render()
         .unwrap()
@@ -904,13 +974,14 @@ mod status_backup_tests {
 
     #[test]
     fn human_size_switches_units_and_trims_whole_decimals() {
-        assert_eq!(human_size(0), "0 بايت");
-        assert_eq!(human_size(512), "512 بايت");
-        assert_eq!(human_size(1_024), "1 ك.ب");
-        assert_eq!(human_size(2_048), "2 ك.ب");
-        assert_eq!(human_size(1_153_434), "1.1 م.ب");
-        assert_eq!(human_size(1_048_576), "1 م.ب");
-        assert_eq!(human_size(1_610_612_736), "1.5 ج.ب");
+        let t = crate::i18n::messages(crate::i18n::Locale::Ar);
+        assert_eq!(human_size(0, t), "0 بايت");
+        assert_eq!(human_size(512, t), "512 بايت");
+        assert_eq!(human_size(1_024, t), "1 ك.ب");
+        assert_eq!(human_size(2_048, t), "2 ك.ب");
+        assert_eq!(human_size(1_153_434, t), "1.1 م.ب");
+        assert_eq!(human_size(1_048_576, t), "1 م.ب");
+        assert_eq!(human_size(1_610_612_736, t), "1.5 ج.ب");
     }
 
     #[test]

@@ -308,7 +308,10 @@ fn unchanged_index_cards_are_flat() {
         &events,
         &HashMap::new(),
     );
-    let content = snapshot.home_content();
+    let content = snapshot.home_content(
+        crate::i18n::messages(crate::i18n::Locale::Ar),
+        crate::i18n::Locale::Ar,
+    );
     assert_eq!(content.indices.len(), 4);
     for card in &content.indices {
         assert_eq!(card.change, "0%");
@@ -331,7 +334,10 @@ fn home_content_uses_snapshot_numbers() {
         &events,
         &HashMap::new(),
     );
-    let content = snapshot.home_content();
+    let content = snapshot.home_content(
+        crate::i18n::messages(crate::i18n::Locale::Ar),
+        crate::i18n::Locale::Ar,
+    );
     assert_eq!(content.stats[0].value, "1");
     assert_eq!(content.stats[4].note, "تعديل واحد");
     assert_eq!(content.stats[5].note, "مقالة واحدة");

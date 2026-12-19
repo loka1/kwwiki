@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}{% if active_tab == "indices" %}المؤشرات{% else %}المستخدمون{% endif %} — تحليل مساهمات المسابقة{% endblock %}
+{% block title %}{% if active_tab == "indices" %}{{ t.stock_indices_title }}{% else %}{{ t.stock_users_title }}{% endif %}{% endblock %}
 
-{% block og_title %}{% if active_tab == "indices" %}المؤشرات{% else %}المستخدمون{% endif %} — تحليل مساهمات المسابقة{% endblock %}
+{% block og_title %}{% if active_tab == "indices" %}{{ t.stock_indices_title }}{% else %}{{ t.stock_users_title }}{% endif %}{% endblock %}
 
 {% block head %}
 <style>
@@ -609,30 +609,30 @@
 <p class="lead">{{ lead }}</p>
 
 <div class="stock-view-switch filter-cluster" role="group" aria-labelledby="stock-view-switch-label">
-  <span class="filter-cluster-label" id="stock-view-switch-label">طريقة العرض</span>
-  <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/users"{% if mode == "user" %} aria-current="page"{% endif %}>المستخدمون</a>
-  <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/indices"{% if mode == "index" %} aria-current="page"{% endif %}>المؤشرات</a>
+  <span class="filter-cluster-label" id="stock-view-switch-label">{{ t.view_mode }}</span>
+  <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/users"{% if mode == "user" %} aria-current="page"{% endif %}>{{ t.nav_users }}</a>
+  <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/indices"{% if mode == "index" %} aria-current="page"{% endif %}>{{ t.nav_indices }}</a>
 </div>
 
 <div class="stock-layout" data-mode="{{ mode }}" data-selected="{{ selected_key }}" data-start="{{ competition_start }}" data-empty="{% if mode == "user" && items.is_empty() %}true{% else %}false{% endif %}">
-  <aside class="stock-sidebar{% if mode == "user" && items.is_empty() %} is-collapsed{% endif %}" id="stock-sidebar" aria-label="القائمة">
+  <aside class="stock-sidebar{% if mode == "user" && items.is_empty() %} is-collapsed{% endif %}" id="stock-sidebar" aria-label="{{ t.list_label }}">
     <button type="button" class="stock-sidebar-toggle" id="stock-sidebar-toggle" aria-expanded="true" aria-controls="stock-sidebar-body">
-      <span>{% if mode == "user" %}تصفّح المستخدمين{% else %}تصفّح المؤشرات{% endif %}</span>
+      <span>{% if mode == "user" %}{{ t.browse_users }}{% else %}{{ t.browse_indices }}{% endif %}</span>
       <span class="stock-sidebar-toggle-count" id="stock-sidebar-count"></span>
     </button>
     <div class="stock-sidebar-body" id="stock-sidebar-body">
       <label class="search-box">
-        <span>{% if mode == "user" %}بحث{% else %}تصفية{% endif %}</span>
-        <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}ابحث عن مشارك{% else %}ابحث عن مؤشر{% endif %}" aria-label="{% if mode == "user" %}بحث في المشاركين{% else %}بحث في المؤشرات{% endif %}">
+        <span>{% if mode == "user" %}{{ t.search_label }}{% else %}{{ t.filter_word }}{% endif %}</span>
+        <input type="search" id="stock-filter" placeholder="{% if mode == "user" %}{{ t.search_participant }}{% else %}{{ t.search_index }}{% endif %}" aria-label="{% if mode == "user" %}{{ t.search_participant }}{% else %}{{ t.search_index }}{% endif %}">
       </label>
       {% if mode == "user" %}
-      <div class="mini-tabs" id="user-sort" role="group" aria-label="ترتيب المستخدمين">
-        <button type="button" class="mini-tab" data-sort="articles" data-label="المقالات" aria-pressed="true">المقالات</button>
-        <button type="button" class="mini-tab" data-sort="edits" data-label="التعديلات" aria-pressed="false">التعديلات</button>
-        <button type="button" class="mini-tab" data-sort="today" data-label="اليوم" aria-pressed="false">اليوم</button>
-        <button type="button" class="mini-tab" data-sort="name" data-label="الاسم" aria-pressed="false">الاسم</button>
+      <div class="mini-tabs" id="user-sort" role="group" aria-label="{{ t.sort_users }}">
+        <button type="button" class="mini-tab" data-sort="articles" data-label="{{ t.articles }}" aria-pressed="true">{{ t.articles }}</button>
+        <button type="button" class="mini-tab" data-sort="edits" data-label="{{ t.th_edits }}" aria-pressed="false">{{ t.th_edits }}</button>
+        <button type="button" class="mini-tab" data-sort="today" data-label="{{ t.range_today }}" aria-pressed="false">{{ t.range_today }}</button>
+        <button type="button" class="mini-tab" data-sort="name" data-label="{{ t.name_word }}" aria-pressed="false">{{ t.name_word }}</button>
       </div>
-      <p class="stock-list-legend">المقالات · التعديلات<span id="stock-list-range"></span></p>
+      <p class="stock-list-legend">{{ t.articles }} · {{ t.th_edits }}<span id="stock-list-range"></span></p>
       {% endif %}
       <ul id="stock-list">
         {% for item in items %}
@@ -642,102 +642,102 @@
         {% endfor %}
       </ul>
       {% if items.is_empty() %}
-      <p class="stock-empty panel-note" role="status">لا يوجد مستخدمون في هذه اللقطة بعد.</p>
+      <p class="stock-empty panel-note" role="status">{{ t.no_users_yet }}</p>
       {% endif %}
-      <p class="stock-filter-empty panel-note" id="stock-filter-empty" role="status" hidden>لا توجد نتائج مطابقة.</p>
+      <p class="stock-filter-empty panel-note" id="stock-filter-empty" role="status" hidden>{{ t.no_results }}</p>
     </div>
   </aside>
 
   <section class="stock-main">
     <div class="stock-head">
-      <h2 id="stock-symbol">{% if !selected.is_empty() %}{{ selected }}{% else %}{% if mode == "user" %}لا يوجد مستخدمون بعد{% else %}لا توجد بيانات بعد{% endif %}{% endif %}</h2>
+      <h2 id="stock-symbol">{% if !selected.is_empty() %}{{ selected }}{% else %}{% if mode == "user" %}{{ t.no_data }}{% else %}{{ t.no_data }}{% endif %}{% endif %}</h2>
       <div class="stock-head-actions">
-        <a class="fit-button compare-link" id="compare-link" href="/compare?mode={{ mode }}&a={{ selected_key|urlencode }}" title="{% if mode == "user" %}قارن هذا المستخدم بمستخدم آخر{% else %}قارن هذا المؤشر بمؤشر آخر{% endif %}"{% if selected_key.is_empty() %} hidden{% endif %}>قارن</a>
-        <button type="button" id="download-csv" class="fit-button csv-button" disabled title="تنزيل الشموع المحمّلة كملف CSV">تنزيل CSV</button>
+        <a class="fit-button compare-link" id="compare-link" href="/compare?mode={{ mode }}&a={{ selected_key|urlencode }}" title="{% if mode == "user" %}{{ t.compare_this_user }}{% else %}{{ t.compare_this_index }}{% endif %}"{% if selected_key.is_empty() %} hidden{% endif %}>{{ t.nav_compare }}</a>
+        <button type="button" id="download-csv" class="fit-button csv-button" disabled title="{{ t.download_csv_label }}">{{ t.download_csv_label }}</button>
         <span class="copy-view">
-          <button type="button" id="copy-view" class="fit-button">نسخ رابط العرض</button>
-          <input type="text" id="copy-fallback" class="copy-fallback" readonly hidden aria-label="رابط العرض">
+          <button type="button" id="copy-view" class="fit-button">{{ t.copy_view_link }}</button>
+          <input type="text" id="copy-fallback" class="copy-fallback" readonly hidden aria-label="{{ t.view_link_aria }}">
         </span>
         <span class="copy-status" id="copy-status" role="status" aria-live="polite"></span>
       </div>
     </div>
 
-    <div class="chart-selects" id="chart-selects" role="group" aria-label="اختيارات الرسم البياني">
+    <div class="chart-selects" id="chart-selects" role="group" aria-label="{{ t.chart_choices_aria }}">
       <label class="chart-select">
-        <span class="chart-select-label">الفترة</span>
-        <select id="range-select" aria-label="الفترة الزمنية المعروضة">
-          <option value="">افتراضي</option>
-          <option value="1h">آخر ساعة</option>
-          <option value="6h">6 ساعات</option>
-          <option value="12h">12 ساعة</option>
-          <option value="1d">اليوم</option>
-          <option value="2d">يومين</option>
-          <option value="3d">3 أيام</option>
-          <option value="1w">الأسبوع</option>
-          <option value="2w">أسبوعين</option>
-          <option value="1M">الشهر</option>
-          <option value="3m">3 أشهر</option>
-          <option value="all">الكل</option>
+        <span class="chart-select-label">{{ t.period }}</span>
+        <select id="range-select" aria-label="{{ t.displayed_time_range }}">
+          <option value="">{{ t.range_default }}</option>
+          <option value="1h">{{ t.range_1h }}</option>
+          <option value="6h">{{ t.range_6h_short }}</option>
+          <option value="12h">{{ t.range_12h_short }}</option>
+          <option value="1d">{{ t.range_today }}</option>
+          <option value="2d">{{ t.range_2d }}</option>
+          <option value="3d">{{ t.range_3d }}</option>
+          <option value="1w">{{ t.range_1w }}</option>
+          <option value="2w">{{ t.range_2w }}</option>
+          <option value="1M">{{ t.range_1m }}</option>
+          <option value="3m">{{ t.range_3m }}</option>
+          <option value="all">{{ t.range_all }}</option>
         </select>
       </label>
       <label class="chart-select">
-        <span class="chart-select-label">الفاصل</span>
-        <select id="interval-select" aria-label="الفاصل الزمني لكل عمود">
-          <option value="1m">1 دقيقة</option>
-          <option value="5m" selected>5 دقائق</option>
-          <option value="10m">10 دقائق</option>
-          <option value="15m">15 دقيقة</option>
-          <option value="1h">ساعة</option>
-          <option value="2h">ساعتان</option>
-          <option value="1d">يوم</option>
-          <option value="1w">أسبوع</option>
-          <option value="1M">شهر</option>
+        <span class="chart-select-label">{{ t.interval_label }}</span>
+        <select id="interval-select" aria-label="{{ t.interval_per_candle_aria }}">
+          <option value="1m">{{ t.interval_1m_full }}</option>
+          <option value="5m" selected>{{ t.interval_5m_full }}</option>
+          <option value="10m">{{ t.interval_10m_full }}</option>
+          <option value="15m">{{ t.interval_15m_full }}</option>
+          <option value="1h">{{ t.interval_1h_full }}</option>
+          <option value="2h">{{ t.interval_2h_full }}</option>
+          <option value="1d">{{ t.interval_1d_full }}</option>
+          <option value="1w">{{ t.range_1w }}</option>
+          <option value="1M">{{ t.range_1m }}</option>
         </select>
       </label>
       <label class="chart-select">
-        <span class="chart-select-label">نوع الرسم</span>
-        <select id="chart-type-select" aria-label="نوع الرسم البياني">
-          <option value="candles" selected>شموع</option>
-          <option value="heikin">هيكن آشي</option>
-          <option value="bars">أعمدة</option>
-          <option value="line">خط</option>
-          <option value="area">مساحة</option>
+        <span class="chart-select-label">{{ t.chart_type_label }}</span>
+        <select id="chart-type-select" aria-label="{{ t.chart_type_aria }}">
+          <option value="candles" selected>{{ t.candles_word }}</option>
+          <option value="heikin">{{ t.heikin_ashi }}</option>
+          <option value="bars">{{ t.bars_word }}</option>
+          <option value="line">{{ t.line_word }}</option>
+          <option value="area">{{ t.area_word }}</option>
         </select>
       </label>
       <label class="chart-select">
-        <span class="chart-select-label">أدوات الرسم</span>
-        <select id="drawing-tool-select" aria-label="أداة الرسم النشطة">
-          <option value="none" selected>مؤشر (بدون رسم)</option>
-          <option value="priceline">خط سعر أفقي</option>
-          <option value="trend">خط اتجاه</option>
-          <option value="rect">مستطيل</option>
-          <option value="undo" id="drawing-undo-option" disabled>تراجع عن آخر عنصر</option>
-          <option value="clear">مسح الكل</option>
+        <span class="chart-select-label">{{ t.drawing_tools_label }}</span>
+        <select id="drawing-tool-select" aria-label="{{ t.drawing_tool_active_aria }}">
+          <option value="none" selected>{{ t.pointer_no_draw }}</option>
+          <option value="priceline">{{ t.horizontal_price_line }}</option>
+          <option value="trend">{{ t.trend_line }}</option>
+          <option value="rect">{{ t.rectangle }}</option>
+          <option value="undo" id="drawing-undo-option" disabled>{{ t.undo_last }}</option>
+          <option value="clear">{{ t.clear_all_drawings }}</option>
         </select>
       </label>
       <label class="chart-select">
-        <span class="chart-select-label">حالة المقالات</span>
-        <select id="article-status-select" aria-label="حالة المقالات">
-          <option value="all"{% if status == "all" %} selected{% endif %}>كل الحالات</option>
-          <option value="live"{% if status == "live" %} selected{% endif %}>قائمة</option>
-          <option value="redirected"{% if status == "redirected" %} selected{% endif %}>محوّلة</option>
-          <option value="deleted"{% if status == "deleted" %} selected{% endif %}>محذوفة</option>
+        <span class="chart-select-label">{{ t.article_status_chart_label }}</span>
+        <select id="article-status-select" aria-label="{{ t.status_articles }}">
+          <option value="all"{% if status == "all" %} selected{% endif %}>{{ t.all_statuses }}</option>
+          <option value="live"{% if status == "live" %} selected{% endif %}>{{ t.status_live }}</option>
+          <option value="redirected"{% if status == "redirected" %} selected{% endif %}>{{ t.status_redirected }}</option>
+          <option value="deleted"{% if status == "deleted" %} selected{% endif %}>{{ t.status_deleted }}</option>
         </select>
       </label>
-      <p class="chart-status-note" id="article-status-note">يُصفّي هذا الاختيار عدّادات المقالات والقوائم والرسوم البيانية حسب حالة المقالة.</p>
+      <p class="chart-status-note" id="article-status-note">{{ t.article_status_note }}</p>
     </div>
-    <p class="drawing-status" id="drawing-status" role="status" aria-live="polite">أدوات الرسم: «خط سعر أفقي» بنقرة واحدة، و«خط اتجاه» أو «مستطيل» بنقرتين. اضغط Esc للإلغاء.</p>
+    <p class="drawing-status" id="drawing-status" role="status" aria-live="polite">{{ t.drawing_status_hint }}</p>
 
     {% if mode == "user" && items.is_empty() %}
-    <p class="panel-note" id="stock-empty">لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.</p>
+    <p class="panel-note" id="stock-empty">{{ t.no_data }}</p>
     {% endif %}
 
     {% if mode == "user" %}
     {% if !selected.is_empty() %}
     <p class="panel-note" id="user-links">
-      <a class="panel-link" id="user-page-link" href="https://ar.wikipedia.org/wiki/مستخدم:{{ selected }}" target="_blank" rel="noopener">صفحة المستخدم</a>
+      <a class="panel-link" id="user-page-link" href="https://ar.wikipedia.org/wiki/{{ t.wiki_user_namespace }}:{{ selected }}" target="_blank" rel="noopener">{{ t.user_page_link }}</a>
       <span aria-hidden="true"> · </span>
-      <a class="panel-link" id="contribs-link" href="https://ar.wikipedia.org/wiki/Special:Contributions/{{ selected }}" target="_blank" rel="noopener">مساهماته</a>
+      <a class="panel-link" id="contribs-link" href="https://ar.wikipedia.org/wiki/Special:Contributions/{{ selected }}" target="_blank" rel="noopener">{{ t.contributions_link }}</a>
     </p>
     {% endif %}
     {% else %}
@@ -745,265 +745,265 @@
     {% endif %}
 
     {% if !stats.is_empty() %}
-    <div class="stock-stats" id="stock-stats" aria-label="ملخص المستخدم">
+    <div class="stock-stats" id="stock-stats" aria-label="{{ t.user_summary_aria }}">
       {% for stat in stats %}
       <article class="stock-stat">
         <span>{{ stat.label }}</span>
-        <strong{% if stat.label == "آخر تعديل" %} dir="ltr" style="white-space:normal;text-align:end"{% endif %}>{{ stat.value }}</strong>
+        <strong{% if stat.label == t.last_edit %} dir="ltr" style="white-space:normal;text-align:end"{% endif %}>{{ stat.value }}</strong>
       </article>
       {% endfor %}
     </div>
     {% endif %}
 
-    <div class="chart-controls" aria-label="عناصر التحكم في الرسم">
+    <div class="chart-controls" aria-label="{{ t.chart_controls_aria }}">
       <section class="filter-cluster" aria-labelledby="tool-range-label">
-        <span class="filter-cluster-label" id="tool-range-label">الفترة</span>
-        <div class="mini-tabs" id="range-tabs" role="group" aria-label="اختر الفترة" hidden>
-          <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">آخر ساعة</button>
-          <button type="button" class="mini-tab range-tab" data-range="6h" aria-pressed="false">6 ساعات</button>
-          <button type="button" class="mini-tab range-tab" data-range="12h" aria-pressed="false">12 ساعة</button>
-          <button type="button" class="mini-tab range-tab" data-range="1d" aria-pressed="false">اليوم</button>
-          <button type="button" class="mini-tab range-tab" data-range="2d" aria-pressed="false">يومين</button>
-          <button type="button" class="mini-tab range-tab" data-range="3d" aria-pressed="false">3 أيام</button>
-          <button type="button" class="mini-tab range-tab" data-range="1w" aria-pressed="false">الأسبوع</button>
-          <button type="button" class="mini-tab range-tab" data-range="2w" aria-pressed="false">أسبوعين</button>
-          <button type="button" class="mini-tab range-tab" data-range="1M" aria-pressed="false">الشهر</button>
-          <button type="button" class="mini-tab range-tab" data-range="3m" aria-pressed="false">3 أشهر</button>
-          <button type="button" class="mini-tab range-tab" data-range="all" aria-pressed="false">الكل</button>
+        <span class="filter-cluster-label" id="tool-range-label">{{ t.period }}</span>
+        <div class="mini-tabs" id="range-tabs" role="group" aria-label="{{ t.range_label }}" hidden>
+          <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">{{ t.range_1h }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="6h" aria-pressed="false">{{ t.range_6h_short }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="12h" aria-pressed="false">{{ t.range_12h_short }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="1d" aria-pressed="false">{{ t.range_today }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="2d" aria-pressed="false">{{ t.range_2d }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="3d" aria-pressed="false">{{ t.range_3d }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="1w" aria-pressed="false">{{ t.range_1w }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="2w" aria-pressed="false">{{ t.range_2w }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="1M" aria-pressed="false">{{ t.range_1m }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="3m" aria-pressed="false">{{ t.range_3m }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="all" aria-pressed="false">{{ t.range_all }}</button>
         </div>
-        <span class="filter-sub-label" id="tool-interval-label" hidden>كل</span>
-        <div class="interval-tabs" id="interval-tabs" role="group" aria-label="مدة كل عمود" hidden>
-          <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false" title="كل دقيقة">1د</button>
-          <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true" title="كل 5 دقائق">5د</button>
-          <button type="button" class="interval-tab" data-interval="10m" aria-pressed="false" title="كل 10 دقائق">10د</button>
-          <button type="button" class="interval-tab" data-interval="15m" aria-pressed="false" title="كل 15 دقيقة">15د</button>
-          <button type="button" class="interval-tab" data-interval="1h" aria-pressed="false" title="كل ساعة">ساعة</button>
-          <button type="button" class="interval-tab" data-interval="2h" aria-pressed="false" title="كل ساعتين">ساعتان</button>
-          <button type="button" class="interval-tab" data-interval="1d" aria-pressed="false" title="كل يوم">يوم</button>
-          <button type="button" class="interval-tab" data-interval="1w" aria-pressed="false" title="كل أسبوع">أسبوع</button>
-          <button type="button" class="interval-tab" data-interval="1M" aria-pressed="false" title="كل شهر">شهر</button>
+        <span class="filter-sub-label" id="tool-interval-label" hidden>{{ t.every_word }}</span>
+        <div class="interval-tabs" id="interval-tabs" role="group" aria-label="{{ t.interval_per_candle_aria }}" hidden>
+          <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false" title="{{ t.every_minute }}">{{ t.interval_1m }}</button>
+          <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true" title="{{ t.every_5_minutes }}">{{ t.interval_5m }}</button>
+          <button type="button" class="interval-tab" data-interval="10m" aria-pressed="false" title="{{ t.every_10_minutes }}">{{ t.interval_10m }}</button>
+          <button type="button" class="interval-tab" data-interval="15m" aria-pressed="false" title="{{ t.every_15_minutes }}">{{ t.interval_15m }}</button>
+          <button type="button" class="interval-tab" data-interval="1h" aria-pressed="false" title="{{ t.every_hour }}">{{ t.interval_1h_full }}</button>
+          <button type="button" class="interval-tab" data-interval="2h" aria-pressed="false" title="{{ t.every_2_hours }}">{{ t.interval_2h_full }}</button>
+          <button type="button" class="interval-tab" data-interval="1d" aria-pressed="false" title="{{ t.every_day }}">{{ t.interval_1d_full }}</button>
+          <button type="button" class="interval-tab" data-interval="1w" aria-pressed="false" title="{{ t.every_week }}">{{ t.interval_1w }}</button>
+          <button type="button" class="interval-tab" data-interval="1M" aria-pressed="false" title="{{ t.every_month }}">{{ t.interval_1mo }}</button>
         </div>
-        <span class="tool-current" id="range-summary" aria-live="polite">كل البيانات</span>
+        <span class="tool-current" id="range-summary" aria-live="polite">{{ t.all_data }}</span>
       </section>
       {% if mode == "user" %}
       <section class="filter-cluster" aria-labelledby="tool-indicator-label">
-        <span class="filter-cluster-label" id="tool-indicator-label">المؤشر</span>
-        <div class="metric-tabs" id="metric-tabs" role="group" aria-label="المؤشر المعروض">
-          <button type="button" class="metric-tab" data-metric="edits" aria-pressed="false">التعديلات</button>
-          <button type="button" class="metric-tab active" data-metric="articles" aria-pressed="true">المقالات المنشأة</button>
-          <button type="button" class="metric-tab" data-metric="bytes" aria-pressed="false">البايتات المضافة</button>
-          <button type="button" class="metric-tab" data-metric="net" aria-pressed="false">صافي البايتات</button>
-          <button type="button" class="metric-tab" data-metric="perArticle" aria-pressed="false">تعديلات/مقالة</button>
+        <span class="filter-cluster-label" id="tool-indicator-label">{{ t.indicator_label }}</span>
+        <div class="metric-tabs" id="metric-tabs" role="group" aria-label="{{ t.displayed_indicator_aria }}">
+          <button type="button" class="metric-tab" data-metric="edits" aria-pressed="false">{{ t.th_edits }}</button>
+          <button type="button" class="metric-tab active" data-metric="articles" aria-pressed="true">{{ t.articles_created_metric }}</button>
+          <button type="button" class="metric-tab" data-metric="bytes" aria-pressed="false">{{ t.bytes_added_metric_short }}</button>
+          <button type="button" class="metric-tab" data-metric="net" aria-pressed="false">{{ t.net_bytes_metric_short }}</button>
+          <button type="button" class="metric-tab" data-metric="perArticle" aria-pressed="false">{{ t.edits_per_article_metric }}</button>
         </div>
       </section>
       {% else %}
       <section class="filter-cluster" aria-labelledby="tool-indicator-label">
-        <span class="filter-cluster-label" id="tool-indicator-label">المؤشر</span>
-        <strong class="active-index" id="active-index-label">{% if selected_key == "articles" %}المقالات المنشأة{% else %}{{ selected }}{% endif %}</strong>
-        <span class="filter-sub-label">من القائمة</span>
+        <span class="filter-cluster-label" id="tool-indicator-label">{{ t.indicator_label }}</span>
+        <strong class="active-index" id="active-index-label">{% if selected_key == "articles" %}{{ t.articles_created_metric }}{% else %}{{ selected }}{% endif %}</strong>
+        <span class="filter-sub-label">{{ t.from_list }}</span>
       </section>
       {% endif %}
       <section class="filter-cluster" aria-labelledby="tool-display-label">
-        <span class="filter-cluster-label" id="tool-display-label">العرض</span>
-        <div class="chart-types" id="chart-types" role="group" aria-label="نوع الرسم" hidden>
-          <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">شموع</button>
-          <button type="button" class="chart-type-tab" data-chart="heikin" aria-pressed="false" title="شموع هيكن آشي المعدّلة">هيكن آشي</button>
-          <button type="button" class="chart-type-tab" data-chart="bars" aria-pressed="false" title="أعمدة سعر الافتتاح والإغلاق">أعمدة</button>
-          <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">خط</button>
-          <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">مساحة</button>
+        <span class="filter-cluster-label" id="tool-display-label">{{ t.display_label }}</span>
+        <div class="chart-types" id="chart-types" role="group" aria-label="{{ t.chart_type_group_aria }}" hidden>
+          <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">{{ t.candles_word }}</button>
+          <button type="button" class="chart-type-tab" data-chart="heikin" aria-pressed="false" title="{{ t.heikin_ashi }}">{{ t.heikin_ashi }}</button>
+          <button type="button" class="chart-type-tab" data-chart="bars" aria-pressed="false" title="{{ t.bars_word }}">{{ t.bars_word }}</button>
+          <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">{{ t.line_word }}</button>
+          <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">{{ t.area_word }}</button>
         </div>
-        <button type="button" id="fit-chart" class="fit-button" title="اعرض السلسلة المحمّلة كاملة">ملاءمة</button>
+        <button type="button" id="fit-chart" class="fit-button" title="{{ t.fit_title }}">{{ t.fit_button }}</button>
       </section>
       <section class="filter-cluster chart-tools" aria-labelledby="chart-tools-label">
-        <span class="filter-cluster-label" id="chart-tools-label">أدوات الرسم</span>
-        <div class="chart-actions" id="chart-actions" role="group" aria-label="أدوات الرسم البياني">
-          <button type="button" class="fit-button chart-tool" id="pan-older" title="أزح النافذة إلى فترة أقدم" aria-label="عرض فترة أقدم">أقدم</button>
-          <button type="button" class="fit-button chart-tool" id="pan-newer" title="أزح النافذة نحو الأحدث" aria-label="عرض فترة أحدث">أحدث</button>
-          <button type="button" class="fit-button chart-tool" id="zoom-in" title="تكبير الرسم" aria-label="تكبير الرسم">+</button>
-          <button type="button" class="fit-button chart-tool" id="zoom-out" title="تصغير الرسم" aria-label="تصغير الرسم">−</button>
-          <button type="button" class="fit-button chart-tool" id="magnet-toggle" aria-pressed="false" title="التصاق المؤشر بأقرب سعر">مغناطيس</button>
-          <button type="button" class="fit-button chart-tool" id="chart-fullscreen" aria-pressed="false" title="عرض الرسم على كامل الشاشة">ملء الشاشة</button>
-          <button type="button" class="fit-button chart-tool" id="chart-snapshot" title="تنزيل صورة الرسم">صورة</button>
-          <button type="button" class="fit-button chart-tool" id="line-tool" aria-pressed="false" title="خط سعر أفقي: اضغط على الرسم لإضافة خط">خط سعر</button>
-          <button type="button" class="fit-button chart-tool" id="line-clear" disabled title="لا توجد خطوط لمسحها">مسح الخطوط</button>
+        <span class="filter-cluster-label" id="chart-tools-label">{{ t.drawing_tools_label }}</span>
+        <div class="chart-actions" id="chart-actions" role="group" aria-label="{{ t.chart_tools_aria }}">
+          <button type="button" class="fit-button chart-tool" id="pan-older" title="{{ t.show_older_period_aria }}" aria-label="{{ t.show_older_period_aria }}">{{ t.older_word }}</button>
+          <button type="button" class="fit-button chart-tool" id="pan-newer" title="{{ t.show_newer_period_aria }}" aria-label="{{ t.show_newer_period_aria }}">{{ t.newer_word }}</button>
+          <button type="button" class="fit-button chart-tool" id="zoom-in" title="{{ t.zoom_in_aria }}" aria-label="{{ t.zoom_in_aria }}">+</button>
+          <button type="button" class="fit-button chart-tool" id="zoom-out" title="{{ t.zoom_out_aria }}" aria-label="{{ t.zoom_out_aria }}">−</button>
+          <button type="button" class="fit-button chart-tool" id="magnet-toggle" aria-pressed="false" title="{{ t.magnet_title }}">{{ t.magnet_word }}</button>
+          <button type="button" class="fit-button chart-tool" id="chart-fullscreen" aria-pressed="false" title="{{ t.fullscreen_title }}">{{ t.fullscreen_word }}</button>
+          <button type="button" class="fit-button chart-tool" id="chart-snapshot" title="{{ t.snapshot_title }}">{{ t.snapshot_word }}</button>
+          <button type="button" class="fit-button chart-tool" id="line-tool" aria-pressed="false" title="{{ t.price_line_title }}">{{ t.price_line_word }}</button>
+          <button type="button" class="fit-button chart-tool" id="line-clear" disabled title="{{ t.reset }}">{{ t.clear_lines }}</button>
         </div>
       </section>
       <details class="filter-cluster advanced" id="advanced-indicators" open>
-        <summary>مؤشرات إضافية (اختياري)</summary>
-        <div class="filter-cluster indicator-toggles" id="indicator-toggles" role="group" aria-label="مؤشرات إضافية على الرسم">
-          <label class="check" title="متوسط متحرك بسيط لـ 9 فترات"><input type="checkbox" id="ind-sma9" checked> SMA 9 — متوسط بسيط</label>
-          <label class="check" title="متوسط متحرك بسيط لـ 21 فترة"><input type="checkbox" id="ind-sma21"> SMA 21 — متوسط بسيط</label>
-          <label class="check" title="متوسط متحرك أسّي لـ 9 فترات"><input type="checkbox" id="ind-ema9" checked> EMA 9 — متوسط أسّي</label>
-          <label class="check" title="متوسط متحرك أسّي لـ 21 فترة"><input type="checkbox" id="ind-ema21"> EMA 21 — متوسط أسّي</label>
-          <label class="check" title="متوسط متحرك بسيط لـ 50 فترة"><input type="checkbox" id="ind-sma50"> SMA 50 — متوسط بسيط</label>
-          <label class="check" title="متوسط متحرك أسّي لـ 50 فترة"><input type="checkbox" id="ind-ema50"> EMA 50 — متوسط أسّي</label>
-          <label class="check" title="متوسط مرجّح بالحجم"><input type="checkbox" id="ind-vwap"> VWAP — متوسط مرجّح</label>
-          <label class="check" title="نطاق بولينجر لـ 20 فترة"><input type="checkbox" id="ind-bb" checked> بولينجر 20 — نطاق</label>
-          <label class="check" title="مؤشر القوة النسبية 14"><input type="checkbox" id="ind-rsi"> RSI 14 — قوة نسبية</label>
-          <label class="check" title="متوسط المدى الحقيقي 14"><input type="checkbox" id="ind-atr"> ATR 14 — مدى حقيقي</label>
-          <label class="check" title="أعمدة عدد التعديلات"><input type="checkbox" id="ind-volume" checked> الحجم</label>
-          <label class="check" title="مقياس لوغاريتمي للقيم"><input type="checkbox" id="ind-log"> لوغاريتمي</label>
+        <summary>{{ t.optional_indicators }}</summary>
+        <div class="filter-cluster indicator-toggles" id="indicator-toggles" role="group" aria-label="{{ t.extra_indicators_aria }}">
+          <label class="check" ><input type="checkbox" id="ind-sma9" checked> {{ t.ind_sma9 }}</label>
+          <label class="check" ><input type="checkbox" id="ind-sma21"> {{ t.ind_sma21 }}</label>
+          <label class="check" ><input type="checkbox" id="ind-ema9" checked> {{ t.ind_ema9 }}</label>
+          <label class="check" ><input type="checkbox" id="ind-ema21"> {{ t.ind_ema21 }}</label>
+          <label class="check" ><input type="checkbox" id="ind-sma50"> {{ t.ind_sma50 }}</label>
+          <label class="check" ><input type="checkbox" id="ind-ema50"> {{ t.ind_ema50 }}</label>
+          <label class="check" ><input type="checkbox" id="ind-vwap"> {{ t.ind_vwap }}</label>
+          <label class="check" ><input type="checkbox" id="ind-bb" checked> {{ t.ind_bb }}</label>
+          <label class="check" ><input type="checkbox" id="ind-rsi"> {{ t.ind_rsi }}</label>
+          <label class="check" ><input type="checkbox" id="ind-atr"> {{ t.ind_atr }}</label>
+          <label class="check" ><input type="checkbox" id="ind-volume" checked> {{ t.ind_volume }}</label>
+          <label class="check" ><input type="checkbox" id="ind-log"> {{ t.ind_log }}</label>
         </div>
       </details>
     </div>
 
-    <div class="stock-summary" id="stock-summary" aria-label="ملخص الفترة الحالية">
+    <div class="stock-summary" id="stock-summary" aria-label="{{ t.current_period_summary_aria }}">
       <div class="summary-cards">
         <div class="summary-card">
-          <span class="summary-label">إجمالي التعديلات</span>
+          <span class="summary-label">{{ t.total_edits_label }}</span>
           <strong class="summary-value" id="summary-edits">—</strong>
         </div>
         <div class="summary-card">
-          <span class="summary-label">المقالات المنشأة</span>
+          <span class="summary-label">{{ t.articles_created_label }}</span>
           <strong class="summary-value" id="summary-created">—</strong>
         </div>
         <div class="summary-card">
-          <span class="summary-label">متوسط التعديلات لكل فترة</span>
+          <span class="summary-label">{{ t.avg_edits_per_period }}</span>
           <strong class="summary-value" id="summary-avg">—</strong>
         </div>
       </div>
-      <p class="summary-caption" id="summary-caption" role="status" aria-live="polite">جارٍ تحميل الملخص…</p>
+      <p class="summary-caption" id="summary-caption" role="status" aria-live="polite">{{ t.loading }}</p>
     </div>
 
-    <div id="candle-chart" class="candle-chart" role="img" aria-label="مخطط شموع للبيانات المحمّلة"
+    <div id="candle-chart" class="candle-chart" role="img" aria-label="{{ t.candles_word }}"
       tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight + - Home Control+z" aria-describedby="chart-keys-hint">
-      <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
+      <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>{{ t.loading }}</span>
       <div class="chart-legend" id="chart-legend">
-        <p class="legend-hint" id="legend-hint">حرّك المؤشر على الشموع</p>
+        <p class="legend-hint" id="legend-hint">{{ t.hover_candles_hint }}</p>
         <div class="legend-body" id="legend-body" hidden>
           <div class="legend-line">
             <span class="legend-time" id="legend-time" dir="ltr">—</span>
-            <span class="legend-cell"><span class="legend-key" id="legend-metric-label">القيمة</span><span class="legend-val" id="legend-metric-value" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key" id="legend-metric-label">{{ t.value_word }}</span><span class="legend-val" id="legend-metric-value" dir="ltr">—</span></span>
           </div>
           <div class="legend-line">
-            <span class="legend-cell"><span class="legend-key">افتتاح</span><span class="legend-val" id="legend-open" dir="ltr">—</span></span>
-            <span class="legend-cell"><span class="legend-key">أعلى</span><span class="legend-val" id="legend-high" dir="ltr">—</span></span>
-            <span class="legend-cell"><span class="legend-key">أدنى</span><span class="legend-val" id="legend-low" dir="ltr">—</span></span>
-            <span class="legend-cell"><span class="legend-key">إغلاق</span><span class="legend-val" id="legend-close" dir="ltr">—</span></span>
-            <span class="legend-cell"><span class="legend-key">الحجم</span><span class="legend-val" id="legend-volume" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key">{{ t.open_word }}</span><span class="legend-val" id="legend-open" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key">{{ t.high_word }}</span><span class="legend-val" id="legend-high" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key">{{ t.low_word }}</span><span class="legend-val" id="legend-low" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key">{{ t.close_word_price }}</span><span class="legend-val" id="legend-close" dir="ltr">—</span></span>
+            <span class="legend-cell"><span class="legend-key">{{ t.volume_word }}</span><span class="legend-val" id="legend-volume" dir="ltr">—</span></span>
           </div>
           <div class="legend-line" id="legend-indicators" hidden>
-            <span class="legend-cell" id="legend-bb-up-cell"><span class="legend-key">بولينجر أعلى</span><span class="legend-val" id="legend-bb-up" dir="ltr">—</span></span>
-            <span class="legend-cell" id="legend-bb-mid-cell"><span class="legend-key">بولينجر وسط</span><span class="legend-val" id="legend-bb-mid" dir="ltr">—</span></span>
-            <span class="legend-cell" id="legend-bb-low-cell"><span class="legend-key">بولينجر أدنى</span><span class="legend-val" id="legend-bb-low" dir="ltr">—</span></span>
+            <span class="legend-cell" id="legend-bb-up-cell"><span class="legend-key">{{ t.bb_upper }}</span><span class="legend-val" id="legend-bb-up" dir="ltr">—</span></span>
+            <span class="legend-cell" id="legend-bb-mid-cell"><span class="legend-key">{{ t.bb_mid }}</span><span class="legend-val" id="legend-bb-mid" dir="ltr">—</span></span>
+            <span class="legend-cell" id="legend-bb-low-cell"><span class="legend-key">{{ t.bb_lower }}</span><span class="legend-val" id="legend-bb-low" dir="ltr">—</span></span>
             <span class="legend-cell" id="legend-rsi-cell"><span class="legend-key">RSI 14</span><span class="legend-val" id="legend-rsi" dir="ltr">—</span></span>
             <span class="legend-cell" id="legend-atr-cell"><span class="legend-key">ATR 14</span><span class="legend-val" id="legend-atr" dir="ltr">—</span></span>
           </div>
         </div>
         <div class="legend-range" id="legend-range" hidden>
-          <span class="legend-cell"><span class="legend-key">أعلى قيمة</span><span class="legend-val" id="legend-range-high" dir="ltr"></span></span>
-          <span class="legend-cell"><span class="legend-key">أدنى قيمة</span><span class="legend-val" id="legend-range-low" dir="ltr"></span></span>
+          <span class="legend-cell"><span class="legend-key">{{ t.highest_value }}</span><span class="legend-val" id="legend-range-high" dir="ltr"></span></span>
+          <span class="legend-cell"><span class="legend-key">{{ t.lowest_value }}</span><span class="legend-val" id="legend-range-low" dir="ltr"></span></span>
         </div>
       </div>
     </div>
-    <p class="chart-keys-hint" id="chart-keys-hint">لوحة المفاتيح: الأسهم للتنقل، +/− للتكبير، Home للملاءمة، Ctrl+Z للتراجع عن آخر رسم.</p>
+    <p class="chart-keys-hint" id="chart-keys-hint">{{ t.chart_keys_hint }}</p>
     <details class="chart-data" id="chart-data">
-      <summary>عرض البيانات كجدول <span class="chart-data-count" id="chart-data-count"></span></summary>
-      <div class="chart-data-scroll" tabindex="0" role="region" aria-label="جدول بيانات الشموع">
+      <summary>{{ t.show_data_table }} <span class="chart-data-count" id="chart-data-count"></span></summary>
+      <div class="chart-data-scroll" tabindex="0" role="region" aria-label="{{ t.candles_table_aria }}">
         <table class="chart-data-table">
-          <caption class="chart-data-caption" id="chart-data-caption">بيانات الشموع المحمّلة بتوقيت UTC.</caption>
+          <caption class="chart-data-caption" id="chart-data-caption">{{ t.candles_data_caption }}</caption>
           <thead>
             <tr>
-              <th scope="col">الوقت (UTC)</th>
-              <th scope="col" class="num">افتتاح</th>
-              <th scope="col" class="num">أعلى</th>
-              <th scope="col" class="num">أدنى</th>
-              <th scope="col" class="num">إغلاق</th>
-              <th scope="col" class="num" id="chart-data-metric-head">القيمة</th>
-              <th scope="col" class="num">الحجم</th>
+              <th scope="col">{{ t.time_utc }}</th>
+              <th scope="col" class="num">{{ t.open_word }}</th>
+              <th scope="col" class="num">{{ t.high_word }}</th>
+              <th scope="col" class="num">{{ t.low_word }}</th>
+              <th scope="col" class="num">{{ t.close_word_price }}</th>
+              <th scope="col" class="num" id="chart-data-metric-head">{{ t.value_word }}</th>
+              <th scope="col" class="num">{{ t.volume_word }}</th>
             </tr>
           </thead>
           <tbody id="chart-data-body">
-            <tr><td colspan="7" class="chart-data-empty">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</td></tr>
+            <tr><td colspan="7" class="chart-data-empty">{% if mode == "user" && items.is_empty() %}{{ t.no_data }}{% else %}{{ t.loading }}{% endif %}</td></tr>
           </tbody>
         </table>
       </div>
     </details>
-    <p class="chart-status {% if mode == "user" && items.is_empty() %}is-empty{% else %}is-loading{% endif %}" id="chart-status" role="status" aria-live="polite">{% if mode == "user" && items.is_empty() %}لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث.{% else %}جارٍ تحميل البيانات…{% endif %}</p>
+    <p class="chart-status {% if mode == "user" && items.is_empty() %}is-empty{% else %}is-loading{% endif %}" id="chart-status" role="status" aria-live="polite">{% if mode == "user" && items.is_empty() %}{{ t.no_data }}{% else %}{{ t.loading }}{% endif %}</p>
 
     {% if mode == "user" %}
-    <section class="panel recent-panel" aria-label="أحدث مقالات المستخدم">
+    <section class="panel recent-panel" aria-label="{{ t.recent_user_articles_aria }}">
       <div class="panel-head">
-        <h2>أحدث مقالات المستخدم</h2>
-        <span class="panel-note" id="user-articles-note">حتى 8 مقالات</span>
+        <h2>{{ t.recent_user_articles }}</h2>
+        <span class="panel-note" id="user-articles-note">{{ t.up_to_8_articles }}</span>
       </div>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول أحدث مقالات المستخدم">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="{{ t.recent_user_articles_table_aria }}">
         <table class="articles-table recent-table">
           <thead>
             <tr>
-              <th>العنوان</th>
-              <th class="num">الحجم</th>
-              <th class="num">المراجع</th>
+              <th>{{ t.title_col }}</th>
+              <th class="num">{{ t.size_col }}</th>
+              <th class="num">{{ t.th_refs }}</th>
             </tr>
           </thead>
           <tbody id="user-articles-body">
-            <tr><td colspan="3" class="empty-cell">{% if selected.is_empty() %}لا بيانات لعرض المقالات.{% else %}لا مقالات مسجلة لهذا المستخدم بعد.{% endif %}</td></tr>
+            <tr><td colspan="3" class="empty-cell">{% if selected.is_empty() %}{{ t.no_data_show_articles }}{% else %}{{ t.no_user_articles_yet }}{% endif %}</td></tr>
           </tbody>
         </table>
       </div>
     </section>
     {% endif %}
 
-    <p class="stock-note">شموع يابانية مبنية على التعديلات المخزنة كل خمس دقائق، مع متوسطات متحركة ومؤشرات إضافية (بولينجر، RSI، ATR) فوق السلسلة. أرقام الملخص محسوبة من بيانات السلسلة نفسها: مجموع النشاط لكل فترة، وفرق الرصيد التراكمي في عمود «المقالات المنشأة».</p>
+    <p class="stock-note">{{ t.stock_note }}</p>
   </section>
 </div>
 
 <section class="panel faq-panel" id="stock-faq" aria-labelledby="stock-faq-title">
   <div class="panel-head">
-    <h2 id="stock-faq-title">الأسئلة الشائعة</h2>
+    <h2 id="stock-faq-title">{{ t.stock_faq_title }}</h2>
   </div>
   <div class="faq-grid">
     <details class="faq-item">
-      <summary>ما هذه الصفحة؟</summary>
-      <p>تعرض هذه الصفحة سلسلة زمنية واحدة على شكل شموع: سلسلة مشارك واحد في «المستخدمون»، وسلسلة مجمّعة في «المؤشرات». البيانات محسوبة من التعديلات المخزنة وتُحدّث كل خمس دقائق تقريبًا.</p>
+      <summary>{{ t.stock_faq_q1 }}</summary>
+      <p>{{ t.stock_faq_a1 }}</p>
     </details>
     <details class="faq-item">
-      <summary>ما معنى «مؤشر» هنا؟</summary>
-      <p>«المؤشر» سلسلة تجمع نشاط جميع المشاركين في مقياس واحد، مثل المقالات المنشأة أو التعديلات أو البايتات المضافة أو صافي البايتات. أما صفحة «المستخدمون» فتعرض سلسلة مشارك واحد.</p>
+      <summary>{{ t.stock_faq_q2 }}</summary>
+      <p>{{ t.stock_faq_a2 }}</p>
     </details>
     <details class="faq-item">
-      <summary>كيف أقرأ الشموع اليابانية؟</summary>
-      <p>كل شمعة تغطي فترة زمنية: الافتتاح أول قيمة فيها، والإغلاق آخر قيمة، والأعلى والأدنى أقصى ما بلغته القيمة خلالها. الشمعة الخضراء إغلاقها أعلى من افتتاحها والحمراء أدنى منه، وشريط الحجم أسفل المخطط يعرض مقدار النشاط في الفترة.</p>
+      <summary>{{ t.stock_faq_q3 }}</summary>
+      <p>{{ t.stock_faq_a3 }}</p>
     </details>
     <details class="faq-item">
-      <summary>ما الفرق بين المدة والفاصل؟</summary>
-      <p>المدة هي النافذة الزمنية المعروضة (مثل اليوم أو الأسبوع أو الشهر). الفاصل هو عرض الشمعة الواحدة داخل تلك النافذة (دقيقة أو ربع ساعة أو ساعة…). تُغيّر المدة ما تراه، ويحدد الفاصل دقة الشموع داخلها.</p>
+      <summary>{{ t.stock_faq_q4 }}</summary>
+      <p>{{ t.stock_faq_a4 }}</p>
     </details>
     <details class="faq-item">
-      <summary>ماذا تعني المؤشرات الفنية (SMA، المتوسط، بولينجر)؟</summary>
-      <p>SMA متوسط متحرك يخفف التذبذب ليُظهر الاتجاه العام، والمتوسطات الأطول أهدأ وأبطأ. بولينجر نطاق حول المتوسط يعرض مقدار التقلب، ولمسه حدوده ليس إشارة انعكاس مؤكدة. هذه أدوات وصفية للقراءة السريعة وليست توصيات أو أحكامًا.</p>
+      <summary>{{ t.stock_faq_q5 }}</summary>
+      <p>{{ t.stock_faq_a5 }}</p>
     </details>
     <details class="faq-item">
-      <summary>كيف أبدل بين المستخدمين والمؤشرات؟</summary>
-      <p>استخدم مفتاح «طريقة العرض» أعلى الصفحة للتبديل بين «المستخدمين» و«المؤشرات»؛ يحافظ التبديل على النطاق والفاصل الحاليين.</p>
+      <summary>{{ t.stock_faq_q6 }}</summary>
+      <p>{{ t.stock_faq_a6 }}</p>
     </details>
     <details class="faq-item">
-      <summary>كيف أبحث عن مشارك أو مؤشر؟</summary>
-      <p>من مربع البحث أو التصفية في الشريط الجانبي؛ اكتب جزءًا من اسم المشارك أو المؤشر لتضييق القائمة، ثم اختر النتيجة لعرضها.</p>
+      <summary>{{ t.stock_faq_q7 }}</summary>
+      <p>{{ t.stock_faq_a7 }}</p>
     </details>
     <details class="faq-item">
-      <summary>كيف أرسم على المخطط؟</summary>
-      <p>من قائمة «أدوات الرسم» اختر «خط سعر أفقي» بنقرة واحدة، أو «خط اتجاه»/«مستطيل» بنقرتين. أثناء الرسم يظهر خط معاينة متقطع، و«Esc» يلغي الأداة. خيار «تراجع» يحذف آخر رسم أو خط سعر (أو Ctrl+Z)، وخيار «مسح الكل» يزيل الرسوم وخطوط السعر، وتبقى الرسوم محفوظة أثناء التنقل والتكبير، لكنها تُمسح عند تبديل السلسلة أو المقياس لأنها مرتبطة بأسعارها، وتظهر في صورة «صورة» التي تنزّلها.</p>
+      <summary>{{ t.stock_faq_q8 }}</summary>
+      <p>{{ t.stock_faq_a8 }}</p>
     </details>
     <details class="faq-item">
-      <summary>هل يمكنني الرسم بلوحة المفاتيح؟</summary>
-      <p>نعم: بعد اختيار «خط اتجاه» أو «مستطيل»، بقّ المخطط في التركيز واستخدم الأسهم لتحريك مؤشر الرسم (Shift لخطوة أكبر)، ثم «Enter» أو المسافة لتثبيت كل نقطة. أثناء الرسم تُعطَّل أسهم التنقل بين الشموع حتى لا تتحرك النافذة.</p>
+      <summary>{{ t.stock_faq_q9 }}</summary>
+      <p>{{ t.stock_faq_a9 }}</p>
     </details>
     <details class="faq-item">
-      <summary>كيف أغيّر نوع المخطط أو الفاصل؟</summary>
-      <p>من قائمة «النوع» اختر الشموع أو الأعمدة أو المساحة، ومن «الفاصل» اختر عرض الشمعة. يمكنك أيضًا سحب المخطط أفقيًا للتنقل، واستخدام عجلة الفأرة للتكبير، و«Home» لملاءمة كل البيانات، و«R» لإعادة جلب السلسلة.</p>
+      <summary>{{ t.stock_faq_q10 }}</summary>
+      <p>{{ t.stock_faq_a10 }}</p>
     </details>
     <details class="faq-item">
-      <summary>من أين تأتي البيانات ومتى تتحدث؟</summary>
-      <p>تُبنى اللقطة من نسخة قاعدة بيانات الويكي المكرّرة (replica) وواجهة برمجة الوسائط (API) وتُخزَّن محليًا، وتظهر كل خمس دقائق تقريبًا. إعادة تحميل الصفحة تجلب أحدث لقطة مخزنة لا تعديلات حية.</p>
+      <summary>{{ t.stock_faq_q11 }}</summary>
+      <p>{{ t.stock_faq_a11 }}</p>
     </details>
     <details class="faq-item">
-      <summary>لماذا يظهر «لا توجد بيانات كافية»؟</summary>
-      <p>لأن السلسلة قصيرة أو اللقطة متفرقة: قد لا تكفي نقاط النطاق المختار لرسم شموع أو حساب المؤشرات. جرّب نطاقًا أوسع أو فاصلًا أكبر، أو انتظر التحديث التالي.</p>
+      <summary>{{ t.stock_faq_q12 }}</summary>
+      <p>{{ t.stock_faq_a12 }}</p>
     </details>
     <details class="faq-item">
-      <summary>هل الأرقام نهائية؟</summary>
-      <p>لا، الأرقام مشتقة من التعديلات المخزنة وقد تتأخر عن الويكي أو تتغير بعد إعادة احتساب اللقطة. راجع <a href="/status">صفحة الحالة</a> لمعرفة حداثة البيانات.</p>
+      <summary>{{ t.stock_faq_q13 }}</summary>
+      <p>{{ t.stock_faq_a13 }}</p>
     </details>
   </div>
 </section>
@@ -1011,20 +1011,134 @@
 
 {% block scripts %}
 <script>
+  window.LOCALE = "{{ lang_code }}";
+  window.DIR = "{{ lang_dir }}";
+  var IS = {
+    noDataForIndicators: "{{ t.no_data_for_indicators }}",
+    noDataInPeriod: "{{ t.no_data_in_period }}",
+    noDataUserYet: "{{ t.no_data_user_yet }}",
+    noDataIndexYet: "{{ t.no_data_index_yet }}",
+    statusLive: "{{ t.status_live_word }}",
+    statusRedirected: "{{ t.status_redirected_word }}",
+    statusDeleted: "{{ t.status_deleted_word }}",
+    periodPrefix: "{{ t.period_prefix }}",
+    toWord: "{{ t.to_word2 }}",
+    intervalPrefix: "{{ t.interval_prefix }}",
+    periodCountSuffix: "{{ t.period_count_suffix }}",
+    couldNotFetchArticlesCounter: "{{ t.could_not_fetch_articles_counter }}",
+    noRankDataRetry: "{{ t.no_rank_data_retry }}",
+    loadRankArticlesError: "{{ t.load_rank_articles_error }}",
+    noArticlesData: "{{ t.no_articles_data }}",
+    loadingUserArticles: "{{ t.loading_user_articles }}",
+    loadUserArticlesError: "{{ t.load_user_articles_error }}",
+    noUserArticlesYet: "{{ t.no_user_articles_yet }}",
+    helpArticles: "{{ t.help_articles }}",
+    helpEdits: "{{ t.help_edits }}",
+    helpExisting: "{{ t.help_existing }}",
+    helpEditors: "{{ t.help_editors }}",
+    helpBytes: "{{ t.help_bytes }}",
+    helpNet: "{{ t.help_net }}",
+    helpPerArticle: "{{ t.help_per_article }}",
+    helpArticlesPerEditor: "{{ t.help_articles_per_editor }}",
+    helpNewEditors: "{{ t.help_new_editors }}",
+    helpCreationShare: "{{ t.help_creation_share }}",
+    helpAvgBytes: "{{ t.help_avg_bytes }}",
+    groupContent: "{{ t.group_content }}",
+    groupCommunity: "{{ t.group_community }}",
+    groupQuality: "{{ t.group_quality_word }}",
+    copyLinkPrompt: "{{ t.copy_link_prompt }}",
+    copiedViewLink: "{{ t.copied_view_link }}",
+    copiedLink: "{{ t.copied_link }}",
+    copyLinkManual: "{{ t.copy_link_manual }}",
+    csvTimeUtc: "{{ t.csv_time_utc_col }}",
+    csvOpen: "{{ t.csv_open }}",
+    csvHigh: "{{ t.csv_high }}",
+    csvLow: "{{ t.csv_low }}",
+    csvClose: "{{ t.csv_close }}",
+    csvVolume: "{{ t.csv_volume }}",
+    chartLibLoadError: "{{ t.chart_lib_load_error }}",
+    chartLibLoadErrorNoData: "{{ t.chart_lib_load_error_no_data }}",
+    exitFullscreen: "{{ t.exit_fullscreen }}",
+    enterFullscreen: "{{ t.enter_fullscreen }}",
+    priceLineN: "{{ t.price_line_n }}",
+    clearLines: "{{ t.clear_lines }}",
+    clearLinesN: "{{ t.clear_lines_n }}",
+    clearNPriceLines: "{{ t.clear_n_price_lines }}",
+    priceLineWordOne: "{{ t.price_line_word_one }}",
+    priceLinesWordMany: "{{ t.price_lines_word_many }}",
+    priceLineArmed: "{{ t.price_line_armed }}",
+    trendSecondPoint: "{{ t.trend_second_point }}",
+    trendFirstPoint: "{{ t.trend_first_point }}",
+    rectSecondPoint: "{{ t.rect_second_point }}",
+    rectFirstPoint: "{{ t.rect_first_point }}",
+    drawingHelpDefault: "{{ t.drawing_help_default }}",
+    noDrawingToUndo: "{{ t.no_drawing_to_undo }}",
+    undoDone: "{{ t.undo_done }}",
+    pickPointInside: "{{ t.pick_point_inside }}",
+    moveCursorHint: "{{ t.move_cursor_hint }}",
+    logScaleTitle: "{{ t.log_scale_title }}",
+    logScaleNeedsPositive: "{{ t.log_scale_needs_positive }}",
+    shownPrefix: "{{ t.shown_prefix }}",
+    allLoadedData: "{{ t.all_loaded_data }}",
+    intervalLabelPrefix: "{{ t.interval_label_prefix }}",
+    valueWord: "{{ t.value_word }}",
+    minuteOne: "{{ t.minute_one }}",
+    minutes5: "{{ t.minutes_5 }}",
+    minutes10: "{{ t.minutes_10 }}",
+    minutes15: "{{ t.minutes_15 }}",
+    hourOne: "{{ t.hour_one }}",
+    hoursTwo: "{{ t.hours_two }}",
+    dayOne: "{{ t.day_one }}",
+    weekOne: "{{ t.week_one }}",
+    monthOne: "{{ t.month_one }}",
+    noPointsForName: "{{ t.no_points_for_name }}",
+    afterFirstUpdate: "{{ t.after_first_update }}",
+    candleChartFor: "{{ t.candle_chart_for }}",
+    tabWord: "{{ t.tab_word }}",
+    pointsUtc: "{{ t.points_utc }}",
+    closeColShowsClose: "{{ t.close_col_shows_close }}",
+    colShowsCloseValue: "{{ t.col_shows_close_value }}",
+    pointsFrom: "{{ t.points_from }}",
+    toWord3: "{{ t.to_word3 }}",
+    utcParen: "{{ t.utc_paren }}",
+    updatingSummary: "{{ t.updating_summary }}",
+    loadingDataFor: "{{ t.loading_data_for }}",
+    chartLoadingFor: "{{ t.chart_loading_for }}",
+    summaryUpdateError: "{{ t.summary_update_error }}",
+    loadDataForError: "{{ t.load_data_for_error }}",
+    checkConnectionRetry: "{{ t.check_connection_retry }}",
+    couldNotLoadChartFor: "{{ t.could_not_load_chart_for }}",
+    allCompetition: "{{ t.all_competition }}",
+    articleWord: "{{ t.article_word }}",
+    editWord: "{{ t.edit_word }}",
+    lastEdit: "{{ t.last_edit }}",
+    edits: "{{ t.edits_word }}",
+    articles: "{{ t.articles }}",
+    bytesAdded: "{{ t.bytes_added }}",
+    netBytes: "{{ t.net_bytes }}",
+    editsToday: "{{ t.edits_today }}",
+    avgGap: "{{ t.avg_gap }}",
+    moving7d: "{{ t.moving_7d }}",
+    minShort: "{{ t.min_short }}",
+    hourShort: "{{ t.hour_short_unit }}",
+    createdArticles: "{{ t.articles_created_metric }}"
+  };
+  window.I18N_STOCK = IS;
+
   (function () {
     var root = document.querySelector(".stock-layout");
     var mode = root.getAttribute("data-mode");
     var links = Array.prototype.slice.call(document.querySelectorAll(".stock-link"));
     var noSymbols = links.length === 0;
     var EMPTY_MESSAGE = mode === "user"
-      ? "لا يوجد مستخدمون في هذه اللقطة بعد؛ ستظهر القائمة بعد أول تحديث."
-      : "لا توجد بيانات كافية لهذه المؤشرات بعد.";
+      ? "{{ t.no_data }}"
+      : IS.noDataForIndicators;
     function emptyDataMessage() {
       if (noSymbols) return EMPTY_MESSAGE;
-      if (currentRange || viewPanned) return "لا توجد بيانات في هذه الفترة الزمنية.";
+      if (currentRange || viewPanned) return IS.noDataInPeriod;
       return mode === "user"
-        ? "لا توجد بيانات كافية لهذا المستخدم بعد؛ ستظهر بعد أول تحديث."
-        : "لا توجد بيانات كافية لهذا المؤشر بعد.";
+        ? IS.noDataUserYet
+        : IS.noDataIndexYet;
     }
     var intervalButtons = Array.prototype.slice.call(document.querySelectorAll(".interval-tab"));
     var heading = document.getElementById("stock-symbol");
@@ -1068,7 +1182,7 @@
     var summaryCaption = document.getElementById("summary-caption");
     var activeIndexLabel = document.getElementById("active-index-label");
     // Cumulative creations series, kept separately so the summary can show
-    // «المقالات المنشأة» even when the chart displays another metric.
+    // "Created articles" even when the chart displays another metric.
     var articlesCache = new Map();
 
     function setLoading(active) {
@@ -1089,7 +1203,7 @@
 
     var INTERVALS = { "1m": 60, "5m": 300, "10m": 600, "15m": 900, "1h": 3600, "2h": 7200, "1d": 86400, "1w": 604800, "1M": 2592000 };
     var METRICS = ["edits", "articles", "bytes", "net", "perArticle"];
-    // «الفترة» and «الفاصل» are independent: a range only fixes how much
+    // "Range" and "interval" are independent: a range only fixes how much
     // wall-clock time to request, never which candle interval to draw.
     var RANGE_SECONDS = {
       "1h": 3600, "6h": 21600, "12h": 43200, "1d": 86400, "2d": 172800,
@@ -1139,7 +1253,7 @@
     // A known range never changes the interval; an unknown one is ignored.
     var currentRange = hasKey(RANGE_SECONDS, requestedRange) ? requestedRange : "";
     var STATUS_KEYS = ["all", "live", "redirected", "deleted"];
-    var STATUS_LABELS = { live: "قائمة", redirected: "محوّلة", deleted: "محذوفة" };
+    var STATUS_LABELS = { live: IS.statusLive, redirected: IS.statusRedirected, deleted: IS.statusDeleted };
     var requestedStatus = (urlParams.get("status") || "").toLowerCase();
     var currentStatus = STATUS_KEYS.indexOf(requestedStatus) !== -1 ? requestedStatus : "all";
     function statusQuery() {
@@ -1208,7 +1322,7 @@
     }
 
     // ---------- counts for the active range/symbol/filter ----------
-    // «التعديلات» is the summed volume of the visible buckets; the volume
+    // "Edits" is the summed volume of the visible buckets; the volume
     // series counts stored events per bucket for every metric. Creations come
     // from the cumulative «articles» series: last close minus the close/open
     // balance before the first visible bucket.
@@ -1255,10 +1369,10 @@
         last: candles[total - 1].time + step,
       };
       paintTimeSummary();
-      var note = "الفترة " + legendStamp(loadedWindow.first) + " إلى " +
-        legendStamp(loadedWindow.last) + " UTC · الفاصل " +
-        (INTERVAL_LABELS[currentInterval] || currentInterval) + " · " + total + " فترة";
-      if (createdText === "—") note += " · تعذّر جلب عدّاد المقالات";
+      var note = IS.periodPrefix + legendStamp(loadedWindow.first) + IS.toWord +
+        legendStamp(loadedWindow.last) + " UTC" + IS.intervalPrefix +
+        (INTERVAL_LABELS[currentInterval] || currentInterval) + " · " + total + IS.periodCountSuffix;
+      if (createdText === "—") note += IS.couldNotFetchArticlesCounter;
       setSummaryCaption(note);
     }
     function afterData(data, seq) {
@@ -1305,7 +1419,7 @@
       var strong = document.createElement("strong");
       strong.textContent = value;
       // The full "YYYY-MM-DD HH:MM UTC" timestamp is wider than a 7rem card.
-      if (label === "آخر تعديل") {
+      if (label === IS.lastEdit) {
         strong.dir = "ltr";
         strong.style.whiteSpace = "normal";
         strong.style.textAlign = "end";
@@ -1328,20 +1442,20 @@
         .then(function (user) {
           if (seq !== statsSeq || symbol !== currentSymbol || requestStatus !== currentStatus) return;
           var gap = user.avg_gap_s
-            ? (user.avg_gap_s < 3600 ? Math.max(1, Math.floor(user.avg_gap_s / 60)) + " د" : Math.floor(user.avg_gap_s / 3600) + " س")
+            ? (user.avg_gap_s < 3600 ? Math.max(1, Math.floor(user.avg_gap_s / 60)) + " " + IS.minShort : Math.floor(user.avg_gap_s / 3600) + " " + IS.hourShort)
             : "—";
           var last = user.last_ts
             ? new Date(user.last_ts * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC"
             : "—";
           var stats = [
-            ["التعديلات", fmt(user.edits_total)],
-            ["المقالات", fmt(user.articles_total)],
-            ["البايتات المضافة", fmt(user.bytes_total)],
-            ["صافي البايتات", fmt(user.net_total)],
-            ["تعديلات اليوم", fmt(user.edits_today)],
-            ["متوسط الفاصل بين التعديلات", gap],
-            ["المتوسط المتحرك (7 أيام)", Number(user.moving_7d || 0).toFixed(1)],
-            ["آخر تعديل", last],
+            [IS.edits, fmt(user.edits_total)],
+            [IS.articles, fmt(user.articles_total)],
+            [IS.bytesAdded, fmt(user.bytes_total)],
+            [IS.netBytes, fmt(user.net_total)],
+            [IS.editsToday, fmt(user.edits_today)],
+            [IS.avgGap, gap],
+            [IS.moving7d, Number(user.moving_7d || 0).toFixed(1)],
+            [IS.lastEdit, last],
           ];
           statsBox.innerHTML = "";
           stats.forEach(function (row) { statsBox.appendChild(statValue(row[0], row[1])); });
@@ -1369,7 +1483,7 @@
       return String(name || "").replace(/ /g, "_");
     }
     function userPageUrl(name) {
-      return "https://ar.wikipedia.org/wiki/" + encodeURIComponent("مستخدم:" + wikiName(name));
+      return "https://ar.wikipedia.org/wiki/" + encodeURIComponent("{{ t.wiki_user_namespace }}:" + wikiName(name));
     }
     function contributionsUrl(name) {
       return "https://ar.wikipedia.org/wiki/Special:Contributions/" + encodeURIComponent(wikiName(name));
@@ -1465,7 +1579,7 @@
       if (rangeEl) {
         rangeEl.textContent = currentRange && typeof timeLabel === "function"
           ? " — " + timeLabel(rangeButtons, "data-range", currentRange)
-          : " — كل المسابقة";
+          : IS.allCompetition;
       }
       links.forEach(function (link) {
         var box = link.querySelector("[data-counts]");
@@ -1478,7 +1592,7 @@
           box.removeAttribute("aria-label");
           return;
         }
-        var text = fmt(counts.articles) + " مقالة · " + fmt(counts.edits) + " تعديل";
+        var text = fmt(counts.articles) + " " + IS.articleWord + " · " + fmt(counts.edits) + " " + IS.editWord;
         box.hidden = false;
         box.textContent = text;
         box.title = text;
@@ -1550,7 +1664,7 @@
       sortButtons.forEach(function (button) {
         if (failed) {
           button.setAttribute("aria-disabled", "true");
-          button.title = "تعذّر تحميل بيانات الترتيب، اضغط لإعادة المحاولة.";
+          button.title = IS.noRankDataRetry;
         } else {
           button.removeAttribute("aria-disabled");
           button.removeAttribute("title");
@@ -1583,7 +1697,7 @@
           if (requestStatus !== currentStatus) return;
           homePromise = null;
           setHomeFailed(true);
-          setArticlesMessage("تعذّر تحميل بيانات الترتيب/المقالات.");
+          setArticlesMessage(IS.loadRankArticlesError);
         });
       homePromise = promise;
       return promise;
@@ -1592,7 +1706,7 @@
       if (!articlesBody) return;
       var name = userName();
       if (!name) {
-        setArticlesMessage("لا بيانات لعرض المقالات.");
+        setArticlesMessage(IS.noArticlesData);
         return;
       }
       var cacheKey = name + "|" + currentStatus;
@@ -1600,7 +1714,7 @@
         paintUserArticles(userArticles[cacheKey], name);
         return;
       }
-      setArticlesMessage("جارٍ تحميل مقالات المستخدم…");
+      setArticlesMessage(IS.loadingUserArticles);
       var request = ++userArticlesRequest;
       var requestStatus = currentStatus;
       fetch("/api/home?view=user-articles&u=" + encodeURIComponent(name) + statusQuery(), { cache: "no-store" })
@@ -1617,7 +1731,7 @@
         })
         .catch(function () {
           if (request !== userArticlesRequest) return;
-          setArticlesMessage("تعذّر تحميل مقالات المستخدم.");
+          setArticlesMessage(IS.loadUserArticlesError);
         });
     }
 
@@ -1625,7 +1739,7 @@
       if (!articlesBody || userName() !== name) return;
       rows = rows.slice(0, 8);
       if (!rows.length) {
-        setArticlesMessage("لا مقالات مسجلة لهذا المستخدم بعد.");
+        setArticlesMessage(IS.noUserArticlesYet);
         return;
       }
       articlesBody.innerHTML = "";
@@ -1710,22 +1824,22 @@
 
     // ---------- index sidebar groups + description ----------
     var INDEX_DESCRIPTIONS = {
-      articles: "عدد المقالات المنشأة تراكميًا خلال المسابقة.",
-      edits: "مجموع التعديلات المسجلة تراكميًا.",
-      existing: "تعديلات على مقالات قائمة لم ينشئها المشاركون.",
-      editors: "عدد المساهمين الفريدين تراكميًا.",
-      bytes: "مجموع البايتات المضافة تراكميًا.",
-      net: "صافي تغيّر حجم الصفحات تراكميًا.",
-      perArticle: "متوسط التعديلات لكل مقالة منشأة.",
-      articlesPerEditor: "متوسط المقالات لكل مساهم فريد.",
-      newEditors: "عدد المحررين الجدد الفريدين تراكميًا.",
-      creationShare: "نسبة المقالات المنشأة إلى مجموع التعديلات.",
-      avgBytes: "متوسط البايتات المضافة في كل تعديل.",
+      articles: IS.helpArticles,
+      edits: IS.helpEdits,
+      existing: IS.helpExisting,
+      editors: IS.helpEditors,
+      bytes: IS.helpBytes,
+      net: IS.helpNet,
+      perArticle: IS.helpPerArticle,
+      articlesPerEditor: IS.helpArticlesPerEditor,
+      newEditors: IS.helpNewEditors,
+      creationShare: IS.helpCreationShare,
+      avgBytes: IS.helpAvgBytes,
     };
     var INDEX_GROUPS = [
-      { label: "المحتوى", keys: ["articles", "edits", "existing", "bytes", "net"] },
-      { label: "المجتمع", keys: ["editors", "articlesPerEditor", "newEditors"] },
-      { label: "الجودة", keys: ["perArticle", "creationShare", "avgBytes"] },
+      { label: IS.groupContent, keys: ["articles", "edits", "existing", "bytes", "net"] },
+      { label: IS.groupCommunity, keys: ["editors", "articlesPerEditor", "newEditors"] },
+      { label: IS.groupQuality, keys: ["perArticle", "creationShare", "avgBytes"] },
     ];
     var indexDesc = document.getElementById("index-desc");
     if (indexDesc) indexDesc.textContent = INDEX_DESCRIPTIONS[currentSymbol] || "";
@@ -1795,13 +1909,13 @@
       copyFallback.value = url;
       copyFallback.focus();
       copyFallback.select();
-      setCopyStatus("انسخ الرابط من الحقل.");
+      setCopyStatus(IS.copyLinkPrompt);
     }
     function copyViewLink() {
       var url = location.href;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(url).then(function () {
-          setCopyStatus("تم نسخ رابط العرض.");
+          setCopyStatus(IS.copiedViewLink);
           setTimeout(function () { setCopyStatus(""); }, 2500);
         }).catch(function () {
           showCopyFallback(url);
@@ -1859,7 +1973,7 @@
     if (csvButton) {
       csvButton.addEventListener("click", function () {
         if (!csvRows.length) return;
-        var header = ["الوقت UTC", "افتتاح", "أعلى", "أدنى", "إغلاق", metricColumnLabel(), "الحجم"];
+        var header = [IS.csvTimeUtc, IS.csvOpen, IS.csvHigh, IS.csvLow, IS.csvClose, metricColumnLabel(), IS.csvVolume];
         downloadCsv(
           "kwwiki-" + filePart(currentSymbol, "symbol") + "-" + filePart(currentInterval, "interval") +
             "-" + filePart(currentMetric, "metric") + "-" + fileStamp() + ".csv",
@@ -1869,10 +1983,10 @@
     }
 
     if (typeof LightweightCharts === "undefined") {
-      container.textContent = "تعذّر تحميل مكتبة الرسم البياني.";
+      container.textContent = IS.chartLibLoadError;
       dataTableMessage(
-        "تعذّر تحميل مكتبة الرسم البياني، فلا توجد بيانات لعرضها.",
-        "تعذّر تحميل مكتبة الرسم البياني"
+        IS.chartLibLoadErrorNoData,
+        IS.chartLibLoadError
       );
       document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, #pan-older, #pan-newer, #range-select, #interval-select, #chart-type-select, #drawing-tool-select, #line-tool, #line-clear, .indicator-toggles input").forEach(function (el) {
         el.disabled = true;
@@ -1998,7 +2112,7 @@
       var active = document.fullscreenElement === chartFrame;
       fullscreenButton.setAttribute("aria-pressed", active ? "true" : "false");
       fullscreenButton.classList.toggle("active", active);
-      fullscreenButton.textContent = active ? "خروج من الشاشة" : "ملء الشاشة";
+      fullscreenButton.textContent = active ? IS.exitFullscreen : IS.enterFullscreen;
     }
     if (fullscreenButton) {
       fullscreenButton.addEventListener("click", function () {
@@ -2190,7 +2304,7 @@
         lineWidth: 1,
         lineStyle: LightweightCharts.LineStyle.Dashed,
         axisLabelVisible: true,
-        title: "خط " + index,
+        title: IS.priceLineN + index,
       });
     }
     function paintUndoOption() {
@@ -2200,10 +2314,10 @@
       var count = priceLines.length;
       if (!lineClearButton) return;
       lineClearButton.disabled = count === 0;
-      lineClearButton.textContent = count ? "مسح الخطوط (" + count + ")" : "مسح الخطوط";
+      lineClearButton.textContent = count ? (IS.clearLinesN + count + ")") : IS.clearLines;
       lineClearButton.title = count
-        ? "امسح " + count + (count === 1 ? " خط سعر" : " من خطوط السعر")
-        : "لا توجد خطوط لمسحها";
+        ? (IS.clearNPriceLines + count + (count === 1 ? IS.priceLineWordOne : IS.priceLinesWordMany))
+        : "{{ t.reset }}";
     }
     function setLineMode(on) {
       lineModeOn = !!on;
@@ -2243,7 +2357,7 @@
     // ---------- two-click overlays (trend line, rectangle) ----------
     // Drawings are anchored to (time, price) pairs, never to pixels, so the
     // SVG overlay is reprojected on every zoom, pan and resize. Stored in
-    // memory for the session; مسح الكل drops them together with price lines.
+    // memory for the session; clear-all drops them together with price lines.
     var SVG_NS = "http://www.w3.org/2000/svg";
     var DRAWING_TOOLS = { none: true, priceline: true, trend: true, rect: true };
     var activeTool = "none";
@@ -2434,19 +2548,19 @@
     chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleDrawings);
     function drawingHint() {
       if (activeTool === "priceline") {
-        return "خط السعر مسلّح: انقر على المخطط لإضافة خط أفقي. اضغط Esc للإلغاء.";
+        return IS.priceLineArmed;
       }
       if (activeTool === "trend") {
         return pendingAnchor
-          ? "خط الاتجاه: انقر نقطة النهاية أو حرّك بالأسهم واضغط Enter. Esc للإلغاء."
-          : "خط الاتجاه مسلّح: انقر نقطة البداية ثم نقطة النهاية، أو حرّك بالأسهم واضغط Enter. Esc للإلغاء.";
+          ? IS.trendSecondPoint
+          : IS.trendFirstPoint;
       }
       if (activeTool === "rect") {
         return pendingAnchor
-          ? "المستطيل: انقر الزاوية المقابلة أو حرّك بالأسهم واضغط Enter. Esc للإلغاء."
-          : "المستطيل مسلّح: انقر الزاوية الأولى ثم الزاوية المقابلة، أو حرّك بالأسهم واضغط Enter. Esc للإلغاء.";
+          ? IS.rectSecondPoint
+          : IS.rectFirstPoint;
       }
-      return "أدوات الرسم: «خط سعر أفقي» بنقرة واحدة، و«خط اتجاه» أو «مستطيل» بنقرتين. اضغط Esc للإلغاء.";
+      return IS.drawingHelpDefault;
     }
     function paintDrawingHint() {
       if (drawingStatus) drawingStatus.textContent = drawingHint();
@@ -2480,7 +2594,7 @@
       var lastDrawing = drawings.length ? drawings[drawings.length - 1] : null;
       var lastLine = priceLines.length ? priceLines[priceLines.length - 1] : null;
       if (!lastDrawing && !lastLine) {
-        if (drawingStatus) drawingStatus.textContent = "لا يوجد رسم أو خط سعر للتراجع عنه.";
+        if (drawingStatus) drawingStatus.textContent = IS.noDrawingToUndo;
         return;
       }
       if (lastDrawing && (!lastLine || lastDrawing.seq > lastLine.seq)) {
@@ -2491,7 +2605,7 @@
         // the array and its native chart line would stay visible forever.
         detachPriceLines();
         priceLines.pop();
-        // Re-create the remaining lines so their «خط N» labels stay 1..n.
+        // Re-create the remaining lines so their line labels stay 1..n.
         attachPriceLines();
         paintLineControls();
       }
@@ -2499,7 +2613,7 @@
       if (drawingSelect) drawingSelect.value = "none";
       paintDrawingHint();
       paintUndoOption();
-      if (drawingStatus) drawingStatus.textContent = "تم التراجع عن آخر عنصر. Esc للإلغاء.";
+      if (drawingStatus) drawingStatus.textContent = IS.undoDone;
     }
     function anchorFromPoint(point) {
       if (!point) return null;
@@ -2532,7 +2646,7 @@
       var anchor = anchorFromPoint(point);
       if (!anchor) {
         if (drawingStatus) {
-          drawingStatus.textContent = "انقر داخل منطقة الرسم قرب الشموع لاختيار النقطة.";
+          drawingStatus.textContent = IS.pickPointInside;
         }
         return;
       }
@@ -2544,7 +2658,7 @@
         return;
       }
       if (anchor.time === pendingAnchor.time && anchor.price === pendingAnchor.price) {
-        if (drawingStatus) drawingStatus.textContent = "حرّك المؤشر بالأسهم ثم اضغط Enter لاختيار نقطة مختلفة.";
+        if (drawingStatus) drawingStatus.textContent = IS.moveCursorHint;
         return;
       }
       drawings.push({ type: activeTool, from: pendingAnchor, to: anchor, seq: ++actionSeq });
@@ -2796,7 +2910,7 @@
         return candle.low > 0 && candle.close > 0;
       });
       logToggle.disabled = !positive;
-      logToggle.title = positive ? "مقياس لوغاريتمي للسعر" : "المقياس اللوغاريتمي يحتاج قيمًا موجبة كلها";
+      logToggle.title = positive ? IS.logScaleTitle : IS.logScaleNeedsPositive;
       if (!positive) logToggle.checked = false;
       applyScaleMode();
     }
@@ -2893,17 +3007,17 @@
       return value;
     }
 
-    // One line that spells out the current time selection, so «النطاق» and
-    // «الفاصل» never rely on subtle button styling alone.
+    // One line that spells out the current time selection, so range and
+    // interval never rely on subtle button styling alone.
     function paintTimeSummary() {
       if (!rangeSummary) return;
       var rangeText = loadedWindow
-        ? "المعروض: " + legendStamp(loadedWindow.first) + " ← " + legendStamp(loadedWindow.last)
+        ? IS.shownPrefix + legendStamp(loadedWindow.first) + " ← " + legendStamp(loadedWindow.last)
         : (currentRange
-          ? "المعروض: " + timeLabel(rangeButtons, "data-range", currentRange)
-          : "المعروض: كل البيانات المحمّلة");
+          ? IS.shownPrefix + timeLabel(rangeButtons, "data-range", currentRange)
+          : IS.shownPrefix + IS.allLoadedData);
       rangeSummary.textContent =
-        rangeText + " · الفاصل: " + timeLabel(intervalButtons, "data-interval", currentInterval);
+        rangeText + IS.intervalLabelPrefix + timeLabel(intervalButtons, "data-interval", currentInterval);
     }
 
     function paintIntervalButtons() {
@@ -2922,7 +3036,7 @@
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
       });
-      // No stored range means «all loaded data»; show that as «الكل» rather
+      // No stored range means all loaded data; show that as 'all' rather
       // than a blank select.
       if (rangeSelect) rangeSelect.value = currentRange;
       paintTimeSummary();
@@ -2942,8 +3056,8 @@
         ? RANGE_SECONDS[currentRange]
         : requestedCount() * (INTERVALS[currentInterval] || 300);
     }
-    // «أحدث» only makes sense while the view sits before the newest bucket;
-    // «أقدم» stops before the oldest useful window (to=start is empty).
+    // 'Latest' only makes sense while the view sits before the newest bucket;
+    // 'Oldest' stops before the oldest useful window (to=start is empty).
     function paintPanButtons() {
       var blocked = noSymbols || !currentSymbol;
       var step = panStep();
@@ -3047,22 +3161,22 @@
     function activeMetricLabel() {
       if (mode === "index") return heading.textContent.trim();
       var active = metricButtons.find(function (button) { return button.classList.contains("active"); });
-      return active ? active.textContent.trim() : "القيمة";
+      return active ? active.textContent.trim() : IS.valueWord;
     }
 
     // ---------- accessible data table (mirrors the crosshair row) ----------
     var INTERVAL_LABELS = {
-      "1m": "دقيقة واحدة", "5m": "5 دقائق", "10m": "10 دقائق", "15m": "15 دقيقة",
-      "1h": "ساعة", "2h": "ساعتين", "1d": "يوم", "1w": "أسبوع", "1M": "شهر",
+      "1m": IS.minuteOne, "5m": IS.minutes5, "10m": IS.minutes10, "15m": IS.minutes15,
+      "1h": IS.hourOne, "2h": IS.hoursTwo, "1d": IS.dayOne, "1w": IS.weekOne, "1M": IS.monthOne,
     };
     function seriesName() {
       var link = links.find(function (item) { return keyOf(item) === currentSymbol; });
       return link ? nameOf(link) : (root.getAttribute("data-selected") || currentSymbol || "");
     }
     function metricColumnLabel() {
-      if (mode === "index") return seriesName() || "القيمة";
+      if (mode === "index") return seriesName() || IS.valueWord;
       var active = metricButtons.find(function (button) { return button.classList.contains("active"); });
-      return active ? active.textContent.trim() : "القيمة";
+      return active ? active.textContent.trim() : IS.valueWord;
     }
     function dataTableMessage(text, chartLabel) {
       if (dataTableCaption) dataTableCaption.textContent = text;
@@ -3096,8 +3210,8 @@
       var candles = (latest && latest.candles) || [];
       if (!candles.length) {
         dataTableMessage(
-          "لا توجد نقاط محمّلة لـ «" + name + "» بعد؛ ستظهر بعد أول تحديث.",
-          "مخطط شموع لـ " + name + " — " + emptyDataMessage()
+          IS.noPointsForName + name + IS.afterFirstUpdate,
+          IS.candleChartFor + name + " — " + emptyDataMessage()
         );
         return;
       }
@@ -3106,9 +3220,9 @@
       var metricText = metricLabel === name ? "" : metricLabel;
       if (dataTableCaption) {
         dataTableCaption.textContent =
-          name + (metricText ? " — " + metricText : "") + "، تبويب " + intervalLabel + "، " +
-          candles.length + " نقطة بتوقيت UTC (" +
-          (metricText ? "عمود «" + metricLabel + "» يعرض قيمة الإغلاق)." : "عمود «إغلاق» هو قيمة المؤشر).");
+          name + (metricText ? " — " + metricText : "") + ", " + IS.tabWord + intervalLabel + ", " +
+          candles.length + IS.pointsUtc +
+          (metricText ? "«" + metricLabel + IS.colShowsCloseValue : IS.closeColShowsClose);
       }
       if (dataTableCount) dataTableCount.textContent = "(" + candles.length + ")";
       dataTableBody.innerHTML = "";
@@ -3136,8 +3250,8 @@
       if (csvButton) csvButton.disabled = csvRows.length === 0;
       container.setAttribute(
         "aria-label",
-        "مخطط شموع لـ " + name + (metricText ? " — " + metricText : "") + "، " + candles.length +
-          " نقطة من " + first + " إلى " + last + " (UTC)"
+        IS.candleChartFor + name + (metricText ? " — " + metricText : "") + ", " + candles.length +
+          IS.pointsFrom + first + IS.toWord3 + last + IS.utcParen
       );
     }
 
@@ -3220,7 +3334,7 @@
       latest = data;
       indexTimeSeries();
       // Fill the range row from the loaded candles before any chart work, so
-      // the first paint can never show an empty «أعلى قيمة / أدنى قيمة» row
+      // the first paint can never show an empty highest/lowest value row
       // even if the scale is not ready or a later chart call throws.
       updateRangeLegend(null);
       resetLegend();
@@ -3247,7 +3361,7 @@
       var link = links.find(function (item) { return keyOf(item) === currentSymbol; });
       if (link) heading.textContent = nameOf(link);
       if (activeIndexLabel && mode === "index" && link) {
-        activeIndexLabel.textContent = currentSymbol === "articles" ? "المقالات المنشأة" : nameOf(link);
+        activeIndexLabel.textContent = currentSymbol === "articles" ? IS.createdArticles : nameOf(link);
       }
       links.forEach(function (item) {
         var active = keyOf(item) === currentSymbol;
@@ -3282,12 +3396,12 @@
         return;
       }
       setLoading(true);
-      setStatus("جارٍ تحميل البيانات…", "loading");
-      setSummaryCaption("جارٍ تحديث الملخص…");
+      setStatus("{{ t.loading }}", "loading");
+      setSummaryCaption(IS.updatingSummary);
       var loadingName = seriesName();
       dataTableMessage(
-        "جارٍ تحميل بيانات «" + loadingName + "»…",
-        "مخطط شموع لـ " + loadingName + "، جارٍ التحميل"
+        IS.loadingDataFor + loadingName + "»…",
+        IS.candleChartFor + loadingName + IS.chartLoadingFor
       );
       var params = new URLSearchParams({
         mode: mode,
@@ -3316,14 +3430,14 @@
           // A failed first load has no candles to summarise; keep the legend
           // out of the way instead of showing labels without values.
           if (!latest) legend.hidden = true;
-          setSummaryCaption("تعذّر تحديث الملخص. تحقّق من الاتصال ثم أعد المحاولة.");
+          setSummaryCaption(IS.summaryUpdateError);
           setStatus(
-            "تعذّر تحميل بيانات «" + loadingName + "». تحقّق من الاتصال ثم أعد المحاولة أو اضغط مفتاح R.",
+            IS.loadDataForError + loadingName + IS.checkConnectionRetry,
             "error"
           );
           dataTableMessage(
-            "تعذّر تحميل بيانات «" + loadingName + "».",
-            "تعذّر تحميل مخطط «" + loadingName + "»"
+            IS.loadDataForError + loadingName + "».",
+            IS.couldNotLoadChartFor + loadingName + "»"
           );
         });
     }
@@ -3478,7 +3592,7 @@
     // series request.
     function selectInterval(key) {
       if (!hasKey(INTERVALS, key)) return;
-      // The interval is independent of «الفترة»: it never clears the range.
+      // The interval is independent of range: it never clears the range.
       currentInterval = key;
       paintIntervalButtons();
       paintRangeButtons();
@@ -3523,7 +3637,7 @@
       sortLinks();
       syncUrl();
       if (mode === "user") {
-        if (articlesBody) setArticlesMessage("جارٍ تحميل مقالات المستخدم…");
+        if (articlesBody) setArticlesMessage(IS.loadingUserArticles);
         loadHome();
         loadRangeCounts();
         loadUserStats(currentSymbol);
@@ -3590,7 +3704,7 @@
       toggle.addEventListener("change", redraw);
     });
     logToggle.addEventListener("change", applyScaleMode);
-    // «ملاءمة» fits the loaded window; it never changes «الفترة» or «الفاصل».
+    // 'Fit' fits the loaded window; it never changes range or interval.
     // Zooming/panning client-side is always available on top of the window.
     function fitAll() {
       if (latest && latest.candles && latest.candles.length) {
@@ -3684,7 +3798,7 @@
       sortLinks();
       load();
       if (mode === "user") {
-        if (articlesBody) setArticlesMessage("جارٍ تحميل مقالات المستخدم…");
+        if (articlesBody) setArticlesMessage(IS.loadingUserArticles);
         loadHome();
         loadRangeCounts();
         loadUserStats(currentSymbol);

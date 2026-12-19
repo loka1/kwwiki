@@ -1,5 +1,5 @@
-use super::support::{get_with_state, live_state};
-use axum::http::StatusCode;
+use super::support::{get_full, get_with_state, live_state};
+use axum::http::{header, StatusCode};
 
 #[tokio::test]
 async fn stock_pages_render() {
@@ -32,4 +32,78 @@ async fn stock_pages_render() {
         get_with_state(live_state(), "/indices?u=articles&status=redirected").await;
     assert_eq!(status, StatusCode::OK);
     assert!(redirected.contains("value=\"redirected\" selected"));
+}
+
+#[tokio::test]
+async fn users_page_renders_english_locale() {
+    let (status, headers, body) = get_full(live_state(), "/users?lang=en").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=en"));
+    assert!(body.contains(r#"<html lang="en" dir="ltr">"#));
+    assert!(body.contains("Users"));
+}
+
+#[tokio::test]
+async fn indices_page_renders_english_locale() {
+    let (status, headers, body) = get_full(live_state(), "/indices?lang=en").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=en"));
+    assert!(body.contains(r#"<html lang="en" dir="ltr">"#));
+    assert!(body.contains("Indices"));
+}
+
+#[tokio::test]
+async fn users_page_renders_french_locale() {
+    let (status, headers, body) = get_full(live_state(), "/users?lang=fr").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=fr"));
+    assert!(body.contains(r#"<html lang="fr" dir="ltr">"#));
+}
+
+#[tokio::test]
+async fn users_page_renders_german_locale() {
+    let (status, headers, body) = get_full(live_state(), "/users?lang=de").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=de"));
+    assert!(body.contains(r#"<html lang="de" dir="ltr">"#));
+}
+
+#[tokio::test]
+async fn indices_page_renders_french_locale() {
+    let (status, headers, body) = get_full(live_state(), "/indices?lang=fr").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=fr"));
+    assert!(body.contains(r#"<html lang="fr" dir="ltr">"#));
+}
+
+#[tokio::test]
+async fn indices_page_renders_german_locale() {
+    let (status, headers, body) = get_full(live_state(), "/indices?lang=de").await;
+    assert_eq!(status, StatusCode::OK);
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=de"));
+    assert!(body.contains(r#"<html lang="de" dir="ltr">"#));
 }

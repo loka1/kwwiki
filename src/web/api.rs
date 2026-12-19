@@ -632,6 +632,7 @@ mod tests {
         let query = SymbolQuery {
             u: Some("Nope".into()),
             status: None,
+            lang: None,
         };
         let (status, Json(body)) = api_user(State(state), Ok(Query(query)))
             .await
