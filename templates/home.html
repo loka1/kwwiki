@@ -702,7 +702,7 @@
         </li>
       </ul>
     </div>
-    <details class="chart-data" id="pulse-data">
+    <details class="chart-data" id="pulse-data" open>
       <summary>{{ t.show_data_table }} <span class="chart-data-count" id="pulse-data-count"></span></summary>
       <div class="chart-data-scroll" tabindex="0" role="region" aria-label="{{ t.groups_pulse_table_aria }}">
         <table class="chart-data-table">
@@ -758,7 +758,7 @@
           </div>
         </div>
       </div>
-      <details class="chart-data" id="participation-data">
+      <details class="chart-data" id="participation-data" open>
         <summary>{{ t.show_data_table }} <span class="chart-data-count" id="participation-data-count"></span></summary>
         <div class="chart-data-scroll" tabindex="0" role="region" aria-label="{{ t.participation_table_aria }}">
           <table class="chart-data-table">
@@ -1079,7 +1079,7 @@
       </div>
     </div>
   </div>
-  <details class="chart-data" id="activity-data">
+  <details class="chart-data" id="activity-data" open>
     <summary>{{ t.show_data_table }} <span class="chart-data-count" id="activity-data-count"></span></summary>
     <div class="chart-data-scroll" tabindex="0" role="region" aria-label="{{ t.hourly_activity_table_aria }}">
       <table class="chart-data-table">
@@ -4414,27 +4414,6 @@
         schedulePartIndicators();
       });
     }
-  })();
-</script>
-<script>
-  // Folds are open in the markup, so they work with JavaScript disabled.
-  // With JavaScript on, compact viewports start with the secondary sections
-  // collapsed while desktop keeps them open; native <details> still owns every
-  // toggle, so no click handler can break the range selector or the charts.
-  (function () {
-    var folds = Array.prototype.slice.call(document.querySelectorAll("details.fold"));
-    if (!folds.length || !window.matchMedia) return;
-    var narrow = window.matchMedia("(max-width: 760px)");
-    function apply(collapse) {
-      folds.forEach(function (fold) {
-        if (collapse) fold.removeAttribute("open");
-        else fold.setAttribute("open", "");
-      });
-    }
-    apply(narrow.matches);
-    function onChange(event) { apply(event.matches); }
-    if (narrow.addEventListener) narrow.addEventListener("change", onChange);
-    else if (narrow.addListener) narrow.addListener(onChange);
   })();
 </script>
 {% endblock %}
