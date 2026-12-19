@@ -342,11 +342,15 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.4rem 0.5rem;
-    margin-block: 0.5rem 0.35rem;
+    margin-block: 0 0.35rem;
+    padding: 0.45rem 0.5rem;
     min-inline-size: 0;
     max-inline-size: 100%;
     position: relative;
     z-index: 5;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
   }
   .chart-toolbar .chart-select {
     flex: 0 1 auto;
@@ -854,6 +858,71 @@
     </div>
     {% endif %}
 
+
+
+    <div class="chart-controls" aria-label="{{ t.chart_controls_aria }}" hidden>
+      <section class="filter-cluster" aria-labelledby="tool-range-label" hidden>
+        <span class="filter-cluster-label" id="tool-range-label">{{ t.period }}</span>
+        <div class="mini-tabs" id="range-tabs" role="group" aria-label="{{ t.range_label }}" hidden>
+          <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">{{ t.range_1h }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="6h" aria-pressed="false">{{ t.range_6h_short }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="12h" aria-pressed="false">{{ t.range_12h_short }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="1d" aria-pressed="false">{{ t.range_today }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="2d" aria-pressed="false">{{ t.range_2d }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="3d" aria-pressed="false">{{ t.range_3d }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="1w" aria-pressed="false">{{ t.range_1w }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="2w" aria-pressed="false">{{ t.range_2w }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="1M" aria-pressed="false">{{ t.range_1m }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="3m" aria-pressed="false">{{ t.range_3m }}</button>
+          <button type="button" class="mini-tab range-tab" data-range="all" aria-pressed="false">{{ t.range_all }}</button>
+        </div>
+        <span class="filter-sub-label" id="tool-interval-label" hidden>{{ t.every_word }}</span>
+        <div class="interval-tabs" id="interval-tabs" role="group" aria-label="{{ t.interval_per_candle_aria }}" hidden>
+          <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false" title="{{ t.every_minute }}">{{ t.interval_1m }}</button>
+          <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true" title="{{ t.every_5_minutes }}">{{ t.interval_5m }}</button>
+          <button type="button" class="interval-tab" data-interval="10m" aria-pressed="false" title="{{ t.every_10_minutes }}">{{ t.interval_10m }}</button>
+          <button type="button" class="interval-tab" data-interval="15m" aria-pressed="false" title="{{ t.every_15_minutes }}">{{ t.interval_15m }}</button>
+          <button type="button" class="interval-tab" data-interval="1h" aria-pressed="false" title="{{ t.every_hour }}">{{ t.interval_1h_full }}</button>
+          <button type="button" class="interval-tab" data-interval="2h" aria-pressed="false" title="{{ t.every_2_hours }}">{{ t.interval_2h_full }}</button>
+          <button type="button" class="interval-tab" data-interval="1d" aria-pressed="false" title="{{ t.every_day }}">{{ t.interval_1d_full }}</button>
+          <button type="button" class="interval-tab" data-interval="1w" aria-pressed="false" title="{{ t.every_week }}">{{ t.interval_1w }}</button>
+          <button type="button" class="interval-tab" data-interval="1M" aria-pressed="false" title="{{ t.every_month }}">{{ t.interval_1mo }}</button>
+        </div>
+      </section>
+      {% if mode != "user" %}
+      <span id="tool-indicator-label" hidden>{{ t.indicator_label }}</span>
+      {% endif %}
+      <section class="filter-cluster" aria-labelledby="tool-display-label" hidden>
+        <span class="filter-cluster-label" id="tool-display-label">{{ t.display_label }}</span>
+        <div class="chart-types" id="chart-types" role="group" aria-label="{{ t.chart_type_group_aria }}" hidden>
+          <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">{{ t.candles_word }}</button>
+          <button type="button" class="chart-type-tab" data-chart="heikin" aria-pressed="false" title="{{ t.heikin_ashi }}">{{ t.heikin_ashi }}</button>
+          <button type="button" class="chart-type-tab" data-chart="bars" aria-pressed="false" title="{{ t.bars_word }}">{{ t.bars_word }}</button>
+          <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">{{ t.line_word }}</button>
+          <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">{{ t.area_word }}</button>
+        </div>
+        <button type="button" id="fit-chart-compat" class="fit-button" title="{{ t.fit_title }}" hidden>{{ t.fit_button }}</button>
+      </section>
+    </div>
+
+    <div class="stock-summary" id="stock-summary" aria-label="{{ t.current_period_summary_aria }}">
+      <div class="summary-cards">
+        <div class="summary-card">
+          <span class="summary-label">{{ t.total_edits_label }}</span>
+          <strong class="summary-value" id="summary-edits">—</strong>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">{{ t.articles_created_label }}</span>
+          <strong class="summary-value" id="summary-created">—</strong>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">{{ t.avg_edits_per_period }}</span>
+          <strong class="summary-value" id="summary-avg">—</strong>
+        </div>
+      </div>
+      <p class="summary-caption" id="summary-caption" role="status" aria-live="polite">{{ t.loading }}</p>
+    </div>
+
     <div class="chart-toolbar" id="chart-toolbar" aria-label="{{ t.chart_controls_aria }}">
       <div class="chart-selects" id="chart-selects" role="group" aria-label="{{ t.chart_choices_aria }}">
         <label class="chart-select">
@@ -988,69 +1057,6 @@
         <p class="chart-status-note" id="article-status-note">{{ t.article_status_note }}</p>
       </div>
       <span class="tool-current" id="range-summary" aria-live="polite">{{ t.all_data }}</span>
-    </div>
-
-    <div class="chart-controls" aria-label="{{ t.chart_controls_aria }}" hidden>
-      <section class="filter-cluster" aria-labelledby="tool-range-label" hidden>
-        <span class="filter-cluster-label" id="tool-range-label">{{ t.period }}</span>
-        <div class="mini-tabs" id="range-tabs" role="group" aria-label="{{ t.range_label }}" hidden>
-          <button type="button" class="mini-tab range-tab" data-range="1h" aria-pressed="false">{{ t.range_1h }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="6h" aria-pressed="false">{{ t.range_6h_short }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="12h" aria-pressed="false">{{ t.range_12h_short }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="1d" aria-pressed="false">{{ t.range_today }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="2d" aria-pressed="false">{{ t.range_2d }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="3d" aria-pressed="false">{{ t.range_3d }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="1w" aria-pressed="false">{{ t.range_1w }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="2w" aria-pressed="false">{{ t.range_2w }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="1M" aria-pressed="false">{{ t.range_1m }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="3m" aria-pressed="false">{{ t.range_3m }}</button>
-          <button type="button" class="mini-tab range-tab" data-range="all" aria-pressed="false">{{ t.range_all }}</button>
-        </div>
-        <span class="filter-sub-label" id="tool-interval-label" hidden>{{ t.every_word }}</span>
-        <div class="interval-tabs" id="interval-tabs" role="group" aria-label="{{ t.interval_per_candle_aria }}" hidden>
-          <button type="button" class="interval-tab" data-interval="1m" aria-pressed="false" title="{{ t.every_minute }}">{{ t.interval_1m }}</button>
-          <button type="button" class="interval-tab active" data-interval="5m" aria-pressed="true" title="{{ t.every_5_minutes }}">{{ t.interval_5m }}</button>
-          <button type="button" class="interval-tab" data-interval="10m" aria-pressed="false" title="{{ t.every_10_minutes }}">{{ t.interval_10m }}</button>
-          <button type="button" class="interval-tab" data-interval="15m" aria-pressed="false" title="{{ t.every_15_minutes }}">{{ t.interval_15m }}</button>
-          <button type="button" class="interval-tab" data-interval="1h" aria-pressed="false" title="{{ t.every_hour }}">{{ t.interval_1h_full }}</button>
-          <button type="button" class="interval-tab" data-interval="2h" aria-pressed="false" title="{{ t.every_2_hours }}">{{ t.interval_2h_full }}</button>
-          <button type="button" class="interval-tab" data-interval="1d" aria-pressed="false" title="{{ t.every_day }}">{{ t.interval_1d_full }}</button>
-          <button type="button" class="interval-tab" data-interval="1w" aria-pressed="false" title="{{ t.every_week }}">{{ t.interval_1w }}</button>
-          <button type="button" class="interval-tab" data-interval="1M" aria-pressed="false" title="{{ t.every_month }}">{{ t.interval_1mo }}</button>
-        </div>
-      </section>
-      {% if mode != "user" %}
-      <span id="tool-indicator-label" hidden>{{ t.indicator_label }}</span>
-      {% endif %}
-      <section class="filter-cluster" aria-labelledby="tool-display-label" hidden>
-        <span class="filter-cluster-label" id="tool-display-label">{{ t.display_label }}</span>
-        <div class="chart-types" id="chart-types" role="group" aria-label="{{ t.chart_type_group_aria }}" hidden>
-          <button type="button" class="chart-type-tab active" data-chart="candles" aria-pressed="true">{{ t.candles_word }}</button>
-          <button type="button" class="chart-type-tab" data-chart="heikin" aria-pressed="false" title="{{ t.heikin_ashi }}">{{ t.heikin_ashi }}</button>
-          <button type="button" class="chart-type-tab" data-chart="bars" aria-pressed="false" title="{{ t.bars_word }}">{{ t.bars_word }}</button>
-          <button type="button" class="chart-type-tab" data-chart="line" aria-pressed="false">{{ t.line_word }}</button>
-          <button type="button" class="chart-type-tab" data-chart="area" aria-pressed="false">{{ t.area_word }}</button>
-        </div>
-        <button type="button" id="fit-chart-compat" class="fit-button" title="{{ t.fit_title }}" hidden>{{ t.fit_button }}</button>
-      </section>
-    </div>
-
-    <div class="stock-summary" id="stock-summary" aria-label="{{ t.current_period_summary_aria }}">
-      <div class="summary-cards">
-        <div class="summary-card">
-          <span class="summary-label">{{ t.total_edits_label }}</span>
-          <strong class="summary-value" id="summary-edits">—</strong>
-        </div>
-        <div class="summary-card">
-          <span class="summary-label">{{ t.articles_created_label }}</span>
-          <strong class="summary-value" id="summary-created">—</strong>
-        </div>
-        <div class="summary-card">
-          <span class="summary-label">{{ t.avg_edits_per_period }}</span>
-          <strong class="summary-value" id="summary-avg">—</strong>
-        </div>
-      </div>
-      <p class="summary-caption" id="summary-caption" role="status" aria-live="polite">{{ t.loading }}</p>
     </div>
 
     <div id="candle-chart" class="candle-chart" role="img" aria-label="{{ t.candles_word }}"
