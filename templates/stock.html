@@ -1059,96 +1059,10 @@
     min-inline-size: 4.5rem;
   }
 
-  /* compact side panels: descriptions on hover only */
+  /* chart side tools: one clean rail, descriptions on hover only */
   .chart-side {
     max-inline-size: 3.4rem;
   }
-  .chart-side-panel {
-    padding: 0.2rem;
-    gap: 0.2rem;
-    max-inline-size: 3.4rem;
-    align-items: stretch;
-  }
-  .chart-side-panel .chart-select-inline {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-  .chart-side-panel .drawing-status,
-  .chart-side-panel .chart-status-note {
-    display: none;
-    position: absolute;
-    inset-block-end: calc(100% + 0.35rem);
-    inset-inline-start: 0;
-    z-index: 30;
-    inline-size: max-content;
-    max-inline-size: min(18rem, calc(100vw - 2rem));
-    padding: 0.4rem 0.55rem;
-    background: var(--surface);
-    color: var(--fg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-1);
-    font-size: var(--fs-xs);
-    line-height: 1.5;
-    white-space: normal;
-  }
-  .chart-side-left .chart-side-panel .drawing-status {
-    inset-block-start: 0;
-    inset-block-end: auto;
-    inset-inline-start: calc(100% + 0.35rem);
-  }
-  .chart-side-right .chart-side-panel .chart-status-note {
-    inset-block-start: 0;
-    inset-block-end: auto;
-    inset-inline-end: calc(100% + 0.35rem);
-    inset-inline-start: auto;
-  }
-  .chart-side:hover .drawing-status,
-  .chart-side:focus-within .drawing-status,
-  .chart-side:hover .chart-status-note,
-  .chart-side:focus-within .chart-status-note {
-    display: block;
-  }
-  .chart-side-panel .chart-tool {
-    inline-size: 2rem;
-    min-inline-size: 2rem;
-    block-size: 2rem;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--fs-xs);
-  }
-  .chart-side-panel-actions {
-    position: relative;
-  }
-  .chart-side-left .chart-side-panel {
-    position: relative;
-  }
-
-  /* make compact side panels minimal */
-  .chart-side-panel {
-    background: transparent;
-    border: 0;
-    box-shadow: none;
-    backdrop-filter: none;
-    padding: 0;
-    min-block-size: 0;
-  }
-  .chart-side-panel-actions {
-    gap: 0.3rem;
-  }
-  .chart-side-right .chart-side-panel {
-    align-items: flex-end;
-  }
-
   .chart-topbar {
     position: static;
     inset: auto;
@@ -1161,13 +1075,6 @@
     background: var(--border-soft);
     margin-block: 0.1rem;
   }
-
-  .chart-side-left .chart-side-panel .chart-status-note {
-    inset-block-start: 2.8rem;
-    inset-block-end: auto;
-    inset-inline-start: calc(100% + 0.35rem);
-  }
-
   /* compact merged stats/summary block */
   .stock-overview-block {
     border: 1px solid var(--border);
@@ -1216,16 +1123,17 @@
   }
   .summary-cards[hidden] { display: none !important; }
 
-  /* chart tools in gutter (outside chart, not overlaying) */
+  /* chart tools in gutter (outside chart, never overlaying), always left */
   .chart-area-row {
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
   }
   .chart-area-row .chart-side {
-    position: static;
+    position: relative;
     inset: auto;
     z-index: auto;
+    order: 0;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
@@ -1235,12 +1143,58 @@
     padding-block-start: 0.25rem;
   }
   .chart-area-row .chart-frame {
+    order: 1;
     flex: 1 1 0;
     min-inline-size: 0;
   }
+  html[dir="rtl"] .chart-area-row .chart-side { order: 2; }
   .chart-area-row .chart-side .chart-rail {
     position: static;
+    inset: auto;
+    gap: 0.2rem;
+    padding: 0.25rem;
   }
+  .chart-area-row .chart-side .rail-btn {
+    inline-size: 1.85rem;
+    block-size: 1.85rem;
+    font-size: 0.68rem;
+  }
+  .chart-area-row .chart-side .drawing-status,
+  .chart-area-row .chart-side .chart-status-note {
+    display: none;
+    position: absolute;
+    inset-block-start: 0;
+    inset-block-end: auto;
+    inset-inline-start: calc(100% + 0.4rem);
+    inset-inline-end: auto;
+    z-index: 30;
+    inline-size: max-content;
+    max-inline-size: min(18rem, calc(100vw - 2rem));
+    margin: 0;
+    padding: 0.4rem 0.55rem;
+    background: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-1);
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+    white-space: normal;
+    text-align: start;
+  }
+  .chart-area-row .chart-side .chart-status-note { inset-block-start: 7rem; }
+  html[dir="rtl"] .chart-area-row .chart-side .drawing-status,
+  html[dir="rtl"] .chart-area-row .chart-side .chart-status-note {
+    inset-inline-start: auto;
+    inset-inline-end: calc(100% + 0.4rem);
+  }
+  .chart-area-row .chart-side:hover .drawing-status,
+  .chart-area-row .chart-side:focus-within .drawing-status,
+  .chart-area-row .chart-side:hover .chart-status-note,
+  .chart-area-row .chart-side:focus-within .chart-status-note {
+    display: block;
+  }
+  /* chart legend/load pill stay on the physical left, clear of price labels */
   .chart-area-row .candle-chart .chart-legend {
     inset-inline-start: 0.8rem;
     inset-inline-end: auto;
@@ -1248,6 +1202,14 @@
   }
   .chart-area-row .candle-chart .chart-load-pill {
     inset-inline-start: 0.8rem;
+  }
+  html[dir="rtl"] .chart-area-row .candle-chart .chart-legend {
+    inset-inline-start: auto;
+    inset-inline-end: 0.8rem;
+  }
+  html[dir="rtl"] .chart-area-row .candle-chart .chart-load-pill {
+    inset-inline-start: auto;
+    inset-inline-end: 0.8rem;
   }
 
   @media (max-width: 760px) {
@@ -1279,13 +1241,7 @@
     }
   }
 
-  .chart-area-row .chart-side-left .chart-side-panel .drawing-status,
-  .chart-area-row .chart-side-left .chart-side-panel .chart-status-note {
-    inset-inline-start: 0;
-    inset-inline-end: auto;
-    inset-block-start: auto;
-    inset-block-end: calc(100% + 0.35rem);
-  }
+  .chart-area-row .chart-side .chart-select[hidden] { display: none; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
 {% endblock %}
@@ -1495,8 +1451,8 @@
         <button type="button" class="rail-btn" data-drawing-pick="trend" aria-pressed="false" title="{{ t.trend_line }}">╱</button>
         <button type="button" class="rail-btn" data-drawing-pick="rect" aria-pressed="false" title="{{ t.rectangle }}">▭</button>
         <button type="button" class="rail-btn" id="magnet-toggle" aria-pressed="false" title="{{ t.magnet_title }}">🧲</button>
-        <button type="button" class="rail-btn" id="drawing-undo-btn" title="{{ t.undo_last }}">↶</button>
-        <button type="button" class="rail-btn" id="line-clear" disabled title="{{ t.clear_lines }}">✕</button>
+        <button type="button" class="rail-btn" id="drawing-undo-btn" title="{{ t.undo_last }}" aria-label="{{ t.undo_last }}">↶</button>
+        <button type="button" class="rail-btn" id="line-clear" disabled title="{{ t.clear_all_drawings }}" aria-label="{{ t.clear_all_drawings }}">🗑</button>
         <span class="rail-sep" aria-hidden="true"></span>
         <button type="button" class="rail-btn" id="zoom-in" title="{{ t.zoom_in_aria }}" aria-label="{{ t.zoom_in_aria }}">+</button>
         <button type="button" class="rail-btn" id="zoom-out" title="{{ t.zoom_out_aria }}" aria-label="{{ t.zoom_out_aria }}">−</button>
@@ -1506,23 +1462,20 @@
         <button type="button" class="rail-btn" id="fit-chart" title="{{ t.fit_title }}" aria-label="{{ t.fit_title }}">⤢</button>
         <button type="button" class="rail-btn" id="chart-fullscreen" aria-pressed="false" title="{{ t.fullscreen_title }}" aria-label="{{ t.fullscreen_title }}">⛶</button>
         <button type="button" class="rail-btn" id="chart-snapshot" title="{{ t.snapshot_title }}" aria-label="{{ t.snapshot_title }}">📷</button>
-        <button type="button" class="rail-btn" id="line-tool" aria-pressed="false" title="{{ t.price_line_title }}" aria-label="{{ t.price_line_title }}">―</button>
       </div>
-      <div class="chart-side-panel">
-        <label class="chart-select chart-select-inline">
-          <span class="chart-select-label">{{ t.drawing_tool_active_aria }}</span>
-          <select id="drawing-tool-select" aria-label="{{ t.drawing_tool_active_aria }}">
-            <option value="none" selected>{{ t.pointer_no_draw }}</option>
-            <option value="priceline">{{ t.horizontal_price_line }}</option>
-            <option value="trend">{{ t.trend_line }}</option>
-            <option value="rect">{{ t.rectangle }}</option>
-            <option value="undo" id="drawing-undo-option" disabled>{{ t.undo_last }}</option>
-            <option value="clear">{{ t.clear_all_drawings }}</option>
-          </select>
-        </label>
-        <span class="drawing-status" id="drawing-status" role="status" aria-live="polite">{{ t.drawing_status_hint }}</span>
-        <span class="chart-status-note" id="article-status-note">{{ t.article_status_note }}</span>
-      </div>
+      <label class="chart-select chart-select-inline" hidden>
+        <span class="chart-select-label">{{ t.drawing_tool_active_aria }}</span>
+        <select id="drawing-tool-select" aria-label="{{ t.drawing_tool_active_aria }}">
+          <option value="none" selected>{{ t.pointer_no_draw }}</option>
+          <option value="priceline">{{ t.horizontal_price_line }}</option>
+          <option value="trend">{{ t.trend_line }}</option>
+          <option value="rect">{{ t.rectangle }}</option>
+          <option value="undo" id="drawing-undo-option" disabled>{{ t.undo_last }}</option>
+          <option value="clear">{{ t.clear_all_drawings }}</option>
+        </select>
+      </label>
+      <span class="drawing-status" id="drawing-status" role="status" aria-live="polite">{{ t.drawing_status_hint }}</span>
+      <span class="chart-status-note" id="article-status-note">{{ t.article_status_note }}</span>
     </div>
     <div class="chart-frame stock-chart-frame">
     <div id="candle-chart" class="candle-chart" role="img" aria-label="{{ t.candles_word }}"
@@ -2651,7 +2604,7 @@
         IS.chartLibLoadErrorNoData,
         IS.chartLibLoadError
       );
-      document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, #pan-older, #pan-newer, #range-select, #interval-select, #chart-type-select, #drawing-tool-select, #line-tool, #line-clear, .indicator-toggles input").forEach(function (el) {
+      document.querySelectorAll(".stock-link, [data-interval], [data-range], [data-metric], [data-chart], #fit-chart, #pan-older, #pan-newer, #range-select, #interval-select, #chart-type-select, #drawing-tool-select, #line-clear, .indicator-toggles input").forEach(function (el) {
         el.disabled = true;
       });
       container.removeAttribute("tabindex");
@@ -2974,13 +2927,14 @@
       if (undoOption) undoOption.disabled = drawings.length === 0 && priceLines.length === 0;
     }
     function paintLineControls() {
-      var count = priceLines.length;
       if (!lineClearButton) return;
+      var count = priceLines.length + (drawings ? drawings.length : 0);
       lineClearButton.disabled = count === 0;
-      lineClearButton.textContent = count ? (IS.clearLinesN + count + ")") : IS.clearLines;
-      lineClearButton.title = count
+      var label = count
         ? (IS.clearNPriceLines + count + (count === 1 ? IS.priceLineWordOne : IS.priceLinesWordMany))
-        : "{{ t.reset }}";
+        : "{{ t.clear_all_drawings }}";
+      lineClearButton.title = label;
+      lineClearButton.setAttribute("aria-label", label);
     }
     function setLineMode(on) {
       lineModeOn = !!on;
@@ -3380,7 +3334,7 @@
       });
     }
     if (lineClearButton) {
-      lineClearButton.addEventListener("click", clearPriceLines);
+      lineClearButton.addEventListener("click", clearAllDrawings);
     }
     if (drawingSelect) {
       drawingSelect.addEventListener("change", function () {
