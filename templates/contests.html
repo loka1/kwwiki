@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}المسابقات{% endblock %}
+{% block title %}{{ t.contests_title }}{% endblock %}
 
-{% block og_title %}المسابقات{% endblock %}
+{% block og_title %}{{ t.contests_title }}{% endblock %}
 
 {% block body_class %}contests-page{% endblock %}
 
@@ -11,8 +11,8 @@
 {% block content %}
 <section class="contests" aria-labelledby="contests-title">
   <div class="contests-head">
-    <h1 id="contests-title">المسابقات</h1>
-    <p class="contests-note">اختر مسابقة للانتقال إلى صفحات التحليل.</p>
+    <h1 id="contests-title">{{ t.contests_title }}</h1>
+    <p class="contests-note">{{ t.contests_note }}</p>
   </div>
   <ul class="contest-list">
     {% for contest in contests %}
@@ -28,8 +28,8 @@
     {% endfor %}
   </ul>
   <div class="contest-add-row">
-    <button class="contest-add" type="button" disabled aria-describedby="contest-new-hint">إضافة مسابقة</button>
-    <p class="contest-hint" id="contest-new-hint">إضافة مسابقات جديدة غير مفعّلة بعد. لتفعيلها أو لإضافة مسابقة أخرى، تواصل مع <a href="https://ar.wikipedia.org/wiki/مستخدم:لوقا" target="_blank" rel="noopener noreferrer">لوقا</a> في ويكيبيديا العربية.</p>
+    <button class="contest-add" type="button" disabled aria-describedby="contest-new-hint">{{ t.contests_add }}</button>
+    <p class="contest-hint" id="contest-new-hint">{{ t.contests_add_hint_before }}<a href="https://ar.wikipedia.org/wiki/مستخدم:لوقا" target="_blank" rel="noopener noreferrer">{{ t.contests_add_hint_link }}</a>{{ t.contests_add_hint_after }}</p>
   </div>
 </section>
 {% endblock %}

@@ -404,3 +404,114 @@ async fn page_etag_answers_304_for_snapshot_pages_and_skips_rolling_articles() {
     assert_eq!(status.status(), StatusCode::OK);
     assert!(status.headers().get(header::ETAG).is_none());
 }
+
+#[tokio::test]
+async fn locale_query_selects_language_sets_cookie_and_varies() {
+    let state = live_state();
+    let res = router(state)
+        .oneshot(Request::get("/status?lang=en").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let headers = res.headers().clone();
+    let vary = headers
+        .get(header::VARY)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(vary.to_ascii_lowercase().contains("cookie"));
+    let set_cookie = headers
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("lang=en"));
+    assert!(set_cookie.contains("Path=/"));
+    let body = String::from_utf8(
+        axum::body::to_bytes(res.into_body(), 512 * 1024)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(body.contains("<html lang=\"en\" dir=\"ltr\">"));
+    assert!(body.contains("System status"));
+    assert!(body.contains("lang-switcher"));
+}
+
+#[tokio::test]
+async fn invalid_locale_falls_back_to_default_arabic() {
+    let (status, headers, body) = get_full(live_state(), "/status?lang=xx").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("<html lang=\"ar\" dir=\"rtl\">"));
+    assert!(body.contains("حالة النظام"));
+    // Invalid explicit lang should not be persisted.
+    assert!(headers.get(header::SET_COOKIE).is_none());
+}
+
+#[tokio::test]
+async fn locale_cookie_is_used_when_query_missing() {
+    let state = live_state();
+    let res = router(state)
+        .oneshot(
+            Request::get("/status")
+                .header(header::COOKIE, "lang=fr")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let headers = res.headers().clone();
+    let body = String::from_utf8(
+        axum::body::to_bytes(res.into_body(), 512 * 1024)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(body.contains("<html lang=\"fr\" dir=\"ltr\">"));
+    assert!(body.contains("État du système"));
+    // No explicit query -> no set-cookie.
+    assert!(headers.get(header::SET_COOKIE).is_none());
+}
+
+#[tokio::test]
+async fn locale_query_overrides_cookie() {
+    let state = live_state();
+    let res = router(state)
+        .oneshot(
+            Request::get("/status?lang=de")
+                .header(header::COOKIE, "lang=fr")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = String::from_utf8(
+        axum::body::to_bytes(res.into_body(), 512 * 1024)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(body.contains("<html lang=\"de\" dir=\"ltr\">"));
+    assert!(body.contains("Systemstatus"));
+}
+
+#[tokio::test]
+async fn page_etag_varies_by_locale() {
+    let state = live_state();
+    let (status_ar, h_ar, _) = get_full(state.clone(), "/?lang=ar").await;
+    let (status_en, h_en, _) = get_full(state, "/?lang=en").await;
+    assert_eq!(status_ar, StatusCode::OK);
+    assert_eq!(status_en, StatusCode::OK);
+    let etag_ar = h_ar
+        .get(header::ETAG)
+        .and_then(|v| v.to_str().ok())
+        .expect("ar etag");
+    let etag_en = h_en
+        .get(header::ETAG)
+        .and_then(|v| v.to_str().ok())
+        .expect("en etag");
+    assert_ne!(etag_ar, etag_en);
+}

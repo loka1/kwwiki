@@ -40,7 +40,9 @@ async fn home_renders_content_and_tabs() {
     assert!(html.contains("id=\"overview-status\""));
     assert!(html.contains("حالة المقالات"));
     assert!(!html.contains("heat-download"));
-    assert!(!html.contains("?lang="));
+    // Language switcher is present (multi-language UI contract).
+    assert!(html.contains("lang-switcher"));
+    assert!(html.contains("?lang=en"));
 
     #[cfg(debug_assertions)]
     assert!(html.contains("/__dev/version"));

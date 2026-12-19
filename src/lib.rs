@@ -3,6 +3,7 @@ pub mod arwiki;
 pub mod backup;
 pub mod content;
 pub mod db;
+pub mod i18n;
 pub mod model;
 pub mod refresh;
 pub mod replica;

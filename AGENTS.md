@@ -34,7 +34,7 @@ A change without its docs update is not done. A change that alters the route sur
 
 ## Hard rules
 
-- **Arabic-only UI.** No `?lang=`, no English toggle, no LTR variant. English is allowed only for project names, URLs, and symbol names (usernames/indices).
+- **Multi-language UI (ar/en/fr/de).** Arabic (`ar`) is the default. Locale is selected by `?lang=ar|en|fr|de` (valid) or the `lang` cookie (`Path=/; Max-Age=31536000; SameSite=Lax`); precedence is query > cookie > default `ar`, and invalid values fall back to `ar` (never guess). No path prefixes. `ar` renders RTL; `en`/`fr`/`de` render LTR. Machine keys (status/range/metric/wiki-group keys, API JSON error keys, query param names, CSS classes/ids) remain stable; user-visible copy is localized.
 - **Do not add routes, handlers, pages, or state, or change the database schema, unless the request explicitly asks.** The release route set is the eight pages, `/articles.csv`, `/healthz`, `/robots.txt`, `/sitemap.xml`, and `/api/{home,monitor,series,user,meta,status}`; the only debug route is `/__dev/version` (`#[cfg(debug_assertions)]`) and its poller in `base.html` behind `{% if live_reload %}`, kept out of release behavior. After adding a requested route, update `docs/architecture.md` and the smoke test.
 - **Time ranges use `RangeKey`.** `?range=` accepts only `1h`, `6h`, `12h`, `1d`, `2d`, `3d`, `yesterday`, `1w`, `2w`, `1m`, `3m`, `all`; absent/blank/`today`/unknown keeps the surface default (overview today, articles and monitor all). UTC bounds and the `range_stats` shape are documented in `docs/architecture.md`; do not add aliases or per-surface parsers. Range statistics come from `revisions` per request; monitor's fixed counters come from the snapshot.
 - **Allowed external assets are pinned and SRI-checked.** Exactly these: ApexCharts `4.7.0` on the overview page (`dist/apexcharts.min.js` + `dist/apexcharts.css`) and Lightweight Charts `4.2.0` on the users/indices and compare pages (`dist/lightweight-charts.standalone.production.js`), all from jsDelivr with `integrity="sha384-…"` and `crossorigin="anonymous"`; plus the Cairo webfont from Google Fonts (weights 400-700). Use exact versions, never a moving tag (`@4`, `@4.2`), keep the offline fallback text in the templates, and record the hash in `docs/design.md` § «External assets». If a tag fails its hash in a browser, revert that tag — never ship a broken page. Do not add other CDN assets.
@@ -51,7 +51,7 @@ A change without its docs update is not done. A change that alters the route sur
 - **`ARABIC_WIKIPEDIA_GRAND_PLAN.md` is research input.** Never edit it; it is committed as-is.
 - **No secrets in the repo.** No tokens, cookies, or personal data in fixtures.
 - Tests belong next to the code they cover; the router/page tests live in `src/web/tests/` (declared by `src/web/mod.rs`; one module per surface, shared fixtures in `tests/support.rs`).
-- **Rendered markup is pinned by tests.** The page tests assert exact rendered fragments — tab labels/hrefs, `id="m-search"`, `>التعديلات</th>`, `apexcharts@4` (a substring of the pinned `apexcharts@4.7.0`), the empty-state text, `!contains("?lang=")`. Keep those ids, labels and headers stable, or update the matching assertion in the same change when the UI intentionally moves; never delete or narrow a test to make a template edit pass.
+- **Rendered markup is pinned by tests.** The page tests assert exact rendered fragments — tab labels/hrefs, `id="m-search"`, `>التعديلات</th>`, `apexcharts@4` (a substring of the pinned `apexcharts@4.7.0`), the empty-state text, and locale markers where relevant. Keep those ids, labels and headers stable, or update the matching assertion in the same change when the UI intentionally moves; never delete or narrow a test to make a template edit pass. Locale behavior (default `ar`, valid `?lang=`, invalid fallback, cookie persistence, `Vary: cookie`, locale-varying ETag) is also pinned by tests.
 - **Keep the global chrome contract.** The skip link to `main#main-content`, `aria-current="page"` on the active tab, the visible `:focus-visible` ring, the 44px mobile target floor, the 11px mobile text floor, the `html.sheet-open` scroll lock and Escape/focus-return on filter trays, and the reduced-motion/print rules are part of the UI. Do not remove them without an explicit request and a `docs/design.md` update.
 
 ## Module map
@@ -60,11 +60,12 @@ A change without its docs update is not done. A change that alters the route sur
 |---|---|
 | `src/main.rs` | tracing, SQLite open, `web` vs `refresh` subcommand, listener, shutdown; `ARWIKI_PROBE=1` builds a client only for its one `siteinfo` probe |
 | `src/lib.rs` | `arwiki`, `articles`, `content`, `db`, `model`, `refresh`, `replica`, `series`, `time`, `web` |
-| `src/web/mod.rs` | `AppState`, `SnapshotCache` with its one-second version revalidation window and last-good fallback, `MetaStatus`, query structs, `router`, and the stable public surface `web::{AppState, SnapshotCache, router, *Template, *Query}` |
+| `src/web/mod.rs` | `AppState`, `SnapshotCache` with its one-second version revalidation window and last-good fallback, `MetaStatus`, query structs, locale query/cookie/ETag wiring, `router`, and the stable public surface `web::{AppState, SnapshotCache, router, *Template, *Query}` |
 | `src/web/pages.rs` | eight server-rendered pages minus the `/status` surface that lives in `meta.rs` (contests index, overview, monitor, articles, users, indices, compare) plus `/articles.csv` and their view models |
 | `src/web/api.rs` | lazy JSON endpoints under `/api/*` |
 | `src/web/meta.rs` | crawl surface (`/robots.txt`, `/sitemap.xml`), `/healthz`, 404 fallback, `/status` page and data, debug reload version |
-| `src/web/format.rs` | Arabic counted phrases/gaps, number and CSV formatting, percent-encoding |
+| `src/web/format.rs` | Localized counted phrases/gaps, number and CSV formatting, percent-encoding |
+| `src/i18n.rs` | Locale resolution (`?lang=`/`lang` cookie/default), typed `Messages` catalogs (ar/en/fr/de), count forms, language switcher options |
 | `src/web/tests/` | `#[cfg(test)]` router/page tests, one module per surface plus shared fixtures in `support.rs` |
 | `src/model/mod.rs` | model root: re-exports `build_snapshot`, `ui_group`, `RangeKey`/`RangeActivity`/`RangeTotals`/`RangeUser` and every snapshot type; competition window constants |
 | `src/model/snapshot.rs` | serializable `Snapshot`, user/article/event/daily/hour/group types and `Snapshot` helpers |

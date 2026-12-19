@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}مقارنة — تحليل مساهمات المسابقة{% endblock %}
+{% block title %}{{ t.compare_title }}{% endblock %}
 
-{% block og_title %}مقارنة — تحليل مساهمات المسابقة{% endblock %}
+{% block og_title %}{{ t.compare_title }}{% endblock %}
 
 {% block head %}
 <style>
@@ -346,19 +346,19 @@
 {% endblock %}
 
 {% block content %}
-<h1>مقارنة</h1>
+<h1>{{ t.compare_heading }}</h1>
 <p class="lead">
   {% if mode == "user" %}
-  قارن مشاركين على الرسم نفسه: النسبة تُحسب من أول نقطة ظاهرة، ويمكن التبديل إلى القيم المطلقة.
+  {{ t.compare_lead }}
   {% else %}
-  قارن مؤشرين على الرسم نفسه: النسبة تُحسب من أول نقطة ظاهرة، ويمكن التبديل إلى القيم المطلقة.
+  {{ t.compare_lead }}
   {% endif %}
 </p>
 
 <div class="load-bar" id="load-bar" aria-hidden="true" hidden></div>
 {% if insufficient %}
 <div class="compare-empty" role="note">
-  <p class="compare-empty-title">لا توجد بيانات كافية للمقارنة بعد</p>
+  <p class="compare-empty-title">{{ t.no_data }}</p>
   <p class="compare-empty-text">{% if mode == "user" %}لا يوجد مشاركون صالحون للمقارنة في البيانات المحمّلة بعد؛ ستظهر المقارنة بعد أول تحديث.{% else %}لا توجد مؤشرات صالحة للمقارنة بعد؛ ستظهر المقارنة بعد أول تحديث.{% endif %}</p>
   <p class="compare-empty-text">أعد تحميل الصفحة بعد اكتمال أول تحديث، أو تابع <a href="/monitor">مراقبة المسابقة</a> و<a href="/status">حالة النظام</a> ريثما تكتمل أول لقطة.</p>
 </div>
@@ -377,8 +377,8 @@
 
   <div class="compare-mode filter-cluster" role="group" aria-labelledby="compare-mode-label">
     <span class="filter-cluster-label" id="compare-mode-label">النوع</span>
-    <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user{% if status != "all" %}&status={{ status }}{% endif %}">المشاركون</a>
-    <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index{% if status != "all" %}&status={{ status }}{% endif %}">المؤشرات</a>
+    <a class="mini-tab{% if mode == "user" %} active{% endif %}" href="/compare?mode=user{% if status != "all" %}&status={{ status }}{% endif %}">{{ t.nav_users }}</a>
+    <a class="mini-tab{% if mode == "index" %} active{% endif %}" href="/compare?mode=index{% if status != "all" %}&status={{ status }}{% endif %}">{{ t.nav_indices }}</a>
   </div>
 
   <div class="filter-cluster" role="group" aria-labelledby="compare-status-label">
@@ -396,8 +396,8 @@
 
   <div class="compare-actions">
     {% if !insufficient %}
-    <button type="button" class="fit-button" id="compare-copy" hidden>نسخ رابط المقارنة</button>
-    <input type="text" id="compare-copy-input" class="compare-copy-input" readonly hidden aria-label="رابط المقارنة">
+    <button type="button" class="fit-button" id="compare-copy" hidden>{{ t.copy_link }}</button>
+    <input type="text" id="compare-copy-input" class="compare-copy-input" readonly hidden aria-label="{{ t.copy_link }}">
     <span class="compare-copy-status" id="compare-copy-status" role="status" aria-live="polite"></span>
     {% endif %}
   </div>
@@ -411,7 +411,7 @@
       {% if selected_a.is_empty() %}<p class="compare-slot-empty">لم يُحدَّد هذا الطرف بعد.</p>{% endif %}
       <label class="search-box">
         <span>بحث</span>
-        <input type="search" class="compare-filter" data-side="a" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف أ">
+        <input type="search" class="compare-filter" data-side="a" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="{{ t.search_label }}">
       </label>
       <ul class="compare-list" data-side="a">
         {% for item in items %}
@@ -419,13 +419,13 @@
           <a class="stock-link{% if item.active_a %} active{% endif %}" data-key="{{ item.key }}" data-side="a"{% if item.active_a %} aria-current="true"{% endif %} href="{{ item.href_a }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
-        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">لا توجد خيارات متاحة بعد.</li>{% endif %}
+        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">{{ t.no_data }}</li>{% endif %}
       </ul>
     </section>
 
     {% if !insufficient %}
     <div class="compare-swap-wrap">
-      <a class="compare-swap" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" title="تبديل الطرفين أ و ب مع الحفاظ على المقياس والفترة" aria-label="تبديل الطرفين أ و ب">تبديل</a>
+      <a class="compare-swap" id="compare-swap" href="/compare?mode={{ mode }}&a={{ key_b|urlencode }}&b={{ key_a|urlencode }}&i={{ interval }}{% if mode == "user" %}&m={{ metric }}{% endif %}{% if status != "all" %}&status={{ status }}{% endif %}" title="{{ t.compare_swap }}" aria-label="{{ t.compare_swap }}">{{ t.compare_swap }}</a>
     </div>
     {% endif %}
 
@@ -437,7 +437,7 @@
       {% if selected_b.is_empty() %}<p class="compare-slot-empty">لم يُحدَّد هذا الطرف بعد.</p>{% endif %}
       <label class="search-box">
         <span>بحث</span>
-        <input type="search" class="compare-filter" data-side="b" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="بحث الطرف ب">
+        <input type="search" class="compare-filter" data-side="b" placeholder="ابحث في {% if mode == "user" %}المشاركين{% else %}المؤشرات{% endif %}" aria-label="{{ t.search_label }}">
       </label>
       <ul class="compare-list" data-side="b">
         {% for item in items %}
@@ -445,7 +445,7 @@
           <a class="stock-link{% if item.active_b %} active{% endif %}" data-key="{{ item.key }}" data-side="b"{% if item.active_b %} aria-current="true"{% endif %} href="{{ item.href_b }}" title="{{ item.name }}">{{ item.name }}</a>
         </li>
         {% endfor %}
-        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">لا توجد خيارات متاحة بعد.</li>{% endif %}
+        {% if items.is_empty() %}<li class="compare-list-empty panel-note" role="status">{{ t.no_data }}</li>{% endif %}
       </ul>
     </section>
   </div>
@@ -460,9 +460,9 @@
   </div>
 
   <div class="compare-chart" id="compare-chart" role="img" aria-label="{% if insufficient %}مخطط مقارنة — لا بيانات صالحة للمقارنة بعد{% else %}مخطط مقارنة بين {{ selected_a }} و{{ selected_b }}{% endif %}">
-    <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>جارٍ تحميل البيانات…</span>
+    <span class="chart-load-pill" id="chart-load-pill" role="status" hidden>{{ t.loading }}</span>
     <div class="chart-legend compare-legend" id="compare-legend">
-      <p class="legend-hint" id="legend-hint">حرّك المؤشر على الرسم</p>
+      <p class="legend-hint" id="legend-hint">{{ t.loading }}</p>
       <div class="legend-body" id="legend-body" hidden>
         <div class="legend-line">
           <span class="legend-time" id="legend-time" dir="ltr">—</span>
@@ -491,12 +491,12 @@
           </tr>
         </thead>
         <tbody id="compare-data-body">
-          <tr><td colspan="4" class="chart-data-empty">جارٍ تحميل البيانات…</td></tr>
+          <tr><td colspan="4" class="chart-data-empty">{{ t.loading }}</td></tr>
         </tbody>
       </table>
     </div>
   </details>
-  <p class="chart-status" id="compare-status">جارٍ تحميل البيانات…</p>
+  <p class="chart-status" id="compare-status">{{ t.loading }}</p>
 
   <div class="compare-controls" aria-label="عناصر التحكم في المقارنة">
     {% if mode == "user" %}
@@ -534,7 +534,7 @@
     <div class="filter-cluster" role="group" aria-labelledby="compare-tools-label">
       <span class="filter-cluster-label" id="compare-tools-label">أدوات</span>
       <button type="button" id="fit-chart" class="fit-button">ملاءمة</button>
-      <button type="button" id="compare-csv" class="fit-button csv-button" disabled title="تنزيل جدول المقارنة كملف CSV">تنزيل CSV</button>
+      <button type="button" id="compare-csv" class="fit-button csv-button" disabled title="{{ t.export_csv }}">{{ t.export_csv }}</button>
     </div>
   </div>
   <p class="compare-note" id="compare-note" hidden></p>
@@ -545,7 +545,7 @@
     <table class="compare-table">
       <thead>
         <tr>
-          <th>المؤشر</th>
+          <th>{{ t.compare_metric }}</th>
           <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</span></th>
           <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</span></th>
           <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
@@ -561,7 +561,7 @@
         </tr>
         {% endfor %}
         {% if rows.is_empty() %}
-        <tr><td colspan="4" class="empty-cell">لا يوجد مشاركان صالحان للمقارنة بعد.</td></tr>
+        <tr><td colspan="4" class="empty-cell">{{ t.no_data }}</td></tr>
         {% endif %}
       </tbody>
     </table>
@@ -573,14 +573,14 @@
     <table class="compare-table">
       <thead>
         <tr>
-          <th>المؤشر</th>
+          <th>{{ t.compare_metric }}</th>
           <th class="num" data-head="a"><i class="swatch" aria-hidden="true"></i><span class="head-name">{% if selected_a.is_empty() %}—{% else %}{{ selected_a }}{% endif %}</span></th>
           <th class="num" data-head="b"><i class="swatch swatch-c2" aria-hidden="true"></i><span class="head-name">{% if selected_b.is_empty() %}—{% else %}{{ selected_b }}{% endif %}</span></th>
           <th class="num" title="الفرق بين الطرف ب والطرف أ">الفرق</th>
         </tr>
       </thead>
       <tbody id="series-summary">
-        <tr><td colspan="4" class="empty-cell">جارٍ تحميل البيانات…</td></tr>
+        <tr><td colspan="4" class="empty-cell">{{ t.loading }}</td></tr>
       </tbody>
     </table>
   </div>
@@ -591,6 +591,9 @@
 
 {% block scripts %}
 <script>
+  window.LOCALE = "{{ lang_code }}";
+  window.DIR = "{{ lang_dir }}";
+
   (function () {
     var root = document.getElementById("compare-layout");
     if (!root) return;
@@ -1411,7 +1414,7 @@
       requestPending = true;
       setLoading(true);
       status.hidden = false;
-      status.textContent = "جارٍ تحميل البيانات…";
+      status.textContent = "{{ t.loading }}";
       dataTableMessage(
         "جارٍ تحميل بيانات المقارنة…",
         "مخطط مقارنة بين " + nameA + " و" + nameB + "، جارٍ التحميل"

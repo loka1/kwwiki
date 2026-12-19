@@ -1,26 +1,9 @@
-//! Formatting helpers: Arabic counted phrases and gaps, numbers, CSV cells and
-//! percent-encoding for links and exports.
+//! Formatting helpers: locale-aware counted phrases and gaps, numbers, CSV cells
+//! and percent-encoding for links and exports.
 
+use crate::i18n::Messages;
 use crate::model::ArticleStatus;
 use crate::time;
-
-/// CSV columns, in order. Arabic headers so the file opens readably in Excel.
-pub(super) const CSV_HEADERS: [&str; 14] = [
-    "العنوان",
-    "الحالة",
-    "المنشئ",
-    "تاريخ الإنشاء",
-    "الحجم (بايت)",
-    "التعديلات",
-    "المراجع",
-    "الويكيات الأخرى",
-    "الصور",
-    "التصنيفات",
-    "معلومات",
-    "الفاصل عن المقالة السابقة (ثانية)",
-    "معرف الصفحة",
-    "الرابط",
-];
 
 /// Trimmed query-string value, treating blank as absent.
 pub(super) fn query_value(raw: &Option<String>) -> Option<&str> {
@@ -61,11 +44,11 @@ pub(super) fn status_filter_key(status: Option<ArticleStatus>) -> &'static str {
     status.map(ArticleStatus::key).unwrap_or("all")
 }
 
-pub(super) fn status_label(status: ArticleStatus) -> &'static str {
+pub(super) fn status_label(status: ArticleStatus, t: &Messages) -> &'static str {
     match status {
-        ArticleStatus::Live => "قائمة",
-        ArticleStatus::Redirected => "محوّلة",
-        ArticleStatus::Deleted => "محذوفة",
+        ArticleStatus::Live => t.status_live,
+        ArticleStatus::Redirected => t.status_redirected,
+        ArticleStatus::Deleted => t.status_deleted,
     }
 }
 
@@ -123,40 +106,40 @@ pub(super) fn count_or_dash(value: Option<i64>) -> String {
 }
 
 /// The gap to the same creator's previous article in words, from minutes up.
-pub(super) fn humanize_gap(seconds: Option<i64>) -> String {
+pub(super) fn humanize_gap(seconds: Option<i64>, t: &Messages) -> String {
     let Some(seconds) = seconds else {
-        return "أول مقالة".into();
+        return t.first_article.into();
     };
     let minutes = seconds.max(0) / 60;
     if minutes < 1 {
-        return "أقل من دقيقة".into();
+        return t.less_than_minute.into();
     }
     if minutes < 60 {
-        return time::arabic_count(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة");
+        return crate::i18n::count(t.locale, minutes, t.minute_forms);
     }
     let hours = minutes / 60;
     if hours < 24 {
-        return time::arabic_count(hours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة");
+        return crate::i18n::count(t.locale, hours, t.hour_forms);
     }
     let days = hours / 24;
-    time::arabic_count(days, "يوم واحد", "يومان", "أيام", "يومًا")
+    crate::i18n::count(t.locale, days, t.day_forms)
 }
 
-/// Compact gap used in the stock stats: `45 د` under an hour, then `3 س`.
-pub(super) fn compact_gap(seconds: Option<i64>) -> String {
+/// Compact gap used in the stock stats.
+pub(super) fn compact_gap(seconds: Option<i64>, t: &Messages) -> String {
     seconds
         .map(|seconds| {
             if seconds < 3600 {
-                format!("{} د", (seconds / 60).max(1))
+                format!("{} {}", (seconds / 60).max(1), t.minute_short)
             } else {
-                format!("{} س", seconds / 3600)
+                format!("{} {}", seconds / 3600, t.hour_short)
             }
         })
         .unwrap_or_else(|| "—".into())
 }
 
 /// Timestamp in «YYYY-MM-DD HH:MM UTC», the form the stock pages show.
-pub(super) fn format_last_edit(ts: Option<i64>) -> String {
+pub(super) fn format_last_edit(ts: Option<i64>, _t: &Messages) -> String {
     ts.map(|ts| {
         let iso = time::format_iso(ts);
         format!("{} UTC", iso[..16].replace('T', " "))
@@ -195,16 +178,16 @@ pub(super) fn average_text(sum: i64, count: usize) -> String {
     }
 }
 
-/// `BOM + CRLF` CSV so Excel opens the Arabic headers without an import step.
-pub(super) fn csv_document(rows: &[&crate::model::ArticleRow]) -> String {
+/// `BOM + CRLF` CSV so Excel opens localized headers without an import step.
+pub(super) fn csv_document(rows: &[&crate::model::ArticleRow], t: &Messages) -> String {
     let mut out = String::with_capacity(3 + rows.len() * 96);
     out.push('\u{feff}');
-    out.push_str(&CSV_HEADERS.join(","));
+    out.push_str(&t.csv_headers.join(","));
     out.push_str("\r\n");
     for article in rows {
         push_csv_field(&mut out, &article.title);
         out.push(',');
-        push_csv_field(&mut out, status_label(article.status));
+        push_csv_field(&mut out, status_label(article.status, t));
         out.push(',');
         push_csv_field(&mut out, &article.creator);
         out.push(',');
@@ -224,8 +207,8 @@ pub(super) fn csv_document(rows: &[&crate::model::ArticleRow]) -> String {
         }
         out.push(',');
         match article.infobox {
-            Some(true) => out.push_str("نعم"),
-            Some(false) => out.push_str("لا"),
+            Some(true) => out.push_str(t.yes),
+            Some(false) => out.push_str(t.no),
             None => {}
         }
         out.push(',');
@@ -299,10 +282,12 @@ pub(super) fn csv_filename(ts: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n;
 
     #[test]
     fn humanize_gap_thousands_separates_large_counts() {
-        assert_eq!(humanize_gap(Some(1_000 * 86_400)), "1,000 يومًا");
-        assert_eq!(humanize_gap(Some(1_234 * 86_400)), "1,234 يومًا");
+        let t = i18n::messages(i18n::Locale::Ar);
+        assert_eq!(humanize_gap(Some(1_000 * 86_400), t), "1,000 يومًا");
+        assert_eq!(humanize_gap(Some(1_234 * 86_400), t), "1,234 يومًا");
     }
 }

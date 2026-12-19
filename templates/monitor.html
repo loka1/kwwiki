@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}مراقبة المسابقة — تحليل مساهمات المسابقة{% endblock %}
+{% block title %}{{ t.monitor_title }}{% endblock %}
 
-{% block og_title %}مراقبة المسابقة — تحليل مساهمات المسابقة{% endblock %}
+{% block og_title %}{{ t.monitor_title }}{% endblock %}
 
 {% block head %}
 <style>
@@ -425,14 +425,14 @@
 {% endblock %}
 
 {% block content %}
-<h1>مراقبة المسابقة</h1>
-<p class="lead">جدول متابعة نشاط المشاركين عبر نوافذ زمنية متعددة، مع الفرز والتصفية.</p>
+<h1>{{ t.monitor_heading }}</h1>
+<p class="lead">{{ t.monitor_lead }}</p>
 
 <div class="monitor-controls monitor-filter-bar" aria-label="فلاتر الجدول">
   <div class="filter-cluster" role="group" aria-labelledby="m-cluster-search">
-    <span class="filter-cluster-label" id="m-cluster-search">بحث</span>
+    <span class="filter-cluster-label" id="m-cluster-search">{{ t.search_label }}</span>
     <label class="search-box">
-      <span>بحث</span>
+      <span>{{ t.search_label }}</span>
       <input type="search" id="m-search" placeholder="اسم المستخدم" autocomplete="off" spellcheck="false">
     </label>
   </div>
@@ -584,9 +584,9 @@
         <button type="button" class="mini-tab" id="m-save-view">حفظ العرض</button>
       </div>
       <ul class="view-list" id="m-view-list"></ul>
-      <p class="view-empty" id="m-view-empty">لا توجد عروض محفوظة بعد.</p>
+      <p class="view-empty" id="m-view-empty">{{ t.no_data }}</p>
       <div class="view-io">
-        <button type="button" class="mini-tab" id="m-export-views">تصدير العروض</button>
+        <button type="button" class="mini-tab" id="m-export-views">{{ t.export_csv }}</button>
         <button type="button" class="mini-tab" id="m-import-views">استيراد العروض</button>
         <input type="file" id="m-import-file" accept=".json,application/json" hidden>
       </div>
@@ -605,7 +605,7 @@
     <button type="button" class="mini-tab" data-density="dense" aria-pressed="false">مكثف</button>
   </div>
   <button type="button" id="m-refresh" class="mini-tab">تحديث</button>
-  <button type="button" id="m-copy-names" class="mini-tab">نسخ أسماء المعروضين</button>
+  <button type="button" id="m-copy-names" class="mini-tab">{{ t.copy_table }}</button>
   <button type="button" id="m-csv" class="fit-button">تنزيل CSV</button>
 </div>
 
@@ -662,12 +662,15 @@
 {% if content.updated_at != "" %}
 <p class="note">تُحدَّث البيانات من قاعدة بيانات المسابقة كل خمس دقائق. الأعمدة «منذ البداية» تغطي فترة المسابقة حتى آخر تحديث.</p>
 {% else %}
-<p class="note">لا توجد بيانات بعد. سيظهر الجدول بعد أول تحديث للمسابقة.</p>
+<p class="note">{{ t.no_data }}</p>
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
+  window.LOCALE = "{{ lang_code }}";
+  window.DIR = "{{ lang_dir }}";
+
   (function () {
     var rows = [];
     var loaded = false;
