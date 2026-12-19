@@ -1719,7 +1719,7 @@
         return "<li>" +
           "<button type=\"button\" class=\"view-apply\" data-apply=\"" + esc(view.id) + "\" title=\"" + esc(IM.applyViewTitle) + "\">" + esc(view.name) + "</button>" +
           (isDefault ? "<span class=\"view-default\">" + esc(IM.viewDefaultBadge) + "</span>" : "") +
-          "<button type=\"button\" class=\"view-del\" data-delete=\"" + esc(view.id) + "\" title=\"" + esc(IM.deleteViewTitle) + "\" aria-label=\"" + esc(IM.deleteViewAria) + " + esc(view.name) + "\">×</button>" +
+          "<button type=\"button\" class=\"view-del\" data-delete=\"" + esc(view.id) + "\" title=\"" + esc(IM.deleteViewTitle) + "\" aria-label=\"" + esc(IM.deleteViewAria) + " " + esc(view.name) + "\">×</button>" +
           "</li>";
       }).join("");
       viewEmpty.hidden = views.length > 0;
@@ -1788,7 +1788,7 @@
     }
     function saveCurrentView() {
       var name = viewNameInput.value.trim();
-      if (!name) name =  (IM.defaultViewName || "View ") + " + (views.length + 1);
+      if (!name) name = (IM.defaultViewName || "View ") + (views.length + 1);
       var existing = null;
       views.forEach(function (view) { if (!existing && view.name === name) existing = view; });
       var id = existing ? existing.id : "v" + Date.now();
