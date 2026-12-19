@@ -1215,6 +1215,77 @@
     color: var(--muted);
   }
   .summary-cards[hidden] { display: none !important; }
+
+  /* chart tools in gutter (outside chart, not overlaying) */
+  .chart-area-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  .chart-area-row .chart-side {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    max-inline-size: none;
+    pointer-events: auto;
+    flex: 0 0 auto;
+    padding-block-start: 0.25rem;
+  }
+  .chart-area-row .chart-frame {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+  .chart-area-row .chart-side .chart-rail {
+    position: static;
+  }
+  .chart-area-row .candle-chart .chart-legend {
+    inset-inline-start: 0.8rem;
+    inset-inline-end: auto;
+    max-inline-size: min(22rem, calc(100% - 1.6rem));
+  }
+  .chart-area-row .candle-chart .chart-load-pill {
+    inset-inline-start: 0.8rem;
+  }
+
+  @media (max-width: 760px) {
+    .chart-area-row {
+      flex-direction: column;
+    }
+    .chart-area-row .chart-side {
+      order: 2;
+      inline-size: 100%;
+      padding-block-start: 0;
+    }
+    .chart-area-row .chart-frame {
+      order: 1;
+      inline-size: 100%;
+    }
+    .chart-area-row .chart-side-left {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .chart-area-row .chart-side-left .chart-rail {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    .chart-area-row .candle-chart .chart-legend {
+      inset-inline-start: 0.8rem;
+      inset-inline-end: 0.8rem;
+      max-inline-size: calc(100% - 1.6rem);
+    }
+  }
+
+  .chart-area-row .chart-side-left .chart-side-panel .drawing-status,
+  .chart-area-row .chart-side-left .chart-side-panel .chart-status-note {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    inset-block-start: auto;
+    inset-block-end: calc(100% + 0.35rem);
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
 {% endblock %}
@@ -1416,7 +1487,7 @@
       </div>
     </div>
 
-    <div class="chart-frame stock-chart-frame">
+    <div class="chart-area-row">
     <div class="chart-side chart-side-left" aria-label="{{ t.chart_tools_aria }}">
       <div class="chart-rail chart-rail-left">
         <button type="button" class="rail-btn" data-drawing-pick="none" aria-pressed="true" title="{{ t.pointer_no_draw }}">◌</button>
@@ -1453,6 +1524,7 @@
         <span class="chart-status-note" id="article-status-note">{{ t.article_status_note }}</span>
       </div>
     </div>
+    <div class="chart-frame stock-chart-frame">
     <div id="candle-chart" class="candle-chart" role="img" aria-label="{{ t.candles_word }}"
       tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight + - Home Control+z" aria-describedby="chart-keys-hint">
 
@@ -1484,6 +1556,7 @@
           <span class="legend-cell"><span class="legend-key">{{ t.lowest_value }}</span><span class="legend-val" id="legend-range-low" dir="ltr"></span></span>
         </div>
       </div>
+    </div>
     </div>
     </div>
     <p class="chart-keys-hint" id="chart-keys-hint">{{ t.chart_keys_hint }}</p>
