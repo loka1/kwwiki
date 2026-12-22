@@ -750,14 +750,16 @@
     function applyChartTheme() {
       if (!chart) return;
       var theme = chartTheme();
-      chart.applyOptions({
-        layout: { textColor: theme.text },
-        grid: {
-          vertLines: { color: theme.grid },
-          horzLines: { color: theme.grid },
-        },
-        rightPriceScale: { borderColor: theme.axis },
-        timeScale: { borderColor: theme.axis },
+      kwwikiChartApplyOptions(chartBox, function () {
+        chart.applyOptions({
+          layout: { textColor: theme.text },
+          grid: {
+            vertLines: { color: theme.grid },
+            horzLines: { color: theme.grid },
+          },
+          rightPriceScale: { borderColor: theme.axis },
+          timeScale: { borderColor: theme.axis },
+        });
       });
       var colors = seriesColors();
       if (seriesA) seriesA.applyOptions({ color: colors.a });
@@ -1264,7 +1266,11 @@
       });
       if (document.fonts) {
         document.fonts.ready.then(function () {
-          if (chart) chart.applyOptions({ layout: { fontFamily: "Cairo, sans-serif" } });
+          if (chart) {
+            kwwikiChartApplyOptions(chartBox, function () {
+              chart.applyOptions({ layout: { fontFamily: "Cairo, sans-serif" } });
+            });
+          }
         });
       }
       chart.subscribeCrosshairMove(function (param) {
