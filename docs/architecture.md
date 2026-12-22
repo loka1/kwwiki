@@ -112,11 +112,22 @@ response, so the compression predicate skips it; `Cache-Control: no-cache`
 still applies.
 
 The head of `templates/base.html` is shared by every page: viewport, a
-`description`, `theme-color` `#0a0e13`, `color-scheme dark light` (the CSS stays
-dark-only), Open Graph `website`/title/description, an inline base64 SVG favicon
-as a `data:` URI, and a `<title>` block — «تحليل مساهمات المسابقة» by default,
+`description`, `theme-color` `#0a0e13` (`id="meta-theme-color"`, updated by the
+theme script), `color-scheme dark light`, Open Graph `website`/title/description,
+an inline base64 SVG favicon as a `data:` URI, a tiny boot script that applies
+the stored theme (`localStorage["kwwiki.theme"]`, valid values
+`dark|light|sepia|contrast`, fallback `dark`) as `data-theme` on `<html>` before
+first paint, and a `<title>` block — «تحليل مساهمات المسابقة» by default,
 overridden with «الصفحة غير موجودة» on the 404 page. There is no asset route and
 no `/favicon.ico` handler; the data URI means the browser never requests one.
+
+The shell (`templates/base.html`) also renders the shared header theme switcher
+(`details.theme-switcher`, four `data-theme-option` buttons with `aria-pressed`,
+localized labels from `src/i18n.rs`). Its script applies the stored theme,
+persists choices in `localStorage["kwwiki.theme"]`, keeps tabs in sync via the
+`storage` event, updates `meta-theme-color`, and dispatches
+`kwwiki:themechange` on `document` so page charts re-read the `--chart-*` /
+`--heat-*` tokens. Print media forces the light token set for every theme.
 
 The shell (`templates/base.html`) server-renders the header countdown and the
 footer update line, then the inline script ticks the countdown every second and

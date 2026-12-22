@@ -5,7 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="description" content="{{ t.site_description }}">
-  <meta name="theme-color" content="#0a0e13">
+  <meta name="theme-color" content="#0a0e13" id="meta-theme-color">
+  <script>
+    (function () {
+      var theme = "dark";
+      try {
+        var stored = window.localStorage.getItem("kwwiki.theme");
+        if (stored === "dark" || stored === "light" || stored === "sepia" || stored === "contrast") theme = stored;
+      } catch (e) {}
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxMTE5MjMiLz48cGF0aCBkPSJNMjAgMTZoN3YxMy41TDM3LjUgMTZINDZMMzMuNSAzMS4yIDQ3IDQ4aC04LjZMMjcgMzQuNlY0OGgtN3oiIGZpbGw9IiM0ZjljZjkiLz48L3N2Zz4=">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{% block og_title %}{{ t.site_title }}{% endblock %}">
@@ -92,13 +102,15 @@
       flex: 1 1 auto;
       min-inline-size: 0;
     }
-    .lang-switcher {
+    .lang-switcher,
+    .theme-switcher {
       position: relative;
       flex: 0 0 auto;
       font-size: var(--fs-xs);
       margin-inline-end: 1rem;
     }
-    .lang-trigger {
+    .lang-trigger,
+    .theme-trigger {
       list-style: none;
       display: inline-flex;
       align-items: center;
@@ -115,26 +127,52 @@
       line-height: 1;
       user-select: none;
     }
-    .lang-trigger::-webkit-details-marker { display: none; }
-    .lang-trigger::marker { content: ""; }
-    .lang-trigger:hover { border-color: var(--accent); }
-    .lang-trigger:focus-visible {
+    .lang-trigger::-webkit-details-marker,
+    .theme-trigger::-webkit-details-marker { display: none; }
+    .lang-trigger::marker,
+    .theme-trigger::marker { content: ""; }
+    .lang-trigger:hover,
+    .theme-trigger:hover { border-color: var(--accent); }
+    .lang-trigger:focus-visible,
+    .theme-trigger:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
-    .lang-switcher[open] .lang-trigger {
+    .lang-switcher[open] .lang-trigger,
+    .theme-switcher[open] .theme-trigger {
       border-color: var(--accent);
     }
     .lang-flag {
       font-size: 1.05rem;
       line-height: 1;
     }
+    .theme-swatch {
+      flex: 0 0 auto;
+      inline-size: 0.85rem;
+      block-size: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: var(--swatch-dark);
+    }
+    .theme-trigger .theme-swatch { background: var(--swatch-dark); }
+    html[data-theme="light"] .theme-trigger .theme-swatch { background: var(--swatch-light); }
+    html[data-theme="sepia"] .theme-trigger .theme-swatch { background: var(--swatch-sepia); }
+    html[data-theme="contrast"] .theme-trigger .theme-swatch { background: var(--swatch-contrast); }
+    .theme-opt[data-theme-option="dark"] .theme-swatch { background: var(--swatch-dark); }
+    .theme-opt[data-theme-option="light"] .theme-swatch { background: var(--swatch-light); }
+    .theme-opt[data-theme-option="sepia"] .theme-swatch { background: var(--swatch-sepia); }
+    .theme-opt[data-theme-option="contrast"] .theme-swatch { background: var(--swatch-contrast); }
+    .lang-current,
+    .theme-current {
+      font-size: var(--fs-xs);
+    }
     .lang-caret {
       color: var(--muted);
       font-size: 0.6rem;
       line-height: 1;
     }
-    .lang-menu {
+    .lang-menu,
+    .theme-menu {
       position: absolute;
       inset-block-start: calc(100% + 0.35rem);
       inset-inline-end: 0;
@@ -147,23 +185,31 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      box-shadow: var(--shadow-1);
+      box-shadow: var(--shadow-pop);
     }
-    .lang-opt {
+    .lang-opt,
+    .theme-opt {
       display: flex;
       align-items: center;
       gap: 0.5rem;
       padding: 0.35rem 0.5rem;
+      border: 0;
       border-radius: var(--radius-sm);
+      background: transparent;
       color: var(--fg);
       text-decoration: none;
+      font-family: inherit;
       font-size: var(--fs-sm);
       white-space: nowrap;
+      text-align: start;
+      cursor: pointer;
     }
-    .lang-opt:hover {
+    .lang-opt:hover,
+    .theme-opt:hover {
       background: color-mix(in srgb, var(--accent) 10%, transparent);
     }
-    .lang-opt.active {
+    .lang-opt.active,
+    .theme-opt.active {
       color: var(--accent);
       font-weight: 600;
       background: color-mix(in srgb, var(--accent) 14%, transparent);
@@ -190,6 +236,31 @@
           {% endfor %}
         </section>
       </div>
+      <details class="theme-switcher" aria-label="{{ t.theme_switcher_aria }}">
+        <summary class="theme-trigger" aria-label="{{ t.theme_switcher_aria }}">
+          <span class="theme-swatch" aria-hidden="true"></span>
+          <span class="theme-current">{{ t.theme_dark }}</span>
+          <span class="lang-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="theme-menu" role="group" aria-label="{{ t.theme_switcher_aria }}">
+          <button type="button" class="theme-opt active" data-theme-option="dark" aria-pressed="true">
+            <span class="theme-swatch" aria-hidden="true"></span>
+            <span>{{ t.theme_dark }}</span>
+          </button>
+          <button type="button" class="theme-opt" data-theme-option="light" aria-pressed="false">
+            <span class="theme-swatch" aria-hidden="true"></span>
+            <span>{{ t.theme_light }}</span>
+          </button>
+          <button type="button" class="theme-opt" data-theme-option="sepia" aria-pressed="false">
+            <span class="theme-swatch" aria-hidden="true"></span>
+            <span>{{ t.theme_sepia }}</span>
+          </button>
+          <button type="button" class="theme-opt" data-theme-option="contrast" aria-pressed="false">
+            <span class="theme-swatch" aria-hidden="true"></span>
+            <span>{{ t.theme_contrast }}</span>
+          </button>
+        </div>
+      </details>
       <details class="lang-switcher" aria-label="{{ t.language_switcher_aria }}">
         <summary class="lang-trigger" aria-label="{{ t.language_switcher_aria }}">
           <span class="lang-flag" aria-hidden="true">{% for l in lang_switcher %}{% if l.active %}{{ l.flag }}{% endif %}{% endfor %}</span>
@@ -596,6 +667,77 @@
           switcher.open = false;
           if (trigger) trigger.focus();
         }
+      });
+    })();
+  </script>
+
+  <script>
+    (function () {
+      var KEY = "kwwiki.theme";
+      var THEMES = ["dark", "light", "sepia", "contrast"];
+      var COLORS = {
+        dark: "#0a0e13",
+        light: "#f4f7fb",
+        sepia: "#f3ead6",
+        contrast: "#000000"
+      };
+      var root = document.documentElement;
+      var switcher = document.querySelector(".theme-switcher");
+      var meta = document.getElementById("meta-theme-color");
+
+      function normalize(value) {
+        return THEMES.indexOf(value) === -1 ? "dark" : value;
+      }
+      function apply(theme, persist, announce) {
+        theme = normalize(theme);
+        root.setAttribute("data-theme", theme);
+        if (meta) meta.setAttribute("content", COLORS[theme]);
+        if (switcher) {
+          var options = switcher.querySelectorAll("[data-theme-option]");
+          var label = theme;
+          for (var i = 0; i < options.length; i++) {
+            var option = options[i];
+            var active = option.getAttribute("data-theme-option") === theme;
+            option.setAttribute("aria-pressed", active ? "true" : "false");
+            option.classList.toggle("active", active);
+            if (active) label = (option.textContent || theme).trim();
+          }
+          var current = switcher.querySelector(".theme-current");
+          if (current) current.textContent = label;
+        }
+        if (persist) {
+          try { window.localStorage.setItem(KEY, theme); } catch (e) {}
+        }
+        if (announce) {
+          document.dispatchEvent(new CustomEvent("kwwiki:themechange", { detail: { theme: theme } }));
+        }
+      }
+
+      apply(root.getAttribute("data-theme") || "dark", false, false);
+
+      if (switcher) {
+        var trigger = switcher.querySelector(".theme-trigger");
+        switcher.addEventListener("click", function (event) {
+          var option = event.target.closest ? event.target.closest("[data-theme-option]") : null;
+          if (!option || !switcher.contains(option)) return;
+          event.preventDefault();
+          apply(option.getAttribute("data-theme-option"), true, true);
+          switcher.open = false;
+          if (trigger) trigger.focus();
+        });
+        document.addEventListener("click", function (event) {
+          if (switcher.open && !switcher.contains(event.target)) switcher.open = false;
+        });
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && switcher.open) {
+            switcher.open = false;
+            if (trigger) trigger.focus();
+          }
+        });
+      }
+
+      window.addEventListener("storage", function (event) {
+        if (event.key === KEY) apply(event.newValue || "dark", false, true);
       });
     })();
   </script>

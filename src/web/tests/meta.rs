@@ -435,6 +435,9 @@ async fn locale_query_selects_language_sets_cookie_and_varies() {
     assert!(body.contains("<html lang=\"en\" dir=\"ltr\">"));
     assert!(body.contains("System status"));
     assert!(body.contains("lang-switcher"));
+    assert!(body.contains("theme-switcher"));
+    assert!(body.contains("High contrast"));
+    assert!(body.contains("data-theme-option=\"dark\" aria-pressed=\"true\""));
 }
 
 #[tokio::test]

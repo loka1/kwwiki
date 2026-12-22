@@ -97,14 +97,42 @@ it is migration debt, not a sanctioned pattern:
 `dark light` so the dark page still renders before the stylesheet and print
 media can switch to light tokens.
 
+### Themes
+
+Four selectable themes share the same token names, chosen by `data-theme` on
+`<html>`: `dark` (default, the values in the table above), `light`, `sepia`
+(warm paper) and `contrast` (high contrast). Each theme block overrides the
+`color-scheme`, surface/text/semantic tokens, `--shadow-pop`, the runtime chart
+tokens (`--chart-text`, `--chart-grid`, `--chart-axis`, `--chart-crosshair`,
+`--chart-crosshair-label`, `--chart-up`, `--chart-down`, `--chart-accent`,
+`--chart-on-accent`) and the heatmap scale tokens (`--heat-empty`,
+`--heat-neg-2/1`, `--heat-pos-1/2`, `--heat-size-1…4`, `--heat-label`,
+`--heat-stroke`). Fixed `--swatch-*` tokens drive the switcher swatches.
+
+| Theme | `color-scheme` | `--bg` | `--fg` | `--accent` | Notes |
+|---|---|---|---|---|---|
+| `dark` | `dark` | `#0a0e13` | `#e9eff7` | `#4f9cf9` | default, existing palette |
+| `light` | `light` | `#f4f7fb` | `#0f1720` | `#1a66c9` | white surfaces, muted `#4b5b6b` |
+| `sepia` | `light` | `#f3ead6` | `#2a2115` | `#8a4b0f` | warm paper surfaces |
+| `contrast` | `dark` | `#000000` | `#ffffff` | `#ffd400` | 12:1+ text, bright accent, stronger borders |
+
+The chosen theme is read from `localStorage["kwwiki.theme"]` (valid values only;
+unknown/missing falls back to `dark`) by a tiny head script before the
+stylesheet so first paint already uses the right palette. Switching dispatches
+`kwwiki:themechange` on `document` so chart scripts re-read tokens, updates
+`<meta id="meta-theme-color">` to the theme background, and stays in sync
+across tabs through the `storage` event. Page-script chart colors read these
+tokens through `getComputedStyle`; no chart hardcodes a dark-only palette.
+
 ## Page head and favicon
 
 `templates/base.html` declares the viewport, `description`, `theme-color`
-`#0a0e13`, `color-scheme dark light`, Open Graph `website`/title/description
-and an inline SVG favicon. The favicon is a base64 `data:image/svg+xml` URI — a
-rounded dark tile with a blue «K» path — so there is no asset route and the
-browser never requests `/favicon.ico`. `<title>` is a block: «تحليل مساهمات
-المسابقة» by default, overridden by the 404 page with «الصفحة غير موجودة».
+`#0a0e13` (id `meta-theme-color`, updated by the theme script), `color-scheme
+dark light`, Open Graph `website`/title/description and an inline SVG favicon.
+The favicon is a base64 `data:image/svg+xml` URI — a rounded dark tile with a
+blue «K» path — so there is no asset route and the browser never requests
+`/favicon.ico`. `<title>` is a block: «تحليل مساهمات المسابقة» by default,
+overridden by the 404 page with «الصفحة غير موجودة».
 
 ## Global chrome
 
@@ -124,6 +152,13 @@ edge (inline-end in RTL) and `scroll-snap-type: x proximity` with every
 anchor and skip-link landings clear the sticky chrome. The active tab is
 marked by both `.active` and `aria-current="page"` and drawn as `--fg` bold
 text with a 2px inset accent underline — never colour alone.
+
+The header also carries the shared theme switcher (`details.theme-switcher`,
+`summary.theme-trigger`, `.theme-menu` with `data-theme-option="dark|light|sepia|contrast"`
+buttons, `aria-pressed` on the active choice, and a `.theme-current` label)
+beside the language switcher. It closes on outside click/Escape like the
+language menu, returns focus to its trigger after a pick, and labels come from
+`src/i18n.rs` (`theme_switcher_aria`, `theme_dark/light/sepia/contrast`).
 
 The skip link is the first focusable element; it targets `main#main-content`,
 which has `tabindex="-1"`. On mobile every tapped control meets a 44px
@@ -189,6 +224,7 @@ moves with every refresh.
 
 | Class | Purpose |
 |---|---|
+| `.theme-switcher` / `.theme-trigger` / `.theme-menu` / `.theme-opt` / `.theme-current` / `.theme-swatch` | shared header theme dropdown: trigger shows a theme swatch, current localized theme name and caret; the menu offers `dark`, `light`, `sepia`, `contrast` buttons (`aria-pressed`, `.active`) with per-theme swatches; same popover chrome and outside-click/Escape behavior as the language switcher, 44px mobile floor from the shared `button` rule |
 | `.contests` / `.contests-head` | «المسابقات» index page container and its wrap-friendly heading row: the heading plus a one-line note; tokens only, logical properties |
 | `.contest-list` / `.contest-card` / `.contest-main` / `.contest-status` | the list-only registry: one `<li>` per contest, each a whole-card link (`--surface-2` fill, `--border` edge, accent border on hover and a 2px accent `:focus-visible` ring) to `/overview`, with name/period stacked in `.contest-main` and a rounded `.contest-status` pill («نشطة»). There are no page-link chips — the card itself is the single link |
 | `.contest-add-row` / `.contest-add` / `.contest-hint` | footer row under the list: a disabled «إضافة مسابقة» button (`--surface` fill, muted text, `cursor: not-allowed`, and the 44px mobile floor from the shared mobile `button` rule) beside a hint paragraph that links developer لوقا on arwiki; nothing on this row submits or navigates |
@@ -661,7 +697,12 @@ The Google Fonts stylesheet and its woff2 files have no hash to refresh.
   `static/app.css`; page owners write markup and attach script state, and may
   only add layout scoped to their own container. Do not fork a second dropdown
   look in a template `<style>` block.
-- **Dark only**; no light theme and no toggle.
+- **Four themes, shared switcher.** `dark` (default), `light`, `sepia` and
+  `contrast` are selected through `data-theme` on `<html>` and the header
+  `.theme-switcher`; the choice persists in `localStorage["kwwiki.theme"]`.
+  Themes override tokens only — never per-page colors. Charts read the
+  `--chart-*` / `--heat-*` tokens and update on `kwwiki:themechange`. Print
+  always forces light tokens.
 - **Responsive contract:** no horizontal document scrollbar at 360, 768, 1024, 1366, 1920, or 2560px; no visible text below 11px at touch widths; an open mobile filter sheet locks page scroll; monitored tables scroll inside `.table-wrap` with a hint on touch widths; chart containers resize with the viewport (ApexCharts auto-resize, Lightweight Charts `autoSize`).
 
 ## Copy conventions
@@ -724,7 +765,7 @@ the no-horizontal-scroll contract at 360px.
 - **Tray keyboard and focus return.** The overview and the monitor keep one tray open at a time; every tray closes on an outside click, the mobile sheet locks page scroll while open (`html.sheet-open`, scrollbar-compensated), and Escape closes the open tray and returns focus to its `summary` on the overview, the monitor and `/articles` (the overview and monitor close the deepest one; the overview «إغلاق» button closes them all and focuses the open `summary`). Option rows are labels with real checkbox/radio inputs, the row shows the accent focus ring through `:has(input:focus-visible)`, and the panel scrolls itself rather than moving the page.
 - **Dropdown semantics.** Filter triggers are `<details>/<summary>`, so the browser exposes expanded/collapsed natively — do not add a second `aria-expanded` to them. The stock drawer toggle is the exception (`aria-expanded` + `aria-controls`). The participation tab switch is a real `role="tablist"` with `role="tab"`, `aria-selected`, `aria-controls` and a roving `tabindex` (Arrow keys and Home/End move between tabs; entering a tab activates it). Other tab-like groups (stock range/metric/interval/display, users sort) are `aria-pressed` buttons; active range pills and stock links use `aria-current="true"`, and nav/pagination use `aria-current="page"`. The overview trays use `aria-disabled="true"` and refuse to open.
 - **Reduced motion.** Three `prefers-reduced-motion: reduce` blocks make animation/transition durations 0.01 ms and iteration 1, disable smooth scrolling and the skip-link transition, freeze skeletons and progress shimmer, turn the load bar into a static full-width fill, and drop filter/search transitions.
-- **Print.** `@media print` switches to light tokens (`color-scheme: light`, no shadows), hides `.site-chrome` (header + tabs), footer, skip link, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.
+- **Print.** `@media print` switches to light tokens (`color-scheme: light`, no shadows) for every theme selector, hides `.site-chrome` (header + tabs), footer, skip link, controls, pagination, scroll hints, loading indicators and buttons, and releases `.table-wrap` so the data prints unclipped.
 - **Keyboard.** The stock chart box is one tab stop: ArrowLeft/ArrowRight pan the logical range by 10% of its width, `+`/`=` and `-`/`_` zoom through `zoomChart`, and Home refits the whole series (clearing the range preset) and recomputes the summary — all container-scoped, so page scrolling and the fullscreen/line-mode Escape handling are untouched. Monitor rows are focusable one at a time: arrows move, Enter opens the user, `c` copies the row; each row's «تحديد» checkbox is a real labelled checkbox (`aria-label="تحديد <name> للمقارنة"`) that never triggers the row link, and the saved-view name field saves on Enter and Escape dismisses the clipboard fallback. The stock sidebar keeps one roving list focus — Up/Down wrap through visible symbols, Home/End jump to the edges, Down from the search field enters the list, and Escape clears the filter — and a pick folds the mobile drawer with focus back on its toggle. Heatmap tiles use a roving tabindex — one tile is the tab stop, arrow keys move to the nearest tile in that direction, and Home/End jump to the first/last tile. The participation tablist keeps one tab stop: ArrowLeft moves to the next tab in RTL reading order, ArrowRight to the previous, and Home/End to the first/last, with `aria-selected` and the roving `tabindex` updated together. The hourly chart box and the group-pulse summary are focusable `role="group"` regions whose `aria-label` carries the same summary as their visible data.
 
 ## Live data states
