@@ -1421,6 +1421,44 @@
     var STATUS_KEYS = ["all", "live", "redirected", "deleted"];
     var STATUS_LABELS = { all: IH.statusAll, live: IH.statusLive, redirected: IH.statusRedirected, deleted: IH.statusDeleted };
 
+    function isLightTheme() {
+      var theme = document.documentElement.getAttribute("data-theme") || "dark";
+      return theme === "light" || theme === "sepia";
+    }
+    // Read theme tokens when each chart is built or recolored so switching
+    // themes repaints live charts in place without losing their data.
+    function themeTokens() {
+      var style = getComputedStyle(document.documentElement);
+      function token(name, fallback) {
+        var value = style.getPropertyValue(name);
+        value = value ? value.trim() : "";
+        return value || fallback;
+      }
+      var light = isLightTheme();
+      return {
+        light: light,
+        mode: light ? "light" : "dark",
+        text: token("--chart-text", "CanvasText"),
+        grid: token("--chart-grid", "GrayText"),
+        accent: token("--chart-accent", "Highlight"),
+        onAccent: token("--chart-on-accent", "Canvas"),
+        c2: token("--c2", "darkorange"),
+        success: token("--success", "green"),
+        flame: token("--flame", "orange"),
+        heatEmpty: token("--heat-empty", "GrayText"),
+        heatNeg2: token("--heat-neg-2", "maroon"),
+        heatNeg1: token("--heat-neg-1", "red"),
+        heatPos1: token("--heat-pos-1", "green"),
+        heatPos2: token("--heat-pos-2", "darkgreen"),
+        heatSize1: token("--heat-size-1", "navy"),
+        heatSize2: token("--heat-size-2", "blue"),
+        heatSize3: token("--heat-size-3", "royalblue"),
+        heatSize4: token("--heat-size-4", "deepskyblue"),
+        heatLabel: token("--heat-label", "Canvas"),
+        heatStroke: token("--heat-stroke", "Canvas"),
+      };
+    }
+
     function checkedValues(name) {
       return Array.prototype.map.call(
         document.querySelectorAll('input[name="' + name + '"]:checked'),
@@ -2278,23 +2316,25 @@
       return loading;
     }
 
-    function changeColor(value) {
-      if (value <= -20) return "#7f1d1d";
-      if (value < 0) return "#dc2626";
-      if (value === 0) return "#30363d";
-      if (value < 20) return "#16a34a";
-      return "#15803d";
+    function changeColor(value, tk) {
+      tk = tk || themeTokens();
+      if (value <= -20) return tk.heatNeg2;
+      if (value < 0) return tk.heatNeg1;
+      if (value === 0) return tk.heatEmpty;
+      if (value < 20) return tk.heatPos1;
+      return tk.heatPos2;
     }
-    function sizeColor(tile, tiles) {
+    function sizeColor(tile, tiles, tk) {
+      tk = tk || themeTokens();
       var values = tiles.filter(function (t) { return !t.empty; }).map(function (t) { return t.total; });
-      if (!values.length) return "#30363d";
+      if (!values.length) return tk.heatEmpty;
       var min = Math.min.apply(null, values);
       var max = Math.max.apply(null, values);
       var ratio = max === min ? 0.5 : (tile.total - min) / (max - min);
-      if (ratio < 0.25) return "#0b2e4f";
-      if (ratio < 0.5) return "#115e94";
-      if (ratio < 0.75) return "#1f6feb";
-      return "#58a6ff";
+      if (ratio < 0.25) return tk.heatSize1;
+      if (ratio < 0.5) return tk.heatSize2;
+      if (ratio < 0.75) return tk.heatSize3;
+      return tk.heatSize4;
     }
 
     function buildTiles() {
@@ -2743,7 +2783,7 @@
       if (!users.length) list.textContent = IH.noDataYetShort;
     }
 
-    function paintHeatmap() {
+    function paintHeatmap(keepRoving) {
       var target = document.getElementById("heatmap");
       if (!target) return;
       var ranged = currentRangeStats();
@@ -2768,42 +2808,53 @@
       var colorMode = rangeActive() ? "size" : oneValue("color", "change");
       var tiles = buildTiles();
       heatTiles = tiles;
-      heatRoving = 0;
+      if (!keepRoving) heatRoving = 0;
       heatMetric = metric;
       heatColor = colorMode;
       target.setAttribute("aria-label", heatSummary(tiles, metric, colorMode));
+      var tk = themeTokens();
       var colors = tiles.map(function (tile) {
-        if (tile.empty) return "#30363d";
-        return colorMode === "size" ? sizeColor(tile, tiles) : changeColor(tile.pct);
+        if (tile.empty) return tk.heatEmpty;
+        return colorMode === "size" ? sizeColor(tile, tiles, tk) : changeColor(tile.pct, tk);
       });
       var series = [{ data: tiles.map(function (tile) {
         return { x: labelFor(tile, metric, colorMode), y: Math.max(1, tile.total) };
       }) }];
+      var dataLabels = { enabled: true, style: { fontSize: "12px", colors: [tk.heatLabel] } };
+      var stroke = { width: 1, colors: [tk.heatStroke] };
+      var tooltip = { theme: tk.mode };
+      var theme = { mode: tk.mode };
       if (!heatmapChart) {
         target.textContent = "";
         heatmapChart = new ApexCharts(target, {
           chart: {
             type: "treemap", height: 340, background: "transparent",
-            fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+            fontFamily: "Cairo, sans-serif", foreColor: tk.text,
             toolbar: { show: false }, animations: { enabled: false },
           },
           series: series,
           colors: colors,
           legend: { show: false },
-          dataLabels: { enabled: true, style: { fontSize: "12px", colors: ["#f0f6fc"] } },
-          stroke: { width: 1, colors: ["#0d1117"] },
-          tooltip: { theme: "dark" },
-          theme: { mode: "dark" },
+          dataLabels: dataLabels,
+          stroke: stroke,
+          tooltip: tooltip,
+          theme: theme,
           plotOptions: { treemap: { distributed: true, enableShades: false, colorScale: { ranges: [] } } },
         });
         heatmapChart.render();
-        applyHeatA11y(tiles, metric, colorMode);
-        scheduleHeatLabels(80);
       } else {
-        heatmapChart.updateOptions({ colors: colors, series: series }, false, false);
-        applyHeatA11y(tiles, metric, colorMode);
-        scheduleHeatLabels(80);
+        heatmapChart.updateOptions({
+          chart: { background: "transparent", foreColor: tk.text },
+          series: series,
+          colors: colors,
+          dataLabels: dataLabels,
+          stroke: stroke,
+          tooltip: tooltip,
+          theme: theme,
+        }, false, false);
       }
+      applyHeatA11y(tiles, metric, colorMode);
+      scheduleHeatLabels(80);
     }
 
     function renderParticipationTable(mode, rows, target) {
@@ -2882,10 +2933,11 @@
         target.textContent = ranged ? IH.noDataInRangeDot : IH.noDataYetDot;
         return;
       }
+      var tk = themeTokens();
       var options = {
         chart: {
           type: "bar", height: 520, background: "transparent",
-          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          fontFamily: "Cairo, sans-serif", foreColor: tk.text,
           toolbar: { show: false }, animations: { enabled: false },
           events: { mounted: schedulePartIndicators, updated: schedulePartIndicators },
         },
@@ -2894,16 +2946,16 @@
           data: rows.map(function (row) { return row.value; }),
         }],
         plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "60%" } },
-        colors: ["#58a6ff"],
-        dataLabels: { enabled: true, style: { fontSize: "10px", colors: ["#f0f6fc"] } },
+        colors: [tk.accent],
+        dataLabels: { enabled: true, style: { fontSize: "10px", colors: [tk.onAccent] } },
         xaxis: {
           categories: rows.map(function (row) { return row.name; }),
           labels: { style: { fontSize: "10px" } },
         },
         yaxis: { labels: { style: { fontSize: "10px" } } },
-        grid: { borderColor: "#30363d" },
-        tooltip: { theme: "dark" },
-        theme: { mode: "dark" },
+        grid: { borderColor: tk.grid },
+        tooltip: { theme: tk.mode },
+        theme: { mode: tk.mode },
       };
       if (!partChart) {
         target.textContent = "";
@@ -2942,8 +2994,9 @@
         return;
       }
       var values = days.map(function (day) { return Number(day[mode] || 0); });
+      var tk = themeTokens();
       var series = [{ name: label, type: "line", data: values }];
-      var colors = ["#58a6ff"];
+      var colors = [tk.accent];
       var widths = [2];
       var dashes = [0];
       var opacities = [1];
@@ -2954,7 +3007,7 @@
           type: "line",
           data: movingAverageSeries(values, smaPeriod),
         });
-        colors.push("#f0883e");
+        colors.push(tk.c2);
         widths.push(2);
         dashes.push(5);
         opacities.push(1);
@@ -2970,7 +3023,7 @@
               return [low, bands.upper[index]];
             }),
           });
-          colors.push("#92a3b8");
+          colors.push(tk.text);
           widths.push(0);
           dashes.push(0);
           opacities.push(0.12);
@@ -2985,7 +3038,7 @@
       var options = {
         chart: {
           type: "line", height: 210, width: "100%", background: "transparent",
-          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          fontFamily: "Cairo, sans-serif", foreColor: tk.text,
           toolbar: { show: false }, animations: { enabled: false },
         },
         series: series,
@@ -3005,10 +3058,10 @@
             formatter: function (value) { return fmt(Math.round(value)); },
           },
         },
-        grid: { borderColor: "#30363d" },
-        legend: { show: true, fontSize: "10px", labels: { colors: "#9aa7b4" }, markers: { size: 4 } },
-        tooltip: { theme: "dark" },
-        theme: { mode: "dark" },
+        grid: { borderColor: tk.grid },
+        legend: { show: true, fontSize: "10px", labels: { colors: tk.text }, markers: { size: 4 } },
+        tooltip: { theme: tk.mode },
+        theme: { mode: tk.mode },
       };
       partTrendChart = new ApexCharts(target, options);
       partTrendChart.render();
@@ -3253,10 +3306,11 @@
       if (!chartsReady) { target.textContent = IH.chartLibErrorShort; return; }
       if (!daily.length) { target.textContent = IH.noDailyDataYet; return; }
       var days = daily.slice(-14);
+      var tk = themeTokens();
       var options = {
         chart: {
           type: "line", height: 280, background: "transparent",
-          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          fontFamily: "Cairo, sans-serif", foreColor: tk.text,
           toolbar: { show: false }, animations: { enabled: false },
         },
         series: [
@@ -3264,7 +3318,7 @@
           { name: IH.articlesShortLabel, data: days.map(function (d) { return d.articles; }) },
         ],
         stroke: { curve: "smooth", width: 2 },
-        colors: ["#58a6ff", "#2ecc71"],
+        colors: [tk.accent, tk.success],
         markers: { size: 0 },
         xaxis: {
           categories: days.map(function (d) { return d.day.slice(5); }),
@@ -3274,10 +3328,10 @@
           { title: { text: IH.editsAxis, style: { fontSize: "10px" } }, labels: { style: { fontSize: "10px" } } },
           { opposite: true, title: { text: IH.articlesAxis, style: { fontSize: "10px" } }, labels: { style: { fontSize: "10px" } } },
         ],
-        grid: { borderColor: "#30363d" },
-        legend: { labels: { colors: "#9aa7b4" } },
-        tooltip: { theme: "dark" },
-        theme: { mode: "dark" },
+        grid: { borderColor: tk.grid },
+        legend: { labels: { colors: tk.text } },
+        tooltip: { theme: tk.mode },
+        theme: { mode: tk.mode },
       };
       if (!dailyChart) {
         target.textContent = "";
@@ -3373,10 +3427,11 @@
         return;
       }
       var categories = rows.map(function (row) { return hourLabel(row.t); });
+      var tk = themeTokens();
       var options = {
         chart: {
           type: "bar", height: 300, background: "transparent",
-          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          fontFamily: "Cairo, sans-serif", foreColor: tk.text,
           toolbar: { show: false }, animations: { enabled: false },
         },
         series: [
@@ -3384,7 +3439,7 @@
           { name: IH.articlesShortLabel, data: rows.map(function (row) { return Number(row.articles || 0); }) },
         ],
         plotOptions: { bar: { columnWidth: "90%", borderRadius: 1 } },
-        colors: ["#58a6ff", "#2ecc71"],
+        colors: [tk.accent, tk.success],
         dataLabels: { enabled: false },
         xaxis: {
           categories: categories,
@@ -3402,10 +3457,10 @@
           forceNiceScale: true,
           labels: { style: { fontSize: "10px" } },
         },
-        grid: { borderColor: "#30363d" },
+        grid: { borderColor: tk.grid },
         legend: { show: false },
         tooltip: {
-          theme: "dark",
+          theme: tk.mode,
           shared: true,
           intersect: false,
           y: { formatter: function (value) { return fmt(value); } },
@@ -3413,18 +3468,18 @@
         annotations: {
           xaxis: [{
             x: categories[categories.length - 1],
-            borderColor: "#f0b429",
+            borderColor: tk.flame,
             strokeDashArray: 3,
             label: {
               text: IH.nowWord,
               orientation: "horizontal",
               textAnchor: "end",
               offsetX: -6,
-              style: { background: "#f0b429", color: "#0d1117", fontSize: "10px" },
+              style: { background: tk.flame, color: tk.onAccent, fontSize: "10px" },
             },
           }],
         },
-        theme: { mode: "dark" },
+        theme: { mode: tk.mode },
       };
       if (!activityChart) {
         target.textContent = "";
@@ -3730,12 +3785,12 @@
     function renderGroups() {
       var target = document.getElementById("groups-chart");
       if (!target) return;
-      target.innerHTML = "";
       if (!groups.length) { target.textContent = IH.noGroupsYet; return; }
       var withMembers = groups.filter(function (group) { return Number(group.members) > 0; });
       var data = withMembers.length ? withMembers : groups;
       var max = data.reduce(function (top, group) { return Math.max(top, Number(group.members) || 0); }, 0);
       if (typeof ApexCharts === "undefined") {
+        target.innerHTML = "";
         var list = document.createElement("ul");
         list.className = "group-bars";
         data.forEach(function (group) {
@@ -3763,10 +3818,11 @@
         target.appendChild(list);
         return;
       }
+      var tk = themeTokens();
       var options = {
         chart: {
           type: "bar", height: 240, background: "transparent",
-          fontFamily: "Cairo, sans-serif", foreColor: "#9aa7b4",
+          fontFamily: "Cairo, sans-serif", foreColor: tk.text,
           toolbar: { show: false }, animations: { enabled: false },
         },
         series: [{
@@ -3774,18 +3830,19 @@
           data: data.map(function (group) { return Number(group.members) || 0; }),
         }],
         plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "55%" } },
-        colors: ["#4f9cf9"],
-        dataLabels: { enabled: true, style: { fontSize: "10px", colors: ["#f0f6fc"] } },
+        colors: [tk.accent],
+        dataLabels: { enabled: true, style: { fontSize: "10px", colors: [tk.onAccent] } },
         xaxis: {
           categories: data.map(function (group) { return group.name; }),
           labels: { style: { fontSize: "10px" } },
         },
         yaxis: { labels: { style: { fontSize: "10px" } } },
-        grid: { borderColor: "#30363d" },
-        tooltip: { theme: "dark" },
-        theme: { mode: "dark" },
+        grid: { borderColor: tk.grid },
+        tooltip: { theme: tk.mode },
+        theme: { mode: tk.mode },
       };
       if (!groupsChart) {
+        target.textContent = "";
         groupsChart = new ApexCharts(target, options);
         groupsChart.render();
       } else {
@@ -4398,6 +4455,15 @@
     whenVisible(document.getElementById("feature-streaks-row"), loadData);
     whenVisible(document.getElementById("feature-arrivals-row"), loadData);
     whenVisible(document.querySelector(".triple-row"), loadData);
+    function refreshChartsForTheme() {
+      if (!chartsReady) return;
+      if (heatmapChart && heatTiles && heatTiles.length) paintHeatmap(true);
+      if (partChart || partTrendChart) renderParticipation(activeMode());
+      if (dailyChart) renderDaily();
+      if (activityChart) renderActivity();
+      if (groupsChart) renderGroups();
+    }
+    document.addEventListener("kwwiki:themechange", refreshChartsForTheme);
     window.addEventListener("resize", function () {
       schedulePartIndicators();
       window.clearTimeout(heatLabelTimer);
