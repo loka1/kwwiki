@@ -2765,10 +2765,12 @@
     if (magnetButton) {
       magnetButton.addEventListener("click", function () {
         magnetOn = !magnetOn;
-        chart.applyOptions({
-          crosshair: {
-            mode: magnetOn ? LightweightCharts.CrosshairMode.Magnet : LightweightCharts.CrosshairMode.Normal,
-          },
+        kwwikiChartApplyOptions(container, function () {
+          chart.applyOptions({
+            crosshair: {
+              mode: magnetOn ? LightweightCharts.CrosshairMode.Magnet : LightweightCharts.CrosshairMode.Normal,
+            },
+          });
         });
         magnetButton.setAttribute("aria-pressed", magnetOn ? "true" : "false");
         magnetButton.classList.toggle("active", magnetOn);
@@ -2839,7 +2841,9 @@
     // Canvas text does not repaint when the Cairo webfont finishes loading.
     if (document.fonts) {
       document.fonts.ready.then(function () {
-        chart.applyOptions({ layout: { fontFamily: "Cairo, sans-serif" } });
+        kwwikiChartApplyOptions(container, function () {
+          chart.applyOptions({ layout: { fontFamily: "Cairo, sans-serif" } });
+        });
       });
     }
 
@@ -2949,7 +2953,9 @@
 
     function applyChartTheme() {
       var theme = readChartTheme();
-      chart.applyOptions(chartThemeOptions(theme));
+      kwwikiChartApplyOptions(container, function () {
+        chart.applyOptions(chartThemeOptions(theme));
+      });
       candleSeries.applyOptions({
         upColor: theme.up,
         downColor: theme.down,

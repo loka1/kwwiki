@@ -650,7 +650,47 @@
         frame.appendChild(overlay);
       }
       var logo = container.querySelector("#tv-attr-logo");
-      if (logo && logo.parentElement !== overlay) overlay.appendChild(logo);
+      if (logo && logo.parentElement !== overlay) {
+        // Keep the library's own parent but redirect its logo add/remove calls
+        // to the overlay. Lightweight Charts re-creates the link whenever
+        // layout.textColor crosses its dark/light threshold (theme switches),
+        // and its removeChild would throw once the link was lifted out of the
+        // role="img" container; bridging the two methods keeps the link
+        // outside the image subtree without that error.
+        var parent = logo.parentElement;
+        overlay._kwwikiLogoParent = parent;
+        if (parent && !parent._kwwikiLogoBridge) {
+          var removeChild = parent.removeChild.bind(parent);
+          parent.removeChild = function (child) {
+            if (child && child.id === "tv-attr-logo") {
+              if (child.parentElement === parent) return removeChild(child);
+              if (child.parentElement === overlay) {
+                overlay.removeChild(child);
+                return child;
+              }
+              return child;
+            }
+            return removeChild(child);
+          };
+          var appendChild = parent.appendChild.bind(parent);
+          parent.appendChild = function (child) {
+            if (child && child.id === "tv-attr-logo") return overlay.appendChild(child);
+            return appendChild(child);
+          };
+          parent._kwwikiLogoBridge = true;
+        }
+        overlay.appendChild(logo);
+      }
+    };
+    // Run applyOptions with the attribution overlay re-checked afterwards;
+    // theme scripts use this so a rebuilt logo always stays in the overlay.
+    window.kwwikiChartApplyOptions = function (container, apply) {
+      if (!container || typeof apply !== "function") return;
+      try {
+        apply();
+      } finally {
+        window.kwwikiChartAttribution(container);
+      }
     };
   </script>
 
