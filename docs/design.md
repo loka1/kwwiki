@@ -10,30 +10,29 @@ rules below are assertions about `static/app.css` and the page templates.
 
 | Token | Value | Use |
 |---|---|---|
-| `--bg` | `#070b10` | flat page background (brand ink) |
-| `--surface` | `#0e151d` | header, cards, tables, chart frames |
-| `--surface-2` | `#141f2a` | filter controls, hover state, totals row |
-| `--fg` | `#eaf2f7` | body text |
-| `--muted` | `#93a5b6` | secondary text, footer, `.lead`, `.note` |
-| `--border` | `#233447` | framed surfaces and hover edges |
-| `--border-soft` | `#182534` | card and table dividers |
-| `--control-border` | `#687b90` | control edges (checkbox/radio, number and search inputs, sort/filter affordances); ≥3.5:1 on `--surface-2` and ≥3.9:1 on `--surface` |
+| `--bg` | `#0a0e13` | flat page background |
+| `--surface` | `#111923` | header, cards, tables, chart frames |
+| `--surface-2` | `#17212d` | filter controls, hover state, totals row |
+| `--fg` | `#e9eff7` | body text |
+| `--muted` | `#92a3b8` | secondary text, footer, `.lead`, `.note` |
+| `--border` | `#223041` | framed surfaces and hover edges |
+| `--border-soft` | `#1a2532` | card and table dividers |
+| `--control-border` | `#607085` | control edges (checkbox/radio, number and search inputs, sort/filter affordances); 3.2:1 on `--surface-2` and 3.5:1 on `--surface`, above the old `--border` contrast |
 | `--chevron` | inline SVG `mask` | decorative disclosure chevron drawn by `mask`, never text |
-| `--accent` | `#35d0b0` | the single interaction accent: emerald/teal links, focus, active state, brand mark |
-| `--accent-soft` | `rgb(53 208 176 / 13%)` | active chip fill |
-| `--success` / `--danger` | `#3ddc84` / `#ff6b6b` | semantic success/danger state and change colors only |
-| `--c1` / `--c2` | `#35d0b0` / `#f6a04d` | compare chart side أ/ب lines and legend swatches |
-| `--flame` | `#f6a04d` | caveat emphasis on `/compare` and the brand signal dot |
-| `--chart-*` / `--heat-*` | per theme | runtime chart text/grid/axis/crosshair/up/down/accent/price-line and eight indicator series (`--chart-ind-1…8`, `--chart-ind-guide`) plus the heatmap scale, read by page scripts on `kwwiki:themechange` |
-| `--radius` / `--radius-sm` | `8px` / `5px` | panels / inner cards and controls |
+| `--accent` | `#4f9cf9` | the single interaction accent: links, focus, active state |
+| `--accent-soft` | `rgb(79 156 249 / 12%)` | active chip fill |
+| `--success` / `--danger` | `#2ecc71` / `#ff5c5c` | semantic success/danger state and change colors only |
+| `--c1` / `--c2` | `#4f9cf9` / `#f0883e` | compare chart side أ/ب lines and legend swatches |
+| `--flame` | `#f0883e` | caveat emphasis on `/compare` (`.compare-note`) |
+| `--radius` / `--radius-sm` | `6px` / `4px` | panels / inner cards and controls |
 | `--shadow` | `none` | no elevation; 1px borders carry separation |
-| `--shadow-pop` | `0 12px 32px rgb(0 0 0 / 48%), 0 1px 0 rgb(255 255 255 / 5%)` | the single sanctioned elevation: filter popovers, menus and bottom sheets |
+| `--shadow-pop` | `0 10px 30px rgb(0 0 0 / 45%), 0 1px 0 rgb(255 255 255 / 4%)` | the single sanctioned elevation: filter popovers and bottom sheets |
 | `--fs-xs` … `--fs-xl` | `0.6875` / `0.75` / `0.8125` / `0.875` / `1` / `1.25rem` | the type scale below |
 | `--font-sans` | `Cairo, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif` | all text and chart fonts |
 
-`--accent` is the only interaction accent (brand emerald/teal). `--success`,
-`--danger`, `--c1`, `--c2` and `--flame` are semantic state/series colors and
-must not be reused as a second accent for chrome, links or controls.
+`--accent` is the only interaction accent. `--success`, `--danger`, `--c1`,
+`--c2` and `--flame` are semantic state/series colors and must not be reused as
+a second accent for chrome, links or controls.
 
 ### Type scale
 
@@ -55,9 +54,9 @@ carry a nearby rem value, but new work uses the tokens. At ≤700px the shared
 - **4px step, 8px rhythm.** `0.25` / `0.5` / `0.75` / `1` / `1.25rem`
   (4/8/12/16/20px) carry most padding, margin and gap. Dense table and toolbar
   internals may use half-steps (`0.1`–`0.6rem`) to keep rows compact.
-- **Shared radii are 8px and 5px.** `--radius` frames panels; `--radius-sm`
+- **Shared radii are 6px and 4px.** `--radius` frames panels; `--radius-sm`
   frames controls, chips and inner cards. Controls the docs call «pills» are
-  5px-rounded rectangles, not fully rounded pills.
+  4px-rounded rectangles, not fully rounded pills.
 - **Borders are 1px.** `--border` on controls and framed surfaces,
   `--border-soft` on dividers. The 2px accent rules that remain are interaction
   cues (focus ring, active-tab underline), not decoration.
@@ -83,9 +82,9 @@ it is migration debt, not a sanctioned pattern:
   a data encoding, not ornament.
 - **No glows or blur.** No `text-shadow`, `drop-shadow` or backdrop blur; the
   sticky chrome is opaque.
-- **No decorative icons.** The only SVGs are the brand mark (header, footer,
-  favicon), data marks (sparklines, chart internals) and chart controls.
-- **No oversized pill cards.** Panels stay at 8px/5px radii. Pill radii are not
+- **No decorative icons.** The only SVGs are data marks (sparklines, chart
+  internals) and the inline favicon.
+- **No oversized pill cards.** Panels stay at 6px/4px radii. Pill radii are not
   part of the system: the remaining page-scoped `999px`/`8px` overrides in
   `articles.html`, `monitor.html`, `stock.html` and `404.html` are legacy to
   replace with `--radius-sm`, not a second sanctioned style.
@@ -106,72 +105,60 @@ Four selectable themes share the same token names, chosen by `data-theme` on
 `color-scheme`, surface/text/semantic tokens, `--shadow-pop`, the runtime chart
 tokens (`--chart-text`, `--chart-grid`, `--chart-axis`, `--chart-crosshair`,
 `--chart-crosshair-label`, `--chart-up`, `--chart-down`, `--chart-accent`,
-`--chart-on-accent`, `--chart-price-line`, `--chart-ind-1…8`,
-`--chart-ind-guide`) and the heatmap scale tokens (`--heat-empty`,
+`--chart-on-accent`) and the heatmap scale tokens (`--heat-empty`,
 `--heat-neg-2/1`, `--heat-pos-1/2`, `--heat-size-1…4`, `--heat-label`,
 `--heat-stroke`). Fixed `--swatch-*` tokens drive the switcher swatches.
 
 | Theme | `color-scheme` | `--bg` | `--fg` | `--accent` | Notes |
 |---|---|---|---|---|---|
-| `dark` | `dark` | `#070b10` | `#eaf2f7` | `#35d0b0` | default, deep ink + emerald |
-| `light` | `light` | `#f2f7f5` | `#0e1a17` | `#0b7a6b` | white surfaces, soft mint background |
-| `sepia` | `light` | `#f4ecd9` | `#2a2115` | `#0d6b60` | warm paper surfaces, teal accent |
-| `contrast` | `dark` | `#000000` | `#ffffff` | `#ffd400` | 12:1+ text, bright yellow accent, stronger borders |
+| `dark` | `dark` | `#0a0e13` | `#e9eff7` | `#4f9cf9` | default, existing palette |
+| `light` | `light` | `#f4f7fb` | `#0f1720` | `#1a66c9` | white surfaces, muted `#4b5b6b` |
+| `sepia` | `light` | `#f3ead6` | `#2a2115` | `#8a4b0f` | warm paper surfaces |
+| `contrast` | `dark` | `#000000` | `#ffffff` | `#ffd400` | 12:1+ text, bright accent, stronger borders |
 
 The chosen theme is read from `localStorage["kwwiki.theme"]` (valid values only;
 unknown/missing falls back to `dark`) by a tiny head script before the
-stylesheet, which also sets `<meta id="meta-theme-color">` immediately so first
-paint already uses the right palette and browser chrome. The visible current
-theme label is rendered per `data-theme` in CSS, so it never flashes «داكن» on
-a stored light/sepia/contrast theme. Switching dispatches `kwwiki:themechange`
-on `document` so chart scripts re-read tokens, updates the meta color, and
-stays in sync across tabs through the `storage` event. Page-script chart
-colors read these tokens through `getComputedStyle`; no chart hardcodes a
-dark-only palette. The trigger includes a visually hidden «المظهر:» prefix
-before the visible label, so its accessible name matches the visible text.
+stylesheet so first paint already uses the right palette. Switching dispatches
+`kwwiki:themechange` on `document` so chart scripts re-read tokens, updates
+`<meta id="meta-theme-color">` to the theme background, and stays in sync
+across tabs through the `storage` event. Page-script chart colors read these
+tokens through `getComputedStyle`; no chart hardcodes a dark-only palette.
 
 ## Page head and favicon
 
 `templates/base.html` declares the viewport, `description`, `theme-color`
-`#070b10` (id `meta-theme-color`, updated immediately by the theme script),
-`color-scheme dark light`, Open Graph `website`/site_name/title/description
-and an inline SVG favicon. The favicon is a base64 `data:image/svg+xml` URI —
-a rounded ink tile with three ascending emerald bars and an amber signal dot
-(the «مرصد المسابقة» / Contest Observatory mark) — so there is no asset route
-and the browser never requests `/favicon.ico`. `<title>` is a block:
-«مرصد المسابقة — تحليل مساهمات ويكيبيديا العربية الكبرى» by default,
-overridden per page; the 404 page keeps «الصفحة غير موجودة».
+`#0a0e13` (id `meta-theme-color`, updated by the theme script), `color-scheme
+dark light`, Open Graph `website`/title/description and an inline SVG favicon.
+The favicon is a base64 `data:image/svg+xml` URI — a rounded dark tile with a
+blue «K» path — so there is no asset route and the browser never requests
+`/favicon.ico`. `<title>` is a block: «تحليل مساهمات المسابقة» by default,
+overridden by the 404 page with «الصفحة غير موجودة».
 
 ## Global chrome
 
 `templates/base.html` wraps the header strip and the six-tab nav in
 `.site-chrome`, a `position: sticky` band (`z-index: 40`) that keeps navigation
 reachable while the page scrolls; the header inside it is transparent and the
-opaque `--bg`-mixed fill and 1px `--border-soft` edge live on the wrapper. The
-header row starts with the `.brand` lockup (inline SVG bars+dot mark, localized
-brand name «مرصد المسابقة»; tagline hidden ≤1500px and mark-only ≤520px)
-linking to `/overview`,
-followed by the compact metric strip and the theme/language menus. On
-desktop the metric strip scrolls horizontally with a hidden scrollbar; at
-≤1100px where it can overflow, a thin `--border` scrollbar (4px in WebKit), a
-direction-aware inline-end edge fade and `scroll-snap-type: x proximity` on
-`.header-inner` advertise it. At ≤700px the tabs remain a single horizontally
-scrollable row (not a multi-row grid), keeping the sticky chrome roughly two
-controls tall; every `.tab` keeps its 44px height.
-`<html>` carries `scroll-padding-block-start` (7.5rem, 8rem at ≤700px) so
+opaque `--bg` fill and 1px `--border-soft` edge live on the wrapper. On
+desktop the tab strip scrolls horizontally with a thin scrollbar while the
+metric strip scrolls with a hidden one. At ≤700px the tabs become an
+auto-fitting grid (`repeat(auto-fit, minmax(6.25rem, 1fr))`), so every section
+is reachable without sideways scrolling, while the stat strip keeps its
+horizontal scroll but advertises it: a thin `--border` scrollbar (4px in
+WebKit), `scroll-padding-inline: 0.75rem`, a mask fade on the physical left
+edge (inline-end in RTL) and `scroll-snap-type: x proximity` with every
+`.stat` snapping to `start`.
+`<html>` carries `scroll-padding-block-start` (7.5rem, 10.25rem at ≤700px) so
 anchor and skip-link landings clear the sticky chrome. The active tab is
 marked by both `.active` and `aria-current="page"` and drawn as `--fg` bold
-text with a 2px inset accent underline plus an accent-soft hover/focus wash —
-never colour alone.
+text with a 2px inset accent underline — never colour alone.
 
 The header also carries the shared theme switcher (`details.theme-switcher`,
 `summary.theme-trigger`, `.theme-menu` with `data-theme-option="dark|light|sepia|contrast"`
-buttons, `aria-pressed` on the active choice, and a `.theme-current` wrapper
-holding one `.theme-label` per theme, shown by CSS for the active `data-theme`)
+buttons, `aria-pressed` on the active choice, and a `.theme-current` label)
 beside the language switcher. It closes on outside click/Escape like the
 language menu, returns focus to its trigger after a pick, and labels come from
-`src/i18n.rs` (`theme_switcher_aria`, `theme_dark/light/sepia/contrast`,
-plus `brand_name` / `brand_tagline`).
+`src/i18n.rs` (`theme_switcher_aria`, `theme_dark/light/sepia/contrast`).
 
 The skip link is the first focusable element; it targets `main#main-content`,
 which has `tabindex="-1"`. On mobile every tapped control meets a 44px
@@ -192,10 +179,8 @@ compare/status copy, saved-view and copy statuses, chart-data captions and
 
 ## Footer credits and license
 
-`templates/base.html` renders the footer brand row first (`.footer-brand-row`:
-the brand lockup linking to `/overview` beside the localized tagline), then
-the status row and two credit lines. The first is
-`p.footer-credits[aria-label="اعتمادات المشروع"]` with three labelled
+`templates/base.html` renders the footer status row first, then two credit
+lines. The first is `p.footer-credits[aria-label="اعتمادات المشروع"]` with three labelled
 links: «المطور: لوقا» to `https://ar.wikipedia.org/wiki/مستخدم:لوقا`, «البوت:
 LokasBot» to `مستخدم:LokasBot`, and «X: @lokas7755» to
 `https://x.com/lokas7755` (the X handle carries `dir="ltr"`). The second line
@@ -239,8 +224,7 @@ moves with every refresh.
 
 | Class | Purpose |
 |---|---|
-| `.brand` / `.brand-mark` / `.brand-text` / `.brand-name` / `.brand-tagline` | shared brand lockup: inline SVG bars+dot mark, localized name «مرصد المسابقة» and tagline; appears at the start of the header bar (links to `/overview`) and in the footer brand row; tagline hides ≤1500px, mark/name shrink on mobile with a 44px hit box |
-| `.theme-switcher` / `.theme-trigger` / `.theme-menu` / `.theme-opt` / `.theme-current` / `.theme-label` / `.theme-swatch` | shared header theme dropdown: trigger shows a theme swatch, current localized theme name (CSS-selected `.theme-label` for the active `data-theme`, no first-paint flash) and caret, with a visually hidden «المظهر:» prefix; the menu offers `dark`, `light`, `sepia`, `contrast` buttons (`aria-pressed`, `.active`) with per-theme swatches; shared popover chrome and outside-click/Escape behavior; options meet the 44px mobile floor |
+| `.theme-switcher` / `.theme-trigger` / `.theme-menu` / `.theme-opt` / `.theme-current` / `.theme-swatch` | shared header theme dropdown: trigger shows a theme swatch, current localized theme name and caret; the menu offers `dark`, `light`, `sepia`, `contrast` buttons (`aria-pressed`, `.active`) with per-theme swatches; same popover chrome and outside-click/Escape behavior as the language switcher, 44px mobile floor from the shared `button` rule |
 | `.contests` / `.contests-head` | «المسابقات» index page container and its wrap-friendly heading row: the heading plus a one-line note; tokens only, logical properties |
 | `.contest-list` / `.contest-card` / `.contest-main` / `.contest-status` | the list-only registry: one `<li>` per contest, each a whole-card link (`--surface-2` fill, `--border` edge, accent border on hover and a 2px accent `:focus-visible` ring) to `/overview`, with name/period stacked in `.contest-main` and a rounded `.contest-status` pill («نشطة»). There are no page-link chips — the card itself is the single link |
 | `.contest-add-row` / `.contest-add` / `.contest-hint` | footer row under the list: a disabled «إضافة مسابقة» button (`--surface` fill, muted text, `cursor: not-allowed`, and the 44px mobile floor from the shared mobile `button` rule) beside a hint paragraph that links developer لوقا on arwiki; nothing on this row submits or navigates |
@@ -359,16 +343,16 @@ moves with every refresh.
 | `.heatmap-chart` | ApexCharts treemap under «خريطة الحرارة»: of **today** by default, or of the selected `?range` window (tiles then come from `range_stats.users`, so zero-edit users drop out); tile area = selected metric, color = change vs yesterday (green/red) or relative size (blue gradient), with change coloring unavailable in a range. Labels scale 10–26px with tile area (weight 600 from 16px); each SVG label carries `data-heat-fit="full|name|none"`. Below 52×30, when the tile is too short for the label size, or when the name cannot fit at 10px the box stays blank (`none`); the count is shown only when the whole «name · count» string fits, and a name-only label is recentred on its tile. Only `visibility`/`opacity` change, so the label text stays intact for the exact-text tile pairing and every tile keeps its `aria-label`/`title`. |
 | `.heatmap-note` | muted explanation of tile size and color |
 | `.site-chrome` | sticky wrapper around the header strip and the tab nav; its runtime height feeds `--m-chrome-h` so the monitor selection bar can pin below it |
-| `.tabs` / `.tab` | six-tab nav whose first tab «نظرة عامة» targets `/overview`: a single scrollable strip at every width (44px rows at ≤700px); the active tab is `--fg` bold with a 2px inset accent underline plus `.active` + `aria-current="page"`. The root contests index (`/`) and the footer-only `/status` carry no tab, so `active_tab` stays empty there |
+| `.tabs` / `.tab` | six-tab nav whose first tab «نظرة عامة» targets `/overview`: scrollable strip on desktop, auto-fitting grid at ≤700px; the active tab is `--fg` bold with a 2px inset accent underline plus `.active` + `aria-current="page"`. The root contests index (`/`) and the footer-only `/status` carry no tab, so `active_tab` stays empty there |
 | `.skip-link` | first focusable «تخطَّ إلى المحتوى» link, fixed above the chrome, 44px tall, sliding in on focus and targeting `main#main-content` |
-| `.site-header` / `.header-bar` | top band holding the brand lockup, compact metrics strip and theme/language menus |
+| `.site-header` | top band holding the compact metrics strip; no site name |
 | `.header-status` / `.refresh-count` | header countdown cell («التحديث القادم بعد mm:ss»), tabular and separated by a hairline |
-| `.meta-status` / `.meta-item` / `.meta-time` | footer status row (styles in `static/app.css`): last update (LTR), localized source label (`replica+api` / `demo`, other keys verbatim) and waiting text; `aria-live="polite"` |
+| `.meta-status` / `.meta-item` / `.meta-time` | footer status row (inline styles in `base.html`): last update (LTR), localized source label (`replica+api` / `demo`, other keys verbatim) and waiting text; `aria-live="polite"` |
 | `.meta-chip` | danger-outlined «بيانات قديمة» chip, shown only when `stale` |
 | `.status` / `.status-head` / `.status-intro` / `.status-back` / `.status-chip` / `.status-group` / `.status-group-title` / `.status-grid` / `.status-grid-pipeline` / `.status-card` / `.status-value` / `.status-note` / `.status-badge` / `.status-footer` / `.status-countdown` / `.status-check` / `.status-links` / `.status-error` | `/status` frame (styles inline in `status.html`): back link, freshness chip (`.fresh`/`.stale`/`.wait`), two titled groups — «اللقطة الحالية» with an auto-fitting `minmax(11rem, 1fr)` grid and «التحديث والفحص» with an auto-fitting `minmax(11rem, 1fr)` grid that collapses to one column ≤700px — nine cards in total, tabular values, the last-run badge (`.ok`/`.error`/`.none`), the ninth card «آخر نسخة احتياطية» (UTC stamp + «1.1 م.ب» size or «لا توجد نسخة بعد», with an `.ok` «حديثة» or `.error` «تحتاج نسخة» dot badge according to the 26-hour window), the 1-second auto-refresh countdown, «آخر فحص للصفحة HH:MM:SS» in local time (updated on every render), `/` and `/api/status` links, and a poll-error line that stays `hidden` until a request fails. The chip and badge each carry a colored dot via `::before`, so status is not colour-only |
-| `.header-inner` | header metric strip (countdown + stats) that scrolls horizontally when it overflows; ≤1100px adds a visible 4px `--border` scrollbar, `scroll-padding-inline: 0.75rem`, a direction-aware mask fade and `scroll-snap-type: x proximity` with each `.stat` snapping to `start`; the whole strip is a focusable labelled `role="group"` (`aria-label="شريط الإحصاءات"`, `tabindex="0"`) with an inset focus ring (`outline-offset: -2px`) |
+| `.header-inner` | full-width header row; stats wrap on 701–1200px and, at ≤700px, scroll horizontally with a visible 4px `--border` scrollbar, `scroll-padding-inline: 0.75rem`, an inline-end edge mask fade and `scroll-snap-type: x proximity`; the whole strip is a focusable labelled `role="group"` (`aria-label="شريط الإحصاءات"`, `tabindex="0"`) with an inset focus ring (`outline-offset: -2px`) |
 | `.wrap` | full-width content column; 1.25rem side padding, 1.75rem at ≥1700px |
-| `.site-footer` | bottom band: footer brand row, status row, developer/bot/X credits, then repository, GPL license, «المسابقات» and `/status` links |
+| `.site-footer` | bottom band: footer status row, developer/bot/X credits, then repository, GPL license and `/status` links |
 | `.nf` / `.nf-code` / `.nf-path` / `.nf-links` | 404 page frame (max 40rem): oversized accent «404», heading and explanation, the attempted path in an LTR monospace pill that wraps anywhere, and the six section pills; links stretch full width under 420px (styles inline in `404.html`) |
 | `.lead` | muted page lead paragraph (articles, users, indices, monitor, compare) |
 | `.note` | muted footnote (articles, users, indices, monitor, compare) |

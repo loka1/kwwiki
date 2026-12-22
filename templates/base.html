@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="description" content="{{ t.site_description }}">
-  <meta name="theme-color" content="#070b10" id="meta-theme-color">
+  <meta name="theme-color" content="#0a0e13" id="meta-theme-color">
   <script>
     (function () {
       var theme = "dark";
@@ -14,14 +14,10 @@
         if (stored === "dark" || stored === "light" || stored === "sepia" || stored === "contrast") theme = stored;
       } catch (e) {}
       document.documentElement.setAttribute("data-theme", theme);
-      var colors = { dark: "#070b10", light: "#f2f7f5", sepia: "#f4ecd9", contrast: "#000000" };
-      var meta = document.getElementById("meta-theme-color");
-      if (meta) meta.setAttribute("content", colors[theme] || colors.dark);
     })();
   </script>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTYiIGZpbGw9IiMwZTE1MWQiLz48cmVjdCB4PSIxNCIgeT0iMzQiIHdpZHRoPSI4IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzM1ZDBiMCIvPjxyZWN0IHg9IjI2IiB5PSIyNCIgd2lkdGg9IjgiIGhlaWdodD0iMjYiIHJ4PSI0IiBmaWxsPSIjMzVkMGIwIi8+PHJlY3QgeD0iMzgiIHk9IjE0IiB3aWR0aD0iOCIgaGVpZ2h0PSIzNiIgcng9IjQiIGZpbGw9IiMzNWQwYjAiLz48Y2lyY2xlIGN4PSI1MiIgY3k9IjE1IiByPSI2IiBmaWxsPSIjZjZhMDRkIi8+PC9zdmc+">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxMTE5MjMiLz48cGF0aCBkPSJNMjAgMTZoN3YxMy41TDM3LjUgMTZINDZMMzMuNSAzMS4yIDQ3IDQ4aC04LjZMMjcgMzQuNlY0OGgtN3oiIGZpbGw9IiM0ZjljZjkiLz48L3N2Zz4=">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="{{ t.brand_name }}">
   <meta property="og:title" content="{% block og_title %}{{ t.site_title }}{% endblock %}">
   <meta property="og:description" content="{{ t.site_description }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,6 +25,196 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&amp;display=swap">
   <title>{% block title %}{{ t.site_title }}{% endblock %}</title>
   <style>{{ css|safe }}</style>
+  <style>
+    .meta-status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.75rem;
+      margin-block-end: 0.5rem;
+      min-height: 1.5rem;
+      font-size: var(--fs-xs);
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .meta-status [hidden] {
+      display: none;
+    }
+    .meta-time {
+      font-variant-numeric: tabular-nums;
+    }
+    .meta-chip {
+      border: 1px solid var(--danger);
+      border-radius: 2px;
+      padding-inline: 0.25rem;
+      color: var(--danger);
+      font-weight: 600;
+    }
+    .header-status {
+      display: flex;
+      align-items: center;
+      padding-inline-end: 0.75rem;
+      margin-inline-end: 0.5rem;
+      border-inline-end: 1px solid var(--border-soft);
+      color: var(--muted);
+      font-size: var(--fs-xs);
+      white-space: nowrap;
+    }
+    .refresh-count {
+      font-variant-numeric: tabular-nums;
+    }
+    .footer-status {
+      color: var(--muted);
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
+    .footer-status:hover {
+      color: var(--accent);
+    }
+    .footer-credits {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.25rem 0.5rem;
+      margin: 0 0 0.5rem;
+      overflow-wrap: anywhere;
+    }
+    .footer-credits .credit-label {
+      color: var(--fg);
+      font-weight: 600;
+    }
+    .footer-credits a {
+      text-underline-offset: 0.15em;
+    }
+    .footer-credits a:hover {
+      text-decoration: underline;
+    }
+    .footer-sep {
+      color: var(--border-soft);
+      user-select: none;
+    }
+    .header-bar {
+      display: flex;
+      align-items: center;
+      min-inline-size: 0;
+    }
+    .header-bar .header-inner {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+    .lang-switcher,
+    .theme-switcher {
+      position: relative;
+      flex: 0 0 auto;
+      font-size: var(--fs-xs);
+      margin-inline-end: 1rem;
+    }
+    .lang-trigger,
+    .theme-trigger {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.2rem;
+      min-block-size: 2.25rem;
+      min-inline-size: 2.25rem;
+      padding: 0.15rem 0.4rem;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--fg);
+      cursor: pointer;
+      line-height: 1;
+      user-select: none;
+    }
+    .lang-trigger::-webkit-details-marker,
+    .theme-trigger::-webkit-details-marker { display: none; }
+    .lang-trigger::marker,
+    .theme-trigger::marker { content: ""; }
+    .lang-trigger:hover,
+    .theme-trigger:hover { border-color: var(--accent); }
+    .lang-trigger:focus-visible,
+    .theme-trigger:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .lang-switcher[open] .lang-trigger,
+    .theme-switcher[open] .theme-trigger {
+      border-color: var(--accent);
+    }
+    .lang-flag {
+      font-size: 1.05rem;
+      line-height: 1;
+    }
+    .theme-swatch {
+      flex: 0 0 auto;
+      inline-size: 0.85rem;
+      block-size: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: var(--swatch-dark);
+    }
+    .theme-trigger .theme-swatch { background: var(--swatch-dark); }
+    html[data-theme="light"] .theme-trigger .theme-swatch { background: var(--swatch-light); }
+    html[data-theme="sepia"] .theme-trigger .theme-swatch { background: var(--swatch-sepia); }
+    html[data-theme="contrast"] .theme-trigger .theme-swatch { background: var(--swatch-contrast); }
+    .theme-opt[data-theme-option="dark"] .theme-swatch { background: var(--swatch-dark); }
+    .theme-opt[data-theme-option="light"] .theme-swatch { background: var(--swatch-light); }
+    .theme-opt[data-theme-option="sepia"] .theme-swatch { background: var(--swatch-sepia); }
+    .theme-opt[data-theme-option="contrast"] .theme-swatch { background: var(--swatch-contrast); }
+    .lang-current,
+    .theme-current {
+      font-size: var(--fs-xs);
+    }
+    .lang-caret {
+      color: var(--muted);
+      font-size: 0.6rem;
+      line-height: 1;
+    }
+    .lang-menu,
+    .theme-menu {
+      position: absolute;
+      inset-block-start: calc(100% + 0.35rem);
+      inset-inline-end: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-inline-size: 10.5rem;
+      padding: 0.3rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-pop);
+    }
+    .lang-opt,
+    .theme-opt {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.5rem;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--fg);
+      text-decoration: none;
+      font-family: inherit;
+      font-size: var(--fs-sm);
+      white-space: nowrap;
+      text-align: start;
+      cursor: pointer;
+    }
+    .lang-opt:hover,
+    .theme-opt:hover {
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+    .lang-opt.active,
+    .theme-opt.active {
+      color: var(--accent);
+      font-weight: 600;
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+  </style>
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -37,20 +223,6 @@
   <div class="site-chrome">
     <header class="site-header">
       <div class="header-bar">
-      <a class="brand" href="/overview" aria-label="{{ t.brand_name }}">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" focusable="false">
-            <rect class="bar" x="3" y="13" width="3.2" height="7" rx="1.2"/>
-            <rect class="bar" x="8.4" y="9" width="3.2" height="11" rx="1.2"/>
-            <rect class="bar" x="13.8" y="5" width="3.2" height="15" rx="1.2"/>
-            <circle class="dot" cx="19.6" cy="5.2" r="2.2"/>
-          </svg>
-        </span>
-        <span class="brand-text">
-          <span class="brand-name">{{ t.brand_name }}</span>
-          <span class="brand-tagline">{{ t.brand_tagline }}</span>
-        </span>
-      </a>
       <div class="header-inner" role="group" aria-label="{{ t.stats_strip_aria }}" tabindex="0">
         <div class="header-status">
           <span class="refresh-count" id="meta-countdown" data-generated-at="{{ meta.generated_at }}" data-has-snapshot="{{ meta.has_snapshot }}">{{ meta.countdown }}</span>
@@ -64,16 +236,10 @@
           {% endfor %}
         </section>
       </div>
-      <details class="theme-switcher">
-        <summary class="theme-trigger">
-          <span class="sr-only">{{ t.theme_switcher_aria }}:</span>
+      <details class="theme-switcher" aria-label="{{ t.theme_switcher_aria }}">
+        <summary class="theme-trigger" aria-label="{{ t.theme_switcher_aria }}">
           <span class="theme-swatch" aria-hidden="true"></span>
-          <span class="theme-current">
-            <span class="theme-label" data-theme-label="dark">{{ t.theme_dark }}</span>
-            <span class="theme-label" data-theme-label="light">{{ t.theme_light }}</span>
-            <span class="theme-label" data-theme-label="sepia">{{ t.theme_sepia }}</span>
-            <span class="theme-label" data-theme-label="contrast">{{ t.theme_contrast }}</span>
-          </span>
+          <span class="theme-current">{{ t.theme_dark }}</span>
           <span class="lang-caret" aria-hidden="true">▾</span>
         </summary>
         <div class="theme-menu" role="group" aria-label="{{ t.theme_switcher_aria }}">
@@ -129,22 +295,6 @@
   </main>
 
   <footer class="site-footer">
-    <div class="footer-brand-row">
-      <a class="brand brand-footer" href="/overview">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" focusable="false">
-            <rect class="bar" x="3" y="13" width="3.2" height="7" rx="1.2"/>
-            <rect class="bar" x="8.4" y="9" width="3.2" height="11" rx="1.2"/>
-            <rect class="bar" x="13.8" y="5" width="3.2" height="15" rx="1.2"/>
-            <circle class="dot" cx="19.6" cy="5.2" r="2.2"/>
-          </svg>
-        </span>
-        <span class="brand-text">
-          <span class="brand-name">{{ t.brand_name }}</span>
-        </span>
-      </a>
-      <p class="footer-tagline">{{ t.brand_tagline }}</p>
-    </div>
     <div class="meta-status" id="meta-status" role="status" aria-live="polite">
       <span class="meta-item" id="meta-updated"{% if !meta.has_snapshot %} hidden{% endif %}>{{ t.meta_last_update }}: <span class="meta-time" id="meta-time" dir="ltr">{{ meta.updated_at }}</span></span>
       <span class="meta-item" id="meta-source-item"{% if meta.source == "" %} hidden{% endif %}>{{ t.meta_source }}: <span id="meta-source">{% if meta.source == "replica+api" %}{{ t.source_replica_api }}{% else %}{% if meta.source == "demo" %}{{ t.source_demo }}{% else %}{{ meta.source }}{% endif %}{% endif %}</span></span>
@@ -566,9 +716,9 @@
       var KEY = "kwwiki.theme";
       var THEMES = ["dark", "light", "sepia", "contrast"];
       var COLORS = {
-        dark: "#070b10",
-        light: "#f2f7f5",
-        sepia: "#f4ecd9",
+        dark: "#0a0e13",
+        light: "#f4f7fb",
+        sepia: "#f3ead6",
         contrast: "#000000"
       };
       var root = document.documentElement;
@@ -592,9 +742,8 @@
             option.classList.toggle("active", active);
             if (active) label = (option.textContent || theme).trim();
           }
-          // The visible label is rendered per data-theme in CSS so it paints
-          // correctly before this script runs and never flashes the default.
-          void label;
+          var current = switcher.querySelector(".theme-current");
+          if (current) current.textContent = label;
         }
         if (persist) {
           try { window.localStorage.setItem(KEY, theme); } catch (e) {}

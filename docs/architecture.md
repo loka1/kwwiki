@@ -112,25 +112,20 @@ response, so the compression predicate skips it; `Cache-Control: no-cache`
 still applies.
 
 The head of `templates/base.html` is shared by every page: viewport, a
-`description`, `theme-color` `#070b10` (`id="meta-theme-color"`, updated
-immediately by the boot script), `color-scheme dark light`, Open Graph
-`website`/`site_name`/title/description, an inline base64 SVG favicon (bars +
-signal dot mark) as a `data:` URI, a tiny boot script that applies the stored
-theme (`localStorage["kwwiki.theme"]`, valid values
+`description`, `theme-color` `#0a0e13` (`id="meta-theme-color"`, updated by the
+theme script), `color-scheme dark light`, Open Graph `website`/title/description,
+an inline base64 SVG favicon as a `data:` URI, a tiny boot script that applies
+the stored theme (`localStorage["kwwiki.theme"]`, valid values
 `dark|light|sepia|contrast`, fallback `dark`) as `data-theme` on `<html>` before
-first paint, and a `<title>` block — «مرصد المسابقة — تحليل مساهمات ويكيبيديا
-العربية الكبرى» by default, overridden per page and with «الصفحة غير موجودة» on
-the 404 page. The brand lockup («مرصد المسابقة», localized via
-`brand_name`/`brand_tagline`) appears in the header and footer. There is no asset
-route and no `/favicon.ico` handler; the data URI means the browser never
-requests one.
+first paint, and a `<title>` block — «تحليل مساهمات المسابقة» by default,
+overridden with «الصفحة غير موجودة» on the 404 page. There is no asset route and
+no `/favicon.ico` handler; the data URI means the browser never requests one.
 
 The shell (`templates/base.html`) also renders the shared header theme switcher
 (`details.theme-switcher`, four `data-theme-option` buttons with `aria-pressed`,
-localized labels from `src/i18n.rs`; the visible current label is selected by
-CSS from `data-theme`, with a visually hidden aria prefix). Its script applies
-the stored theme, persists choices in `localStorage["kwwiki.theme"]`, keeps tabs
-in sync via the `storage` event, updates `meta-theme-color`, and dispatches
+localized labels from `src/i18n.rs`). Its script applies the stored theme,
+persists choices in `localStorage["kwwiki.theme"]`, keeps tabs in sync via the
+`storage` event, updates `meta-theme-color`, and dispatches
 `kwwiki:themechange` on `document` so page charts re-read the `--chart-*` /
 `--heat-*` tokens. Print media forces the light token set for every theme.
 
@@ -143,22 +138,20 @@ shows «التحديث القادم بعد mm:ss», switches to «جارٍ ال�
 (three missed runs) is flagged `stale`; the footer then shows the «بيانات قديمة»
 chip.
 
-The header strip and six-tab nav sit inside `.site-chrome`, a sticky opaque band
-whose runtime height is exposed as `--m-chrome-h` (the monitor selection bar
-pins below it). The header starts with the brand lockup (tagline hidden ≤1500px,
-mark-only ≤520px) followed by the stats strip and theme/language menus. At
-≤1100px where the stats strip can overflow it shows a thin scrollbar, a
-direction-aware inline-end mask fade and per-stat scroll snap. At ≤700px the
-tabs stay one horizontally scrollable 44px row (keeping the chrome roughly two
-controls tall), while every tapped control gets a 44px floor (including
-`/articles`' export/reset targets, menu options and the monitor row checkbox)
-and visible text is floored at 11px. `<html>` sets `scroll-padding-block-start`
-(8rem at ≤700px) so anchor and skip-link landings clear the chrome. While a
-mobile filter sheet is open, `base.html` adds `html.sheet-open` to lock page
-scroll (with scrollbar compensation) and releases it on close or breakpoint
-change; Escape closes the deepest home/monitor filter and returns focus to its
-`summary`. The skip link targets `main#main-content`; the active tab carries
-`aria-current="page"`. The visual/token contract is in `docs/design.md`.
+The header strip and six-tab nav sit inside `.site-chrome`, a sticky, blurred
+band whose runtime height is exposed as `--m-chrome-h` (the monitor selection
+bar pins below it). At ≤700px the tabs become an auto-fitting 3-column grid
+(no sideways page scroll), the stat strip keeps its horizontal scroll but
+shows a thin scrollbar, an inline-end mask fade and per-stat scroll snap, and
+every tapped control gets a 44px floor (including `/articles`' export/reset
+targets and the monitor row checkbox) while visible text is floored at 11px.
+`<html>` sets `scroll-padding-block-start` (10.25rem at ≤700px) so anchor and
+skip-link landings clear the chrome. While a mobile filter sheet is open,
+`base.html` adds `html.sheet-open` to lock page scroll (with scrollbar
+compensation) and releases it on close or breakpoint change; Escape closes the
+deepest home/monitor filter and returns focus to its `summary`. The skip link
+targets `main#main-content`; the active tab carries `aria-current="page"`. The
+visual/token contract is in `docs/design.md`.
 
 The contests index ships no page script and renders only the shell and the
 registry list. The overview and the monitor table have different load paths. The overview
