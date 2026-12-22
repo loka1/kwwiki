@@ -1052,9 +1052,10 @@ with focus inside: the subfilter closes first and focus lands on its
 `summary`; a second Escape closes the parent filter and focuses its `summary`.
 A hidden subfilter (no layout box) is never the target.
 
-At 360px the header stat strip shows its thin scrollbar (4px in WebKit) and
-the inline-end edge fade, snaps stat cards while scrolling, and
-`scroll-padding-block-start` is `10.25rem`, so a skip-link landing clears the
+At 360px the header keeps the brand mark, theme/language menus and the
+scrollable stat strip (thin 4px WebKit scrollbar, inline-end fade, stat snap),
+the tabs stay one horizontally scrollable 44px row, and
+`scroll-padding-block-start` is `8rem`, so a skip-link landing clears the
 sticky chrome.
 
 ## Deploy
