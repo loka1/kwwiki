@@ -353,7 +353,7 @@
     background: color-mix(in srgb, var(--surface) 92%, transparent);
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--shadow-pop);
     backdrop-filter: blur(4px);
   }
   .candle-chart .chart-legend {
@@ -440,8 +440,8 @@
     padding: 0.6rem;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--bg-raised);
-    box-shadow: var(--shadow);
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
     z-index: 20;
   }
   .tb-panel.tb-panel-wide {
@@ -529,7 +529,7 @@
     background: color-mix(in srgb, var(--surface) 90%, transparent);
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--shadow-pop);
     backdrop-filter: blur(4px);
   }
   .chart-rail-left {
@@ -584,7 +584,7 @@
     background: color-mix(in srgb, var(--surface) 90%, transparent);
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--shadow-pop);
     backdrop-filter: blur(4px);
   }
   .chart-overlay-bottom-left,
@@ -972,7 +972,7 @@
     background: color-mix(in srgb, var(--surface) 92%, transparent);
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--shadow-pop);
     backdrop-filter: blur(4px);
   }
   .chart-side-panel .drawing-status {
@@ -1031,7 +1031,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--shadow-pop);
     padding: 0.65rem;
     z-index: 30;
   }
@@ -1064,8 +1064,9 @@
     max-inline-size: 3.4rem;
   }
   .chart-topbar {
-    position: static;
+    position: relative;
     inset: auto;
+    z-index: 20;
     margin-block: 0.5rem 0.6rem;
   }
   .rail-sep {
@@ -1176,7 +1177,7 @@
     color: var(--fg);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--shadow-pop);
     font-size: var(--fs-xs);
     line-height: 1.5;
     white-space: normal;
