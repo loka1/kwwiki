@@ -305,12 +305,12 @@ async fn crawl_and_health_routes_carry_security_headers() {
 async fn pages_have_unique_titles_and_matching_og_titles() {
     let pages = [
         ("/", "المسابقات"),
-        ("/overview", "نظرة عامة — تحليل مساهمات المسابقة"),
-        ("/monitor", "مراقبة المسابقة — تحليل مساهمات المسابقة"),
-        ("/articles", "المقالات — تحليل مساهمات المسابقة"),
-        ("/users", "المستخدمون — تحليل مساهمات المسابقة"),
-        ("/indices", "المؤشرات — تحليل مساهمات المسابقة"),
-        ("/compare", "مقارنة — تحليل مساهمات المسابقة"),
+        ("/overview", "نظرة عامة — مرصد المسابقة"),
+        ("/monitor", "مراقبة المسابقة — مرصد المسابقة"),
+        ("/articles", "المقالات — مرصد المسابقة"),
+        ("/users", "المستخدمون — مرصد المسابقة"),
+        ("/indices", "المؤشرات — مرصد المسابقة"),
+        ("/compare", "مقارنة — مرصد المسابقة"),
         ("/status", "حالة النظام"),
     ];
     let mut seen = std::collections::HashSet::new();

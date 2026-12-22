@@ -1,33 +1,43 @@
 :root {
   color-scheme: dark;
-  --bg: #0a0e13;
-  --surface: #111923;
-  --surface-2: #17212d;
-  --fg: #e9eff7;
-  --muted: #92a3b8;
-  --border: #223041;
-  --border-soft: #1a2532;
+  --bg: #070b10;
+  --surface: #0e151d;
+  --surface-2: #141f2a;
+  --fg: #eaf2f7;
+  --muted: #93a5b6;
+  --border: #233447;
+  --border-soft: #182534;
   /* 3.2:1 on --surface-2 and 3.5:1 on --surface: custom control edges. */
-  --control-border: #607085;
+  --control-border: #687b90;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --accent: #4f9cf9;
-  --accent-soft: rgb(79 156 249 / 12%);
-  --success: #2ecc71;
-  --danger: #ff5c5c;
-  --flame: #f0883e;
+  --accent: #35d0b0;
+  --accent-soft: rgb(53 208 176 / 13%);
+  --success: #3ddc84;
+  --danger: #ff6b6b;
+  --flame: #f6a04d;
   /* Two-series comparison colors, read by the chart scripts. */
-  --c1: #4f9cf9;
-  --c2: #f0883e;
+  --c1: #35d0b0;
+  --c2: #f6a04d;
   /* Chart surface and data colors read at runtime by the page scripts. */
-  --chart-text: #9aa7b4;
-  --chart-grid: #21262d;
-  --chart-axis: #30363d;
-  --chart-crosshair: #4f9cf9;
-  --chart-crosshair-label: #1f6feb;
-  --chart-up: #22c55e;
-  --chart-down: #ef4444;
-  --chart-accent: #4f9cf9;
-  --chart-on-accent: #0d1117;
+  --chart-text: #93a5b6;
+  --chart-grid: #1f2a36;
+  --chart-axis: #2c3d4f;
+  --chart-crosshair: #35d0b0;
+  --chart-crosshair-label: #0f766e;
+  --chart-up: #34d399;
+  --chart-down: #f87171;
+  --chart-accent: #35d0b0;
+  --chart-on-accent: #05201b;
+  --chart-price-line: #f6a04d;
+  --chart-ind-guide: rgb(147 165 182 / 50%);
+  --chart-ind-1: #f6a04d;
+  --chart-ind-2: #a78bfa;
+  --chart-ind-3: #56b6f5;
+  --chart-ind-4: #fb7185;
+  --chart-ind-5: #4fd1c5;
+  --chart-ind-6: #c084fc;
+  --chart-ind-7: #eab308;
+  --chart-ind-8: #7c9cff;
   --heat-empty: #30363d;
   --heat-neg-2: #7f1d1d;
   --heat-neg-1: #dc2626;
@@ -40,14 +50,14 @@
   --heat-label: #f0f6fc;
   --heat-stroke: #0d1117;
   /* Swatches shown in the theme switcher for each selectable theme. */
-  --swatch-dark: #0a0e13;
-  --swatch-light: #f4f7fb;
-  --swatch-sepia: #f3ead6;
+  --swatch-dark: #070b10;
+  --swatch-light: #f2f7f5;
+  --swatch-sepia: #f4ecd9;
   --swatch-contrast: #000000;
-  --radius: 6px;
-  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-sm: 5px;
   --shadow: none;
-  --shadow-pop: 0 10px 30px rgb(0 0 0 / 45%), 0 1px 0 rgb(255 255 255 / 4%);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 48%), 0 1px 0 rgb(255 255 255 / 5%);
   /* One restrained scale: 11 / 12 / 13 / 14 / 16 / 20. */
   --fs-xs: 0.6875rem;
   --fs-sm: 0.75rem;
@@ -62,31 +72,41 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f7fb;
+  --bg: #f2f7f5;
   --surface: #ffffff;
-  --surface-2: #eaf0f7;
-  --fg: #0f1720;
-  --muted: #4b5b6b;
-  --border: #b8c4d2;
-  --border-soft: #d8e0e9;
-  --control-border: #6b7c8f;
-  --accent: #1a66c9;
-  --accent-soft: rgb(26 102 201 / 14%);
-  --success: #18794e;
+  --surface-2: #e9f1ee;
+  --fg: #0e1a17;
+  --muted: #4c615a;
+  --border: #b4c8bf;
+  --border-soft: #d6e4dd;
+  --control-border: #5f786e;
+  --accent: #0b7a6b;
+  --accent-soft: rgb(11 122 107 / 13%);
+  --success: #157f4a;
   --danger: #c62828;
   --flame: #b45309;
-  --c1: #1a66c9;
+  --c1: #0b7a6b;
   --c2: #c2410c;
-  --shadow-pop: 0 10px 30px rgb(15 23 32 / 18%), 0 1px 0 rgb(255 255 255 / 60%);
-  --chart-text: #4b5b6b;
-  --chart-grid: #d8e0e9;
-  --chart-axis: #b8c4d2;
-  --chart-crosshair: #1a66c9;
-  --chart-crosshair-label: #1a66c9;
+  --shadow-pop: 0 12px 32px rgb(14 26 23 / 18%), 0 1px 0 rgb(255 255 255 / 60%);
+  --chart-text: #4c615a;
+  --chart-grid: #d6e4dd;
+  --chart-axis: #b4c8bf;
+  --chart-crosshair: #0b7a6b;
+  --chart-crosshair-label: #0b7a6b;
   --chart-up: #15803d;
   --chart-down: #c62828;
-  --chart-accent: #1a66c9;
+  --chart-accent: #0b7a6b;
   --chart-on-accent: #ffffff;
+  --chart-price-line: #b45309;
+  --chart-ind-guide: rgb(76 97 90 / 45%);
+  --chart-ind-1: #b45309;
+  --chart-ind-2: #6d28d9;
+  --chart-ind-3: #0369a1;
+  --chart-ind-4: #be123c;
+  --chart-ind-5: #0f766e;
+  --chart-ind-6: #7e22ce;
+  --chart-ind-7: #a16207;
+  --chart-ind-8: #1d4ed8;
   --heat-empty: #64748b;
   --heat-neg-2: #7f1d1d;
   --heat-neg-1: #dc2626;
@@ -102,31 +122,41 @@
 
 :root[data-theme="sepia"] {
   color-scheme: light;
-  --bg: #f3ead6;
-  --surface: #fbf5e6;
+  --bg: #f4ecd9;
+  --surface: #fcf7e9;
   --surface-2: #ece0c6;
   --fg: #2a2115;
   --muted: #65563f;
   --border: #c8b693;
   --border-soft: #dfd0b2;
   --control-border: #857255;
-  --accent: #8a4b0f;
-  --accent-soft: rgb(138 75 15 / 14%);
+  --accent: #0d6b60;
+  --accent-soft: rgb(13 107 96 / 14%);
   --success: #2f6b34;
   --danger: #a8322e;
   --flame: #a04a12;
-  --c1: #8a4b0f;
-  --c2: #2563b8;
-  --shadow-pop: 0 10px 30px rgb(42 33 21 / 20%), 0 1px 0 rgb(255 255 255 / 50%);
+  --c1: #0d6b60;
+  --c2: #b05a12;
+  --shadow-pop: 0 12px 32px rgb(42 33 21 / 20%), 0 1px 0 rgb(255 255 255 / 50%);
   --chart-text: #65563f;
   --chart-grid: #dfd0b2;
   --chart-axis: #c8b693;
-  --chart-crosshair: #8a4b0f;
-  --chart-crosshair-label: #8a4b0f;
+  --chart-crosshair: #0d6b60;
+  --chart-crosshair-label: #0d6b60;
   --chart-up: #2f6b34;
   --chart-down: #a8322e;
-  --chart-accent: #8a4b0f;
-  --chart-on-accent: #fbf5e6;
+  --chart-accent: #0d6b60;
+  --chart-on-accent: #fcf7e9;
+  --chart-price-line: #9a4b0c;
+  --chart-ind-guide: rgb(101 86 63 / 50%);
+  --chart-ind-1: #9a4b0c;
+  --chart-ind-2: #6b3fa0;
+  --chart-ind-3: #23688f;
+  --chart-ind-4: #a8322e;
+  --chart-ind-5: #1f6f68;
+  --chart-ind-6: #7a3d8a;
+  --chart-ind-7: #806515;
+  --chart-ind-8: #2c5aa0;
   --heat-empty: #7a6a52;
   --heat-neg-2: #7f1d1d;
   --heat-neg-1: #a8322e;
@@ -157,7 +187,7 @@
   --flame: #ffab40;
   --c1: #ffd400;
   --c2: #ffab40;
-  --shadow-pop: 0 10px 30px rgb(0 0 0 / 80%), 0 1px 0 rgb(255 255 255 / 30%);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 80%), 0 1px 0 rgb(255 255 255 / 30%);
   --chart-text: #ffffff;
   --chart-grid: #3a3a3a;
   --chart-axis: #9a9a9a;
@@ -167,6 +197,16 @@
   --chart-down: #ff6b6b;
   --chart-accent: #ffd400;
   --chart-on-accent: #000000;
+  --chart-price-line: #ffd400;
+  --chart-ind-guide: rgb(255 255 255 / 55%);
+  --chart-ind-1: #ffd400;
+  --chart-ind-2: #d8b4fe;
+  --chart-ind-3: #7dd3fc;
+  --chart-ind-4: #ff9aa2;
+  --chart-ind-5: #5eead4;
+  --chart-ind-6: #e9d5ff;
+  --chart-ind-7: #fde047;
+  --chart-ind-8: #93c5fd;
   --heat-empty: #3a3a3a;
   --heat-neg-2: #b91c1c;
   --heat-neg-1: #ff4444;
@@ -360,7 +400,7 @@ h1 {
   inset-block-start: 0;
   z-index: 40;
   max-inline-size: 100%;
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 94%, var(--surface));
   border-block-end: 1px solid var(--border-soft);
 }
 
@@ -369,16 +409,98 @@ h1 {
   border: 0;
 }
 
+.header-bar {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.header-bar .header-inner {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* Compact brand lockup in the chrome and footer. */
+.brand {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-block-size: 2.5rem;
+  padding-inline: 0 0.9rem;
+  margin-inline-end: 0.75rem;
+  border-inline-end: 1px solid var(--border-soft);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.brand:hover .brand-name {
+  color: var(--accent);
+}
+
+.brand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.brand-mark {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border-soft));
+  border-radius: calc(var(--radius-sm) + 2px);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.brand-mark svg {
+  display: block;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.brand-mark .bar {
+  fill: var(--accent);
+}
+
+.brand-mark .dot {
+  fill: var(--flame);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  line-height: 1.25;
+}
+
+.brand-name {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+
+.brand-tagline {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
 .header-inner {
   max-width: none;
   margin-inline: 0;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0;
   display: flex;
   align-items: center;
   min-inline-size: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  scroll-snap-type: x proximity;
 }
 
 .header-inner::-webkit-scrollbar {
@@ -390,11 +512,27 @@ h1 {
   outline-offset: -2px;
 }
 
+.header-status {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 0.75rem;
+  margin-inline-end: 0.5rem;
+  border-inline-end: 1px solid var(--border-soft);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.refresh-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .stats {
   display: flex;
   flex-wrap: nowrap;
   gap: 0;
   margin: 0;
+  padding-inline-end: 0.5rem;
 }
 
 .stat {
@@ -403,6 +541,7 @@ h1 {
   gap: 0.25rem;
   padding-inline: 0.75rem;
   border-inline-start: 1px solid var(--border-soft);
+  scroll-snap-align: start;
 }
 
 .stat:first-child {
@@ -422,28 +561,163 @@ h1 {
   white-space: nowrap;
 }
 
+/* Theme and language menus in the chrome. */
+.lang-switcher,
+.theme-switcher {
+  position: relative;
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  margin-inline-end: 1.25rem;
+}
+
+.lang-trigger,
+.theme-trigger {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-block-size: 2.25rem;
+  min-inline-size: 2.25rem;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+  line-height: 1;
+  user-select: none;
+}
+
+.lang-trigger::-webkit-details-marker,
+.theme-trigger::-webkit-details-marker { display: none; }
+.lang-trigger::marker,
+.theme-trigger::marker { content: ""; }
+
+.lang-trigger:hover,
+.theme-trigger:hover { border-color: var(--accent); }
+
+.lang-trigger:focus-visible,
+.theme-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lang-switcher[open] .lang-trigger,
+.theme-switcher[open] .theme-trigger {
+  border-color: var(--accent);
+}
+
+.lang-flag {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.theme-swatch {
+  flex: 0 0 auto;
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--swatch-dark);
+}
+
+.theme-trigger .theme-swatch { background: var(--swatch-dark); }
+html[data-theme="light"] .theme-trigger .theme-swatch { background: var(--swatch-light); }
+html[data-theme="sepia"] .theme-trigger .theme-swatch { background: var(--swatch-sepia); }
+html[data-theme="contrast"] .theme-trigger .theme-swatch { background: var(--swatch-contrast); }
+
+.theme-opt[data-theme-option="dark"] .theme-swatch { background: var(--swatch-dark); }
+.theme-opt[data-theme-option="light"] .theme-swatch { background: var(--swatch-light); }
+.theme-opt[data-theme-option="sepia"] .theme-swatch { background: var(--swatch-sepia); }
+.theme-opt[data-theme-option="contrast"] .theme-swatch { background: var(--swatch-contrast); }
+
+.theme-current,
+.lang-current {
+  font-size: var(--fs-xs);
+}
+
+.theme-label {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-label[data-theme-label="dark"],
+html[data-theme="light"] .theme-label[data-theme-label="light"],
+html[data-theme="sepia"] .theme-label[data-theme-label="sepia"],
+html[data-theme="contrast"] .theme-label[data-theme-label="contrast"] {
+  display: inline;
+}
+
+.lang-caret {
+  color: var(--muted);
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
+.lang-menu,
+.theme-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-inline-size: 10.5rem;
+  padding: 0.3rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+}
+
+.lang-opt,
+.theme-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.25rem;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  text-decoration: none;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  text-align: start;
+  cursor: pointer;
+}
+
+.lang-opt:hover,
+.theme-opt:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.lang-opt.active,
+.theme-opt.active {
+  color: var(--accent);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
 /* ---------- tabs ---------- */
 
 .tabs {
   display: flex;
   gap: 0.25rem;
-  padding: 0.5rem 1rem;
+  padding: 0.15rem 1.25rem 0.55rem;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-width: none;
   border: 0;
   background: transparent;
 }
 
 .tabs::-webkit-scrollbar {
-  block-size: 4px;
-}
-
-.tabs::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: var(--radius-sm);
+  display: none;
 }
 
 .tab {
@@ -452,20 +726,21 @@ h1 {
   align-items: center;
   justify-content: center;
   min-block-size: 2.25rem;
-  padding: 0.25rem 0.75rem 0.5rem;
-  border-radius: 0;
+  padding: 0.3rem 0.75rem 0.45rem;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   color: var(--muted);
   font-size: var(--fs-base);
   white-space: nowrap;
-  transition: color 0.12s ease;
+  transition: color 0.12s ease, background-color 0.12s ease;
 }
 
 .tab:hover {
   color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 
-/* aria-current and the rendered class mark the one active section: an inset
-   accent rule plus weight and colour, so colour is not the only cue. */
+/* aria-current and the rendered class mark the one active section: an accent
+   underline plus weight and colour, so colour is not the only cue. */
 .tab.active,
 .tab[aria-current="page"] {
   color: var(--fg);
@@ -481,15 +756,119 @@ h1 {
   padding: 1.5rem 1.25rem 2.5rem;
 }
 
+/* Footer status row and brand lockup. */
+.meta-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 1.5rem;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.meta-status [hidden] {
+  display: none;
+}
+
+.meta-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.meta-chip {
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  padding: 0.05rem 0.4rem;
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .site-footer {
+  display: grid;
+  gap: 0.65rem;
   border-block-start: 1px solid var(--border-soft);
-  padding: 1rem 1.25rem;
+  background: color-mix(in srgb, var(--surface) 45%, var(--bg));
+  padding: 1.25rem 1.25rem 1.75rem;
   color: var(--muted);
   font-size: var(--fs-sm);
 }
 
 .site-footer p {
   margin: 0;
+}
+
+.site-footer a {
+  text-underline-offset: 0.15em;
+}
+
+.site-footer a:hover {
+  text-decoration: underline;
+}
+
+.footer-brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.brand-footer {
+  min-block-size: 0;
+  padding-inline: 0;
+  margin-inline-end: 0;
+  border-inline-end: 0;
+}
+
+.brand-footer .brand-mark {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+
+.brand-footer .brand-name {
+  font-size: var(--fs-base);
+}
+
+.footer-tagline {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.footer-status {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.footer-status:hover {
+  color: var(--accent);
+}
+
+.footer-credits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.footer-credits .credit-label {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.footer-credits a {
+  text-underline-offset: 0.15em;
+}
+
+.footer-credits a:hover {
+  text-decoration: underline;
+}
+
+.footer-sep {
+  color: var(--border-soft);
+  user-select: none;
 }
 
 .today-title {
@@ -1799,8 +2178,13 @@ select:disabled {
     display: none;
   }
   .contests-page .header-bar {
-    justify-content: flex-end;
+    gap: 0.4rem;
     padding: 0.5rem 1rem 0;
+  }
+  .contests-page .brand {
+    margin-inline-end: auto;
+    padding-inline-end: 0;
+    border-inline-end: 0;
   }
   .contests-page .lang-switcher {
     margin-inline-end: 0;
@@ -3110,10 +3494,43 @@ section.articles-summary {
   }
 }
 
+@media (max-width: 1500px) {
+  .brand-tagline {
+    display: none;
+  }
+}
+
 @media (max-width: 1100px) {
   .top-row,
   .triple-row {
     grid-template-columns: 1fr;
+  }
+
+  /* The stats strip can overflow on tablets: show a thin scrollbar and fade
+     the inline-end edge in the writing direction, so the clip is discoverable. */
+  .header-inner {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .header-inner::-webkit-scrollbar {
+    display: block;
+    block-size: 4px;
+  }
+
+  .header-inner::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 2px;
+  }
+
+  [dir="rtl"] .header-inner {
+    -webkit-mask-image: linear-gradient(to left, transparent 0, #000 1.5rem);
+    mask-image: linear-gradient(to left, transparent 0, #000 1.5rem);
+  }
+
+  [dir="ltr"] .header-inner {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 1.5rem);
+    mask-image: linear-gradient(to right, transparent 0, #000 1.5rem);
   }
 }
 
@@ -3143,43 +3560,44 @@ section.articles-summary {
 }
 
 @media (max-width: 700px) {
-  /* The chrome becomes two short rows: a stat strip that clearly scrolls
-     (thin visible scrollbar, edge fade, snapped stats) and a 3-column nav
-     grid, so every section stays reachable without sideways scrolling. */
+  /* One compact sticky row: brand + scrolling stats + menus, then a single
+     scrollable tab row. This keeps the chrome roughly two controls tall
+     instead of stacking a multi-row tab grid over the viewport. */
   html {
-    scroll-padding-block-start: 10.25rem;
+    scroll-padding-block-start: 8rem;
+  }
+
+  .header-bar {
+    padding-inline-start: 0.75rem;
+  }
+
+  .brand {
+    min-block-size: 2.75rem;
+    padding-inline-end: 0.65rem;
+    margin-inline-end: 0.35rem;
+  }
+
+  .brand-mark {
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+  }
+
+  .brand-name {
+    font-size: var(--fs-sm);
   }
 
   .header-inner {
-    padding: 0.25rem 0.75rem 0.3rem;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
+    padding: 0.15rem 0 0.2rem;
     scroll-padding-inline: 0.75rem;
-    /* Fade the inline-end edge so the off-screen stats read as scrollable. */
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 2.25rem);
-    mask-image: linear-gradient(to right, transparent 0, #000 2.25rem);
-  }
-
-  .header-inner::-webkit-scrollbar {
-    display: block;
-    height: 4px;
-  }
-
-  .header-inner::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .header-inner::-webkit-scrollbar-thumb {
-    background: var(--border);
-    border-radius: 2px;
   }
 
   .stats {
-    scroll-snap-type: x proximity;
+    padding-inline-end: 0.75rem;
   }
 
-  .stat {
-    scroll-snap-align: start;
+  .lang-switcher,
+  .theme-switcher {
+    margin-inline-end: 0.5rem;
   }
 
   .stat-label {
@@ -3191,16 +3609,21 @@ section.articles-summary {
   }
 
   .tabs {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
-    gap: 0.25rem;
-    padding: 0.25rem 0.75rem 0.5rem;
-    overflow: visible;
+    gap: 0.15rem;
+    padding: 0 0.75rem 0.35rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .tab {
+    flex: 0 0 auto;
     min-block-size: 2.75rem;
-    padding-inline: 0.25rem;
+    padding-inline: 0.7rem;
     font-size: var(--fs-sm);
   }
 
@@ -3217,8 +3640,21 @@ section.articles-summary {
   a.export-link,
   a.articles-reset,
   a.compare-swap,
-  a.status-back {
+  a.compare-action,
+  a.saved-apply,
+  a.status-back,
+  a.lang-opt,
+  .theme-opt {
     min-block-size: 2.75rem;
+  }
+
+  .view-del,
+  .saved-del {
+    min-inline-size: 2.75rem;
+  }
+
+  .site-footer {
+    padding: 1rem 0.75rem 1.5rem;
   }
 
   .skip-link,
@@ -3290,7 +3726,12 @@ section.articles-summary {
   body .stock-filter-empty,
   body .view-del,
   body .view-empty,
-  body .view-error {
+  body .view-error,
+  body .view-default,
+  body .saved-del,
+  body .chart-select-label,
+  body .compare-copy-input,
+  body .copy-fallback {
     font-size: 11px;
   }
 
@@ -3335,6 +3776,17 @@ section.articles-summary {
   .index-cards,
   .quick-grid {
     grid-template-columns: 1fr;
+  }
+
+  /* On narrow phones the header lockup collapses to the mark so the
+     countdown and stats strip keep meaningful horizontal room. */
+  .header-bar .brand-text {
+    display: none;
+  }
+
+  .header-bar .brand {
+    padding-inline-end: 0.5rem;
+    margin-inline-end: 0.25rem;
   }
 
   .pager-jump {
