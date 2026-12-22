@@ -18,6 +18,32 @@
   /* Two-series comparison colors, read by the chart scripts. */
   --c1: #4f9cf9;
   --c2: #f0883e;
+  /* Chart surface and data colors read at runtime by the page scripts. */
+  --chart-text: #9aa7b4;
+  --chart-grid: #21262d;
+  --chart-axis: #30363d;
+  --chart-crosshair: #4f9cf9;
+  --chart-crosshair-label: #1f6feb;
+  --chart-up: #22c55e;
+  --chart-down: #ef4444;
+  --chart-accent: #4f9cf9;
+  --chart-on-accent: #0d1117;
+  --heat-empty: #30363d;
+  --heat-neg-2: #7f1d1d;
+  --heat-neg-1: #dc2626;
+  --heat-pos-1: #16a34a;
+  --heat-pos-2: #15803d;
+  --heat-size-1: #0b2e4f;
+  --heat-size-2: #115e94;
+  --heat-size-3: #1f6feb;
+  --heat-size-4: #58a6ff;
+  --heat-label: #f0f6fc;
+  --heat-stroke: #0d1117;
+  /* Swatches shown in the theme switcher for each selectable theme. */
+  --swatch-dark: #0a0e13;
+  --swatch-light: #f4f7fb;
+  --swatch-sepia: #f3ead6;
+  --swatch-contrast: #000000;
   --radius: 6px;
   --radius-sm: 4px;
   --shadow: none;
@@ -30,6 +56,128 @@
   --fs-lg: 1rem;
   --fs-xl: 1.25rem;
   --font-sans: "Cairo", "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
+}
+
+/* ---------- selectable themes (data-theme on <html>) ---------- */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --surface-2: #eaf0f7;
+  --fg: #0f1720;
+  --muted: #4b5b6b;
+  --border: #b8c4d2;
+  --border-soft: #d8e0e9;
+  --control-border: #6b7c8f;
+  --accent: #1a66c9;
+  --accent-soft: rgb(26 102 201 / 14%);
+  --success: #18794e;
+  --danger: #c62828;
+  --flame: #b45309;
+  --c1: #1a66c9;
+  --c2: #c2410c;
+  --shadow-pop: 0 10px 30px rgb(15 23 32 / 18%), 0 1px 0 rgb(255 255 255 / 60%);
+  --chart-text: #4b5b6b;
+  --chart-grid: #d8e0e9;
+  --chart-axis: #b8c4d2;
+  --chart-crosshair: #1a66c9;
+  --chart-crosshair-label: #1a66c9;
+  --chart-up: #15803d;
+  --chart-down: #c62828;
+  --chart-accent: #1a66c9;
+  --chart-on-accent: #ffffff;
+  --heat-empty: #cbd5e1;
+  --heat-neg-2: #7f1d1d;
+  --heat-neg-1: #dc2626;
+  --heat-pos-1: #16a34a;
+  --heat-pos-2: #15803d;
+  --heat-size-1: #3b82f6;
+  --heat-size-2: #2563eb;
+  --heat-size-3: #1d4ed8;
+  --heat-size-4: #1e3a8a;
+  --heat-label: #ffffff;
+  --heat-stroke: #f4f7fb;
+}
+
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --bg: #f3ead6;
+  --surface: #fbf5e6;
+  --surface-2: #ece0c6;
+  --fg: #2a2115;
+  --muted: #65563f;
+  --border: #c8b693;
+  --border-soft: #dfd0b2;
+  --control-border: #857255;
+  --accent: #8a4b0f;
+  --accent-soft: rgb(138 75 15 / 14%);
+  --success: #2f6b34;
+  --danger: #a8322e;
+  --flame: #a04a12;
+  --c1: #8a4b0f;
+  --c2: #2563b8;
+  --shadow-pop: 0 10px 30px rgb(42 33 21 / 20%), 0 1px 0 rgb(255 255 255 / 50%);
+  --chart-text: #65563f;
+  --chart-grid: #dfd0b2;
+  --chart-axis: #c8b693;
+  --chart-crosshair: #8a4b0f;
+  --chart-crosshair-label: #8a4b0f;
+  --chart-up: #2f6b34;
+  --chart-down: #a8322e;
+  --chart-accent: #8a4b0f;
+  --chart-on-accent: #fbf5e6;
+  --heat-empty: #dfd0b2;
+  --heat-neg-2: #7f1d1d;
+  --heat-neg-1: #b8322e;
+  --heat-pos-1: #4d8a45;
+  --heat-pos-2: #2f6b34;
+  --heat-size-1: #7fa3d9;
+  --heat-size-2: #4f7fc4;
+  --heat-size-3: #2f60a8;
+  --heat-size-4: #1f4e8c;
+  --heat-label: #fffdf7;
+  --heat-stroke: #f3ead6;
+}
+
+:root[data-theme="contrast"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #171717;
+  --fg: #ffffff;
+  --muted: #d4d4d4;
+  --border: #9a9a9a;
+  --border-soft: #555555;
+  --control-border: #d4d4d4;
+  --accent: #ffd400;
+  --accent-soft: rgb(255 212 0 / 20%);
+  --success: #00e676;
+  --danger: #ff6b6b;
+  --flame: #ffab40;
+  --c1: #ffd400;
+  --c2: #ffab40;
+  --shadow-pop: 0 10px 30px rgb(0 0 0 / 80%), 0 1px 0 rgb(255 255 255 / 30%);
+  --chart-text: #ffffff;
+  --chart-grid: #3a3a3a;
+  --chart-axis: #9a9a9a;
+  --chart-crosshair: #ffd400;
+  --chart-crosshair-label: #ffd400;
+  --chart-up: #00e676;
+  --chart-down: #ff6b6b;
+  --chart-accent: #ffd400;
+  --chart-on-accent: #000000;
+  --heat-empty: #3a3a3a;
+  --heat-neg-2: #b91c1c;
+  --heat-neg-1: #ff4444;
+  --heat-pos-1: #00e676;
+  --heat-pos-2: #00b85c;
+  --heat-size-1: #1d4ed8;
+  --heat-size-2: #2563eb;
+  --heat-size-3: #3b82f6;
+  --heat-size-4: #60a5fa;
+  --heat-label: #ffffff;
+  --heat-stroke: #000000;
 }
 
 *,
@@ -3821,7 +3969,8 @@ a.record-sub:hover {
 /* ---------- print ---------- */
 
 @media print {
-  :root {
+  :root,
+  :root[data-theme] {
     color-scheme: light;
     --bg: #fff;
     --surface: #fff;
@@ -3838,6 +3987,26 @@ a.record-sub:hover {
     --flame: #000;
     --c1: #000;
     --c2: #000;
+    --chart-text: #000;
+    --chart-grid: #999;
+    --chart-axis: #999;
+    --chart-crosshair: #000;
+    --chart-crosshair-label: #000;
+    --chart-up: #000;
+    --chart-down: #000;
+    --chart-accent: #000;
+    --chart-on-accent: #fff;
+    --heat-empty: #bbb;
+    --heat-neg-2: #000;
+    --heat-neg-1: #000;
+    --heat-pos-1: #000;
+    --heat-pos-2: #000;
+    --heat-size-1: #000;
+    --heat-size-2: #000;
+    --heat-size-3: #000;
+    --heat-size-4: #000;
+    --heat-label: #000;
+    --heat-stroke: #fff;
     --shadow: none;
   }
 

@@ -45,6 +45,14 @@ async fn home_renders_content_and_tabs() {
     // Language switcher is present (multi-language UI contract).
     assert!(html.contains("lang-switcher"));
     assert!(html.contains("?lang=en"));
+    // Theme switcher is present with all four options and dark default.
+    assert!(html.contains("theme-switcher"));
+    assert!(html.contains("kwwiki.theme"));
+    assert!(html.contains("data-theme-option=\"dark\" aria-pressed=\"true\""));
+    assert!(html.contains("data-theme-option=\"light\""));
+    assert!(html.contains("data-theme-option=\"sepia\""));
+    assert!(html.contains("data-theme-option=\"contrast\""));
+    assert!(html.contains("id=\"meta-theme-color\""));
 
     #[cfg(debug_assertions)]
     assert!(html.contains("/__dev/version"));
