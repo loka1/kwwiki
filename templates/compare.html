@@ -734,8 +734,35 @@
       var value = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
       return value || fallback;
     }
-    var COLOR_A = color("--c1", "#4f9cf9");
-    var COLOR_B = color("--c2", "#f0883e");
+    function seriesColors() {
+      return {
+        a: color("--c1", "#4f9cf9"),
+        b: color("--c2", "#f0883e"),
+      };
+    }
+    function chartTheme() {
+      return {
+        text: color("--chart-text", "#92a3b8"),
+        grid: color("--chart-grid", "#1a2532"),
+        axis: color("--chart-axis", "#223041"),
+      };
+    }
+    function applyChartTheme() {
+      if (!chart) return;
+      var theme = chartTheme();
+      chart.applyOptions({
+        layout: { textColor: theme.text },
+        grid: {
+          vertLines: { color: theme.grid },
+          horzLines: { color: theme.grid },
+        },
+        rightPriceScale: { borderColor: theme.axis },
+        timeScale: { borderColor: theme.axis },
+      });
+      var colors = seriesColors();
+      if (seriesA) seriesA.applyOptions({ color: colors.a });
+      if (seriesB) seriesB.applyOptions({ color: colors.b });
+    }
 
     function fmt(value) {
       return Number(value || 0).toLocaleString("en-US");
@@ -1202,33 +1229,35 @@
 
     function ensureChart() {
       if (chart || typeof LightweightCharts === "undefined") return;
+      var theme = chartTheme();
       chart = LightweightCharts.createChart(chartBox, {
         autoSize: true,
         layout: {
           background: { color: "transparent" },
-          textColor: "#92a3b8",
+          textColor: theme.text,
           fontFamily: "Cairo, sans-serif",
         },
         grid: {
-          vertLines: { color: "#1a2532" },
-          horzLines: { color: "#1a2532" },
+          vertLines: { color: theme.grid },
+          horzLines: { color: theme.grid },
         },
-        rightPriceScale: { borderColor: "#223041" },
+        rightPriceScale: { borderColor: theme.axis },
         timeScale: {
-          borderColor: "#223041",
+          borderColor: theme.axis,
           timeVisible: true,
           secondsVisible: false,
         },
       });
       kwwikiChartAttribution(chartBox);
+      var colors = seriesColors();
       seriesA = chart.addLineSeries({
-        color: COLOR_A,
+        color: colors.a,
         lineWidth: 2,
         priceLineVisible: false,
         lastValueVisible: false,
       });
       seriesB = chart.addLineSeries({
-        color: COLOR_B,
+        color: colors.b,
         lineWidth: 2,
         priceLineVisible: false,
         lastValueVisible: false,
@@ -1621,6 +1650,7 @@
       return;
     }
 
+    document.addEventListener("kwwiki:themechange", applyChartTheme);
     ensureChart();
     if (!chart) {
       status.textContent = IC.loadChartLibError || "Could not load chart library; the summary table remains available.";
